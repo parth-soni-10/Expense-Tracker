@@ -7822,14 +7822,35 @@ function openRecurringManager() {
       $('div', { style: `display:flex;align-items:center;gap:8px;flex-shrink:0;${narrow ? 'padding-left:15px;' : ''}` },
         $('span', { class: 'display-num', style: `font-size:${narrow ? '15px' : '13px'};color:${r.type === 'credit' ? 'var(--positive)' : 'var(--negative)'};${narrow ? 'flex:1 1 auto;text-align:left;' : ''}` }, (r.type === 'credit' ? '+' : '') + fmt(r.amount)),
         $('button', { type: 'button', 'aria-label': `Edit ${r.details}`, title: 'Edit', style: `width:${narrow ? '34px' : '28px'};height:${narrow ? '34px' : '28px'};border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;`, onClick: (ev) => { ev.stopPropagation(); openNewRecurring(r, refreshManager); } }, iconSpan('pencil', 'sm')),
-        $('button', { type: 'button', 'aria-label': `Remove ${r.details}`, title: 'Remove', style: `width:${narrow ? '34px' : '28px'};height:${narrow ? '34px' : '28px'};border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:${narrow ? '17px' : '15px'};line-height:1;flex-shrink:0;`, onClick: (ev) => {
-          ev.stopPropagation();
-          const removed = state.settings.recurring.filter(x => x.id === r.id);
-          state.settings.recurring = state.settings.recurring.filter(x => x.id !== r.id);
-          trackAction(() => { state.settings.recurring.push(...removed); persist(); }, `Removed recurring "${r.details}"`);
-          persist(); toast(`Removed recurring "${r.details}".`);
-          refresh();
-        } }, '×'),
+        (() => {
+          // The row stays on screen for the window: the action is applied at
+          // once, the row's own × becomes Cancel, and only the commit removes
+          // the line. A cancel restores the stored schedule without a repaint,
+          // so the control the reader is pressing cannot disappear under them.
+          const removeBtn = $('button', { type: 'button', class: 'rec-remove tu-btn', 'aria-label': `Remove ${r.details}`, title: 'Remove' }, '×');
+          let removed = null;
+          TimeUndo.mount(removeBtn, {
+            seconds: 6,
+            onStart: (ev) => {
+              ev.stopPropagation();
+              removed = state.settings.recurring.filter(x => x.id === r.id);
+              state.settings.recurring = state.settings.recurring.filter(x => x.id !== r.id);
+              persist();
+              return true;
+            },
+            onCancel: () => {
+              if (!removed) return;
+              state.settings.recurring.push(...removed);
+              removed = null;
+              persist();
+            },
+            onCommit: () => {
+              removed = null;
+              if (listEl.isConnected) refresh();
+            }
+          });
+          return removeBtn;
+        })(),
       ),
     );
   };
