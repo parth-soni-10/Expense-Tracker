@@ -7071,24 +7071,9 @@ function screenDashboard() {
   const patternCard = recurringSuggestionCard();
   if (patternCard) screen.appendChild(patternCard);
 
-  // Budget bar card
+  // Budget card - spent against the monthly budget, with a details modal.
   if (budget > 0) {
-    screen.appendChild($('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:${isNarrow() ? '22px' : '32px'};` },
-      $('div', { class: 'row between' },
-        $('span', { class: 'eyebrow' }, 'Spent of budget'),
-        $('span', { class: 'serif', style: 'font-size:22px;' }, `${pct.toFixed(1)}%`),
-      ),
-      $('div', { style: 'height:3px;background:var(--line);border-radius:99px;overflow:hidden;margin:14px 0 20px;' },
-        $('div', { class: 'budget-bar-fill', style: `height:100%;width:${pct}%;background:${pct > 90 ? 'var(--negative)' : 'var(--accent)'};transition:width .5s cubic-bezier(0.2,0.8,0.2,1);border-radius:99px;` }),
-      ),
-      // The Pulse block already carries Spent/Projected/Remaining/Avg-day/Burn;
-      // keep only what it doesn't, as one compact line instead of a stat grid.
-      $('div', { style: `display:flex;flex-wrap:wrap;gap:4px 20px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);` },
-        $('span', null, 'Income ', $('span', { style: 'color:var(--positive);font-weight:600;' }, fmt(incomeSum))),
-        $('span', null, 'Net ', $('span', { style: 'color:var(--ink);' }, fmt(totalForMonth(key)))),
-        $('span', null, 'Month elapsed ', $('span', { style: 'color:var(--ink);' }, Math.round((now.getDate() / new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()) * 100) + '%')),
-      ),
-    ));
+    screen.appendChild(dashboardBudgetCard({ key, budget, spent: expenseSum, income: incomeSum, pct, cats }));
   }
 
   // Tesco Pay - the pay-month snapshot from the #tesco tab, one tap away.
@@ -9989,6 +9974,170 @@ function dashboardPulse(key, expenseSum, runningBalance) {
     ) : null,
     tabVisible('insights') ? $('a', { href: '#insights', class: 'btn-link', style: 'margin-top:10px;font-size:13px;' }, 'See details ', iconSpan('arrow-right', 'sm')) : null,
   );
+}
+
+/* ── Monthly budget card ────────────────────────────────────────────────
+ * The Pulse above owns the forecast figures; this card owns the budget
+ * itself: what is left, the share used, and where the month is against the
+ * spend. Its details modal breaks the same spend down by category (and
+ * against each category's own target when one is set).
+ */
+function dashboardBudgetCard({ key, budget, spent, income, pct, cats }) {
+  const now = new Date();
+  const totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysLeft = Math.max(1, totalDays - now.getDate() + 1);
+  const remaining = budget - spent;
+  const over = remaining < 0;
+  const elapsedPct = Math.min(100, (now.getDate() / totalDays) * 100);
+  const usedPct = Math.min(100, pct);
+  const detailsBtn = $('button', {
+    type: 'button',
+    class: 'btn-link budget-details-link',
+    'aria-label': `Open ${monthLabel(key)} budget details`,
+    onClick: (ev) => openBudgetDetails({
+      key, budget, spent, income, cats, daysLeft, totalDays, opener: ev.currentTarget,
+    }),
+  }, 'Details ', iconSpan('arrow-right', 'sm'));
+
+  return $('div', { class: 'card budget-card' },
+    $('div', { class: 'row between budget-card-head' },
+      $('span', { class: 'eyebrow' }, 'Monthly budget'),
+      detailsBtn,
+    ),
+    $('div', { class: 'budget-card-figure' },
+      $('div', null,
+        $('div', { class: 'serif budget-card-amount', style: `color:${over ? 'var(--negative)' : 'var(--ink)'};` }, over ? fmt(-remaining) : fmt(remaining)),
+        $('div', { class: 'muted budget-card-caption' }, over ? 'over budget' : 'left to spend'),
+      ),
+      $('div', { class: 'budget-card-share' },
+        $('div', { class: 'display-num budget-card-pct', style: `color:${pct > 90 ? 'var(--negative)' : 'var(--ink)'};` }, `${Math.round(pct)}%`),
+        $('div', { class: 'muted budget-card-of' }, 'of budget'),
+      ),
+    ),
+    $('div', { class: 'budget-meter', role: 'img', 'aria-label': `${Math.round(pct)}% of the budget spent, ${daysLeft} day${daysLeft === 1 ? '' : 's'} left` },
+      $('div', { class: `budget-meter-fill${pct > 90 ? ' is-hot' : ''}`, style: `width:${usedPct}%` }),
+      $('div', { class: 'budget-meter-tick', style: `left:${elapsedPct}%`, title: 'Where the month is' }),
+    ),
+    $('div', { class: 'budget-meter-labels' },
+      $('span', null, `${fmt(spent)} of ${fmt(budget)}`),
+      $('span', null, `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`),
+    ),
+    // The Pulse block already carries Spent/Projected/Remaining/Avg-day/Burn;
+    // keep only what it doesn't, as one compact line instead of a stat grid.
+    $('div', { class: 'budget-card-foot' },
+      $('span', null, 'Income ', $('span', { style: 'color:var(--positive);font-weight:600;' }, fmt(income))),
+      $('span', null, 'Net ', $('span', { style: 'color:var(--ink);' }, fmt(totalForMonth(key)))),
+    ),
+  );
+}
+
+function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDays, opener }) {
+  const now = new Date();
+  const remaining = budget - spent;
+  const over = remaining < 0;
+  const usedPct = Math.min(100, (spent / budget) * 100);
+  const elapsedPct = Math.min(100, (now.getDate() / totalDays) * 100);
+  const forecast = spendingForecast(key);
+  const catTargets = state.settings.categoryBudgets || {};
+  const counts = {};
+  for (const e of entriesForMonth(key).filter(isBudgetSpendingEntry)) {
+    counts[e.category] = (counts[e.category] || 0) + 1;
+  }
+
+  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const modal = $('div', {
+    class: 'modal budget-details',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': `${monthLabel(key)} budget details`,
+    tabindex: '-1',
+  });
+  const close = () => {
+    document.removeEventListener('keydown', onEsc, true);
+    bg.remove();
+    if (opener && typeof opener.focus === 'function') opener.focus();
+  };
+  const onEsc = (ev) => {
+    if (ev.key !== 'Escape') return;
+    if (!isTopModal(bg)) return;
+    ev.preventDefault();
+    close();
+  };
+  document.addEventListener('keydown', onEsc, true);
+
+  const detailStat = (label, value, tone) => $('div', { class: 'budget-detail-stat' },
+    $('div', { class: 'eyebrow' }, label),
+    $('div', { class: 'display-num', style: `font-size:16px;margin-top:4px;${tone ? `color:${tone};` : ''}` }, value),
+  );
+
+  const catRows = cats.map(([cat, val]) => {
+    const target = +catTargets[cat] || 0;
+    const catOver = target > 0 && val > target;
+    const width = target > 0
+      ? Math.min(100, (val / target) * 100)
+      : Math.min(100, (val / budget) * 100);
+    const right = target > 0
+      ? `${fmt(val)} of ${fmt(target)}${catOver ? ' · over' : ''}`
+      : `${Math.round((val / budget) * 100)}% of budget`;
+    const n = counts[cat] || 0;
+    return $('div', { class: 'budget-cat' },
+      $('div', { class: 'budget-cat-head' },
+        $('div', null,
+          $('span', { class: 'budget-cat-name' }, categoryLabel(cat)),
+          $('span', { class: 'muted budget-cat-count' }, `${n} entr${n === 1 ? 'y' : 'ies'}`),
+        ),
+        $('span', { class: 'tnum', style: catOver ? 'color:var(--negative);' : '' }, right),
+      ),
+      $('div', { class: 'budget-cat-meter' },
+        $('div', { class: `budget-cat-fill${catOver ? ' is-over' : ''}`, style: `width:${width}%` }),
+      ),
+    );
+  });
+
+  modal.append(
+    $('div', { class: 'row between', style: 'align-items:flex-start;margin-bottom:2px;' },
+      $('div', null,
+        $('h2', { class: 'serif', style: 'font-size:26px;margin:0;' }, `${monthLabel(key)} budget`),
+        $('div', { class: 'muted', style: 'font-size:13px;margin-top:4px;' }, `${fmt(spent)} spent of ${fmt(budget)}`),
+      ),
+      $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close budget details' }, 'Close'),
+    ),
+    $('div', { class: 'budget-meter budget-details-meter', role: 'img', 'aria-label': `${Math.round(usedPct)}% of the budget spent` },
+      $('div', { class: `budget-meter-fill${usedPct > 90 ? ' is-hot' : ''}`, style: `width:${usedPct}%` }),
+      $('div', { class: 'budget-meter-tick', style: `left:${elapsedPct}%`, title: 'Where the month is' }),
+    ),
+    $('div', { class: 'budget-meter-labels' },
+      $('span', null, over ? `${fmt(-remaining)} over budget` : `${fmt(remaining)} left`),
+      $('span', null, `${daysLeft} day${daysLeft === 1 ? '' : 's'} left · ${Math.round(elapsedPct)}% of the month`),
+    ),
+    $('div', { class: 'budget-detail-stats' },
+      detailStat('Projected', forecast.projectedReady ? fmt(forecast.projected) : '·', forecast.projectedReady && forecast.projected > budget ? 'var(--negative)' : null),
+      detailStat('Safe today', fmt(Math.max(0, remaining) / daysLeft), remaining <= 0 ? 'var(--negative)' : null),
+      detailStat('Avg / day', fmt(forecast.dailyAverage), 'var(--negative)'),
+    ),
+    $('div', { class: 'budget-cat-heading' },
+      $('span', { class: 'eyebrow' }, 'By category'),
+      $('span', { class: 'muted', style: 'font-size:11px;' }, `${cats.length} categor${cats.length === 1 ? 'y' : 'ies'}`),
+    ),
+    cats.length
+      ? $('div', { class: 'budget-cat-list' }, ...catRows)
+      : $('div', { class: 'empty' }, emptyIcon('receipt'), ' Nothing logged against the budget yet.'),
+    $('div', { class: 'budget-details-foot' },
+      $('span', null, 'Income ', $('span', { style: 'color:var(--positive);font-weight:600;' }, fmt(income))),
+      $('span', null, 'Net ', $('span', { style: 'color:var(--ink);' }, fmt(totalForMonth(key)))),
+      $('button', {
+        type: 'button', class: 'btn-link', style: 'margin-left:auto;',
+        onClick: () => {
+          close();
+          const input = document.getElementById('budget-input');
+          if (input) { input.focus(); input.select(); }
+        },
+      }, 'Edit budget'),
+    ),
+  );
+  bg.appendChild(modal);
+  document.body.appendChild(bg);
+  modal.focus();
 }
 
 // ---------- toast ----------
