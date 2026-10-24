@@ -7950,9 +7950,19 @@ function openNewRecurring(existing = null, onClosed = null) {
   // needs to know which day its run starts from — but it says which it means.
   const freqDayLabel = (freq) => (freq === 'monthly' || freq === 'yearly') ? 'Day of month' : 'Start day';
   const dayLabel = $('span', null, 'Day of month');
-  const daySel = $('select', { 'aria-label': 'Day', 'data-glide': true, 'data-glide-menu-width': '120', onChange: (e) => data.dayOfMonth = +e.target.value },
-    ...Array.from({ length: 31 }, (_, i) => $('option', { value: i + 1 }, String(i + 1))),
-  );
+  // The day is a number in a small range, not a list to scroll: the stepper
+  // owns the value the form reads and leaves the frequency picker untouched.
+  const dayHost = $('div', { class: 'stp-host' });
+  if (window.Stepper) {
+    Stepper.mount(dayHost, {
+      value: data.dayOfMonth,
+      min: 1,
+      max: 31,
+      label: 'Day',
+      unit: 'day',
+      onChange: (n) => { data.dayOfMonth = n; }
+    });
+  }
   const noteInput = $('input', { type: 'text', placeholder: 'optional', 'aria-label': 'Note', onInput: (e) => data.note = e.target.value });
 
   // Prefill for edit mode
@@ -7962,7 +7972,6 @@ function openNewRecurring(existing = null, onClosed = null) {
     methodSel.value = data.method;
     catSel.value = data.category;
     freqSel.value = data.frequency;
-    daySel.value = String(data.dayOfMonth);
     noteInput.value = data.note || '';
     dayLabel.textContent = freqDayLabel(data.frequency);
     catRow.style.display = data.type === 'credit' ? 'none' : '';
@@ -7979,7 +7988,7 @@ function openNewRecurring(existing = null, onClosed = null) {
     ['Description', descInput],
     ['Method', methodSel],
     ['Frequency', freqSel],
-    [dayLabel, daySel],
+    [dayLabel, dayHost],
     ['Note', noteInput],
   ];
   for (const [label, el] of fields) {
