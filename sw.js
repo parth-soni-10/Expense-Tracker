@@ -58,6 +58,8 @@ const SHELL = [
   '/time-undo.js',
   '/stepper.css',
   '/stepper.js',
+  '/inline-menu.css',
+  '/inline-menu.js',
   '/seed.js',
   '/settings.js',
   '/storage.js',

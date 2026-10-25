@@ -4357,6 +4357,41 @@ function payRecurringOn(rec, dateStr) {
   render();
 }
 
+/** Remove a recurring bill, keeping the undo step the row's × used to run. */
+function removeRecurring(rec) {
+  const removed = state.settings.recurring.filter(x => x.id === rec.id);
+  state.settings.recurring = state.settings.recurring.filter(x => x.id !== rec.id);
+  trackAction(() => {
+    state.settings.recurring.push(...removed);
+    persist();
+  }, `Removed recurring "${rec.details}"`);
+  persist();
+  toast(`Removed recurring "${rec.details}".`);
+  render();
+}
+
+/** The per-row " : " that opens Edit / Skip once / Remove. */
+function recurringMenuButton(rec) {
+  const btn = $('button', {
+    type: 'button',
+    class: 'im-trigger rec-menu-btn',
+    'aria-label': `Actions for ${rec.details}`,
+    onClick: (ev) => ev.stopPropagation(),
+  }, ':');
+  if (!window.InlineMenu) return btn;
+  InlineMenu.attach(btn, {
+    label: `Actions for ${rec.details}`,
+    items: [
+      { id: 'edit', label: 'Edit', onSelect: () => openNewRecurring(rec) },
+      { id: 'skip', label: 'Skip this month', onSelect: () => skipRecurring(rec) },
+      // No second-press arm here: removal is one tap of the Undo button away,
+      // and a menu that asks twice for something reversible reads as a nag.
+      { id: 'remove', label: 'Remove', destructive: true, twoStep: false, onSelect: () => removeRecurring(rec) },
+    ],
+  });
+  return btn;
+}
+
 /** Skip the next occurrence without logging an entry; undo restores the date. */
 function skipRecurring(rec, dateStr = rec.nextDate) {
   const oldDate = rec.nextDate;
@@ -7164,13 +7199,9 @@ function screenDashboard() {
           const isDueSoon = !isOverdue && daysAway >= 0 && daysAway <= 7;
           return $('div', { 'data-rec-id': r.id, class: 'rec-row', style: 'display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;' },
             $('div', { style: 'display:flex;align-items:center;gap:10px;flex:1;min-width:0;' },
-              $('button', { type: 'button', style: 'width:20px;height:20px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;line-height:1;padding:0;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;', onClick: () => openNewRecurring(r), title: 'Edit recurring', 'aria-label': `Edit ${r.details}` }, iconSpan('pencil', 'sm')),
-              $('button', { type: 'button', style: 'width:20px;height:20px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0;flex-shrink:0;', onClick: () => {
-                const removed = state.settings.recurring.filter(x => x.id === r.id);
-                state.settings.recurring = state.settings.recurring.filter(x => x.id !== r.id);
-                trackAction(() => { state.settings.recurring.push(...removed); persist(); }, `Removed recurring "${r.details}"`);
-                persist(); toast(`Removed recurring "${r.details}".`); render();
-              }, title: 'Remove recurring' }, '×'),
+              // Edit and Remove live behind one " : " per row instead of two 20px
+              // glyphs that had to be hit between the name and the amount.
+              recurringMenuButton(r),
               $('span', { style: `display:inline-block;width:7px;height:7px;border-radius:50%;background:${isOverdue ? 'var(--negative)' : isDueSoon ? 'var(--accent)' : 'var(--muted)'};flex-shrink:0;box-shadow:${isDueSoon ? '0 0 0 3px var(--accent-fade)' : 'none'};` }),
               $('span', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, r.details),
               $('span', { class: 'pill', style: 'border-color:transparent;font-size:10px;flex-shrink:0;' }, methodShort(r.method)),
