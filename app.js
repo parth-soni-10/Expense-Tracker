@@ -8662,19 +8662,48 @@ function screenHistory() {
   }
   const methodCounts = {};
   for (const e of frameEntries) methodCounts[e.method] = (methodCounts[e.method] || 0) + 1;
-  const methodFilterRow = $('div', { class: 'no-print', style: 'display:flex;flex-wrap:wrap;gap:6px;padding:0 0 16px;border-bottom:1px solid var(--line);margin-bottom:8px;' });
-  methodFilterRow.appendChild($('span', { class: 'eyebrow', style: 'align-self:center;margin-right:4px;font-size:10px;' }, 'Account'));
-  methodFilterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': 'all', 'data-active': activeMethod === 'all' ? 'true' : 'false', 'aria-pressed': activeMethod === 'all' ? 'true' : 'false', onClick: () => update({ method: 'all' }) }, `All · ${frameEntries.length}`));
+  // Account used to be a second row of pills that wrapped onto two lines on a
+  // busy month. One funnel now holds the same single choice: the counts moved
+  // into the panel rows, so nothing the pills said was lost, and the screen
+  // keeps one filter row instead of three.
+  const methodFilterRow = $('div', { class: 'no-print', style: 'display:flex;align-items:center;gap:10px;padding:0 0 16px;border-bottom:1px solid var(--line);margin-bottom:8px;' });
+  methodFilterRow.appendChild($('span', { class: 'eyebrow', style: 'font-size:10px;' }, 'Account'));
+  const methodHost = $('span', { style: 'display:inline-flex;' });
+  methodFilterRow.appendChild(methodHost);
+  const methodChoices = [{ id: 'all', label: 'All accounts', glyph: 'grid', hint: frameEntries.length }];
   for (const group of ACCOUNT_GROUPS) {
     const key = `group:${group.id}`;
     const count = group.members.reduce((sum, id) => sum + (methodCounts[id] || 0), 0);
     if (count === 0 && activeMethod !== key) continue;
-    methodFilterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': key, 'data-active': activeMethod === key ? 'true' : 'false', 'aria-pressed': activeMethod === key ? 'true' : 'false', onClick: () => update({ method: key }) }, `${group.label} · ${count}`));
+    methodChoices.push({ id: key, label: group.label, glyph: 'list', hint: count });
   }
   for (const method of everyMethod()) {
     const count = methodCounts[method.id] || 0;
     if (count === 0 && activeMethod !== method.id) continue;
-    methodFilterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': method.id, 'data-active': activeMethod === method.id ? 'true' : 'false', 'aria-pressed': activeMethod === method.id ? 'true' : 'false', onClick: () => update({ method: method.id }) }, `${methodShort(method.id)} · ${count}`));
+    methodChoices.push({ id: method.id, label: methodLabel(method.id), glyph: /cash/i.test(method.id) ? 'tag' : 'card', hint: count });
+  }
+  if (window.FilterDisclosure) {
+    FilterDisclosure.mount(methodHost, {
+      label: 'Filter history by account',
+      size: 'sm',
+      head: 'Account',
+      showValue: true,
+      // A stale method in the hash (an account the user deleted) must not make
+      // the funnel claim a filter the list is not actually applying.
+      value: methodChoices.some(choice => choice.id === activeMethod) ? activeMethod : 'all',
+      defaultId: 'all',
+      choices: methodChoices,
+      onChange: (id) => {
+        update({ method: id });
+        // update() rebuilds this screen, so the trigger that had focus is gone
+        // by the time the panel closes. Hand focus to the rebuilt control, or
+        // the reader's place is the top of the page again.
+        setTimeout(() => {
+          const next = document.querySelector('.fd-trigger');
+          if (next && next !== document.activeElement) next.focus();
+        }, 60);
+      },
+    });
   }
   c.appendChild(filterRow);
   c.appendChild(methodFilterRow);
