@@ -930,13 +930,15 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    ============================================================ */
 .history-row {
   display: grid;
-  grid-template-columns: 42px 112px minmax(280px, 1fr) 128px 124px 176px 240px;
+  /* The method column is wide enough for a split slice's in-row editor
+     (amount + method + the tick/cancel pair): 42+112+280+128+124+228+240. */
+  grid-template-columns: 42px 112px minmax(280px, 1fr) 128px 124px 228px 240px;
   gap: 18px;
   padding: 15px 24px;
   align-items: center;
   border-bottom: 1px solid var(--line);
   cursor: pointer;
-  min-width: 1258px;
+  min-width: 1310px;
   outline: none;
   transition: background 0.18s, box-shadow 0.18s;
   border-left: 3px solid transparent;
@@ -962,7 +964,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 }
 /* History rows on a phone are a swipe row: the pane behind one reads these
    hooks (swipe-row.css). The gesture is only adopted in the stacked layout —
-   the 1258px table scrolls sideways on wider screens, and the kit's wrapper
+   the 1310px table scrolls sideways on wider screens, and the kit's wrapper
    clips what it holds, which would hide the Method and Edit columns the card
    exists to reach. */
 .history-table .sr-row {
@@ -999,7 +1001,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 
 .history-head-row {
   display: grid;
-  grid-template-columns: 42px 112px minmax(280px, 1fr) 128px 124px 176px 240px;
+  grid-template-columns: 42px 112px minmax(280px, 1fr) 128px 124px 228px 240px;
   gap: 18px;
   padding: 15px 24px;
   border-left: 3px solid transparent; /* matches .history-row so header labels line up with the data rows */
@@ -1008,7 +1010,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   text-transform: uppercase;
   color: var(--muted);
   border-bottom: 1px solid var(--line);
-  min-width: 1258px;
+  min-width: 1310px;
 }
 .history-cell-check { display: flex; align-items: center; }
 .history-date { font-size: 13px; }
@@ -1036,6 +1038,20 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 }
 .split-leg:hover { border-color: currentColor; color: var(--accent); }
 .split-leg:active { transform: translateY(0.5px); }
+/* A split slice edits in place: the pill becomes a slice-sized form (amount +
+   method) where it stood. The cell carries the kit's tokens once, off this
+   site's palette, so light and dark both follow without a second rule. */
+.leg-inline {
+  display: inline-flex; align-items: center; min-width: 0; flex: 0 0 auto;
+  --it-ink: var(--ink);
+  --it-muted: var(--muted);
+  --it-line: var(--line);
+  --it-surface: var(--card);
+  --it-focus: var(--bg-deep);
+  --it-danger: var(--negative);
+}
+.leg-inline .it-control { font-size: 11px; }
+.leg-inline .it-editor { border-radius: 8px; }
 .history-actions { display: flex; justify-content: flex-end; align-items: center; gap: 5px; min-width: 0; }
 
 /* ── Desktop-wide history table ─────────────────────────────
@@ -1051,12 +1067,13 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   body[data-wide] main.shell { max-width: 1780px; }
   body[data-wide] .history-row,
   body[data-wide] .history-head-row {
-    grid-template-columns: 48px minmax(110px, 130px) minmax(280px, 1.4fr) minmax(120px, 0.8fr) minmax(130px, 0.9fr) minmax(180px, 1fr) minmax(200px, 0.9fr);
+    grid-template-columns: 48px minmax(110px, 130px) minmax(280px, 1.4fr) minmax(120px, 0.8fr) minmax(130px, 0.9fr) minmax(228px, 1fr) minmax(200px, 0.9fr);
     gap: 22px;
     /* Floors of the columns above + gaps + row padding; fr columns stretch
        beyond this, so the table fills a 1780px shell yet still fits a ~1310px
-       window without horizontal scrolling. */
-    min-width: 1256px;
+       window without horizontal scrolling. The method floor is 228px because a
+       split slice edits amount and method in the row. */
+    min-width: 1304px;
   }
   /* Same horizontal padding for header and data rows so the columns align. */
   body[data-wide] .history-row,
@@ -1561,7 +1578,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
   /* The History screen prints too, keyed on its own class for the same reason
      and with the same contract (set around window.print(), cleared on
      afterprint). Two things it needs that the review sheet does not:
-       * paper is ~816px and the desktop table's min-width is 1258px, so rows
+       * paper is ~816px and the desktop table's min-width is 1310px, so rows
          go block — date, description, amount, balance, method read as one
          wrapped line instead of being clipped mid-column;
        * rows carry content-visibility: auto, and a below-the-fold row that

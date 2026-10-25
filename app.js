@@ -3768,6 +3768,26 @@ function computeBalance(asOfDate = today(), checkpointsByMethod = null) {
  * reconciled checkpoint amount because the checkpoint is the authoritative
  * record for that date. Entries created after the checkpoint are applied in
  * timestamp/id order. */
+// A row's "After entry" figure is the balance after the WHOLE row, and a split
+// payment is one row made of several ledger entries. Which of them comes last
+// cannot be read off the display order: History renders newest-first, so the
+// slice shown first is the last in the ledger — and "Oldest first" turns that
+// round, which is how a split row's figure used to flip between the balance
+// after the payment and the balance after its first slice. The ledger's own
+// order settles it (slices share a date and a creation time, so the tie-break
+// is the id), and sortedView() already holds the index this needs.
+function lastLedgerEntry(entries) {
+  if (entries.length <= 1) return entries[0];
+  const { index } = sortedView();
+  let last = entries[0];
+  let lastIndex = index.get(last.id) ?? -1;
+  for (const entry of entries) {
+    const at = index.get(entry.id) ?? -1;
+    if (at > lastIndex) { last = entry; lastIndex = at; }
+  }
+  return last;
+}
+
 function balanceForEntry(entry, entries = state.entries, checkpointsByMethod = null) {
   if (!entry || !BALANCE_METHOD_IDS.includes(entry.method)) return 0;
   const checkpoints = checkpointsForEntries(entries, checkpointsByMethod);
@@ -8940,7 +8960,10 @@ function screenHistory() {
       const isNote = e.type === 'note';
       const isCredit = e.type === 'credit';
       const totalAmount = isGroup ? Math.round(legs.reduce((sum, l) => sum + l.amount, 0) * 100) / 100 : e.amount;
-      const rowBalance = balanceForEntry(legs[0]);
+      // Every slice is part of this one row, so the balance shown is the one
+      // after the last of them — not after whichever slice this sort happens
+      // to put first (see lastLedgerEntry).
+      const rowBalance = balanceForEntry(isGroup ? lastLedgerEntry(legs) : e);
       const rowType = isNote ? 'note-row' : isCredit ? 'income-row' : 'expense-row';
       const openRow = () => {
         if (isGroup) {
@@ -8983,6 +9006,15 @@ function screenHistory() {
       const swipeable = isNarrow() && !isGroup && !e.transferId;
       // timeline-calendar.js reads this label, so the pinned bar keeps naming
       // the day once its row has scrolled under it.
+      // A split row's slices are their own cells. Each one edits in place — the
+      // amount and the method — while the row's Edit keeps the whole-split
+      // modal, so a small correction never opens a dialog.
+      const legCells = isGroup ? legs.map(l => {
+        const host = $('span', { class: 'leg-inline' });
+        const pill = $('button', { type: 'button', class: 'pill split-leg', title: 'Edit this slice', 'aria-label': `Edit ${fmt(l.amount)} ${methodShort(l.method)} slice`, onClick: ev => { ev.stopPropagation(); if (!window.InlineTable) openLegEditor(l); } }, `${fmt(l.amount)} ${methodShort(l.method)}`);
+        host.appendChild(pill);
+        return { host, pill, leg: l };
+      }) : null;
       const row = $('div', { class: `history-row ${rowType}`, role: 'row', tabindex: '0', ...(swipeable ? { 'data-swipe-row': '', 'data-swipe-label': 'Entry actions', 'data-swipe-full': 'off' } : null), 'data-id': isGroup ? item.id : e.id, 'data-tl-label': friendlyDate(e.date), 'aria-label': `${isGroup ? 'Edit split payment for' : 'Edit entry'} ${rowLabel}`, onClick: (ev) => { if (ev.target.closest('input[data-bulk]')) return; openRow(); }, onKeydown: (ev) => { if (ev.target.closest('input')) return; if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openRow(); } } },
         $('span', { role: 'cell', class: 'history-cell-check' }, $('input', { type: 'checkbox', 'data-bulk': '', checked: selectAll.every(id => selected.has(id)) ? true : null, 'aria-label': `Select ${rowLabel}`, onClick: (ev) => ev.stopPropagation(), onChange: (ev) => {
           for (const id of selectAll) { if (ev.target.checked) selected.add(id); else selected.delete(id); }
@@ -8995,14 +9027,47 @@ function screenHistory() {
         ),
         $('span', { role: 'cell', class: `display-num history-amount${isCredit ? ' is-credit' : ''}` }, isNote ? 'Note' : (isCredit ? '+' : '') + fmt(totalAmount)),
         $('span', { role: 'cell', class: `tnum history-balance${rowBalance >= 0 ? ' is-positive' : ' is-negative'}` }, isNote ? '-' : fmt(rowBalance)),
-        $('span', { role: 'cell', class: 'history-method-wrap' }, ...(isGroup
-          ? legs.map(l => $('button', { type: 'button', class: 'pill split-leg', title: 'Edit this slice', 'aria-label': `Edit ${fmt(l.amount)} ${methodShort(l.method)} slice`, onClick: ev => { ev.stopPropagation(); openLegEditor(l); } }, `${fmt(l.amount)} ${methodShort(l.method)}`))
+        $('span', { role: 'cell', class: 'history-method-wrap' }, ...(legCells
+          ? legCells.map(cell => cell.host)
           : [$('span', { class: 'pill history-method' }, methodShort(e.method))])),
         $('span', { role: 'cell', class: 'history-actions' },
           $('button', { type: 'button', class: 'history-action-btn', title: isGroup ? 'Edit or delete split payment' : 'Edit or delete entry', 'aria-label': (isGroup ? `Edit or delete split ${rowLabel}` : `Edit or delete ${rowLabel}`), onClick: ev => { ev.stopPropagation(); openRow(); } }, 'Edit'),
           swipeable ? $('button', { type: 'button', class: 'history-swipe-delete', 'data-swipe-action': '', 'data-swipe-label': 'Delete', 'data-swipe-tone': 'danger', 'aria-label': `Delete ${rowLabel}`, onClick: ev => { ev.stopPropagation(); void deleteRow(); } }, 'Delete') : null,
         ),
       );
+
+      // Editing in place keeps the row where it is. The save runs through the
+      // same undoable path as the slice modal, and the repaint hands focus back
+      // to the row so a keyboard run does not fall out of the table.
+      if (legCells && window.InlineTable) {
+        const rowId = isGroup ? item.id : e.id;
+        legCells.forEach(({ host, pill, leg }) => {
+          // Amount and method both edit here: the method column carries the
+          // width for it (228px, see styles.css), so a slice is corrected without
+          // opening the split editor.
+          InlineTable.attach(host, {
+            trigger: pill,
+            row,
+            label: `Edit ${fmt(leg.amount)} ${methodShort(leg.method)} slice`,
+            fields: [
+              { key: 'amount', kind: 'money', label: 'Slice amount', value: String(leg.amount), parse: parseAmount, width: '64px' },
+              { key: 'method', kind: 'select', label: 'Slice method', value: leg.method, options: methodPickerIds(leg.method).map(id => ({ value: id, label: methodLabel(id) })), width: '104px' },
+            ],
+            onSave: values => {
+              if (!saveSplitLeg(leg, values)) return false;
+              render();
+              // render() paints on the next frame (with a 24ms fallback), so the
+              // slice to take focus back is the one in the row that exists after
+              // that paint — not the node this editor is still standing in.
+              setTimeout(() => {
+                const again = document.querySelector(`.history-row[data-id="${rowId}"] .split-leg`);
+                if (again) again.focus({ preventScroll: true });
+              }, 60);
+              return true;
+            },
+          });
+        });
+      }
 
       tableWrap.appendChild(row);
     }
@@ -9451,10 +9516,37 @@ function openEdit(id) {
   });
 }
 
-// ---------- modal: single split leg editor ----------
-// Tap one slice's pill in History to adjust just that leg's amount or method
-// without opening the whole group editor. Updates one entry, tracked as one
-// undoable action (re-ranks coins when Cash is involved).
+// ---------- split leg: the one write ----------
+// One slice of a split changes method and/or amount, and cash follows it. Two
+// surfaces do that now — the slice edits in the History row, and the slice modal
+// still offers the same pair — so the write and its single undo step live here
+// instead of in either one. Updates one entry, tracked as one undoable action
+// (re-ranks coins when Cash is involved).
+function saveSplitLeg(leg, values) {
+  const amount = Math.round((+values.amount || 0) * 100) / 100;
+  if (!Number.isFinite(amount) || amount <= 0) {
+    toast('Enter a positive slice amount.');
+    return false;
+  }
+  const current = state.entries.find(x => x.id === leg.id && x.splitId === leg.splitId);
+  if (!current) return false;
+  const before = { ...current };
+  // Both surfaces pass both fields; an absent method still means "keep the
+  // slice's method", never "unset it", so a caller that only has an amount
+  // cannot blank the account the money came from.
+  if (values.method) current.method = values.method;
+  current.amount = amount;
+  if (current.method === 'Cash' || before.method === 'Cash') cashAutoFollow(cashDeltaOf(current) - cashDeltaOf(before));
+  persist();
+  trackAction(() => {
+    const back = state.entries.find(x => x.id === current.id && x.splitId === leg.splitId);
+    if (back) Object.assign(back, before);
+    persist();
+  }, 'Edited split slice', current);
+  toast('Slice updated.');
+  return true;
+}
+
 function openLegEditor(leg) {
   const splitId = leg.splitId;
   const isCredit = leg.type === 'credit';
@@ -9492,21 +9584,7 @@ function openLegEditor(leg) {
   );
 
   function save() {
-    const amount = parseAmount(amt.value);
-    if (!Number.isFinite(amount) || amount <= 0) { toast('Enter a positive slice amount.'); return; }
-    const current = state.entries.find(x => x.id === leg.id && x.splitId === splitId);
-    if (!current) { close(); return; }
-    const before = { ...current };
-    current.method = sel.value;
-    current.amount = Math.round(amount * 100) / 100;
-    if (current.method === 'Cash' || before.method === 'Cash') cashAutoFollow(cashDeltaOf(current) - cashDeltaOf(before));
-    persist();
-    trackAction(() => {
-      const back = state.entries.find(x => x.id === current.id && x.splitId === splitId);
-      if (back) Object.assign(back, before);
-      persist();
-    }, 'Edited split slice', current);
-    toast('Slice updated.');
+    if (saveSplitLeg(leg, { amount: parseAmount(amt.value), method: sel.value }) === false) return;
     close();
   }
 }
