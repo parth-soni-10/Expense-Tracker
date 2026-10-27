@@ -7370,25 +7370,49 @@ function screenDashboard() {
         ),
   );
 
-  const recentCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px' : '24px'};overflow-x:auto;` },
+  // The five rows are a Transaction List: one compact line each, and the row
+  // itself opens into the detail the dashboard never had room to show. The
+  // detail's only button hands the id back to openEdit() (or the split's own
+  // editor), so this screen reads the ledger and does not grow a second place
+  // to write it.
+  const recentListHost = $('div', { class: 'recent-list' });
+  const recentCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px' : '24px'};` },
     $('div', { class: 'row between', style: 'margin-bottom:16px;' },
       $('span', { class: 'eyebrow' }, 'Recent'),
       tabVisible('history') ? $('a', { href: '#history', class: 'btn-link' }, 'See all ', iconSpan('arrow-right', 'sm')) : null,
     ),
     recent.length === 0
       ? $('div', { class: 'empty' }, emptyIcon('chart'), ' No entries yet.')
-      : $('div', { style: `display:grid;grid-template-columns:${isNarrow() ? '75px 1fr 80px' : '90px 1fr 110px 150px'};gap:${isNarrow() ? '8px 12px' : '12px 24px'};font-size:${isNarrow() ? '12px' : '14px'};${isNarrow() ? '' : 'min-width:580px;'}` },
-          ...recent.flatMap(e => [
-            $('span', { class: 'muted', style: 'font-size:12px;' }, friendlyDate(e.date)),
-            $('div', null,
-              $('div', { style: 'font-weight:500;' }, e.details || '-'),
-              $('div', { style: `font-size:11px;color:var(--muted);${isNarrow() ? 'display:none;' : ''}` }, `${categoryLabel(e.category)} · ${methodLabel(e.method)}`),
-            ),
-            $('span', { class: 'display-num', style: `text-align:right;font-size:${isNarrow() ? '13px' : '15px'};color:${e.type === 'credit' ? 'var(--positive)' : 'var(--negative)'}` }, (e.type === 'credit' ? '+' : '') + fmt(e.amount)),
-            ...(isNarrow() ? [] : [$('span', null, $('span', { class: 'pill', style: 'border-color:transparent;' }, methodShort(e.method)))]),
-          ]),
-        ),
+      : recentListHost,
   );
+  if (recent.length && globalThis.TransactionList) {
+    globalThis.TransactionList.mount(recentListHost, {
+      label: 'Recent entries',
+      items: recent.map(e => ({
+        id: e.id,
+        splitId: e.splitId || null,
+        date: friendlyDate(e.date),
+        title: e.details || 'Entry',
+        meta: `${categoryLabel(e.category)} · ${methodLabel(e.method)}`,
+        amount: (e.type === 'credit' ? '+' : '') + fmt(e.amount),
+        tone: e.type === 'credit' ? 'in' : 'out',
+        detail: [
+          { label: 'Category', value: categoryLabel(e.category) },
+          { label: 'Method', value: methodLabel(e.method) },
+          { label: 'Split', value: e.splitId ? 'One slice of a split payment' : '' },
+        ],
+        note: e.note || '',
+        actions: [{ label: e.splitId ? 'Edit split' : 'Edit', value: 'edit' }],
+      })),
+      onAction: (item) => {
+        if (item.splitId) {
+          const grp = state.entries.filter(x => x.splitId === item.splitId);
+          if (grp.length >= 2) { openSplitEditor(grp); return; }
+        }
+        openEdit(item.id);
+      },
+    });
+  }
 
   grid.append(catCard, recentCard);
   screen.appendChild(grid);

@@ -1,0 +1,228 @@
+/* Transaction List — the compact row and the detail it opens into.
+ *
+ * The list is a stack of rows, not a table: a date, what it was, what it cost,
+ * and a chevron that says the row carries more. Pressing one grows it in place
+ * into the facts it was holding, so the row the reader touched is still the row
+ * they are reading.
+ *
+ * Theming: seven custom properties, each with its fallback in place, so a host
+ * re-points them on any ancestor without touching the kit.
+ *
+ *   --tl-ink      the row's text                    #161712
+ *   --tl-muted    dates, second lines, labels       #6e6e67
+ *   --tl-line     the hairline between rows         ink at 12%
+ *   --tl-surface  the card's paper                  transparent
+ *   --tl-hover    the row under the pointer         ink at 5%
+ *   --tl-in       money in                          #15803d
+ *   --tl-out      money out                         #b3261e
+ *
+ * The height animation is the grid-rows trick: a 0fr → 1fr track around an
+ * overflow:hidden inner box, which animates a height the browser has not been
+ * asked to measure. Chrome, Safari 16+ and Firefox 66+ interpolate it; where an
+ * engine does not, the card still opens, only without the glide.
+ */
+
+.tl {
+  display: block;
+  min-width: 0;
+  color: var(--tl-ink, #161712);
+  background: var(--tl-surface, transparent);
+}
+
+.tl-item + .tl-item {
+  border-top: 1px solid var(--tl-line, rgba(22, 23, 18, 0.12));
+}
+
+.tl-sum {
+  display: grid;
+  grid-template-columns: minmax(56px, auto) minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 11px 10px 11px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.tl-sum:hover {
+  background: var(--tl-hover, rgba(22, 23, 18, 0.05));
+}
+
+.tl-sum:focus-visible {
+  outline: 2px solid var(--tl-ink, #161712);
+  outline-offset: -2px;
+}
+
+.tl-date {
+  color: var(--tl-muted, #6e6e67);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tl-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.tl-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+.tl-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tl-muted, #6e6e67);
+  font-size: 11.5px;
+}
+
+.tl-amount {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tl-amount.is-in {
+  color: var(--tl-in, #15803d);
+}
+
+.tl-amount.is-out {
+  color: var(--tl-out, #b3261e);
+}
+
+.tl-chev {
+  width: 16px;
+  height: 16px;
+  color: var(--tl-muted, #6e6e67);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tl-item[data-tl-open="true"] .tl-chev {
+  transform: rotate(180deg);
+}
+
+/* The cut: the box whose height animates. `grid-template-rows: 0fr` is a
+   zero-height track even though its child has content, and 1fr is exactly the
+   content's height — no measuring, no jump on a resize. */
+.tl-cut {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tl-item[data-tl-open="true"] .tl-cut {
+  grid-template-rows: 1fr;
+}
+
+.tl-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tl-body {
+  padding: 2px 10px 14px 8px;
+}
+
+.tl-facts {
+  display: grid;
+  grid-template-columns: minmax(84px, auto) minmax(0, 1fr);
+  gap: 6px 18px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--tl-line, rgba(22, 23, 18, 0.12));
+}
+
+.tl-fact-label {
+  margin: 0;
+  color: var(--tl-muted, #6e6e67);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+
+.tl-fact-value {
+  margin: 0;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.tl-note {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--tl-hover, rgba(22, 23, 18, 0.05));
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.tl-act {
+  padding: 5px 12px;
+  border: 1px solid var(--tl-line, rgba(22, 23, 18, 0.16));
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tl-act:hover {
+  background: var(--tl-hover, rgba(22, 23, 18, 0.05));
+}
+
+.tl-act:focus-visible {
+  outline: 2px solid var(--tl-ink, #161712);
+  outline-offset: 1px;
+}
+
+.tl-act.is-danger {
+  border-color: var(--tl-out, #b3261e);
+  color: var(--tl-out, #b3261e);
+}
+
+.tl[data-tl-empty="true"] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-cut,
+  .tl-chev,
+  .tl-sum {
+    transition: none;
+  }
+}
+
+@media print {
+  .tl-chev,
+  .tl-actions {
+    display: none;
+  }
+
+  .tl-cut {
+    grid-template-rows: 1fr;
+  }
+}
