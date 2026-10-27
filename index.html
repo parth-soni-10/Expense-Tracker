@@ -15,9 +15,30 @@
        whole page when the keyboard opens. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="color-scheme" content="light" />
-  <meta name="description" content="cents. is a private expense tracker for budgets, balances, and recurring bills. Your ledger stays on your device unless you choose optional cloud sync." />
-  <meta name="robots" content="noindex,follow" />
+  <meta name="description" content="cents. is a privacy-first personal expense tracker with local-first storage and optional cloud sync. Track spending, set budgets, and visualize your finances. Free, no account required." />
+  <meta name="author" content="Parth Soni" />
+  <meta name="robots" content="index,follow" />
   <link rel="canonical" href="https://cents-app.pages.dev/" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "cents.",
+      "url": "https://cents-app.pages.dev/",
+      "email": "soni.soni.parth@gmail.com",
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": "Dublin",
+        "addressCountry": "Ireland"
+      },
+      "sameAs": [
+        "https://www.linkedin.com/in/parth-soni-1a6025191/",
+        "https://github.com/parth-soni-10",
+        "https://public.tableau.com/app/profile/parth.soni7469",
+        "https://medium.com/@soni.soni.parth"
+      ]
+    }
+  </script>
   <meta name="theme-color" content="#F5F5F2" />
   <script>
     // Keep browser chrome (scrollbars, address bar, status bar) in sync with
@@ -45,7 +66,7 @@
        shows the page title alone. A tagline the app name does not prefix is
        therefore printed twice in the title bar ("cents. — expense tracker -
        cents. - personal expense tracker"). scripts/check-app-shell.mjs pins it. -->
-  <title>cents. — expense tracker</title>
+  <title>cents. — Privacy-First Personal Expense Tracker</title>
   <!-- Ledger Mark favicon: the open c and double ledger lines echo the header logo. -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101110'/%3E%3Cpath d='M23 8.5a9.3 9.3 0 1 0 0 15' fill='none' stroke='%2335B877' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M3.5 10.5h12M3.5 21.5h12' fill='none' stroke='%23E8EBE5' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
   <!-- PWA: manifest + install icons make an added-to-homescreen copy open
@@ -88,6 +109,7 @@
   <link rel="stylesheet" href="inline-table.css" />
   <link rel="stylesheet" href="transaction-list.css" />
   <link rel="stylesheet" href="fluid-tabs.css" />
+  <link rel="stylesheet" href="dynamic-button.css" />
   <link rel="stylesheet" href="styles.css">
 
   <!-- Critical-path preloads: kick off the big module download and the main
@@ -234,6 +256,8 @@
   </style>
 </head>
 <body>
+  <h1>cents.</h1>
+  <p>Privacy-first personal expense tracker</p>
   <!-- First tab stop: a hash link would fight the hash router (it would be read
        as a route), so this is a button that moves focus to the screen instead. -->
   <button type="button" id="skip-to-main" class="skip-link">Skip to main content</button>
@@ -451,6 +475,10 @@
   <script src="inline-table.js"></script>
   <script src="transaction-list.js"></script>
   <script src="fluid-tabs.js"></script>
+  <!-- The dashboard's Resync button says "Resyncing…" while the pull is in
+       flight: the kit cross-fades the two labels and travels between their
+       widths, and app.js runs the pull unchanged when this never loads. -->
+  <script src="dynamic-button.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
