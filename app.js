@@ -6769,6 +6769,26 @@ function formView({ initial = null, onSubmit, onCancel }) {
 }
 
 // ---------- dashboard ----------
+/**
+ * The Resync button wrapping doResync(): "Resync" -> "Resyncing…" -> "Resync".
+ *
+ * dynamic-button.js is what makes that swap worth watching — the working label
+ * cross-fades in and the button travels to its width instead of jumping there —
+ * and it is optional: without the script the pull runs exactly as it always
+ * did, just with the label unchanged. doResync() early-returns with a toast
+ * when sync is unconfigured or a sync is already running, so the label goes
+ * back on every path (finally, not after the await).
+ */
+async function resync(button) {
+  const kit = window.DynamicButton;
+  if (kit && button) kit.say(button, 'Resyncing…');
+  try {
+    await doResync();
+  } finally {
+    if (kit && button) kit.restore(button);
+  }
+}
+
 /** Pull from cloud and re-render - used by both the dashboard resync button and manual sync. */
 async function doResync() {
   const s = getSyncSettings();
@@ -6986,7 +7006,9 @@ function screenDashboard() {
     const trend = points.at(-1).date < today()
       ? [...points, { date: today(), balance: runningBalance }]
       : points;
-    const last30 = trend.slice(-30);
+    // Rolling one month: only points within the last 30 days, not all time.
+    const oneMonthAgo = offsetDateKey(today(), -30);
+    const last30 = trend.filter(p => p.date >= oneMonthAgo).slice(-30);
     const vals = last30.map(p => p.balance);
     const isUp = vals[vals.length - 1] >= vals[0];
     const lastVal = runningBalance;
@@ -7028,7 +7050,7 @@ function screenDashboard() {
   // Resync button - only shown when sync is configured
   const syncS = getSyncSettings();
   const resyncBtn = (syncS.enabled && syncS.endpoint && syncS.password)
-    ? $('button', { type: 'button', class: 'btn btn-ghost', style: 'font-size:13px;gap:6px;', onClick: () => doResync() },
+    ? $('button', { type: 'button', class: 'btn btn-ghost', style: 'font-size:13px;gap:6px;', onClick: event => resync(event.currentTarget) },
         iconSpan('refresh'),
         'Resync',
       )
