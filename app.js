@@ -6372,27 +6372,53 @@ function formView({ initial = null, onSubmit, onCancel }) {
   };
   if (typeof data.amount === 'number') data.amount = String(data.amount);
 
-  // Type tabs - use role-based selectors, not firstChild/lastChild
-  const tabs = $('div', { class: 'row', role: 'tablist', 'aria-label': 'Transaction type', style: `gap:${isNarrow() ? '10px' : '24px'};padding-bottom:24px;border-bottom:1px solid var(--line);margin-bottom:32px;flex-wrap:wrap;` });
+  // Type tabs, adopted by Fluid Tabs (fluid-tabs.js). The host keeps the
+  // choice — aria-selected, the labels, and the handler that swaps the sections
+  // below — and the kit draws the one fill that travels between them, so
+  // changing type is a single move rather than two chips repainting where the
+  // eye is not looking. The old inline paint (background, ink, border on every
+  // tab, on every click) is gone with it: the chosen tab's ink and the bar's
+  // fill are one rule each in styles.css now.
+  const tabs = $('div', { class: 'row type-tabs', role: 'tablist', 'aria-label': 'Transaction type', 'data-fluid-tabs': '', style: `gap:${isNarrow() ? '10px' : '24px'};padding-bottom:24px;border-bottom:1px solid var(--line);margin-bottom:32px;flex-wrap:wrap;` });
   const expenseTab = pillTab('Expense', 'expense', data.type === 'expense');
   const creditTab  = pillTab('Income', 'credit', data.type === 'credit');
   const transferTab = pillTab('Transfer', 'transfer', data.type === 'transfer');
   const noteTab = pillTab('Note', 'note', data.type === 'note');
   tabs.append(expenseTab, creditTab, transferTab, noteTab);
+  // The tablist's own keyboard model: the arrows rove and activate in one step,
+  // Home/End jump to the ends. Each move presses the tab's own click handler, so
+  // the sections, the method options and the split fields follow exactly as they
+  // do for a pointer, and Fluid Tabs follows the state that leaves behind. Only
+  // the chosen tab is a tab stop, so Tab enters the bar once and leaves it once.
+  const tabButtons = [expenseTab, creditTab, transferTab, noteTab];
+  const syncTabStops = () => tabButtons.forEach(t => {
+    t.tabIndex = t.getAttribute('aria-selected') === 'true' ? 0 : -1;
+  });
+  syncTabStops();
+  tabs.addEventListener('keydown', (e) => {
+    const i = tabButtons.indexOf(document.activeElement);
+    if (i < 0) return;
+    let next = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % tabButtons.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + tabButtons.length) % tabButtons.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabButtons.length - 1;
+    if (next == null) return;
+    e.preventDefault();
+    tabButtons[next].focus();
+    tabButtons[next].click();
+  });
   function pillTab(label, type, active) {
-    const btn = $('button', { type: 'button', class: 'pill', role: 'tab', 'data-id': label.toLowerCase(), 'aria-selected': active ? 'true' : 'false',          style: `height:28px;padding:0 12px;font-size:13px;line-height:16px;font-weight:500;border-radius:6px;cursor:pointer;background:${active ? 'var(--accent-soft)' : 'transparent'};color:${active ? 'var(--accent)' : 'var(--muted)'};border-color:${active ? 'transparent' : 'var(--line)'};`, onClick: () => {
+    const btn = $('button', { type: 'button', class: 'pill', role: 'tab', 'data-id': label.toLowerCase(), 'aria-selected': active ? 'true' : 'false', onClick: () => {
       data.type = type;
       if (isTransfer()) {
         data.transferFrom = data.transferFrom || 'AIB';
         data.transferTo = data.transferTo || 'Revolut';
       }
       tabs.querySelectorAll('[role=tab]').forEach(t => {
-        const isActive = t.dataset.id === label.toLowerCase();
-        t.setAttribute('aria-selected', isActive ? 'true' : 'false');
-        t.style.background = isActive ? 'var(--accent-soft)' : 'transparent';
-        t.style.color = isActive ? 'var(--accent)' : 'var(--muted)';
-        t.style.borderColor = isActive ? 'transparent' : 'var(--line)';
+        t.setAttribute('aria-selected', t.dataset.id === label.toLowerCase() ? 'true' : 'false');
       });
+      syncTabStops();
       rebuildMethodOpts();
       syncSplit();
       const noteMode = data.type === 'note';

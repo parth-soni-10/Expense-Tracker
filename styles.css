@@ -419,6 +419,34 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   box-shadow: none;
 }
 
+/* The Add/Edit form's Type tabs are one pill bar, adopted by Fluid Tabs (see
+ * formView in app.js). The chosen tab keeps its own fill — the kit clears it
+ * only while the travelling pill is on screen — so the bar reads the same at
+ * rest and moves as a single shape between types. --ft-radius is the tabs'
+ * own 6px, and --ft-fill is the wash they already used. */
+.type-tabs {
+  --ft-fill: var(--accent-soft);
+  --ft-radius: 6px;
+}
+.type-tabs .pill {
+  font-family: inherit; text-transform: none; letter-spacing: normal;
+  font-size: 13px; line-height: 16px; font-weight: 500;
+  height: 28px; padding: 0 12px; border-radius: 6px; cursor: pointer;
+  background: transparent;
+}
+.type-tabs .pill[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: transparent;
+}
+/* Hover belongs to the unselected tabs: the chosen one already says so, and a
+ * ring on it would fight the pill that is drawing that same state. */
+.type-tabs .pill[aria-selected="true"]:hover {
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--accent);
+}
+
 /* ============================================================
    Header
    ============================================================ */

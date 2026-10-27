@@ -1,0 +1,74 @@
+/* Fluid Tabs — host-agnostic shared-layout pill.
+ *
+ * Set --ft-fill to the pill's colour (it defaults to 10% of currentColor, so an
+ * unconfigured host still shows a soft shape) and --ft-radius to the host's own
+ * tab radius. The bar's height, gaps and padding stay the host's business; the
+ * pill simply covers whichever tab is chosen.
+ *
+ * The motion is the component: left/right travel at --ft-travel and width at
+ * --ft-grow, so the pill's leading edge arrives first and its trailing edge
+ * catches up. Give the two the same value and it becomes a box hop; keep the
+ * width's a little longer and the shape is still settling as it lands.
+ */
+
+.fluid-tabs {
+  position: relative;
+  isolation: isolate;
+}
+
+.ft-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-radius: var(--ft-radius, 8px);
+  background: var(--ft-fill, color-mix(in srgb, currentColor 10%, transparent));
+  pointer-events: none;
+  z-index: 0;
+  will-change: left, top, width, height;
+}
+
+.ft-pill {
+  transition:
+    left var(--ft-travel, 300ms) var(--ft-ease-travel, cubic-bezier(.3, 1.14, .4, 1)),
+    top var(--ft-travel, 300ms) var(--ft-ease-travel, cubic-bezier(.3, 1.14, .4, 1)),
+    width var(--ft-grow, 440ms) var(--ft-ease-grow, cubic-bezier(.22, 1, .3, 1)),
+    height var(--ft-grow, 440ms) var(--ft-ease-grow, cubic-bezier(.22, 1, .3, 1));
+}
+
+.ft-pill.is-instant {
+  transition: none;
+}
+
+/* No pill is drawn when the bar cannot take one — hidden, zero-width, or with
+   no tab to sit under. Without this the layer would keep the last rectangle
+   painted over whatever the bar became. */
+.fluid-tabs:not(.ft-on) .ft-pill {
+  visibility: hidden;
+}
+
+/* Everything but the pill sits above it. */
+.fluid-tabs > :not(.ft-pill) {
+  position: relative;
+  z-index: 1;
+}
+
+/* While the kit is drawing, the chosen tab's own fill steps aside so the two do
+   not stack. The tab keeps its text colour and its border. */
+/* !important because a host's own active rule usually carries an id or an
+   inline style, and this one has to lose that fight: the pill is the visible
+   state now. Hosts that want their own shape set --ft-fill / --ft-radius
+   instead of fighting back. */
+.fluid-tabs.ft-on > [aria-selected='true'],
+.fluid-tabs.ft-on > [aria-current='page'],
+.fluid-tabs.ft-on > .active {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-pill {
+    transition: none;
+  }
+}
