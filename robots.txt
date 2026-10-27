@@ -1,4 +1,5 @@
+# Let crawlers fetch the app shell so they can read its noindex directive.
+# robots.txt is not access control; private data is protected by the app itself.
+# There is no sitemap because this is a single-page, noindex app.
 User-agent: *
 Allow: /
-
-Sitemap: https://cents-app.pages.dev/sitemap.xml
