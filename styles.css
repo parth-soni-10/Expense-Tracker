@@ -86,6 +86,20 @@
   --sc-sheet-on-accent: #FFFFFF;
 }
 
+  /* ── Shared component tokens ──
+     Common patterns extracted from per-component CSS files so focus rings,
+     pill styling, shadows and radii stay consistent across the kit without
+     every component re-declaring them. Components keep their own size tokens;
+     these are the shared look defaults. */
+  --comp-focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+  --comp-focus-ring-dark: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  --comp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --comp-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.07);
+  --comp-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.09);
+  --comp-radius-pill: 9999px;
+  --comp-radius-card: var(--radius-card);
+  --comp-focus-outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
+
 /* ── Dark mode - warm espresso night ── */
 [data-theme="dark"] {
   /* Tells the browser the page is dark, so scrollbars, form controls and the
@@ -115,6 +129,11 @@
   --shadow-lg: 0 8px 26px rgba(0, 0, 0, 0.50);
   --shadow-xl: 0 16px 44px rgba(0, 0, 0, 0.55);
   --ring: 0 0 0 1px var(--hairline-a);
+  --comp-focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  --comp-focus-ring-dark: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+  --comp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.40);
+  --comp-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --comp-shadow-lg: 0 8px 26px rgba(0, 0, 0, 0.50);
 }
 
 [data-theme="dark"] .modal-bg { background: rgba(0, 0, 0, 0.74); }

@@ -194,7 +194,7 @@
 .sc-track.is-done {
   background: var(--sc-accent);
   border-color: var(--sc-accent);
-  box-shadow: 0 6px 18px -8px rgba(12, 9, 6, 0.5);
+  box-shadow: var(--comp-shadow-lg);
 }
 
 .sc-track.is-done .sc-fill { opacity: 0; }

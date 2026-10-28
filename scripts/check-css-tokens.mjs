@@ -56,7 +56,7 @@ const css = read('styles.css');
    The kit sheets are standalone (their rules cannot live in styles.css) but a
    --sc-* hook declared in the theme blocks below is consumed by
    slide-commit.css, so it is live, not a rename that missed its last reader. */
-const THEME_CONSUMERS = ['slide-commit.css'].filter(existsSync);
+const THEME_CONSUMERS = ['slide-commit.css', 'inline-menu.css', 'inline-table.css', 'glide-select.css', 'squish-switch.css', 'jelly-radio.css', 'rubber-segment.css', 'stepper.css', 'number-input.css', 'fluid-tabs.css', 'gooey-nav.css', 'swipe-row.css', 'timeline-calendar.css', 'transaction-list.css', 'filter-disclosure.css', 'analytics-chart.css', '404.css'].filter(existsSync);
 const consumerText = THEME_CONSUMERS.map(read).join('\n');
 
 /* ── 1. custom properties ──────────────────────────────────────────────────── */

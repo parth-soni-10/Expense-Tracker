@@ -111,8 +111,9 @@
 }
 
 .glide-select__trigger:focus-visible {
-  outline: 2px solid var(--gs-focus, var(--gs-accent));
+  outline: var(--comp-focus-outline);
   outline-offset: 2px;
+  box-shadow: var(--comp-focus-ring);
 }
 
 /* The script marks a pointer-opened chip; the browser reports that focus as

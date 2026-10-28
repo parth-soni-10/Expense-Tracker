@@ -70,7 +70,7 @@ label:has(> .squish-switch__input:checked) .squish-switch__track {
   margin-top: calc(var(--ss-thumb, 22px) / -2);
   border-radius: 999px;
   background: var(--ss-thumb-color, #fff);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.28), 0 0 0 0.5px rgb(0 0 0 / 0.08);
+  box-shadow: var(--comp-shadow-sm);
   transform: translate3d(var(--ss-x, 0px), 0, 0) scale(var(--ss-sx, 1), var(--ss-sy, 1));
   transform-origin: 50% 50%;
   will-change: transform;
