@@ -128,8 +128,10 @@ self.addEventListener('fetch', (e) => {
   // using, and anything the app authenticates with a header, is passed straight
   // through and never written to the cache.
   const url = new URL(e.request.url);
+  const STATIC_EXT = ['.js', '.css', '.html', '.png', '.woff2', '.json', '.svg', '.webp', '.ico'];
+  const hasStaticExt = STATIC_EXT.some(ext => url.pathname.toLowerCase().endsWith(ext));
   const cacheable = url.origin === self.location.origin
-    && !url.pathname.startsWith('/api/')
+    && hasStaticExt
     && !url.pathname.startsWith('/.netlify/')
     && !e.request.headers.has('X-Cents-Password');
   // `cache: 'no-store'` stops the browser's own HTTP cache from short-circuiting
