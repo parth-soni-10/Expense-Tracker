@@ -256,6 +256,47 @@ function offsetDateKey(iso, days) {
 const today = () => localDateKey();
 const nowIso = () => new Date().toISOString();
 const MAX_MUTATION_HISTORY = 1000;
+
+// Escape HTML for defense-in-depth when rendering user-entered text.
+// The $() helper renders text nodes by default, but this is a belt-and-suspenders
+// guard for any code path that uses innerHTML or innerText with user content.
+function escHtml(text) {
+  if (typeof text !== 'string') return text;
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Error reporting: capture uncaught errors and unhandled rejections so they
+// can be surfaced to the user via the Data menu. Stored in localStorage so
+// they survive a reload and are visible even if the console is not open.
+let lastError = null;
+window.addEventListener('error', (ev) => {
+  try {
+    const src = ev.filename || ev.sourceURL || '(unknown)';
+    const line = ev.lineno != null ? (':' + ev.lineno + (ev.colno != null ? ':' + ev.colno : '')) : '';
+    const msg = (ev.error && (ev.error.stack || ev.error.message)) || ev.message || 'unknown';
+    lastError = src + line + '  ' + msg;
+    if (lastError.length > 1200) lastError = lastError.slice(0, 1200);
+    try { localStorage.setItem('cents-last-error', lastError); } catch {}
+  } catch {}
+});
+window.addEventListener('unhandledrejection', (ev) => {
+  try {
+    const r = ev.reason;
+    let detail;
+    if (r && r.message) detail = r.stack || r.message;
+    else if (typeof r === 'string') detail = r;
+    else if (r != null) { try { detail = JSON.stringify(r); } catch (e) { detail = String(r); } }
+    else detail = 'unknown rejection';
+    lastError = 'unhandledrejection: ' + detail;
+    if (lastError.length > 1200) lastError = lastError.slice(0, 1200);
+    try { localStorage.setItem('cents-last-error', lastError); } catch {}
+  } catch {}
+});
 function mutationTimestamp(entry) {
   const now = Date.now();
   const created = Date.parse(entry?.createdAt || '');
