@@ -6710,6 +6710,46 @@ function screenDashboard() {
     });
   }
 
+  // Upcoming recurring bills - any recurring schedule whose next date falls
+  // within the next 7 days gets a row here. Dismissible like the gift-card
+  // notice; dismissing snoozes it for 24 hours.
+  const upcomingRecurring = (() => {
+    const now = new Date();
+    const todayStr = localDateKey(now);
+    const limit = new Date(now.getTime() + 7 * 86400000).toISOString().slice(0, 10);
+    const rules = Array.isArray(state.settings.recurring) ? state.settings.recurring : [];
+    const upcoming = [];
+    for (const r of rules) {
+      if (!r.nextDate) continue;
+      if (r.nextDate >= todayStr && r.nextDate <= limit) upcoming.push(r);
+    }
+    upcoming.sort((a, b) => a.nextDate.localeCompare(b.nextDate));
+    return upcoming;
+  })();
+  if (upcomingRecurring.length && !alertDismissed('upcoming-recurring')) {
+    const recurringCard = $('div', { class: 'card', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--negative) 35%, transparent);background:color-mix(in srgb, var(--negative) 8%, transparent);` },
+      iconSpan('alert', 'md'),
+      $('div', { style: 'flex:1;min-width:0;' },
+        $('div', { style: 'font-weight:600;font-size:13px;' }, 'Recurring bills due soon'),
+        $('div', { style: 'font-size:12px;line-height:1.5;margin-top:2px;' },
+          upcomingRecurring.map(r => `${
+            friendlyDate(r.nextDate)} · ${methodShort(r.method)} · ${fmt(r.amount)}`
+          ).join('<div style="font-size:11px;">·</div>')
+        ),
+      ),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;', onClick: () => { closeAppMenu(); location.hash = '#settings'; } }, 'View'),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;', onClick: () => {
+        setAlertDismissed('upcoming-recurring', true);
+        toast('Snoozed for 24 hours', () => { setAlertDismissed('upcoming-recurring', false); render(); }, 'Undo');
+      } }, 'Snooze 24h'),
+    );
+    screen.appendChild(recurringCard);
+    attachSwipeDismiss(recurringCard, () => {
+      setAlertDismissed('upcoming-recurring', true);
+      toast('Notification dismissed', () => { setAlertDismissed('upcoming-recurring', false); render(); }, 'Undo');
+    });
+  }
+
   // Tesco paper vouchers notice - when the amount sits above the threshold it
   // stays visible on the home screen (plus the one-time toast when it crossed
   // in the editor). Purely informational: vouchers never touch the balance.
