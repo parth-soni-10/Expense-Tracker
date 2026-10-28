@@ -16,7 +16,7 @@ import { monthSummary, holidayBalance, TESCO_RATE_DEFAULTS, TESCO_PAY_METHOD, we
 // ---------- optional UI libraries (vendor/*) ----------
 // Every integration below degrades gracefully: if a vendor file fails to
 // load or is missing, the app falls back to its native behaviour. All of
-// them — SweetAlert2 included — are fetched lazily on first use so the
+// them  SweetAlert2 included  are fetched lazily on first use so the
 // boot critical path stays light (just styles.css + this module).
 const _fpInstances = new Set();    // flatpickr instances
 const _tippyInstances = new Set(); // tippy.js instances
@@ -138,7 +138,7 @@ function _wireFlatpickrNow(el, { defaultDate, onChange } = {}) {
 }
 
 // Chart popups via tippy.js delegation: the heat map's per-day popups, and the
-// insights charts' per-mark figures — which are the only way to read a number off
+// insights charts' per-mark figures  which are the only way to read a number off
 // a chart, since a bar is a shape rather than a table cell. Falls back to the
 // existing .heat-tip hover popups when tippy is unavailable. tippy + Popper are
 // fetched lazily on first use; the CSS-only fallback covers the interim.
@@ -295,7 +295,7 @@ let syncBootStarted = false;
 // the initial focus the new screen asks for; a same-route re-render keeps them.
 // It is not about animation: nothing animates on either path (see styles.css).
 let lastRenderedRoute = null;
-// A render lands on the next animation frame — that one frame is the whole of the
+// A render lands on the next animation frame  that one frame is the whole of the
 // deferral a route change pays. Nothing is handed to the browser to animate and
 // nothing is waited on. See renderRoute().
 let renderFrame = null;
@@ -340,7 +340,7 @@ async function hashPinPlain(pin) {
 
 // There is no built-in PIN, and no shipped credential of any kind. A device is
 // locked only when a PIN exists on it: the device-only hash in settings.js, or
-// — for a document written before that storage existed — the legacy in-state
+//  for a document written before that storage existed  the legacy in-state
 // hash. No PIN means NO LOCK, which is the whole of the rule: nothing in the
 // source can open somebody's ledger, and there is no default whose advice
 // ("set your own PIN") the app has to keep repeating.
@@ -357,8 +357,8 @@ function getPinCredential() {
 /** Is this device locked? Only while it holds a credential to check.
  *
  *  Cached for the session, because this is read on every render AND on every
- *  interaction — resetIdleLock is bound to pointerdown, keydown, wheel and
- *  touchstart — and each uncached answer is a localStorage read plus a JSON
+ *  interaction  resetIdleLock is bound to pointerdown, keydown, wheel and
+ *  touchstart  and each uncached answer is a localStorage read plus a JSON
  *  parse. Only three things can change it: a PIN being set, a PIN being removed,
  *  and a profile switch (the credential is namespaced per profile), and each of
  *  those clears the cache where it happens. */
@@ -509,12 +509,12 @@ function completeUnlock() {
 }
 
 // ---------- device PIN throttle ----------
-// The lock is casual-access protection, not a vault — but "casual" is not
+// The lock is casual-access protection, not a vault  but "casual" is not
 // "none": an unlocked phone handed to someone else is a guessing machine
 // without this, and every PIN now belongs to one device only. Same shape as the server's failureThrottle
 // (netlify/functions/lib/auth.mjs): a SLIDING window of failures, after which
 // the door stops answering until the oldest one ages out. In-memory on
-// purpose — a counter in localStorage is a counter the guesser can delete, and
+// purpose  a counter in localStorage is a counter the guesser can delete, and
 // a reload is the obvious workaround either way.
 const PIN_THROTTLE_WINDOW_MS = 5 * 60 * 1000;
 const PIN_THROTTLE_MAX = 15;
@@ -581,7 +581,7 @@ function showPinLock() {
     if (!/^[a-zA-Z0-9]{4,20}$/.test(value)) { message.textContent = 'Use 4-20 letters or numbers.'; input.focus(); return; }
     // Checked BEFORE hashing: while the door is shut, answering is the point.
     // PBKDF2 already costs ~a third of a second an attempt, which is a throttle
-    // of its own — this one is what stays after a reload, and what says why.
+    // of its own  this one is what stays after a reload, and what says why.
     const wait = pinThrottleRemaining();
     if (wait > 0) {
       message.textContent = `Too many attempts. Try again in ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}.`;
@@ -651,7 +651,7 @@ function showPinLock() {
   // The locked view is the whole page while it is up: `_render()` empties #app
   // and returns before it mounts anything, so the landmark and the heading have
   // to come from here. Measured on 15 Oct 2026 as the one view with no `main`
-  // and no `h1` in the accessibility tree — the dialog's own aria-label is not a
+  // and no `h1` in the accessibility tree  the dialog's own aria-label is not a
   // heading, and a reader that navigates by landmark had nothing to land on.
   // <main> for the view, and the wordmark promoted from a div to the <h1>.
   const overlay = $('main', { class: 'modal-bg pin-lock-bg', style: 'z-index:10000;background:rgba(0,0,0,.82);' },
@@ -726,7 +726,7 @@ function showPinLock() {
 // ---------- first-run onboarding ----------
 // A short three-step setup shown on a genuinely fresh install (no entries, no
 // checkpoints, no PIN). It offers a PIN, a monthly budget, and one main account
-// with its opening balance — but every step, the PIN included, can be skipped,
+// with its opening balance  but every step, the PIN included, can be skipped,
 // and skipping the PIN leaves the app unlocked rather than a built-in
 // credential holding it shut. Onboarding is marked complete either way; it
 // never blocks access.
@@ -742,7 +742,7 @@ function showOnboarding() {
   pinUnlocked = true; // the dashboard renders behind the overlay; no lock screen on first boot
   resetIdleLock();
 
-  // No inline outline:none — the stylesheet's :focus-visible ring is the focus
+  // No inline outline:none  the stylesheet's :focus-visible ring is the focus
   // indicator, and an inline reset would outrank it (it is still the border
   // colour that shifts on mouse focus).
   const inputStyle = 'width:100%;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;padding:12px 14px;font-size:15px;transition:border-color .15s;box-sizing:border-box;';
@@ -786,8 +786,8 @@ function showOnboarding() {
     pinOverlay = null;
     render();
     startInitSync();
-    // Skipping the PIN step is a real choice with a visible consequence — no
-    // PIN means no lock — so the toast names it once, where it can be read,
+    // Skipping the PIN step is a real choice with a visible consequence  no
+    // PIN means no lock  so the toast names it once, where it can be read,
     // instead of leaving the user to discover it on the next reload.
     toast(hasPinLock()
       ? 'cents. is ready. Add an expense any time.'
@@ -800,7 +800,7 @@ function showOnboarding() {
     setDots();
     if (step === 0) {
       titleEl.textContent = 'Choose your PIN';
-      subEl.textContent = 'Locks cents. on this device. Any 4-20 letters or numbers — or skip to leave it open.';
+      subEl.textContent = 'Locks cents. on this device. Any 4-20 letters or numbers  or skip to leave it open.';
       const pin = $('input', { type: 'password', maxlength: '20', autocomplete: 'new-password', placeholder: 'PIN', 'aria-label': 'New PIN', style: inputStyle, onFocus: focusRing });
       const confirm = $('input', { type: 'password', maxlength: '20', autocomplete: 'new-password', placeholder: 'Repeat PIN', 'aria-label': 'Repeat PIN', style: inputStyle, onFocus: focusRing });
       bodyEl.replaceChildren(field('New PIN', pin), field('Repeat PIN', confirm));
@@ -808,10 +808,10 @@ function showOnboarding() {
       // Skipping leaves NO PIN, and therefore no lock. There is no default to
       // fall back to, which is why the button says what it does rather than
       // naming a credential the app used to ship.
-      skipEl.textContent = 'Skip — no lock';
+      skipEl.textContent = 'Skip  no lock';
       primaryEl.onclick = async () => {
         const value = pin.value.trim();
-        if (!value) { subEl.textContent = 'Choose a PIN, or tap "Skip — no lock".'; pin.focus(); return; }
+        if (!value) { subEl.textContent = 'Choose a PIN, or tap "Skip  no lock".'; pin.focus(); return; }
         if (!/^[a-zA-Z0-9]{4,20}$/.test(value)) { subEl.textContent = 'Use 4-20 letters or numbers.'; pin.focus(); return; }
         if (value !== confirm.value.trim()) { subEl.textContent = 'The PINs do not match.'; confirm.focus(); return; }
         try {
@@ -881,8 +881,8 @@ function lockApp() {
 }
 
 // ---------- re-locking: idle and the app switcher ----------
-// The lock is the whole of this app's access control — localStorage has no
-// session and no server to challenge a request — so "unlocked" has to be a
+// The lock is the whole of this app's access control  localStorage has no
+// session and no server to challenge a request  so "unlocked" has to be a
 // state the app can take back by itself: a phone set down mid-screen, an
 // app-switcher swipe, a tab left behind for the afternoon. Two rules, in one
 // place because they share one door:
@@ -941,7 +941,7 @@ function hidePrivacyCover() {
   privacyCover = null;
 }
 
-// Interaction only restarts a clock — never unlocks, never touches state.
+// Interaction only restarts a clock  never unlocks, never touches state.
 for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel']) {
   document.addEventListener(ev, resetIdleLock, { passive: true });
 }
@@ -952,7 +952,7 @@ document.addEventListener('visibilitychange', () => {
     return;
   }
   // Coming back is what an unlock is: the cover comes off and the idle clock
-  // restarts. Deliberately no lockApp() here — the tab you just left is the
+  // restarts. Deliberately no lockApp() here  the tab you just left is the
   // same unlocked session you come back to, and only rule 1 ends one.
   hidePrivacyCover();
   resetIdleLock();
@@ -964,9 +964,9 @@ document.addEventListener('visibilitychange', () => {
 // profile boots straight into the classic flow (lock or onboarding); a tab
 // that has already answered "who's tracking?" lands on that profile's lock;
 // a fresh visit with several profiles meets the picker. "Who are you?" then
-// "PIN?" — in that order, so nobody is ever asked for a PIN before an identity.
+// "PIN?"  in that order, so nobody is ever asked for a PIN before an identity.
 
-/** "sam-p" -> "Sam P" — the display name to offer for an adopted profile. */
+/** "sam-p" -> "Sam P"  the display name to offer for an adopted profile. */
 function profileNameFromId(id) {
   const words = String(id).split('-').filter(Boolean);
   return words.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || 'Profile';
@@ -980,7 +980,7 @@ function initialOf(name) {
 // Inline SVG glyphs on a colour derived from the profile id: no image files, so
 // there is nothing extra to fetch before the picker can paint and nothing for
 // the service worker to cache-bust. Like the name, the choice lives on the
-// device registry (profiles.js) — it is picked before unlock and never syncs.
+// device registry (profiles.js)  it is picked before unlock and never syncs.
 const AVATAR_ART = {
   cat: '<path d="M5.5 9.5V4l3.6 3M18.5 9.5V4l-3.6 3"/><circle cx="12" cy="13" r="6.2"/><path d="M9.6 12.4v.02M14.4 12.4v.02M10.2 16c1.1.7 2.5.7 3.6 0M5.8 13.5H3.2M20.8 13.5h-2.6"/>',
   dog: '<circle cx="12" cy="12.5" r="6.2"/><path d="M6.2 7.4C4.2 7.6 3 9.2 3 11.2s1.2 3.2 3.2 3.4M17.8 7.4c2 .2 3.2 1.8 3.2 3.8s-1.2 3.2-3.2 3.4"/><circle cx="12" cy="15" r="1.8"/><path d="M12 17v2.2"/>',
@@ -1055,7 +1055,7 @@ function openAvatarPicker(profile, onPicked = null) {
     if (onPicked) onPicked();
   };
 
-  // The initial is the selection whenever no picture is drawn — including an id
+  // The initial is the selection whenever no picture is drawn  including an id
   // this build does not know (it would otherwise show nothing selected).
   const showing = avatarGlyph(profile.icon) ? profile.icon : null;
   const grid = $('div', { class: 'avatar-grid', role: 'group', 'aria-label': 'Pictures' });
@@ -1217,14 +1217,14 @@ function askProfileName(title, initial = '') {
   });
 }
 
-/** Switch to another profile in this same tab — the boot sequence minus the
+/** Switch to another profile in this same tab  the boot sequence minus the
  *  document reload.
  *
  *  The app resolves exactly ONE profile into module-level state at boot, so a
  *  switch re-resolves the few things that are read once: the document itself,
  *  the allowed-category set derived from it, the PIN session and the sync
- *  boot. Everything else — the undo journal, balances, budgets, the
- *  tab policy — already reads through the active profile's namespace on
+ *  boot. Everything else  the undo journal, balances, budgets, the
+ *  tab policy  already reads through the active profile's namespace on
  *  demand, so it follows the switch for free. The new profile opens on its own
  *  lock, which is also where its cloud copy is pulled from.
  *
@@ -1237,13 +1237,13 @@ function switchToProfile(id) {
   loadProfileIntoApp();
 }
 
-/** Re-resolve the active profile into the running app — the part of boot that
+/** Re-resolve the active profile into the running app  the part of boot that
  *  the persisted registry cannot defer. */
 function loadProfileIntoApp() {
-  // Whatever this was triggered from — the picker, the Admin panel, the menu —
+  // Whatever this was triggered from  the picker, the Admin panel, the menu 
   // goes away with it, exactly as a reload would have cleared it. Toasts too:
   // they are mounted on document.body, outside the mount that gets rebuilt, and
-  // an Undo toast captured the live undo closure of the profile being left —
+  // an Undo toast captured the live undo closure of the profile being left 
   // tapping it after a switch would write that profile's entries into this one.
   closeAppMenu();
   closePinOverlay();
@@ -1260,7 +1260,7 @@ function loadProfileIntoApp() {
   pinUnlocked = false;
   // In-memory state that belongs to the profile we are leaving. `_undoStack`
   // is the important one: it holds live closures over the previous profile's
-  // entries, and lastUndoDescriptor() prefers it over the journal — so leaving
+  // entries, and lastUndoDescriptor() prefers it over the journal  so leaving
   // it set would offer to undo one person's entry inside another's document.
   _undoStack = [];
   lastRenderedRoute = null;
@@ -1273,7 +1273,7 @@ function loadProfileIntoApp() {
   window.scrollTo({ top: 0 });
 }
 
-/** The surface the active profile opens on: first-run setup, its lock — or,
+/** The surface the active profile opens on: first-run setup, its lock  or,
  *  with no PIN on the device, nothing at all, straight into the session. */
 function showProfileEntry() {
   if (needsOnboarding()) showOnboarding();
@@ -1329,7 +1329,7 @@ function showProfilePicker({ cancellable = false } = {}) {
         document.querySelector('.profile-picker-bg')?.remove();
         if (listProfiles().length > 1) showProfilePicker({ cancellable });
         // Down to one profile there is nothing to pick, so this is the lock
-        // again — without the setup-link pass boot would also have done.
+        // again  without the setup-link pass boot would also have done.
         else { render(); showProfileEntry(); }
       });
     } }, 'Manage users') : null,
@@ -1355,7 +1355,7 @@ function showProfileGate() {
   if (listProfiles().length > 1 && !hasSessionChoice()) { showProfilePicker({ cancellable: false }); return; }
   // The three states a device can be in, and the third is the one this gate
   // used to have no branch for: a PIN exists (lock it), no PIN but a first run
-  // (onboard it), or neither — in which case the session opens now, because the
+  // (onboard it), or neither  in which case the session opens now, because the
   // work that waits behind a lock has nothing to wait for.
   if (needsOnboarding()) { showOnboarding(); return; }
   if (hasPinLock()) { showPinLock(); return; }
@@ -1371,7 +1371,7 @@ function showProfileGate() {
 // existing only here.
 //
 // Honest scope: a UI policy, not a security boundary. Hiding a tab keeps the app
-// tidy for the person using it, it does not keep a determined one out — and
+// tidy for the person using it, it does not keep a determined one out  and
 // anyone holding a device reads everything on it.
 function openAdminPanel(onChanged = null) {
   if (!isAdminProfile(getActiveProfileId())) { toast('Only the owner can manage users.'); return; }
@@ -1458,7 +1458,7 @@ function openAdminPanel(onChanged = null) {
       $('p', { class: 'muted', style: 'font-size:12px;line-height:1.5;' },
         'People you share cents. with. Everyone opens their own account on their own phone and sees only their own entries, balances and PIN. A tab you switch off is hidden for that person everywhere their profile goes, on every device they sync it to.'),
       $('p', { class: 'muted', style: 'font-size:12px;line-height:1.5;' },
-        'To put an account on someone else\'s phone, tap Invite and send them the link. It is single-use and expires, and whoever holds it can read and write that account\'s data — so send it to them directly.'),
+        'To put an account on someone else\'s phone, tap Invite and send them the link. It is single-use and expires, and whoever holds it can read and write that account\'s data  so send it to them directly.'),
       rows,
       $('div', { style: 'display:flex;justify-content:flex-end;gap:8px;' },
         $('button', { type: 'button', class: 'btn btn-primary', onClick: async () => {
@@ -1488,7 +1488,7 @@ function isTopModal(bg) {
 
 // Append a modal so that it paints above the one it was opened from. Equal
 // z-indexes fall back to DOM order, which works only while every modal shares
-// the same z-index — and three do not on purpose: the lock, onboarding and the
+// the same z-index  and three do not on purpose: the lock, onboarding and the
 // profile picker sit above the app (10000-10002). A modal opened from one of
 // those would land underneath it and read as a dead button (the picker's own
 // "Change picture" did exactly that), so each new modal is lifted one step
@@ -1504,13 +1504,13 @@ function stackModal(bg) {
    Every sheet here is a `.modal-bg` (nineteen call sites) or the menu's
    `.menu-backdrop`, and each one owns its own `close()` closure. Rather than
    thread a history hook through twenty call sites, ONE observer watches the
-   body for a sheet appearing and pushes a history entry for it — the same
+   body for a sheet appearing and pushes a history entry for it  the same
    shape as wireModalFocusTrap() below, and for the same reason: a sheet added
    later is covered without anyone remembering to ask.
 
    A popstate then closes the top one through the convention every sheet
-   already implements — Escape (each modal guards it with isTopModal, so only
-   the topmost answers) with a click on the backdrop as the fallback — so back
+   already implements  Escape (each modal guards it with isTopModal, so only
+   the topmost answers) with a click on the backdrop as the fallback  so back
    does exactly what Escape does, and the new behaviour cannot drift from the
    old one.
 
@@ -1522,13 +1522,13 @@ function stackModal(bg) {
       out of a half-filled first run (it has a visible Skip button for that).
    3. A sheet can opt out with `data-no-back`, and then it pushes no entry at
       all, so back keeps exactly its old meaning. The profile picker sets it
-      when it is not cancellable — an owner who must choose an account cannot
+      when it is not cancellable  an owner who must choose an account cannot
       press their way out of it.
    4. A sheet that closes ITSELF (Save, Cancel, a backdrop tap) gives its entry
       back, and only when that entry is still the top of the stack. The
       deferral to a later task is what makes that check meaningful: the menu's
       own rows close it AND navigate, so by the time the task runs the browser
-      has pushed the navigation entry and ours is no longer on top — popping
+      has pushed the navigation entry and ours is no longer on top  popping
       then would undo the navigation the user just asked for.
 
    The known limit: an entry left under such a navigation is still on the
@@ -1541,7 +1541,7 @@ function backExempt(el) {
     || el.classList.contains('onboarding-bg')
     || el.dataset.noBack === 'true';
 }
-/** Sheets that own a history entry, in DOM order — the last is the topmost. */
+/** Sheets that own a history entry, in DOM order  the last is the topmost. */
 const backSurfaces = () => [...document.querySelectorAll(`${BACK_SURFACE_SELECTOR}[data-back-entry]`)];
 let backDepth = 0; // our entries currently on the history stack
 let backMine = 0;  // pops this file caused itself, to be ignored
@@ -1563,7 +1563,7 @@ function closeTopBackSurface() {
   return true;
 }
 
-/** Give a self-closed sheet's entry back — but only if it is still on top, and
+/** Give a self-closed sheet's entry back  but only if it is still on top, and
  *  on a later task, because the same click may have navigated (see rule 4). */
 function returnBackEntry() {
   setTimeout(() => {
@@ -1587,7 +1587,7 @@ function wireBackGesture() {
       for (const node of record.removedNodes) {
         if (!(node instanceof Element)) continue;
         // A sheet can be removed as part of a larger subtree, so every entry it
-        // held has to be given back — one return per marked element, not per
+        // held has to be given back  one return per marked element, not per
         // removed node.
         if (node.dataset.backEntry) returnBackEntry();
         for (let i = node.querySelectorAll('[data-back-entry]').length; i > 0; i--) returnBackEntry();
@@ -1615,8 +1615,8 @@ window.addEventListener('popstate', () => {
    text is whatever the other app chose to send ("€18.50 at Tesco 12/09"), and
    the parser plus its live preview is what turns that into an entry the user
    can read and confirm first. Consumed once, in the Add screen, because the
-   app may still be locked when it arrives — the screen does not exist until it
-   is unlocked — and because a reload must not prefill it a second time. */
+   app may still be locked when it arrives  the screen does not exist until it
+   is unlocked  and because a reload must not prefill it a second time. */
 let pendingShare = null;
 function readSharedText() {
   let text = '';
@@ -1626,29 +1626,29 @@ function readSharedText() {
   } catch { /* no URL API: nothing was shared */ }
   if (!text) return;
   pendingShare = text;
-  // The query is not part of this app's address — dropping it is what stops a
+  // The query is not part of this app's address  dropping it is what stops a
   // reload prefilling the same share again.
   try { history.replaceState(history.state, '', location.pathname + location.hash); } catch {}
 }
 
 // ---------- modal focus trap (focus-trap + tabbable) ----------
-// Every modal in the app is a `.modal-bg` appended to document.body — app.js's own
-// and tesco.js's, which go through stackModal — and focus is the one thing none of
+// Every modal in the app is a `.modal-bg` appended to document.body  app.js's own
+// and tesco.js's, which go through stackModal  and focus is the one thing none of
 // them handled: the only 'Tab' handling in the app is the app menu's, so in every
 // other modal Tab walked straight out of the dialog and into the page behind it.
 //
 // The trap therefore follows the DOM rather than the twenty call sites: one
 // observer activates focus-trap on the TOPMOST `.modal-bg` (stacked modals keep
-// their order — the recurring manager's editor sits over it) and releases it when
+// their order  the recurring manager's editor sits over it) and releases it when
 // that element leaves the document, so a modal added later is trapped by
 // construction instead of by remembering. The app menu is not a `.modal-bg` and
 // keeps its own, already-working, Tab handling.
 //
 // Escape is left to the modals (each already handles it, and only the topmost may
-// act — isTopModal), and clicks are left alone (the backdrop IS inside the trap's
+// act  isTopModal), and clicks are left alone (the backdrop IS inside the trap's
 // container, so clicking it still closes the modal). If focus-trap cannot be
 // fetched the modal is exactly what it was before: focusable, Escape-able, and
-// merely untrapped — the same graceful direction as every other vendored widget.
+// merely untrapped  the same graceful direction as every other vendored widget.
 const _modalTraps = new Map();   // .modal-bg → its focus-trap instance
 let _trapSyncQueued = false;
 function _trapTop() {
@@ -1674,7 +1674,7 @@ function syncModalFocusTrap() {
   }
   if (typeof focusTrap === 'undefined') {
     // First modal of the session: fetch tabbable THEN focus-trap (the UMD reads
-    // window.tabbable as it loads, so the order is load-bearing — the same trap
+    // window.tabbable as it loads, so the order is load-bearing  the same trap
     // popper → tippy has), then trap the modal that is open by then.
     loadVendor('tabbable', { js: 'vendor/tabbable.umd.min.js' })
       .then(() => loadVendor('focus-trap', { js: 'vendor/focus-trap.umd.min.js' }))
@@ -1718,7 +1718,7 @@ function openPinSettings() {
   const status = $('p', { class: 'muted', style: 'font-size:12px;min-height:18px;' }, hadPin ? 'Your PIN is stored as a one-way hash on this device. This protects casual access, not localStorage or DevTools.' : 'No PIN is set, so cents. opens without a lock on this device. Set one here to lock it.');
   const save = async () => {
     const value = pin.value.trim();
-    // Blank keeps the PIN that is already there — and with none there is nothing
+    // Blank keeps the PIN that is already there  and with none there is nothing
     // to keep, so the field has to be filled before the app can lock at all.
     if (!value) {
       if (hadPin) { close(); return; }
@@ -1755,7 +1755,7 @@ function openPinSettings() {
     $('div', { style: 'display:flex;justify-content:flex-end;gap:8px;margin-top:18px;' },
       // There is no default to reset TO. Removing the PIN is the way back to an
       // unlocked app, and it is the only thing that should ever remove a
-      // credential — so a fingerprint registered behind it goes too.
+      // credential  so a fingerprint registered behind it goes too.
       hadPin ? $('button', { type: 'button', class: 'btn btn-danger', onClick: () => {
         if (!clearPrivacyPin()) { toast('Could not remove the PIN on this device.'); return; }
         forgetPinLock();
@@ -1822,10 +1822,10 @@ function persist() {
       raiseNotice('Could not save to this device - storage may be full. Export a backup from the menu under Data.');
     }
   };
-  // The first write of a tick lands synchronously — anything reading storage
+  // The first write of a tick lands synchronously  anything reading storage
   // right after persist() still sees this change (the contract saveState makes
-  // and test-integrity pins). Further persist()s in the SAME tick — a save that
-  // writes entries and settings as two steps — coalesce into one trailing write
+  // and test-integrity pins). Further persist()s in the SAME tick  a save that
+  // writes entries and settings as two steps  coalesce into one trailing write
   // of the final document, instead of re-stringifying the whole thing per step.
   // The microtask runs before any event, navigation or paint, so no reload can
   // interleave the window, and a crash can lose at most an already-redundant
@@ -1856,7 +1856,7 @@ function persist() {
 let _tescoModule = null;       // the module once it has loaded
 let _tescoLoading = false;     // an import is in flight
 
-/** The Tesco module, or null while its import runs — which it starts. */
+/** The Tesco module, or null while its import runs  which it starts. */
 function tescoScreen() {
   if (_tescoModule) return _tescoModule;
   if (!_tescoLoading) {
@@ -1878,7 +1878,7 @@ function tescoScreen() {
 
 // Intent warm-up: pointing at (or tabbing to) a Tesco link starts the fetch, so
 // a click on the tab is usually already there. Delegated, because every screen
-// rebuilds its own nav — and it is the same call the route switch makes.
+// rebuilds its own nav  and it is the same call the route switch makes.
 function warmTescoScreen(ev) {
   const el = ev.target && ev.target.closest ? ev.target.closest('a[href="#tesco"]') : null;
   if (el) void tescoScreen();
@@ -1897,7 +1897,7 @@ function tescoLoadingCard() {
 
 // ---------- restoring a backup ----------
 // Export has always existed; reading a file back did not, which made "Export
-// data" a one-way door — including the notice a full quota raises, which tells
+// data" a one-way door  including the notice a full quota raises, which tells
 // the user to export a backup it could never open again. A restore is a MERGE
 // (mergeStates, the same union the cloud path uses), so it can only ever add:
 // the newest version of each entry wins, tombstones still hold, and nothing
@@ -1954,7 +1954,7 @@ async function restoreFromFile(file) {
  * `source` is only ever used in the wording. The undo is one step and reverts
  * the WHOLE document to what it was a moment ago (a merge touches settings and
  * the Tesco tables, not just entries, so an entry-only journal would be the
- * wrong shape) — it is therefore session-scoped, and clearing the reload-safe
+ * wrong shape)  it is therefore session-scoped, and clearing the reload-safe
  * journal is deliberate: the older journal describes a different action.
  */
 async function applyRestore(backupState, source) {
@@ -1968,7 +1968,7 @@ async function applyRestore(backupState, source) {
   }
   state = merged;
   // The merge keeps this device's cash settings whenever its own timestamp is
-  // newer than the file's, which is the ordinary case for a restore — and that
+  // newer than the file's, which is the ordinary case for a restore  and that
   // is exactly how a restored ledger ends up with entries on Cash and a €0.00
   // balance. Re-anchor from the file before anything is written.
   adoptBackupCash(backupState);
@@ -2018,7 +2018,7 @@ async function restoreFromText(text, source) {
 // ---------- the spreadsheet, read back ----------
 // The counterpart to Export CSV. Same shape as the restore path on purpose:
 // one file picker, a parse that never throws and explains itself, one confirm,
-// and then applyRestore()'s whole-document undo — a CSV merge is the same
+// and then applyRestore()'s whole-document undo  a CSV merge is the same
 // "merge and let Undo take it back" promise a .json restore makes.
 let csvInput = null;
 let csvConfirmOpen = false;
@@ -2042,7 +2042,7 @@ function openCsvPicker() {
  *  way, against the SAME tables (allCategories()/everyMethod()), so a custom
  *  category named "Groceries" on this device resolves to the id it was
  *  exported from and a label that matches nothing is left for validateEntry
- *  to judge (it passes the raw cell through as an id — a hand-edited file that
+ *  to judge (it passes the raw cell through as an id  a hand-edited file that
  *  already carries ids round trips too). */
 function csvCategoryId(label) {
   const want = String(label).trim().toLowerCase();
@@ -2097,7 +2097,7 @@ async function importCsvFromText(text, source) {
 // A document that could not be parsed is parked under a quarantine key by
 // loadState rather than dropped, and until now nothing could reach it: the
 // notice named a storage key at a user who has no way to open one. Offer the
-// copy back — as a restore when it can be read at all, and as a download when
+// copy back  as a restore when it can be read at all, and as a download when
 // it cannot, because those bytes are the only copy of that ledger.
 async function recoverQuarantine() {
   const raw = unreadableBackup();
@@ -2125,7 +2125,7 @@ async function recoverQuarantine() {
 
 // ---------- durable storage ----------
 // The document lives in localStorage, which browsers may evict under storage
-// pressure — for a local-first ledger that is the whole of the user's data. A
+// pressure  for a local-first ledger that is the whole of the user's data. A
 // "persistent" origin is granted without a prompt to a site the user engages
 // with, and the call is a no-op once granted, so it is asked for on every boot.
 // Failure is silent by design: the app works either way.
@@ -2149,7 +2149,7 @@ async function storageFootprint() {
 
 // ---------- the GitHub mirror's gap ----------
 // A save commits to the cloud store first and the GitHub copy is written after
-// it, so a save can succeed with the repo still holding an older document — and
+// it, so a save can succeed with the repo still holding an older document  and
 // until now nothing said so: the failure was logged on the server, and the
 // sentence that described it never reached a screen. The proxy now compares the
 // two after every save (the record's version against the repo blob's own bytes)
@@ -2196,7 +2196,7 @@ function paintMirrorRow(parts, status) {
 /**
  * Fill the Data menu's mirror line: what the device last saw, then the live
  * comparison, which is what makes the line describe the state NOW rather than
- * the state at the last save — a save is answered before its mirror write lands,
+ * the state at the last save  a save is answered before its mirror write lands,
  * so the recorded verdict can be minutes older than what a reader is worried
  * about.
  *
@@ -2243,7 +2243,7 @@ async function refreshMirrorRow(parts) {
 // ---------- a second tab is a second copy of the document ----------
 // Every tab holds the whole document in memory and every save writes ALL of it
 // back, so the tab that writes second erases the entry the other one just added
-// — there is no per-entry write to collide safely. A storage event is the
+//  there is no per-entry write to collide safely. A storage event is the
 // browser saying another tab wrote; the tab that still holds something the
 // writer did not merges the two documents and writes the union back.
 // foreignWriteNeeded() is what stops the two writing at each other forever:
@@ -2369,7 +2369,7 @@ async function applyReconcile(r, { quiet = false, boot = false } = {}) {
     return 'error';
   }
   // Every pull carries the gap verdict the last save recorded, so a save made on
-  // another device — or on this one, in a tab that has since been closed — still
+  // another device  or on this one, in a tab that has since been closed  still
   // reaches a screen here. Nothing is measured on this path: the verdict rode
   // along with the document the pull already fetched.
   if (r.mirror) noteMirrorVerdict(r.mirror);
@@ -2429,8 +2429,8 @@ async function applyReconcile(r, { quiet = false, boot = false } = {}) {
 
 // ---------- sync setup links ----------
 // A new device can adopt sync without typing the app password. The link
-// carries a signed, expiring setup TOKEN minted by the Worker — never
-// the raw password — so the credential does not land in access logs, browser
+// carries a signed, expiring setup TOKEN minted by the Worker  never
+// the raw password  so the credential does not land in access logs, browser
 // history, or any intermediary. The handler below only STASHES the parsed
 // link at boot; nothing is applied until the user confirms after unlock, and
 // the endpoint is whitelisted to this site's own function path (or the
@@ -2523,7 +2523,7 @@ async function confirmPendingSetupLink() {
         return;
       }
       if (r.reason === 'auth' && /^[\x21-\x7E]{8,}$/.test(pending.secret)) {
-        // The server says the secret is not a valid token — most likely a
+        // The server says the secret is not a valid token  most likely a
         // password that merely looked token-shaped (or a dead legacy link).
         // If it also matches the password shape, treat it as a password
         // rather than failing; the confirm dialog still gates it.
@@ -2539,8 +2539,8 @@ async function confirmPendingSetupLink() {
     }
   }
   // A link minted on another device names the profile it belongs to. If this
-  // device does not have that profile, adopt it — same id, so the same cloud
-  // file — rather than pointing the active profile at someone else's data.
+  // device does not have that profile, adopt it  same id, so the same cloud
+  // file  rather than pointing the active profile at someone else's data.
   if (linkProfileId && linkProfileId !== getActiveProfileId()) {
     const label = profileNameFromId(linkProfileId);
     const adopt = await swalConfirm({
@@ -2587,7 +2587,7 @@ let syncInFlight = false;
 // checks alone cannot prevent an already-started push from writing after a pull.
 let syncExclusive = false;
 let syncRevision = 0;
-// The revision whose push the server REFUSED ('rejected' — too large, or
+// The revision whose push the server REFUSED ('rejected'  too large, or
 // failing validation). Those exact bytes can never be accepted, so automatic
 // triggers skip that revision; any real change bumps syncRevision and re-arms.
 let rejectedRevision = null;
@@ -2607,7 +2607,7 @@ function cancelScheduledSyncPush() {
 }
 // delayMs: edits use the short debounce; a FAILED auto-push waits longer so a
 // flaky server isn't hammered every 1.5s while it is down.
-// `force` is for a push the user asked for by hand — the one case where
+// `force` is for a push the user asked for by hand  the one case where
 // re-sending a payload the server already refused is a request, not a loop.
 function scheduleSyncPush(delayMs = 1500, force = false) {
   cancelScheduledSyncPush();
@@ -2615,7 +2615,7 @@ function scheduleSyncPush(delayMs = 1500, force = false) {
   if (!s.enabled || !s.endpoint || !s.password) return;
   // Every automatic trigger (a poll, a tab becoming visible, a save) funnels
   // through here, so the refused-payload skip belongs here rather than at one
-  // call site. On a phone, switching apps fires visibility changes constantly —
+  // call site. On a phone, switching apps fires visibility changes constantly 
   // each one used to re-push bytes the server had already turned down.
   if (!force && rejectedRevision === syncRevision) return;
   pushTimer = setTimeout(doAutoPush, delayMs);
@@ -2696,8 +2696,8 @@ async function doPushNow(message) {
 /**
  * A failure message, ending in exactly one full stop.
  *
- * The sync failures this feeds carry their own punctuation — the 401 sentence
- * names what was refused and the action that fixes it — so appending one more
+ * The sync failures this feeds carry their own punctuation  the 401 sentence
+ * names what was refused and the action that fixes it  so appending one more
  * turned it into "…Re-enter it in Cloud sync.. Changes saved locally.", which
  * reads as a mistake in the very message asking to be trusted.
  */
@@ -2943,7 +2943,7 @@ subscribeSync(renderSyncIndicator);
 
 /** Every payment method this document knows: the built-ins then the user's own
  *  (settings.customMethods, the add/remove manager in the menu). A method the
- *  user removed from the pickers is still in here on purpose — history has to
+ *  user removed from the pickers is still in here on purpose  history has to
  *  be able to name it, and validateEntry keeps accepting it. allMethods() is
  *  what a picker is offered. */
 function everyMethod() {
@@ -3042,7 +3042,7 @@ function sortedView() {
 // each row's "after this entry" balance is just the cumulative delta sum up to
 // that row. Computing that as a single O(n) pass per state (instead of the
 // O(n) per-row walk balanceForEntry used to do) is what keeps the History
-// screen fast once an account grows past a few hundred entries — the per-row
+// screen fast once an account grows past a few hundred entries  the per-row
 // walk made the whole screen quadratic.
 let runningBalanceState = null;
 let runningBalanceMap = null; // Map: entryId -> balance after this entry
@@ -3254,7 +3254,7 @@ const _reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-r
  * memory is what makes the motion mean something:
  *   · a changed figure counts from where the reader last saw it, so going back to
  *     the home screen after adding an entry shows the total moving to meet it;
- *   · a re-render that changed nothing — every keystroke repaints the screen —
+ *   · a re-render that changed nothing  every keystroke repaints the screen 
  *     writes the number and does not move at all;
  *   · a figure that has never been painted arrives already at its value, because
  *     counting up from zero on first sight is decoration, not information.
@@ -3277,7 +3277,7 @@ function paintFigure(el, key, value, format = fmt) {
   let raf = 0;
   const step = () => {
     const k = Math.min(1, (performance.now() - started) / dur);
-    // easeOutCubic — leaves the mark quickly and arrives without overshoot,
+    // easeOutCubic  leaves the mark quickly and arrives without overshoot,
     // which is the same 'calm and quick' the CSS timing tokens carry.
     el.textContent = format(from + span * (1 - Math.pow(1 - k, 3)));
     if (k < 1) raf = requestAnimationFrame(step);
@@ -3419,7 +3419,7 @@ function computeBalance(asOfDate = today()) {
 // A row's "After entry" figure is the balance after the WHOLE row, and a split
 // payment is one row made of several ledger entries. Which of them comes last
 // cannot be read off the display order: History renders newest-first, so the
-// slice shown first is the last in the ledger — and "Oldest first" turns that
+// slice shown first is the last in the ledger  and "Oldest first" turns that
 // round, which is how a split row's figure used to flip between the balance
 // after the payment and the balance after its first slice. The ledger's own
 // order settles it (slices share a date and a creation time, so the tie-break
@@ -3663,7 +3663,7 @@ function cashAutoFollow(appliedDelta = 0) {
   state.settings.coinsManual = false;
 }
 
-/** Cash as an ARBITRARY settings object + entry list reports it — the same two
+/** Cash as an ARBITRARY settings object + entry list reports it  the same two
  *  rules cashBalance() applies to the live document, read off a document that
  *  is not the live one (a backup being restored). Pure: no state, no writes. */
 function cashFigureOf(settings, entries) {
@@ -3680,7 +3680,7 @@ function cashFigureOf(settings, entries) {
  * Give a freshly merged document its cash figure back.
  *
  * mergeSettings picks scalars by timestamp, so restoring an older export used
- * to adopt its ENTRIES while keeping THIS device's untouched coin counter —
+ * to adopt its ENTRIES while keeping THIS device's untouched coin counter 
  * and the Cash line then read €0.00 underneath a ledger full of cash spending.
  * Cash follows the file when the file is the side that actually has a number,
  * shifted by whatever cash entries this device holds that the file does not.
@@ -3717,7 +3717,7 @@ function adoptBackupCash(backup) {
 
 // ---------- Tesco paper vouchers ----------
 // The euro amount of Tesco paper vouchers on hand. Deliberately kept out of
-// every balance — it is a reminder of value held as paper, not money.
+// every balance  it is a reminder of value held as paper, not money.
 const VOUCHER_NOTICE_AT = 5;
 function voucherAmount() {
   const n = Number(state.settings.tescoVouchers);
@@ -3791,7 +3791,7 @@ function computeInitialNextDate(freq, dayOfMonth) {
     return localDateKey(candidate);
   }
   // Month-anchored: this month's day (monthly), or the same date next year
-  // (yearly) — either way the next one on or after now.
+  // (yearly)  either way the next one on or after now.
   const spanMonths = freq === 'yearly' ? 12 : 1;
   let year = now.getFullYear(), month = now.getMonth();
   let day = Math.min(requestedDay, daysInMonthParts(year, month));
@@ -3809,12 +3809,12 @@ function computeInitialNextDate(freq, dayOfMonth) {
  *
  * Three occurrences of the same description at the same amount, spread at
  * least five days apart and regular enough to read as a cadence rather than a
- * coincidence — two gaps have to agree within a few days of each other, or
+ * coincidence  two gaps have to agree within a few days of each other, or
  * "rent + a one-off + rent" would look monthly. A rule that already covers the
  * description and amount silences it (whatever account it was written for),
  * and so does the reader's own "Not now".
  *
- * Returns `{ key, entry, count, frequency, dayOfMonth }` — the entry is the
+ * Returns `{ key, entry, count, frequency, dayOfMonth }`  the entry is the
  * most recent one, which is what carries the description, amount, account and
  * category the new rule copies.
  */
@@ -3997,7 +3997,7 @@ function skipRecurring(rec, dateStr = rec.nextDate) {
 /** Next occurrences of a recurring item within a horizon (default 30 days),
  *  earliest first. `limit` is how many the CALLER needs: the upcoming strip
  *  reads six, while a projection over the horizon has to count every one of
- *  them — a daily bill capped at six would project a fifth of itself. */
+ *  them  a daily bill capped at six would project a fifth of itself. */
 function upcomingOccurrences(rec, horizonDays = 30, limit = 6) {
   const out = [];
   let date = rec.nextDate;
@@ -4018,14 +4018,14 @@ function upcomingOccurrences(rec, horizonDays = 30, limit = 6) {
 
 /**
  * What this account looks like in `horizonDays` if every scheduled item on it
- * lands — the recurring list is per method, so a forward projection is per
+ * lands  the recurring list is per method, so a forward projection is per
  * account, and "already committed against this card" is the number that makes
  * a balance readable. Income counts as well as bills (a payday is a projection
  * exactly as much as a bill is), ordinary spending does not: a run-rate is
  * already said elsewhere on screen, and a forward figure that pretended the
  * shopping stops would be worse than no figure at all.
  *
- * Returns null when nothing is scheduled on the account — absence is the
+ * Returns null when nothing is scheduled on the account  absence is the
  * answer, not €0.00.
  */
 function accountProjection(methodId, horizonDays = 30) {
@@ -4046,9 +4046,9 @@ function accountProjection(methodId, horizonDays = 30) {
 /** The projection as one line of meta text, or '' when there is none. It
  *  names where the account ENDS UP rather than only the change: the row
  *  already prints today's balance to its right, so the pair reads as now →
- *  then. The base is the balance AT THE HORIZON, not at today — an entry
+ *  then. The base is the balance AT THE HORIZON, not at today  an entry
  *  already recorded for a future day (a pre-pay, a payday logged early) is a
- *  fact about that horizon and would otherwise be missing from it — plus every
+ *  fact about that horizon and would otherwise be missing from it  plus every
  *  scheduled item that has not been paid off the schedule yet. Kept short
  *  deliberately: the meta line is 10px nowrap on desktop. */
 function accountProjectionText(methodId, horizonDays = 30) {
@@ -4071,13 +4071,13 @@ function accountProjectionText(methodId, horizonDays = 30) {
  * recorded pay into the ledger in the same tap.
  *
  * The card itself is computed from `state` on every render, so what a refresh
- * adds is the second half — the Balances lines — plus a repaint that does not
+ * adds is the second half  the Balances lines  plus a repaint that does not
  * depend on a navigation happening in between (the tab's payslip fields settle
  * on a timer, so the last edit is not always followed by a render of its own).
  * Recording is recordTescoPayToLedger, the same call a Tesco commit makes: the
  * two cannot disagree about when a week becomes money, its window and its rules
  * are unchanged, and its undo is one named step. Nothing here writes anything
- * for a week with no recorded figure — that is an estimate, and an estimate in
+ * for a week with no recorded figure  that is an estimate, and an estimate in
  * the ledger is a number the user never watches arrive.
  */
 function refreshTescoPay() {
@@ -4086,7 +4086,7 @@ function refreshTescoPay() {
     trackAction(ledger.undo, 'Tesco pay to Balances');
     toast(`${ledger.note} Refreshed from Tesco Pay.`, ledger.undo, 'Undo');
   } else {
-    toast('Tesco Pay is in step — no recorded pay is missing from Balances.');
+    toast('Tesco Pay is in step  no recorded pay is missing from Balances.');
   }
   render();
 }
@@ -4097,7 +4097,7 @@ function lastTescoPayAmount() {
 }
 
 /** Tesco Pay's own received figure for every pay date it has one for, keyed by
- *  the Thursday the money lands — `payDateOf` of a week's Sunday, which is the
+ *  the Thursday the money lands  `payDateOf` of a week's Sunday, which is the
  *  date the ledger's entry carries, so a Thursday's entry and the tab's Received
  *  for that week are one figure rather than two opinions about one payment.
  *  A week with nothing recorded is absent on purpose: `receivedByPayDate` will
@@ -4122,20 +4122,20 @@ function tescoPayNote(created, updated) {
 }
 
 /** The ledger's side of a Tesco recording, so the money reaches Balances without
- *  anyone pressing Fill. The rules — create only where the ledger is silent,
+ *  anyone pressing Fill. The rules  create only where the ledger is silent,
  *  follow the recorded figure while the line is still the one this app wrote,
- *  and never bring a deleted line back — live in tesco-pay.js's
+ *  and never bring a deleted line back  live in tesco-pay.js's
  *  `tescoPayLedgerWrites` and are pinned in scripts/test-tesco.mjs. What is here
  *  is the write itself: one entry per pay date, `Tesco pay` on
- *  `TESCO_PAY_METHOD` (the bank the payslip pays into — see the constant's own
+ *  `TESCO_PAY_METHOD` (the bank the payslip pays into  see the constant's own
  *  note in tesco-pay.js for why it is not the Tesco card) and category misc,
  *  exactly the shape Fill has always written, plus the settings
  *  record of what was written (settings.tescoPayLedger, validated in storage.js
  *  and merged per date in sync-merge.js).
  *
- *  Answers `{ undo, note }` for the caller to fold into its own action — a Tesco
+ *  Answers `{ undo, note }` for the caller to fold into its own action  a Tesco
  *  commit makes it ONE undo step, and a payslip typed into the card makes it its
- *  own — or null when the recording told the ledger nothing new. Nothing here
+ *  own  or null when the recording told the ledger nothing new. Nothing here
  *  calls trackAction: the caller owns that, and two actions must not be stacked. */
 function recordTescoPayToLedger() {
   const t = state.tesco || {};
@@ -4197,7 +4197,7 @@ function appWrittenTescoLines() {
   const marks = state.settings.tescoPayLedger || {};
   // `by: 'fill'` marks are the USER's own lines (withTescoFillMark). This list
   // is what the repair removes and what the menu row counts, and both promise
-  // "not by you" — so a fill the user made has to stay out of it even though it
+  // "not by you"  so a fill the user made has to stay out of it even though it
   // is in the very same record.
   const ids = new Set(Object.values(marks)
     .filter(m => m && m.by !== 'fill')
@@ -4231,7 +4231,7 @@ function removeAppWrittenTescoLines() {
 }
 
 /** What a manual Fill leaves in the record of "who wrote this pay date":
- *  `by: 'fill'`, which tescoPayLedgerWrites reads as *the user's own line* —
+ *  `by: 'fill'`, which tescoPayLedgerWrites reads as *the user's own line* 
  *  it will neither create over that date nor move the figure typed into it.
  *
  *  The mark is what makes deleting one's OWN fill stick. Without it the date
@@ -4240,7 +4240,7 @@ function removeAppWrittenTescoLines() {
  *  was deleted" (its own mark) from "there was never a line" only for its own
  *  lines, so a fill the user removed in History came back on the next shift
  *  they added. Only the recorder writes marks, which is why the tag needs to
- *  exist at all — the repair action counts recorder lines and must never touch
+ *  exist at all  the repair action counts recorder lines and must never touch
  *  the user's.
  *
  *  Returns a NEW record; `marks` is the baseline to build from, which is
@@ -4251,7 +4251,7 @@ function withTescoFillMark(marks, dateStr, id, amount) {
 
 function fillThursday(dateStr) {
   // Tesco Pay's figure for the week paid on this Thursday beats repeating the
-  // last one — that is the whole point of the tracker: the entry records what
+  // last one  that is the whole point of the tracker: the entry records what
   // landed, and the tab already knows it.
   const fromTesco = tescoReceivedByDate()[dateStr];
   const amt = fromTesco ? fromTesco.amount : lastTescoPayAmount();
@@ -4387,22 +4387,21 @@ function openTescoFillModal(prefillDate, unpaidThursdays) {
 // ---------- undo system ----------
 // A STACK of undo slots: the live closures for the last UNDO_STACK_MAX
 // actions, newest first, and the journal in storage.js is their reload-safe
-// serialisation — same order, same cap, one record per serialisable action.
+// serialisation  same order, same cap, one record per serialisable action.
 // The toast captures the slot at creation time so a later action can't re-wire
 // an earlier Undo button; the persistent undo button always reverts the latest.
 let _undoStack = [];
-function trackAction(undoFn, label, journalEntries, journalCheckpoints) {
+function trackAction(undoFn, label, journalEntries) {
   const hasEntries = Array.isArray(journalEntries) && journalEntries.length;
-  const hasCheckpoints = Array.isArray(journalCheckpoints) && journalCheckpoints.length;
-  const serialisable = !!(hasEntries || hasCheckpoints);
+  const serialisable = !!hasEntries;
   _undoStack.unshift({ undo: undoFn, label, serialisable });
   if (_undoStack.length > UNDO_STACK_MAX) _undoStack.length = UNDO_STACK_MAX;
   if (serialisable) {
     saveUndoJournal({
       label,
       at: nowIso(),
-      entries: hasEntries ? journalEntries.map(e => ({ ...e })) : [],
-      checkpoints: hasCheckpoints ? journalCheckpoints.map(c => ({ methodId: c.methodId, point: { ...c.point } })) : [],
+      entries: journalEntries.map(e => ({ ...e })),
+      checkpoints: [],
     });
   }
   // An action that cannot be serialised no longer WIPES the reload-safe record
@@ -4410,20 +4409,15 @@ function trackAction(undoFn, label, journalEntries, journalCheckpoints) {
   // older record is still true after a reload even though this one is not.
 }
 
-// Entries/checkpoints from a journal that are still missing from live state.
+// Entries from a journal that are still missing from live state.
 function missingJournalData(journal) {
   const entries = Array.isArray(journal.entries) ? journal.entries : [];
-  const checkpoints = Array.isArray(journal.checkpoints) ? journal.checkpoints : [];
   return {
     entries: entries.filter(j => j && !state.entries.some(e => e.id === j.id)),
-    checkpoints: checkpoints.filter(c =>
-      c && c.methodId && c.point
-      && !(state.settings.balanceCheckpoints?.[c.methodId] || []).some(point => point.date === c.point.date)
-    ),
   };
 }
 
-// Restore the entries/checkpoints captured in a reload-safe journal. Shared by
+// Restore the entries captured in a reload-safe journal. Shared by
 // the boot offer and the persistent undo button. Returns true if anything was
 // actually re-added (false when the data already exists again).
 function restoreUndoJournal(journal) {
@@ -4433,20 +4427,14 @@ function restoreUndoJournal(journal) {
     state.entries.sort((a, b) => a.date.localeCompare(b.date));
     untombstoneIds(missing.entries.map(e => e.id));
   }
-  for (const c of missing.checkpoints) {
-    state.settings.balanceCheckpoints[c.methodId] = [
-      ...(state.settings.balanceCheckpoints[c.methodId] || []).filter(point => point.date !== c.point.date),
-      c.point,
-    ].sort((a, b) => a.date.localeCompare(b.date));
-  }
-  if (missing.entries.length || missing.checkpoints.length) persist();
-  return !!(missing.entries.length || missing.checkpoints.length);
+  if (missing.entries.length) persist();
+  return !!missing.entries.length;
 }
 
 // The most recent undoable action: the live in-memory stack first, then the
 // reload-safe journal (so undo still works after a reload). A journal record
-// whose data is already back in the document is SPENT — dropped, and the next
-// one offered — rather than ending the search, or one stale record would hide
+// whose data is already back in the document is SPENT  dropped, and the next
+// one offered  rather than ending the search, or one stale record would hide
 // every action behind it.
 function lastUndoDescriptor() {
   if (_undoStack.length) return _undoStack[0];
@@ -4466,7 +4454,7 @@ function lastUndoDescriptor() {
 }
 
 /** Undo one slot and retire it: out of the live stack when it is still the
- *  head, and its journal record spent with it. The head check matters — a
+ *  head, and its journal record spent with it. The head check matters  a
  *  toast's Undo can outlive the action it captured, and popping then would
  *  spend the record of a NEWER action that nothing has undone. */
 function undoAction(action) {
@@ -4482,7 +4470,7 @@ function undoAction(action) {
   render();
 }
 
-// Undo menu — bottom right, the last actions you can undo to, newest first,
+// Undo menu  bottom right, the last actions you can undo to, newest first,
 // capped at the stack's own UNDO_STACK_MAX (five). Rebuilds on every render so
 // it always reflects the live stack; an undone task drops out automatically.
 // Hidden entirely when nothing is reversible.
@@ -4523,13 +4511,13 @@ function fuzzyMatch(text, query) {
   return qi === q.length;
 }
 // ---------- search: Fuse.js, with the local matcher as the floor ----------
-// A query runs over what a person actually types — the description, the note, the
-// category and account they show under, and the amount as it is printed — and it
+// A query runs over what a person actually types  the description, the note, the
+// category and account they show under, and the amount as it is printed  and it
 // forgives the near-misses a hand-typed query has ("sainsburys", "cofee", letters
 // in the wrong order), which the subsequence matcher cannot. Fuse is fetched when a
 // search field is first used (23 KB, and most sessions never search) and this file's
 // rule holds: a vendored widget never blocks the thing it decorates, so until it
-// lands — or if it cannot be fetched at all — the local matcher keeps the field live.
+// lands  or if it cannot be fetched at all  the local matcher keeps the field live.
 // The result order is Fuse's own score order: a search is read as a ranking, with
 // the closest match first under the field. With no query nothing is reordered.
 function localSearch(entries, query) {
@@ -4537,7 +4525,7 @@ function localSearch(entries, query) {
     [e.details, e.note, categoryLabel(e.category), methodShort(e.method), fmt(e.amount)].join(' '), query));
 }
 // The index is built once per DATA VERSION, not once per keystroke: every
-// mutation clears the balance caches, which bumps this counter — so the index
+// mutation clears the balance caches, which bumps this counter  so the index
 // can never answer for changed entries, while typing (which changes no data)
 // reuses the index it already has. `bumpSearchIndex` is called from
 // clearBalanceCaches; the pair lives here because the ranker and its cache are
@@ -4571,7 +4559,7 @@ function rankEntries(entries, query) {
             // against the vendored build): it is the loosest setting at which an amount
             // typed in full ("12.40") returns that row and not also €61.50, while "cofee",
             // "electricty", a category, an account and a note all still match. At 0.4 the
-            // amount query picks up strangers — the price of a ranking that forgives too
+            // amount query picks up strangers  the price of a ranking that forgives too
             // much. A transposed word ("trian") is not promised either way; no threshold
             // here matches it.
             threshold: 0.3,
@@ -4640,7 +4628,7 @@ function openDuplicateConfirm(entry, dup, onConfirm) {
 // ---------- receipt parser ----------
 /**
  * A description, to a category id. The keyword table for EVERY path that has
- * to guess — the receipt parser, the natural-language entry, and the bank
+ * to guess  the receipt parser, the natural-language entry, and the bank
  * statement importer (which takes it as a dependency rather than keeping a
  * second copy that could drift from this one).
  *
@@ -4905,7 +4893,7 @@ const QUICK_PREPS = new Set([
 const QUICK_BRAND_START = new Set(['the', 'a', 'an', 'in', 'on']);
 // Connectors that join two words of a name ("Fish & Chips", "Bar and Grill").
 const QUICK_CONNECTORS = new Set(['&', 'and']);
-const QUICK_EDGE_PUNCT = /^[,.;:!?()[\]"'\-—-]+|[,.;:!?()[\]"'\-—-]+$/g;
+const QUICK_EDGE_PUNCT = /^[,.;:!?()[\]"'\--]+|[,.;:!?()[\]"'\--]+$/g;
 // Prepositions and connectors stay lowercase mid-description ("Pint of Guinness").
 const QUICK_LOWERCASE = new Set([...QUICK_PREPS, 'and']);
 function isContentToken(t) {
@@ -5006,7 +4994,7 @@ function tryParseSplitSlices(lower) {
     { re: /\b(?:tesco|tesco'?s)\b/g, method: 'TG' },
   ];
   // An amount is claimed by ONE method only. Without this, a single number
-  // sitting between two method words is read twice — “aldi 12.40 cash” gave Aldi
+  // sitting between two method words is read twice  “aldi 12.40 cash” gave Aldi
   // the number after it and Cash the number before it, turning €12.40 into a
   // €24.80 split. A genuine split names a separate amount per method
   // (“10 cash, 14 revolut”), so claiming spans costs nothing real.
@@ -5158,7 +5146,7 @@ function accountBalanceHistory() {
  * The identity of a recurring schedule as a line on the ledger.
  *
  * Entries carry no "I came from a schedule" flag, and payRecurringOn writes the
- * schedule's own type/details/amount/method/category verbatim — so that tuple
+ * schedule's own type/details/amount/method/category verbatim  so that tuple
  * IS the flag. Matched case- and space-insensitively on details, the way the
  * duplicate detector reads them.
  */
@@ -5195,7 +5183,7 @@ function spendingForecast(key = monthKey(today())) {
   const totalDays = daysInMonth(key);
   // The run-rate is VARIABLE spending. A rent a schedule puts on the ledger is
   // the same euros every month, so dividing it by the days elapsed turns day 6
-  // into "you burn €850 a day" — the fixed charge is spent, never projected.
+  // into "you burn €850 a day"  the fixed charge is spent, never projected.
   const keys = recurringKeySet();
   const variable = keys ? expenses.filter(e => !isFixedCostEntry(e, keys)) : expenses;
   const variableSpent = variable.reduce((sum, e) => sum + e.amount, 0);
@@ -5386,7 +5374,7 @@ function computeDataHealth(entries) {
 // ---------- router ----------
 const ROUTES = TABS;
 const isNarrow = () => typeof window !== 'undefined' && window.innerWidth < 640;
-// The layout is decided at render — isNarrow() feeds inline sizes, and the
+// The layout is decided at render  isNarrow() feeds inline sizes, and the
 // History table only adopts its swipe rows in the stacked layout. A phone turned
 // on its side crosses the 640px line without a navigation, so the crossing has
 // to repaint; otherwise the wide table stays inside the kit's narrow wrapper,
@@ -5484,13 +5472,13 @@ function renderHeader() {
       $('span', { id: 'sync-indicator', style: 'display:inline-flex;align-items:center;gap:7px;font-family:"Space Grotesk",sans-serif;font-size:14px;color:var(--muted);' }),
       // The owner's way in to the people they share with. It sits in the header
       // rather than only in the menu, because it is the thing an owner reaches
-      // for after signing in — and the menu row below stays for discoverability.
+      // for after signing in  and the menu row below stays for discoverability.
       isAdminProfile(getActiveProfileId()) && listProfiles().length > 1 ? $('button', {
         type: 'button', class: 'admin-trigger', title: 'Admin - people and tabs', 'aria-label': 'Admin - people and tabs',
         onClick: () => openAdminPanel(),
       },
         // ICONS, not MENU_ICONS: the person glyph is one of the extras ICONS
-        // adds, and `$` skips a non-string `innerHTML` — so reading the smaller
+        // adds, and `$` skips a non-string `innerHTML`  so reading the smaller
         // map left this circle with no icon inside it at all.
         $('span', { 'aria-hidden': 'true', innerHTML: ICONS.user }),
         // Wide enough screens get the word, so the button doesn't read as a
@@ -5641,7 +5629,7 @@ function buildMenuLevel(id) {
     if (!owner) {
       list.append(menuRowEl({ icon: 'user', label: 'Switch profile', chevron: true, onClick: () => { closeAppMenu(); showProfilePicker({ cancellable: true }); } }));
     }
-    // Your own picture, wherever you are — the lock-screen picker is the only
+    // Your own picture, wherever you are  the lock-screen picker is the only
     // other way in, and it is behind the lock.
     list.append(menuRowEl({ icon: 'photo', label: 'Profile picture', onClick: () => { closeAppMenu(); openAvatarPicker(activeProfile()); } }));
     list.append(menuRowEl({ icon: 'appearance', label: 'Appearance', chevron: true, onClick: () => menuDrill('appearance') }));
@@ -5679,8 +5667,8 @@ function buildMenuLevel(id) {
     void storageFootprint().then(text => {
       if (storageRow.isConnected) storageRow.lastElementChild.textContent = text;
     });
-    // Sits with the storage lines because it answers the same question — where
-    // the data is — and because this is the one screen a person opens when they
+    // Sits with the storage lines because it answers the same question  where
+    // the data is  and because this is the one screen a person opens when they
     // are wondering exactly that. The line re-checks on open (see
     // refreshMirrorRow), so it cannot be a verdict from days ago.
     const mirror = mirrorRowEl();
@@ -5689,7 +5677,7 @@ function buildMenuLevel(id) {
     list.append(menuRowEl({ icon: 'data', label: 'Export data', onClick: () => { closeAppMenu(); exportJSON(state); toast('Exported.'); } }));
     // The same ledger as a spreadsheet. The labels are resolved by this file's
     // own categoryLabel/methodLabel, so the file a user opens names a category
-    // the way the screen does — including their custom ones.
+    // the way the screen does  including their custom ones.
     list.append(menuRowEl({ icon: 'download', label: 'Export CSV', note: 'One row per entry, for a spreadsheet', onClick: () => {
       closeAppMenu();
       exportEntriesCsv(state, { category: categoryLabel, method: methodLabel });
@@ -5703,7 +5691,7 @@ function buildMenuLevel(id) {
     // A bank's own export, which shares nothing with the format above: the
     // mapper is one screen that makes a file SHAPE readable, and it lives in
     // its own module so a boot never parses it (the menu is the only door).
-    list.append(menuRowEl({ icon: 'download', label: 'Import bank statement', note: 'Date, description and amount — mapped once', onClick: () => { closeAppMenu(); openBankImport(); } }));
+    list.append(menuRowEl({ icon: 'download', label: 'Import bank statement', note: 'Date, description and amount  mapped once', onClick: () => { closeAppMenu(); openBankImport(); } }));
     list.append(menuRowEl({ icon: 'download', label: 'Restore from backup', note: 'Merges a .json export back in', onClick: () => { closeAppMenu(); openRestorePicker(); } }));
     // Only offered when there IS one: a document loadState could not parse is
     // parked under a quarantine key, and until now nothing could reach it.
@@ -5730,7 +5718,7 @@ function buildMenuLevel(id) {
         done: 'Reset',
         doneText: 'Every entry cleared.',
       }))) return;
-      // One destructive action, one undo step — and the journal carries the
+      // One destructive action, one undo step  and the journal carries the
       // whole ledger, because unlike an entry deletion there is no per-item
       // shape to serialise. Written BEFORE the reset (the tombstone it writes
       // is the first thing a crash could land on) and superseded only by the
@@ -5780,8 +5768,8 @@ function closeAppMenu() {
   backdrop.classList.add('closing');
   panel.classList.add('closing');
   // 160ms: the closing animations are 0.11s (menuPanelOut / menuSheetOut) and
-  // this has to outlast them — removing the panel mid-animation is what would
-  // make the menu vanish instead of leave — but not by much, since the window is
+  // this has to outlast them  removing the panel mid-animation is what would
+  // make the menu vanish instead of leave  but not by much, since the window is
   // also how long a stale backdrop can sit in the DOM if the user reopens fast.
   setTimeout(() => backdrop.remove(), 160);
   if (trigger) queueMicrotask(() => trigger.focus({ preventScroll: true }));
@@ -5886,8 +5874,8 @@ function formView({ initial = null, onSubmit, onCancel }) {
   }
 
   // Type tabs, adopted by Fluid Tabs (fluid-tabs.js). The host keeps the
-  // choice — aria-selected, the labels, and the handler that swaps the sections
-  // below — and the kit draws the one fill that travels between them, so
+  // choice  aria-selected, the labels, and the handler that swaps the sections
+  // below  and the kit draws the one fill that travels between them, so
   // changing type is a single move rather than two chips repainting where the
   // eye is not looking. The old inline paint (background, ink, border on every
   // tab, on every click) is gone with it: the chosen tab's ink and the bar's
@@ -6226,13 +6214,13 @@ function formView({ initial = null, onSubmit, onCancel }) {
       method: data.method,
       note: data.note?.trim() || '',
       // The flag lives ON the entry, and this object is rebuilt from the
-      // fields rather than spread from `initial` — so before the row's own
+      // fields rather than spread from `initial`  so before the row's own
       // toggle moved here, saving an excluded entry silently put it back in
       // the budget.
       ...(data.budgetExcluded ? { budgetExcluded: true } : {}),
     };
     // No duplicate gate here: commitAdded() is the ONE check on this screen,
-    // and a second one below the first would ask the same question twice —
+    // and a second one below the first would ask the same question twice 
     // confirm once at submit and the committed path confirms again for the
     // same row. The edit sheet never reaches commitAdded as an addition, so
     // its "already have this" check stays where it is (in commitAdded).
@@ -6286,8 +6274,8 @@ function formView({ initial = null, onSubmit, onCancel }) {
 /**
  * The Resync button wrapping doResync(): "Resync" -> "Resyncing…" -> "Resync".
  *
- * dynamic-button.js is what makes that swap worth watching — the working label
- * cross-fades in and the button travels to its width instead of jumping there —
+ * dynamic-button.js is what makes that swap worth watching  the working label
+ * cross-fades in and the button travels to its width instead of jumping there 
  * and it is optional: without the script the pull runs exactly as it always
  * did, just with the label unchanged. doResync() early-returns with a toast
  * when sync is unconfigured or a sync is already running, so the label goes
@@ -6330,7 +6318,7 @@ async function doResync() {
 
 /**
  * Which of this month's pay Thursdays the Tesco tracker card may claim, and
- * what is recorded against each — the gate that keeps a €2,400 salary on the
+ * what is recorded against each  the gate that keeps a €2,400 salary on the
  * 1st from being read as "1/5 paid" (and from being copied into the other
  * Thursdays by Auto-fill). See the card for why each rule exists.
  *
@@ -6359,7 +6347,7 @@ function tescoThursdayIncome(thursdays, payDateAmounts) {
 
 /* ── Month in numbers ──
    The four figures this screen has nowhere else to put. The pulse reads the
-   MONTH — average, projection, burn — so a heavy week is invisible inside it,
+   MONTH  average, projection, burn  so a heavy week is invisible inside it,
    and the three questions a home screen actually gets asked (biggest buy, what
    did I keep, did I spend nothing today) were answered nowhere at all.
    Every value arrives already formatted: a raw float at 22px is how a figure
@@ -6370,7 +6358,7 @@ function monthNumbersCard(key, now) {
   const income = monthRows.filter(isIncomeEntry).reduce((sum, e) => sum + e.amount, 0);
   const spent = spends.reduce((sum, e) => sum + e.amount, 0);
 
-  // The last seven days against the seven before them — a month's average
+  // The last seven days against the seven before them  a month's average
   // cannot show this, and it is the pace the budget bar is really reacting to.
   const day = today();
   const sumBetween = (from, to) => state.entries
@@ -6379,7 +6367,7 @@ function monthNumbersCard(key, now) {
   const weekNow = sumBetween(offsetDateKey(day, -6), day);
   const weekBefore = sumBetween(offsetDateKey(day, -13), offsetDateKey(day, -7));
   const delta = weekBefore > 0 ? Math.round(((weekNow - weekBefore) / weekBefore) * 100) : null;
-  // Spending up is the bad direction, so it takes the bad colour — the same
+  // Spending up is the bad direction, so it takes the bad colour  the same
   // rule the pulse uses for its own figures.
   const paceColor = delta === null || delta === 0 ? ''
     : delta > 0 ? 'var(--negative)' : 'var(--positive)';
@@ -6438,7 +6426,7 @@ function monthNumbersCard(key, now) {
 /**
  * Above 1080px the dashboard is a two-column grid and DOM order IS reading
  * order, so a run of column cards with an ODD count ends with one card alone
- * and a whole column beside it — measured at 1440px, 462px of empty page next
+ * and a whole column beside it  measured at 1440px, 462px of empty page next
  * to the Upcoming card, and again beside Bank account balances on a fresh
  * ledger. A card that spans both columns ends a run (the hero, the pulse, any
  * alert, the category/recent grid); every run left odd hands its LAST card the
@@ -6525,7 +6513,7 @@ function screenDashboard() {
     paintFigure(netWorthEl, 'dashboard-net-worth', lastVal);
     // Read as one card header: the figure it labels on the left, the trend
     // beside it. The sparkline's own width is capped because its viewBox is 300
-    // wide — stretched into a full-width shell the default `meet` scaling kept
+    // wide  stretched into a full-width shell the default `meet` scaling kept
     // the 300px line centred in a 1,200px box, and that letterboxing is the dead
     // space this card used to be. Below 640px the same flex box stacks, so the
     // trend sits under the figure at the card's own width (a phone's width is
@@ -6539,8 +6527,8 @@ function screenDashboard() {
     ));
     /* The trend is the design system's analytics-chart, not a second sparkline
        drawn by hand: one series, a tooltip per point, and the same line the other
-       sites use. It colours by direction — the one thing this card's trend was
-       already saying with its stroke — and the kit measures the host itself, so
+       sites use. It colours by direction  the one thing this card's trend was
+       already saying with its stroke  and the kit measures the host itself, so
        the card being built before it is mounted is not a problem. */
     if (window.AnalyticsChart) {
       AnalyticsChart.render(sparkHost, last30.map(p => ({
@@ -6697,7 +6685,7 @@ function screenDashboard() {
     // own stat card, because they are the same three figures.
     const tescoMonth = monthSummary(tescoShifts, (state.tesco && state.tesco.payslips) || [], tescoRates, now.getFullYear(), now.getMonth(), isoLocal(now));
     // The holiday balance the tab's card computes, from the same engine and the
-    // same stored tables — so the dashboard cannot disagree with the screen it
+    // same stored tables  so the dashboard cannot disagree with the screen it
     // links to about a figure the user reads off a payslip. Only once a balance
     // is set up: an unconfigured document has nothing to show, not a 0.00h that
     // would read as "no holiday earned".
@@ -6883,7 +6871,7 @@ function screenDashboard() {
       // button has to be spread in rather than passed as one.
       rightEl.replaceChildren(...[input, clearBtn].filter(Boolean));
       // The kit wraps the field in its mirror; do that before focus, because
-      // re-parenting a focused field blurs it — and blur here commits the
+      // re-parenting a focused field blurs it  and blur here commits the
       // target, so opening the editor would save it untouched.
       if (window.NumberInput) window.NumberInput.mount(input);
       input.focus();
@@ -7027,13 +7015,13 @@ function screenDashboard() {
   // this app recorded always counts; other income counts only when the Tesco
   // tab has shifts (or names Tesco) to explain why it belongs here; with
   // neither signal there is nothing to track and the card is not shown at all
-  // — which is also what keeps a fresh ledger from greeting a new user with
+  //  which is also what keeps a fresh ledger from greeting a new user with
   // "0/5 paid" and an Auto-fill button.
   const thursdays = thursdaysInMonth(now.getFullYear(), now.getMonth());
   // Build local today string the same way thursdaysInMonth does (no UTC shift)
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   // What Tesco Pay recorded for each pay date: the key IS the date the entry
-  // carries — a week's Sunday + 11, the Thursday it lands.
+  // carries  a week's Sunday + 11, the Thursday it lands.
   const payDateAmounts = tescoReceivedByDate();
   const payTracker = tescoThursdayIncome(thursdays, payDateAmounts);
   const incomeByDate = payTracker.byDate;
@@ -7068,7 +7056,7 @@ function screenDashboard() {
             const canFill = !paid && (isPast || isToday);
             // The line this card is counting for the day, when it is one it wrote.
             // A paid Thursday used to print its figure and nothing else, so a
-            // wrong amount — the reason anyone opens this card on pay day — could
+            // wrong amount  the reason anyone opens this card on pay day  could
             // only be fixed in History by finding the row there. Anything that
             // merely lands on a Thursday (a salary, a refund) is not Tesco pay and
             // stays out of reach: the card offers to fix what it recognises.
@@ -7106,7 +7094,7 @@ function screenDashboard() {
   if (payTracker.shown && tabVisible('tesco')) screen.appendChild(payCard);
 
   // The four numbers, LAST on purpose: they are the card that closes the final
-  // row, so the pairings above resolve first and this one fills what is left —
+  // row, so the pairings above resolve first and this one fills what is left 
   // with a partner on a full ledger, full width when it would otherwise sit
   // alone. closeOddDashboardRows is the backstop for every other run.
   screen.appendChild(monthNumbersCard(key, now));
@@ -7234,7 +7222,7 @@ function cashWidget() {
 function voucherWidget() {
   const amount = voucherAmount();
   // Present at €0.00, not hidden by it. It used to vanish when the tally was
-  // zero — on a phone that left no sign the feature existed at all (the pill is
+  // zero  on a phone that left no sign the feature existed at all (the pill is
   // the only place this figure appears on the dashboard), and "not there" read
   // as "not supported" rather than "nothing recorded". A muted €0.00 says which
   // of the two it is, and stays the way into the editor.
@@ -7261,7 +7249,7 @@ function voucherWidget() {
 //   2. Removing anything is a tombstone (settings.methodHidden), never a
 //      deletion. validateEntry DROPS an entry whose method storage.js does not
 //      know, so a delete that really removed the id would delete that entry the
-//      next time the document loaded — and the list a cloud merge unions by id
+//      next time the document loaded  and the list a cloud merge unions by id
 //      would resurrect it anyway. A tombstone keeps the id valid, keeps history
 //      named, and travels both ways (see storage.js / sync-merge.js).
 function openMethodManager() {
@@ -7274,7 +7262,7 @@ function openMethodManager() {
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
 
-  // How many records name each method — entries, plus a recurring bill, which
+  // How many records name each method  entries, plus a recurring bill, which
   // names one too and would lose its selection if the method went away. This is
   // what the row uses to say whether removing it touches anything.
   const usage = new Map();
@@ -7356,7 +7344,7 @@ function openMethodManager() {
           // Say what a delete of a used method actually does, at the moment it
           // is asked for: the records keep it, only the pickers lose it.
           toast(n === 0 ? `Deleted "${method.label}".`
-            : `Removed "${method.label}" from the pickers — ${n} record${n === 1 ? '' : 's'} still name it.`);
+            : `Removed "${method.label}" from the pickers  ${n} record${n === 1 ? '' : 's'} still name it.`);
         }
       } }, verb));
   };
@@ -7385,7 +7373,7 @@ function openMethodManager() {
       $('div', null,
         $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Payment methods'),
         $('div', { class: 'muted', style: 'font-size:11px;margin-top:4px;line-height:1.45;' },
-          'What the entry form offers. Removing one only takes it out of the pickers — records you already saved keep it.'),
+          'What the entry form offers. Removing one only takes it out of the pickers  records you already saved keep it.'),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ),
@@ -7561,8 +7549,8 @@ function openNewRecurring(existing = null, onClosed = null) {
     $('option', { value: 'daily' }, 'Daily'),
   );
   // Month-anchored schedules land ON a day of the month; day-anchored ones
-  // start on a day and then step. The row stays for both — a daily bill still
-  // needs to know which day its run starts from — but it says which it means.
+  // start on a day and then step. The row stays for both  a daily bill still
+  // needs to know which day its run starts from  but it says which it means.
   const freqDayLabel = (freq) => (freq === 'monthly' || freq === 'yearly') ? 'Day of month' : 'Start day';
   const dayLabel = $('span', null, 'Day of month');
   // The day is a number in a small range, not a list to scroll: the stepper
@@ -7726,7 +7714,7 @@ function openCashEditor() {
   const clearAll = $('button', { type: 'button', class: 'btn btn-ghost', style: 'margin-right:auto;', 'aria-label': 'Clear every coin count', onClick: () => {
     // Disabling it once the last count goes is the honest state (there is
     // nothing left to clear), but a focused button that becomes disabled drops
-    // the caret to the document — the keyboard's next Tab would restart from
+    // the caret to the document  the keyboard's next Tab would restart from
     // the top of the modal. So the coin list takes the focus instead.
     const hadFocus = document.activeElement === clearAll;
     for (const c of COINS) coins[String(c.val)] = 0;
@@ -7741,7 +7729,7 @@ function openCashEditor() {
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
       const total = computeCashTotal(coins);
       // What the document said before this count. A count is a guess about cash
-      // on hand, and Clear all is one tap away from wiping it — so the save is
+      // on hand, and Clear all is one tap away from wiping it  so the save is
       // taken back from the toast that confirms it, which is the moment the user
       // sees the figure the hero now reads.
       const before = {
@@ -7766,7 +7754,7 @@ function openCashEditor() {
         persist();
         render();
       };
-      // No Undo on a save that changed no count — a button that puts back what is
+      // No Undo on a save that changed no count  a button that puts back what is
       // already there is noise on a toast that is only saying "saved".
       if (countsChanged) toast('Cash counts saved.', undo, 'Undo');
       else toast('Cash counts saved.');
@@ -7837,7 +7825,7 @@ function openVoucherEditor() {
 }
 
 // Every entry that leaves the Add screen goes through here, and so does every
-// line the bank statement import writes — a writer that did not choose its own
+// line the bank statement import writes  a writer that did not choose its own
 // entries gets exactly the duplicate gate, undo slot and tombstones a hand
 // entry gets. The slot
 // removes exactly the legs that were created and tombstones them, so a later
@@ -7862,8 +7850,8 @@ const commitAdded = (entries, label, onDone) => {
     persist();
     if (onDone) onDone();
   };
-  // ONE check for every way onto the ledger — quick entry, split legs,
-  // transfers, the structured form, and the bank import — so a duplicate
+  // ONE check for every way onto the ledger  quick entry, split legs,
+  // transfers, the structured form, and the bank import  so a duplicate
   // cannot slip in simply because a different button created it. Cancel leaves
   // nothing written (the commit has not started), and the confirm runs before
   // the caller's toast/navigation through onDone.
@@ -7876,7 +7864,7 @@ const commitAdded = (entries, label, onDone) => {
 // Deferred like every screen: the mapping rules, the preview and the mapper UI
 // are ~15 KB that a boot which may only show the lock should never parse. The
 // modal opens first and asks for the file from inside it, because a page can
-// neither see nor dismiss the OS file dialog — which is also what makes this
+// neither see nor dismiss the OS file dialog  which is also what makes this
 // surface auditable (it is declared in a11y-harness.html's MODAL_OPENERS).
 async function openBankImport() {
   try {
@@ -7983,7 +7971,7 @@ function screenAdd() {
   // A line shared into the app (share_target) lands here, once: the screen may
   // not have existed when it arrived (the app can be locked at that point), and
   // `pendingShare` is cleared as it is consumed so no re-render can prefill it
-  // twice. Nothing is stored — the preview names what the line will become and
+  // twice. Nothing is stored  the preview names what the line will become and
   // the user still presses Add.
   if (pendingShare) {
     const shared = pendingShare;
@@ -7991,7 +7979,7 @@ function screenAdd() {
     quickInput.value = shared;
     renderQuickPreview(shared);
     queueMicrotask(() => { if (quickInput.isConnected) quickInput.focus(); });
-    toast('Shared into the quick entry — check the preview, then Add.');
+    toast('Shared into the quick entry  check the preview, then Add.');
   }
   const addQuick = () => {
     const parsed = parseNaturalLanguage(quickInput.value);
@@ -8090,7 +8078,7 @@ function screenHistory() {
   // Type, order and an arbitrary date range live in the hash on the same
   // terms as month/day/cat: a link carries them and the back gesture undoes
   // them. The type value is checked against the four types the ledger holds,
-  // and the range is only a range when BOTH ends are real dates — normalised
+  // and the range is only a range when BOTH ends are real dates  normalised
   // here (from <= to) rather than in the filter, where a reversed pair would
   // silently mean "nothing matches".
   const TYPE_FILTERS = ['all', 'expense', 'credit', 'transfer', 'note'];
@@ -8111,8 +8099,8 @@ function screenHistory() {
 
   const monthEntries = entriesForMonth(activeMonth);
   // The frame the pills count and the sum reads: the month, or the whole
-  // custom range once both ends are set. A range REPLACES the month — the
-  // calendar and month nav step aside — so the screen never has two frames
+  // custom range once both ends are set. A range REPLACES the month  the
+  // calendar and month nav step aside  so the screen never has two frames
   // at once and every count answers "of what I'm looking at".
   const rangeEntries = inRange ? state.entries.filter(e => e.date >= rangeFrom && e.date <= rangeTo) : null;
   const frameEntries = inRange ? rangeEntries : monthEntries;
@@ -8126,7 +8114,7 @@ function screenHistory() {
   // Sort a copy so filtering/history presentation never mutates persisted order.
   // A query is read as a ranking and keeps the ranker's order (closest match first,
   // under the field); with the field empty the frame reads newest-first as usual
-  // — or oldest-first once the order toggle has been flipped.
+  //  or oldest-first once the order toggle has been flipped.
   const newestFirst = (a, b) => b.date.localeCompare(a.date)
     || ((b.createdAt || '')).localeCompare(a.createdAt || '')
     || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
@@ -8199,7 +8187,7 @@ function screenHistory() {
     // that appear with it are what make it span months afterwards.
     navRight.appendChild(monthNav('Range', () => update({ range: { from: `${activeMonth}-01`, to: today() } }), false));
   }
-  // A query has an order of its own — closest match first — so the toggle
+  // A query has an order of its own  closest match first  so the toggle
   // stands aside there rather than pretending to sort the ranking.
   if (!searchQuery) navRight.appendChild(monthNav(orderAsc ? 'Oldest first' : 'Newest first', () => update({ order: orderAsc ? 'desc' : 'asc' }), false));
   c.appendChild($('div', { class: 'page-title-row' },
@@ -8309,7 +8297,7 @@ function screenHistory() {
 
   // Type: the filter the function always had and the screen never asked for.
   // Counts read the frame (month or range) like every other pill row, and the
-  // row only offers types that actually occur — a pill with 0 on it reads as
+  // row only offers types that actually occur  a pill with 0 on it reads as
   // a broken filter rather than an empty one.
   const typeCounts = { all: frameEntries.length, expense: 0, credit: 0, transfer: 0, note: 0 };
   for (const e of frameEntries) if (typeCounts[e.type] !== undefined) typeCounts[e.type] += 1;
@@ -8339,8 +8327,8 @@ function screenHistory() {
   }
   c.appendChild(typeFilterRow);
 
-  // The view's own actions. "Export view" writes exactly what is on screen —
-  // in the order it is on screen, ranking included — while the full-ledger
+  // The view's own actions. "Export view" writes exactly what is on screen 
+  // in the order it is on screen, ranking included  while the full-ledger
   // CSV stays in the Data menu; Print is the year-in-review pattern pointed
   // at this screen (the class is what the @media print block keys on).
   const toolsRow = $('div', { class: 'no-print', style: 'display:flex;gap:8px;flex-wrap:wrap;padding:0 0 14px;' },
@@ -8506,7 +8494,7 @@ function screenHistory() {
       const isCredit = e.type === 'credit';
       const totalAmount = isGroup ? Math.round(legs.reduce((sum, l) => sum + l.amount, 0) * 100) / 100 : e.amount;
       // Every slice is part of this one row, so the balance shown is the one
-      // after the last of them — not after whichever slice this sort happens
+      // after the last of them  not after whichever slice this sort happens
       // to put first (see lastLedgerEntry).
       const rowBalance = balanceForEntry(isGroup ? lastLedgerEntry(legs) : e);
       const rowType = isNote ? 'note-row' : isCredit ? 'income-row' : 'expense-row';
@@ -8526,7 +8514,7 @@ function screenHistory() {
       const rowLabel = `${e.details || (isNote ? 'note' : 'entry')} \u00b7 ${friendlyDate(e.date)} \u00b7 ${isGroup ? 'split' : methodShort(e.method)} \u00b7 ${(isCredit ? '+' : '') + fmt(totalAmount)}`;
       // The row's inline action is Edit; touch gets Delete from the swipe pane.
       // (A kebab once offered Duplicate and Exclude from the row too. It is gone
-      // — excluding from the budget is the editor's checkbox — and the two
+      //  excluding from the budget is the editor's checkbox  and the two
       // handlers it was the only caller of went with it.)
       // Delete from the swipe pane. The same tombstone + undo path the editor's
       // confirm uses, so a gesture cannot destroy anything Undo cannot bring
@@ -8551,8 +8539,8 @@ function screenHistory() {
       const swipeable = isNarrow() && !isGroup && !e.transferId;
       // timeline-calendar.js reads this label, so the pinned bar keeps naming
       // the day once its row has scrolled under it.
-      // A split row's slices are their own cells. Each one edits in place — the
-      // amount and the method — while the row's Edit keeps the whole-split
+      // A split row's slices are their own cells. Each one edits in place  the
+      // amount and the method  while the row's Edit keeps the whole-split
       // modal, so a small correction never opens a dialog.
       const legCells = isGroup ? legs.map(l => {
         const host = $('span', { class: 'leg-inline' });
@@ -8603,7 +8591,7 @@ function screenHistory() {
               render();
               // render() paints on the next frame (with a 24ms fallback), so the
               // slice to take focus back is the one in the row that exists after
-              // that paint — not the node this editor is still standing in.
+              // that paint  not the node this editor is still standing in.
               setTimeout(() => {
                 const again = document.querySelector(`.history-row[data-id="${rowId}"] .split-leg`);
                 if (again) again.focus({ preventScroll: true });
@@ -8654,8 +8642,8 @@ function calendarCard(activeMonth, activeDay, onDayChange) {
   // The card's own content is one centred column (`.cal-inner`): the History
   // route widens the shell to 1,780px for the table below, and a month grid that
   // tracked that width was 1,083px tall with 184px cells. Capping only the grid
-  // would leave its header at the card's far left and the grid in the middle —
-  // an alignment nobody asked for — so the header, the grid and the legend move
+  // would leave its header at the card's far left and the grid in the middle 
+  // an alignment nobody asked for  so the header, the grid and the legend move
   // together. A phone's width is under the cap, so nothing changes there.
   return $('div', { class: 'card cal-card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
     $('div', { class: 'cal-inner' },
@@ -8678,12 +8666,12 @@ function calendarCard(activeMonth, activeDay, onDayChange) {
 }
 
 // A month-navigation button. `label` is what is shown; when it is an icon rather
-// than text it carries no accessible name of its own — the icon span is
-// aria-hidden — so the caller passes `ariaLabel` for it. An icon-only button
+// than text it carries no accessible name of its own  the icon span is
+// aria-hidden  so the caller passes `ariaLabel` for it. An icon-only button
 // without one reads as "button, dimmed" to a screen reader and nothing else,
 // which is how the History chevrons shipped (a11y-harness.html reports it per
-// surface). aria-label is an ADDRESSED IDENTITY in this app — restoreFocusedField
-// looks fields up by it and the harness probes by it — so each one is unique.
+// surface). aria-label is an ADDRESSED IDENTITY in this app  restoreFocusedField
+// looks fields up by it and the harness probes by it  so each one is unique.
 function monthNav(label, onClick, disabled, ariaLabel = null) {
   const node = $('button', { type: 'button', class: 'btn btn-ghost', disabled: disabled ? '' : null, style: 'height:28px;padding:0 12px;font-size:13px;line-height:16px;font-weight:500;border-radius:6px;', onClick }, label);
   if (ariaLabel) node.setAttribute('aria-label', ariaLabel);
@@ -8719,13 +8707,13 @@ function screenBalances() {
       // Each account's own forward projection: the schedule carries the method
       // it lands on, so every row can say where this card ends up if the next
       // 30 days of recurring income and bills all land. Ordinary spending is
-      // deliberately not projected — the run-rate says that elsewhere, and a
+      // deliberately not projected  the run-rate says that elsewhere, and a
       // forward figure that pretended the shopping stops would be worse than
       // none. No schedule on an account means no line at all.
       ...renderAccountBalanceRows({
         editable: true,
         secondaryFor: (id) => accountProjectionText(id),
-        secondaryHintFor: () => 'Where this account lands in 30 days: its balance on that date — entries already recorded for a future day included — plus every recurring item scheduled on it in between, if each one lands. Ordinary spending is not projected here.',
+        secondaryHintFor: () => 'Where this account lands in 30 days: its balance on that date  entries already recorded for a future day included  plus every recurring item scheduled on it in between, if each one lands. Ordinary spending is not projected here.',
       }),
     ),
   ));
@@ -8751,7 +8739,7 @@ function screenBalances() {
   ));
 
   // Paper vouchers. The dashboard's hero carries the one-line pill (and it now
-  // shows at €0.00 too); this is the fuller view — what the figure is, and what
+  // shows at €0.00 too); this is the fuller view  what the figure is, and what
   // it deliberately never counts towards.
   const vouchers = voucherAmount();
   c.appendChild($('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
@@ -8806,7 +8794,7 @@ function heatColor(pct) {
 // ---------- Insights (deferred) ----------
 // The Insights screen, its chart cluster and the Year in review modal are
 // ~39 KB of drawing code that a session may never open, so they live in
-// insights.js and are fetched on the first visit to #insights — the same
+// insights.js and are fetched on the first visit to #insights  the same
 // shape as tescoScreen(), including the warm-up, because a screen that takes
 // a frame to arrive should already be there when the tab is clicked. The
 // module reaches back for the shell through the exports at the end of this
@@ -8835,7 +8823,7 @@ function insightsReady() {
   return _insightsPromise;
 }
 
-/** The module, or null while it is still coming — the route draws its own
+/** The module, or null while it is still coming  the route draws its own
  *  placeholder in that case (see insightsLoadingCard). */
 function insightsScreen() {
   if (_insightsModule) return _insightsModule;
@@ -8845,7 +8833,7 @@ function insightsScreen() {
 
 // Intent warm-up: pointing at (or tabbing to) an Insights link starts the
 // fetch, so a click on the tab is usually already there. Delegated, because
-// every screen rebuilds its own nav — and it is the same call the route
+// every screen rebuilds its own nav  and it is the same call the route
 // switch makes.
 function warmInsightsScreen(ev) {
   const el = ev.target && ev.target.closest ? ev.target.closest('a[href="#insights"]') : null;
@@ -8990,8 +8978,8 @@ function openEdit(id) {
 
 // ---------- split leg: the one write ----------
 // One slice of a split changes method and/or amount, and cash follows it. Two
-// surfaces do that now — the slice edits in the History row, and the slice modal
-// still offers the same pair — so the write and its single undo step live here
+// surfaces do that now  the slice edits in the History row, and the slice modal
+// still offers the same pair  so the write and its single undo step live here
 // instead of in either one. Updates one entry, tracked as one undoable action
 // (re-ranks coins when Cash is involved).
 function saveSplitLeg(leg, values) {
@@ -9150,7 +9138,7 @@ function openSplitEditor(legs) {
       const leg = existing
         ? { ...existing, method: r.method, amount: Math.round(r.amount * 100) / 100, details, date: dateInput.value }
         : { id: uid(), createdAt, date: dateInput.value, type, category, details, amount: Math.round(r.amount * 100) / 100, method: r.method, note, splitId };
-      // One switch for the whole group — it is one payment, so it is either in
+      // One switch for the whole group  it is one payment, so it is either in
       // the budget or out of it, whatever each leg's old flag happened to say.
       if (budgetInput.checked) leg.budgetExcluded = true; else delete leg.budgetExcluded;
       return leg;
@@ -9257,8 +9245,8 @@ function openSyncSettings() {
       const newEndpoint = (endpointInput.value || '').trim();
       const typedPassword = passwordInput.value || '';
       // Trimmed here as well as on load, exactly as the endpoint beside it always
-      // was: a paste that carries a trailing space can never match — the server
-      // compares bytes — and the field is a password field, so the difference is
+      // was: a paste that carries a trailing space can never match  the server
+      // compares bytes  and the field is a password field, so the difference is
       // invisible while it is being re-saved faithfully.
       const newPassword = typedPassword.trim();
       // Refuse weak passwords up front: the same credential gates the cloud
@@ -9282,7 +9270,7 @@ function openSyncSettings() {
         // Say so when the stored value is not quite what was typed: silently
         // keeping a different string than the one on screen is how the next
         // "the password is right and it still fails" starts.
-        toast(newPassword === typedPassword ? 'Connected.' : 'Connected. Saved without the space at the end — a password is compared exactly.');
+        toast(newPassword === typedPassword ? 'Connected.' : 'Connected. Saved without the space at the end  a password is compared exactly.');
         notifySyncChange();
         renderBody();
         render();
@@ -9360,8 +9348,8 @@ function openSyncSettings() {
 
       // One-tap onboarding for other devices: a link that configures sync
       // without typing the password. The link carries a signed, expiring
-      // setup token minted on demand by the Worker — never the raw
-      // password — so nothing secret sits in the address bar or access logs.
+      // setup token minted on demand by the Worker  never the raw
+      // password  so nothing secret sits in the address bar or access logs.
       if (s.password) {
         const linkInput = $('input', { type: 'text', readonly: true, value: '', placeholder: 'Tap Copy to generate a link', 'aria-label': 'Sync setup link', style: 'font-size:11px;font-family:"IBM Plex Mono",Menlo,monospace;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius);width:100%;min-width:0;color:var(--muted);background:var(--bg-deep);' });
         const copyBtn = $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 10px;font-size:11px;flex-shrink:0;', onClick: async () => {
@@ -9869,7 +9857,7 @@ function setAlertDismissed(id, dismissed) {
 // ---------- the Tesco tab's folded cards ----------
 // tesco.js decides WHAT is folded and asks for nothing else: browser storage is
 // off limits there (check-image-hygiene pins that the roster-photo module
-// never touches localStorage), and this choice is a view preference anyway —
+// never touches localStorage), and this choice is a view preference anyway 
 // device-local, never part of the synced document.
 const TESCO_FOLD_PREFIX = 'cents:tesco-fold:';
 function foldGet(id, fallback) {
@@ -10043,7 +10031,7 @@ function _render() {
   main.removeAttribute('inert');
   main.appendChild(renderHeader());
   // The header carries the sync indicator, so repaint it once its node is in
-  // the document — a route change would otherwise blank it until the next event.
+  // the document  a route change would otherwise blank it until the next event.
   renderSyncIndicator();
 
   const route = currentRoute();
@@ -10057,7 +10045,7 @@ function _render() {
     document.body.removeAttribute('data-wide');
   }
   // Whether this render is a route change or a repaint of the screen already up.
-  // It no longer decides an animation — a route change animates nothing — only
+  // It no longer decides an animation  a route change animates nothing  only
   // where the page sits and who holds focus once it has drawn.
   const routeChanged = route !== lastRenderedRoute;
   lastRenderedRoute = route;
@@ -10237,7 +10225,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // "mount has children" can't be the signal. Set before anything renders.
   window.__centsBooted = true;
   // Focus follows every modal, from the moment the first one opens (see
-  // syncModalFocusTrap) — installed at boot rather than by each modal, so a modal
+  // syncModalFocusTrap)  installed at boot rather than by each modal, so a modal
   // added later is trapped without remembering to ask.
   wireModalFocusTrap();
   // Android's back gesture closes the top sheet, and a line shared into the app
@@ -10254,7 +10242,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // A redeploy swaps the served index.html; the service worker notices the
   // changed document and asks open, controlled tabs to reload so they leave
   // the old build behind without waiting for a manual refresh. Reloads are
-  // skipped while the user is mid-typing or has an overlay open — those tabs
+  // skipped while the user is mid-typing or has an overlay open  those tabs
   // get an "Update ready" toast instead, so the update lands on the next
   // refocus/idle moment rather than being silently deferred forever.
   let updateToastShownAt = 0;
@@ -10272,7 +10260,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const now = Date.now();
       if (now - updateToastShownAt > 15000) {
         updateToastShownAt = now;
-        toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;' }, iconSpan('cloud', 'sm'), 'Update ready — refresh to get the latest version.'));
+        toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;' }, iconSpan('cloud', 'sm'), 'Update ready  refresh to get the latest version.'));
       }
     } catch (e) {}
   }
@@ -10343,7 +10331,7 @@ window.addEventListener('DOMContentLoaded', () => {
 // What the deferred Insights module reaches back for (see the top of
 // insights.js). Exported rather than passed in a context object: these are
 // plain hoisted declarations, so the circular reference is resolved at link
-// time and every binding — `state` especially — stays live.
+// time and every binding  `state` especially  stays live.
 export {
   $, state, today, fmt, friendlyDate, monthKey, monthLabel, offsetDateKey,
   persist, toast, iconSpan, isTopModal, methodLabel, methodShort, categoryLabel,
