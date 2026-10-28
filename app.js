@@ -6991,7 +6991,7 @@ function screenDashboard() {
          const totals = computeGiftCardBalance(state.entries, id);
          return renderBalanceEditorRow(id, {
            label: m?.label?.includes(' · ') ? m.label.split(' · ')[1] : (m?.label || id),            secondary: totals.loaded || totals.spent
-              ? 'recorded loads' : ''
+              ? `recorded loads ${fmt(totals.loaded)} · spending ${fmt(totals.spent)}`
               : '',
            secondaryHint: 'Loads are what went ON the card, spending what came off it.',
            editable: false,
@@ -8726,7 +8726,7 @@ function screenBalances() {
         return renderBalanceEditorRow(id, {
           label: method?.label?.includes(' · ') ? method.label.split(' · ')[1] : (method?.label || id),
           secondary: totals.loaded || totals.spent
-            ? 'recorded loads' : ''
+            ? `recorded loads ${fmt(totals.loaded)} · spending ${fmt(totals.spent)}`
             : '',
           secondaryHint: 'Loads are what went ON the card, spending what came off it.',
           editable: true,
