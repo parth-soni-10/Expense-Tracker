@@ -4904,33 +4904,41 @@ function undoAction(action) {
   if (!action) return;
   action.undo();
   const wasHead = _undoStack[0] === action;
-  if (wasHead) _undoStack.shift();
+  // Drop the slot wherever it sits so an undone task never re-appears in the
+  // undo menu (previously it lingered unless it was the head of the stack).
+  _undoStack = _undoStack.filter(slot => slot !== action);
   if (action.fromJournal) dropUndoJournal(action.journal);
   else if (wasHead && action.serialisable) popUndoJournal();
   toast(`Undone: ${action.label}`);
   render();
 }
 
-// Revert the most recent action and retire it from the stack.
-function performUndo() {
-  undoAction(lastUndoDescriptor());
-}
-
-// Persistent undo control, rendered on every screen while an action is
-// reversible. Hidden entirely when there is nothing to undo.
-function renderUndoFab() {
-  const action = lastUndoDescriptor();
-  if (!action) return null;
-  return $('button', {
-    type: 'button',
-    class: 'undo-fab',
-    title: `Undo: ${action.label}`,
-    'aria-label': `Undo last action: ${action.label}`,
-    onClick: performUndo,
-  },
-    iconSpan('undo', '', 'color:var(--accent)'),
-    $('span', { class: 'undo-fab-label' }, 'Undo'),
-    $('span', { class: 'undo-fab-action', 'aria-hidden': 'true' }, action.label),
+// Undo menu — bottom right, the last actions you can undo to, newest first,
+// capped at the stack's own UNDO_STACK_MAX (five). Rebuilds on every render so
+// it always reflects the live stack; an undone task drops out automatically.
+// Hidden entirely when nothing is reversible.
+function renderUndoMenu() {
+  const stack = _undoStack.slice(0, UNDO_STACK_MAX);
+  let items = stack;
+  if (!items.length) {
+    // Fall back to the reload-safe journal so the menu still offers undo after
+    // a reload emptied the live stack.
+    const journal = lastUndoDescriptor();
+    items = journal ? [journal] : [];
+  }
+  if (!items.length) return null;
+  return $('div', { class: 'undo-menu', role: 'menu', 'aria-label': 'Undo recent actions' },
+    $('div', { class: 'undo-menu-title' }, 'Undo'),
+    ...items.map(action => $('button', {
+      type: 'button',
+      class: 'undo-menu-item',
+      title: `Undo: ${action.label}`,
+      'aria-label': `Undo: ${action.label}`,
+      onClick: () => undoAction(action),
+    },
+      $('span', { class: 'undo-menu-label' }, action.label),
+      $('span', { class: 'undo-menu-undo' }, 'Undo'),
+    )),
   );
 }
 
@@ -7867,8 +7875,8 @@ function openMethodManager() {
     // Keep the page beneath the modal in step: the pickers it just changed are
     // re-rendered by close(), but the undo chip is drawn now.
     const fabHost = document.querySelector('main');
-    const oldFab = fabHost ? fabHost.querySelector('.undo-fab') : null;
-    const newFab = renderUndoFab();
+    const oldFab = fabHost ? fabHost.querySelector('.undo-menu') : null;
+    const newFab = renderUndoMenu();
     if (newFab) { if (oldFab) oldFab.replaceWith(newFab); else if (fabHost) fabHost.appendChild(newFab); }
     else if (oldFab) oldFab.remove();
   };
@@ -7972,8 +7980,8 @@ function openRecurringManager() {
     // Keep the persistent undo button in sync on the page beneath the modal
     // (remove/edit here update the undo slot without a full re-render).
     const fabHost = document.querySelector('main');
-    const oldFab = fabHost ? fabHost.querySelector('.undo-fab') : null;
-    const newFab = renderUndoFab();
+    const oldFab = fabHost ? fabHost.querySelector('.undo-menu') : null;
+    const newFab = renderUndoMenu();
     if (newFab) { if (oldFab) oldFab.replaceWith(newFab); else if (fabHost) fabHost.appendChild(newFab); }
     else if (oldFab) oldFab.remove();
   };
@@ -10755,9 +10763,9 @@ function _render() {
     ),
   ));
 
-  // Persistent undo button (fixed position; hidden when nothing is reversible).
-  const undoFab = renderUndoFab();
-  if (undoFab) main.appendChild(undoFab);
+  // Undo menu (fixed position; hidden when nothing is reversible).
+  const undoMenu = renderUndoMenu();
+  if (undoMenu) main.appendChild(undoMenu);
 
   // Route changes should land at the top of the page; only same-route
   // re-renders restore the user's scroll position.
