@@ -218,53 +218,6 @@ export function isValidCheckpointDate(date) {
   return isRealDate(date);
 }
 
-function normalizeBalanceCheckpoints(rawSettings) {
-  const raw = rawSettings.balanceCheckpoints && typeof rawSettings.balanceCheckpoints === 'object'
-    ? rawSettings.balanceCheckpoints
-    : {};
-  const legacyAccounts = rawSettings.accountOpenings && typeof rawSettings.accountOpenings === 'object'
-    ? rawSettings.accountOpenings
-    : {};
-  const legacyGiftCards = rawSettings.giftCardOpenings && typeof rawSettings.giftCardOpenings === 'object'
-    ? rawSettings.giftCardOpenings
-    : {};
-  const legacyOpening = Number.isFinite(+rawSettings.openingBalance) ? +rawSettings.openingBalance : null;
-  const out = {};
-  for (const id of BALANCE_METHOD_IDS) {
-    const checkpoints = Array.isArray(raw[id])
-      ? raw[id].filter(point => point && isValidCheckpointDate(point.date)
-          && Number.isFinite(+point.balance) && Math.abs(+point.balance) <= MAX_BALANCE)
-          .map(point => ({
-            date: point.date,
-            balance: Math.round(+point.balance * 100) / 100,
-            ...(() => {
-              const at = normalizePastTimestamp(point.at);
-              return at ? { at } : {};
-            })(),
-          }))
-      : [];
-    // Keep one deterministic checkpoint per date so imported/synced state
-    // cannot produce ambiguous historical balances.
-    const byDate = new Map();
-    for (const point of checkpoints) byDate.set(point.date, point);
-    const normalized = [...byDate.values()];
-    const accountLegacy = Object.prototype.hasOwnProperty.call(legacyAccounts, id) ? +legacyAccounts[id] : NaN;
-    const giftCardLegacy = Object.prototype.hasOwnProperty.call(legacyGiftCards, id) ? +legacyGiftCards[id] : NaN;
-    const legacy = Number.isFinite(accountLegacy)
-      ? accountLegacy
-      : Number.isFinite(giftCardLegacy)
-        ? giftCardLegacy
-        : id === 'AIB' ? legacyOpening : NaN;
-    // Existing opening balances represented a baseline before all tracked
-    // entries. Preserve that meaning even when newer dated checkpoints exist.
-    if (Number.isFinite(legacy) && Math.abs(legacy) <= MAX_BALANCE && !normalized.some(point => point.date === '1970-01-01')) {
-      normalized.push({ date: '1970-01-01', balance: Math.round(legacy * 100) / 100 });
-    }
-    out[id] = normalized.sort((a, b) => a.date.localeCompare(b.date));
-  }
-  return out;
-}
-
 function normalizeCustomCategories(raw) {
   if (!Array.isArray(raw)) return [];
   const seen = new Set(BASE_CATEGORIES);
@@ -474,7 +427,6 @@ function defaultState() {
     entries: [],
     settings: {
       ...SEED_SETTINGS,
-      balanceCheckpoints: Object.fromEntries(BALANCE_METHOD_IDS.map(id => [id, []])),
     },
     tesco: emptyTesco(),
     schemaVersion: 2,
@@ -668,8 +620,6 @@ export function validateState(s) {
   out.settings = {
     ...SEED_SETTINGS,
     ...safeSettings,
-    // All legacy opening fields are represented by dated checkpoints now.
-    balanceCheckpoints: normalizeBalanceCheckpoints(legacySettings),
     monthlyBudget: Number.isFinite(+safeSettings.monthlyBudget) && +safeSettings.monthlyBudget >= 0
       ? Math.min(+safeSettings.monthlyBudget, 1_000_000)
       : SEED_SETTINGS.monthlyBudget,
@@ -976,17 +926,6 @@ export function foreignWriteNeeded(merged, incoming) {
   for (const id of new Set(Array.isArray(mine.tesco?.deletedShiftIds) ? mine.tesco.deletedShiftIds : [])) if (!theirsShifts.has(id)) return true;
   const theirsSlips = new Set(Array.isArray(theirs.tesco?.deletedPayslipIds) ? theirs.tesco.deletedPayslipIds : []);
   for (const id of new Set(Array.isArray(mine.tesco?.deletedPayslipIds) ? mine.tesco.deletedPayslipIds : [])) if (!theirsSlips.has(id)) return true;
-  // Balance checkpoints are keyed by date inside a per-method map, so they get
-  // the same treatment one level down: a point (or a whole method) the writer
-  // did not have is content worth writing.
-  const minePoints = mine.settings?.balanceCheckpoints || {};
-  const theirsPoints = theirs.settings?.balanceCheckpoints || {};
-  for (const method of Object.keys(minePoints)) {
-    const had = new Set((Array.isArray(theirsPoints[method]) ? theirsPoints[method] : []).map(point => point?.date));
-    for (const point of Array.isArray(minePoints[method]) ? minePoints[method] : []) {
-      if (point && point.date && !had.has(point.date)) return true;
-    }
-  }
   return false;
 }
 

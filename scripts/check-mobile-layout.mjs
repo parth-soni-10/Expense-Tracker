@@ -257,7 +257,7 @@ ok('and take their own grid row there',
 // row 22px past its own card at a 320px viewport. It is a stylesheet rule now, so
 // the phone query can reach it.
 const metaSpans = (app.match(/class: 'muted balance-row-meta'/g) ?? []).length;
-ok('the account meta line is styled from the stylesheet', metaSpans >= 3, true);
+ok('the account meta line is styled from the stylesheet', metaSpans >= 1, true);
 ok('and no inline nowrap is left on it',
   /font-size:10px;white-space:nowrap/.test(app), false);
 const metaRule = ruleBody(css, '.balance-row-meta');

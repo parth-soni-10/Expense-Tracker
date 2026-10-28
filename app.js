@@ -734,7 +734,7 @@ function needsOnboarding() {
   if (state.settings.onboarded) return false;
   if (state.entries.length > 0) return false;
   if (hasPinLock()) return false;
-  return !Object.values(state.settings.balanceCheckpoints || {}).some(points => Array.isArray(points) && points.length > 0);
+  return false;
 }
 
 function showOnboarding() {
@@ -853,21 +853,15 @@ function showOnboarding() {
       queueMicrotask(() => budget.focus());
     } else {
       titleEl.textContent = 'Your main account';
-      subEl.textContent = 'Where most of your money lives. Set its current balance to reconcile against.';
+      subEl.textContent = 'Where most of your money lives. Pick the account your entries use.';
       const select = $('select', { 'aria-label': 'Main account', 'data-glide': true, 'data-glide-menu-width': '200', style: inputStyle });
       ACCOUNT_METHOD_IDS.forEach(id => select.append($('option', { value: id }, methodLabel(id))));
-      const balance = $('input', { type: 'text', inputmode: 'decimal', placeholder: 'Current balance', 'aria-label': 'Current balance', autocomplete: 'off', style: inputStyle, onFocus: focusRing });
-      bodyEl.replaceChildren(field('Account', select), field('Current balance', balance));
+      bodyEl.replaceChildren(field('Account', select));
       primaryEl.textContent = 'Done';
       skipEl.textContent = 'Skip for now';
-      primaryEl.onclick = () => {
-        const value = parseFloat(balance.value);
-        if (Number.isFinite(value)) saveBalanceCheckpoint(select.value, today(), value);
-        finish();
-      };
+      primaryEl.onclick = () => { finish(); };
       skipEl.onclick = finish;
-      balance.addEventListener('keydown', e => { if (e.key === 'Enter') primaryEl.onclick(); });
-      queueMicrotask(() => balance.focus());
+      queueMicrotask(() => select.focus());
     }
   };
 
@@ -2296,10 +2290,8 @@ function cloudPayload() {
 
 function hasLocalDataToProtect() {
   const settings = state.settings || {};
-  const checkpoints = settings.balanceCheckpoints || {};
   return state.entries.length > 0
     || !!state.localResetAt
-    || Object.values(checkpoints).some(points => Array.isArray(points) && points.length > 0)
     || (Array.isArray(settings.recurring) && settings.recurring.length > 0)
     || (Array.isArray(settings.customCategories) && settings.customCategories.length > 0)
     || Object.values(settings.coins || {}).some(count => Number(count) > 0)
@@ -3026,7 +3018,6 @@ function appendMethodOptions(select, ids, selectedId) {
   }
   if (ids.length && !ids.includes(selectedId)) select.value = ids[0];
 }
-const MAX_BALANCE = 1_000_000;
 
 // The History screen asks for a running balance per row. Three passes keep that
 // linear rather than per-row quadratic, and they are the only caches left on
@@ -3059,17 +3050,13 @@ let runningBalanceMap = null; // Map: entryId -> balance after this entry (book 
 function liveRunningBalances() {
   if (runningBalanceState === state.entries && runningBalanceMap) return runningBalanceMap;
   runningBalanceState = state.entries;
-  const checkpoints = getBalanceCheckpoints();
   const map = new Map();
-  const totals = new Map(); // methodId -> running total, seeded with the book baseline
+  const totals = new Map(); // methodId -> running total
   const ordered = sortedView().ordered;
   for (const entry of ordered) {
     if (entry.type === 'note' || !BALANCE_METHOD_IDS.includes(entry.method)) continue;
     const methodId = entry.method;
-    if (!totals.has(methodId)) {
-      const baseline = checkpoints[methodId]?.find(p => p.date === '1970-01-01')?.balance || 0;
-      totals.set(methodId, baseline);
-    }
+    if (!totals.has(methodId)) totals.set(methodId, 0);
     totals.set(methodId, totals.get(methodId) + balanceDelta(entry, methodId));
     map.set(entry.id, totals.get(methodId));
   }
@@ -3077,472 +3064,140 @@ function liveRunningBalances() {
   return map;
 }
 
-// Per-checkpoint running balance pass. Rows at/after a reconciliation
-// checkpoint anchor to checkpoint.balance plus post-checkpoint activity; the
-// per-candidate terms (changedAfterCheckpoint, oldIncluded) depend only on the
-// candidate and the checkpoint, not on the row, so one O(n) walk per
-// (method, checkpoint) replaces the old per-row O(n) loop that made History
-// quadratic whenever a month had many rows after a reconcile.
-//
-// Two quirks of the original per-row loop are preserved exactly: (1) the
-// current-activity sum is capped at the row's own index (candidates sort by
-// date, so the loop's extra date cap is implied), and (2) the oldIncluded
-// subtraction is applied to EVERY row, even ones before the mutated entry's
-// index - so it is a constant per (method, checkpoint) subtracted from every
-// row, computed in a separate pass.
-let cpRunCacheState = null;
-const cpRunCache = new Map(); // `${method}|${checkpointDate}` -> Map(entryId -> balance)
-
-function checkpointRunningBalances(methodId, checkpoint) {
-  const key = methodId + '|' + checkpoint.date;
-  if (cpRunCacheState === state) {
-    const hit = cpRunCache.get(key);
-    if (hit) return hit;
-  } else {
-    cpRunCacheState = state;
-    cpRunCache.clear();
-  }
-  const cpTime = checkpoint.at
-    ? Date.parse(checkpoint.at)
-    : Date.parse(`${checkpoint.date}T23:59:59.999Z`);
-  const ordered = sortedView().ordered;
-  // Pass 1: the constant historical-effect subtraction applied to every row.
-  let oldTotal = 0;
-  for (const candidate of ordered) {
-    const mutationTime = entryMutationTime(candidate);
-    if (Number.isFinite(mutationTime) && mutationTime > cpTime) {
-      const historical = entryVersionAt(candidate, cpTime);
-      const historicalCreated = historical?.createdAt ? Date.parse(historical.createdAt) : NaN;
-      if (Number.isFinite(historicalCreated) && historicalCreated <= cpTime
-        && versionIncludedAtCheckpoint(historical, checkpoint.date, cpTime)) {
-        oldTotal += balanceDelta(historical, methodId);
-      }
-    }
-  }
-  // Pass 2: running current-activity sum, indexed by candidate position.
-  const map = new Map();
-  let run = checkpoint.balance;
-  for (const candidate of ordered) {
-    const mutationTime = entryMutationTime(candidate);
-    const changedAfterCheckpoint = Number.isFinite(mutationTime) && mutationTime > cpTime;
-    if (candidate.date > checkpoint.date || changedAfterCheckpoint) {
-      run += balanceDelta(candidate, methodId);
-    }
-    if (candidate.method === methodId) map.set(candidate.id, run - oldTotal);
-  }
-  cpRunCache.set(key, map);
-  return map;
-}
-
 function clearBalanceCaches() {
   sortedViewCache = null;
   runningBalanceState = null;
   runningBalanceMap = null;
-  cpRunCacheState = null;
-  cpRunCache.clear();
   // The search index is keyed to the same "the data changed" tick as these.
   bumpSearchIndex();
 }
 
-/** The reconciliation checkpoints, normalized to one array per balance method.
- *  Reading it is a handful of array references, so it is not worth caching. */
-function getBalanceCheckpoints() {
-  const configured = state.settings.balanceCheckpoints || {};
-  return Object.fromEntries(BALANCE_METHOD_IDS.map(id => [id, Array.isArray(configured[id]) ? configured[id] : []]));
+/** Balance at the end of a date, summing all entry deltas up to that date
+ *  for the given method (baseline is 0 — no reconciliation checkpoints). */
+function balanceAtForEntries(entries, methodId, targetDate = today()) {
+  return entries
+    .filter(entry => entry.method === methodId && entry.date <= targetDate && entry.type !== 'note')
+    .reduce((total, entry) => total + balanceDelta(entry, methodId), 0);
 }
-const EMPTY_BALANCE_CHECKPOINTS = Object.fromEntries(BALANCE_METHOD_IDS.map(id => [id, []]));
-function checkpointsForEntries(entries, checkpointsByMethod) {
-  return checkpointsByMethod || (entries === state.entries ? getBalanceCheckpoints() : EMPTY_BALANCE_CHECKPOINTS);
-}
-function checkpointFor(methodId, targetDate = today(), checkpointsByMethod = null) {
-  const checkpoints = (checkpointsByMethod || EMPTY_BALANCE_CHECKPOINTS)[methodId];
-  if (!Array.isArray(checkpoints)) return null;
-  for (let index = checkpoints.length - 1; index >= 0; index--) {
-    if (checkpoints[index].date <= targetDate) return checkpoints[index];
-  }
-  return null;
-}
-function entryMutationTime(entry) {
-  if (!entry) return NaN;
-  const updated = entry.updatedAt ? Date.parse(entry.updatedAt) : NaN;
-  if (Number.isFinite(updated)) return updated;
-  return entry.createdAt ? Date.parse(entry.createdAt) : NaN;
-}
-function entryVersionAt(entry, timestamp) {
-  if (!entry || !Number.isFinite(timestamp)) return entry;
-  // validateState() preserves only strictly chronological mutation history, so
-  // avoid allocating and sorting this array during every balance calculation.
-  const history = Array.isArray(entry.mutationHistory) ? entry.mutationHistory : [];
-  const nextMutation = history.find(point => Date.parse(point.at) > timestamp);
-  return nextMutation ? { ...nextMutation, createdAt: nextMutation.createdAt || entry.createdAt } : entry;
-}
-function versionIncludedAtCheckpoint(version, checkpointDate, checkpointTime) {
-  if (!version || version.date > checkpointDate) return false;
-  if (version.date < checkpointDate) return true;
-  const createdTime = version.createdAt ? Date.parse(version.createdAt) : NaN;
-  return !Number.isFinite(checkpointTime) || !Number.isFinite(createdTime) || createdTime <= checkpointTime;}
 
-function entryDeltaAfterCheckpoint(entry, methodId, targetDate, checkpoint) {
-  // The only caller (balanceAtForEntries) always passes a checkpoint, but guard
-  // defensively so future callers get a reasonable fallback.
-  if (!entry) return 0;
-  if (!checkpoint) return entry.date <= targetDate ? balanceDelta(entry, methodId) : 0;
-  const checkpointTime = checkpoint.at
-    ? Date.parse(checkpoint.at)
-    : Date.parse(`${checkpoint.date}T23:59:59.999Z`);
-  const historical = entryVersionAt(entry, checkpointTime);
-  const mutationTime = entryMutationTime(entry);
-  const historicalCreated = historical?.createdAt ? Date.parse(historical.createdAt) : NaN;
-  // Entries dated after the checkpoint are new activity. Entries already in
-  // the checkpoint are neutral unless they were mutated afterwards; in that
-  // case apply only the net current-vs-historical effect. This also handles
-  // edits that move a transaction to another date, account, or type.
-  const changedAfterCheckpoint = Number.isFinite(mutationTime) && mutationTime > checkpointTime;
-  const oldEffect = changedAfterCheckpoint
-    && Number.isFinite(historicalCreated) && historicalCreated <= checkpointTime
-    && versionIncludedAtCheckpoint(historical, checkpoint.date, checkpointTime)
-    ? balanceDelta(historical, methodId) : 0;
-  const currentEffect = entry.date <= targetDate
-    && (entry.date > checkpoint.date || changedAfterCheckpoint)
-    ? balanceDelta(entry, methodId) : 0;
-  return currentEffect - oldEffect;
-}
-function balanceDelta(entry, methodId) {
-  if (!entry || entry.type === 'note' || entry.method !== methodId) return 0;
-  if (GIFT_CARD_IDS.includes(methodId)) {
-    if (entry.type === 'credit' || entry.category === 'GC') return entry.amount;
-    return -entry.amount;
-  }
-  return entry.type === 'credit' ? entry.amount : -entry.amount;
-}
-function supportingTotalsDelta(entry, methodId, targetDate, checkpoint) {
-  if (!entry || entry.type === 'note' || !checkpoint) return { loaded: 0, spent: 0 };
-  const checkpointTime = checkpoint.at
-    ? Date.parse(checkpoint.at)
-    : Date.parse(`${checkpoint.date}T23:59:59.999Z`);
-  const historical = entryVersionAt(entry, checkpointTime);
-  const mutationTime = entryMutationTime(entry);
-  const historicalCreated = historical?.createdAt ? Date.parse(historical.createdAt) : NaN;
-  const changedAfterCheckpoint = Number.isFinite(mutationTime) && mutationTime > checkpointTime;
-  const oldIncluded = changedAfterCheckpoint
-    && Number.isFinite(historicalCreated) && historicalCreated <= checkpointTime
-    && versionIncludedAtCheckpoint(historical, checkpoint.date, checkpointTime);
-  const currentIncluded = entry.date <= targetDate
-    && (entry.date > checkpoint.date || changedAfterCheckpoint);
-  const totals = { loaded: 0, spent: 0 };
-  const add = (version, sign) => {
-    if (!version || version.method !== methodId || isBalanceAdjustmentEntry(version)) return;
-    const amount = Number(version.amount) || 0;
-    if (version.type === 'credit' || version.category === 'GC') totals.loaded += sign * amount;
-    else if (version.type === 'expense') totals.spent += sign * amount;
-  };
-  if (oldIncluded) add(historical, -1);
-  if (currentIncluded) add(entry, 1);
-  return totals;
-}
-function balanceAtForEntries(entries, methodId, targetDate = today(), checkpointsByMethod = null) {
-  const checkpoints = checkpointsForEntries(entries, checkpointsByMethod);
-  const checkpoint = checkpointFor(methodId, targetDate, checkpoints);
-  const startBalance = checkpoint?.balance || 0;
-  // A dated checkpoint is authoritative for the balance at the moment it was
-  // saved. Transactions on that same date that were created/edited afterwards
-  // still apply, so reconciling today never hides a later same-day expense.
-  const balance = entries.reduce((total, entry) => {
-    if (!checkpoint) return total + (entry.date <= targetDate ? balanceDelta(entry, methodId) : 0);
-    return total + entryDeltaAfterCheckpoint(entry, methodId, targetDate, checkpoint);
-  }, startBalance);
-  return balance;
-}
-/** Balance at the end of a date, using the latest end-of-day checkpoint. */
+/** Balance at the end of a date for a single method (running total from 0 baseline). */
 function balanceAt(methodId, targetDate = today()) {
   return balanceAtForEntries(state.entries, methodId, targetDate);
-}
-/** Book balance from the original baseline, intentionally ignoring later
- * reconciliations. This is used to explain the reconciliation variance and to
- * prefill a new checkpoint without making checkpoints depend on one another. */
-function bookBalanceAt(methodId, targetDate = today(), entries = state.entries, checkpointsByMethod = null) {
-  const checkpoints = checkpointsForEntries(entries, checkpointsByMethod);
-  const baseline = checkpoints[methodId]
-    ?.find(point => point.date === '1970-01-01')?.balance || 0;
-  return entries
-    .filter(entry => entry.date <= targetDate)
-    .reduce((balance, entry) => balance + balanceDelta(entry, methodId), baseline);
-}
-function userCheckpointFor(methodId, targetDate = today()) {
-  const checkpoints = getBalanceCheckpoints()[methodId];
-  for (let index = checkpoints.length - 1; index >= 0; index--) {
-    const point = checkpoints[index];
-    if (point.date === '1970-01-01') break;
-    if (point.date <= targetDate) return point;
-  }
-  return null;
-}
-function saveBalanceCheckpoint(methodId, date, balance) {
-  if (!BALANCE_METHOD_IDS.includes(methodId) || !isValidCheckpointDate(date) || date > today() || !Number.isFinite(+balance) || Math.abs(+balance) > MAX_BALANCE) return false;
-  if (!state.settings.balanceCheckpoints) state.settings.balanceCheckpoints = {};
-  const existing = Array.isArray(state.settings.balanceCheckpoints[methodId])
-    ? state.settings.balanceCheckpoints[methodId]
-    : [];
-  state.settings.balanceCheckpoints[methodId] = [
-    ...existing.filter(point => point.date !== date),
-    { date, at: nowIso(), balance: Math.round(balance * 100) / 100 },
-  ].sort((a, b) => a.date.localeCompare(b.date));
-  // New edits are stored as dated reconciliation checkpoints.
-  persist();
-  return true;
-}
-function removeBalanceCheckpoint(methodId, date) {
-  if (!BALANCE_METHOD_IDS.includes(methodId) || date === '1970-01-01') return null;
-  const existing = state.settings.balanceCheckpoints?.[methodId];
-  if (!Array.isArray(existing)) return null;
-  const removed = existing.find(point => point.date === date);
-  if (!removed) return null;
-  state.settings.balanceCheckpoints[methodId] = existing.filter(point => point.date !== date);
-  persist();
-  return removed;
-}
-function totalAccountBalanceAt(date = today(), checkpointsByMethod = null) {
-  const entries = state.entries;
-  const checkpoints = checkpointsForEntries(entries, checkpointsByMethod);
-  return ACCOUNT_METHOD_IDS.reduce((sum, id) => sum + balanceAtForEntries(entries, id, date, checkpoints), 0);
-}
-
-/** Reconcile every balance method to its current value in one tap, as a
- *  single undoable batch. Snapshot the prior checkpoints so Undo restores all
- *  of them exactly as they were. */
-function reconcileAll() {
-  const date = today();
-  const prev = JSON.parse(JSON.stringify(getBalanceCheckpoints()));
-  state.settings.balanceCheckpoints = state.settings.balanceCheckpoints || {};
-  for (const id of BALANCE_METHOD_IDS) {
-    const balance = balanceAt(id, date);
-    const existing = Array.isArray(state.settings.balanceCheckpoints[id])
-      ? state.settings.balanceCheckpoints[id].filter(point => point.date !== date)
-      : [];
-    state.settings.balanceCheckpoints[id] = [
-      ...existing,
-      { date, at: nowIso(), balance: Math.round(balance * 100) / 100 },
-    ].sort((a, b) => a.date.localeCompare(b.date));
-  }
-  clearBalanceCaches();
-  persist();
-  trackAction(() => {
-    state.settings.balanceCheckpoints = prev;
-    clearBalanceCaches();
-    persist();
-  }, 'Reconcile all balances');
-  toast(`Reconciled ${BALANCE_METHOD_IDS.length} balances to their current values.`);
-  render();
 }
 
 function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secondary = '', secondaryHint = '', editable = false, canLoad = false, indent = false, startInLoad = false } = {}) {
   const row = $('div', { class: 'balance-editor-row', style: `display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;${indent ? `padding-left:${isNarrow() ? '26px' : '32px'};` : ''}border-bottom:1px solid var(--line);font-size:13px;` });
   let editing = false;
-  let editMode = 'reconcile'; // 'reconcile' | 'load'
   const isGiftCard = GIFT_CARD_IDS.includes(methodId);
   // Deep-link support: #balances?load=<card> lands a row straight in its load
   // editor, so the dashboard's low-balance alert is one tap from a top-up.
-  if (startInLoad && (isGiftCard || canLoad)) { editing = true; editMode = 'load'; }
-  const actualBalance = () => balanceAt(methodId, today());
-  const reconciliationSummary = () => {
-    const point = userCheckpointFor(methodId, today());
-    if (!point) return null;
-    const book = bookBalanceAt(methodId, point.date);
-    return { point, difference: point.balance - book };
-  };
+  if (startInLoad && (isGiftCard || canLoad)) { editing = true; }
   const draw = () => {
     row.innerHTML = '';
     if (editing) {
       // ---- Load money mode (top-up credit entry) ----
-      if (editMode === 'load') {
-        let loadDirection = 'in'; // 'in' = load/top-up, 'out' = withdraw/spend
-        const outLabel = isGiftCard ? 'Spend' : 'Withdraw';
-        const loadAmount = $('input', { type: 'text', inputmode: 'decimal', value: '', placeholder: '0.00', 'aria-label': `${label} load amount`, autocomplete: 'off', style: `width:${isNarrow() ? '86px' : '104px'};padding:6px 8px;border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:12px;transition:border-color .15s,color .15s;` });
-        const loadDate = $('input', { type: 'date', value: today(), max: today(), 'aria-label': `${label} load date`, style: `width:${isNarrow() ? '124px' : '138px'};padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius);font-size:12px;` });
-        // Explicit direction toggle so money-out isn't hidden behind a leading '-'.
-        const dirIn = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'true', 'aria-label': `Load onto ${label}`, style: 'height:24px;padding:0 10px;font-size:10px;border-radius:6px;cursor:pointer;', onClick: () => { loadDirection = 'in'; syncDirection(); } }, 'Load');
-        const dirOut = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'false', 'aria-label': `${outLabel} from ${label}`, style: 'height:24px;padding:0 10px;font-size:10px;border-radius:6px;cursor:pointer;', onClick: () => { loadDirection = 'out'; syncDirection(); } }, outLabel);
-        const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:11px;', onClick: loadSave }, iconSpan('plus', 'sm'), 'Load');
-        function loadSave() {
-          const raw = String(loadAmount.value).trim();
-          const isDebit = loadDirection === 'out';
-          const amt = parseAmount(raw);
-          if (!Number.isFinite(amt) || amt <= 0) { toast('Enter a valid amount.'); loadAmount.focus(); return; }
-          if (!isValidCheckpointDate(loadDate.value) || loadDate.value > today()) { toast('Choose today or an earlier date.'); loadDate.focus(); return; }
-          const eid = uid();
-          const cardName = methodShort(methodId);
-          // Direction is carried by `type`, and amounts stay positive.
-          const kind = isDebit ? (isGiftCard ? 'spend' : 'withdrawal') : 'load';
-          const loadEntry = {
-            id: eid, createdAt: nowIso(), date: loadDate.value,
-            type: isDebit ? 'expense' : 'credit', category: 'misc',
-            details: `${cardName} ${kind}`, amount: amt, method: methodId, note: ''
-          };
-          state.entries.push(loadEntry);
-          state.entries.sort((a, b) => a.date.localeCompare(b.date));
-          persist();
-          trackAction(() => { state.entries = state.entries.filter(e => e.id !== eid); tombstoneIds([eid]); persist(); }, `${cardName} ${kind} ${fmt(amt)}`, [loadEntry]);
-          editing = false;
-          toast(isDebit ? `Removed ${fmt(amt)} from ${cardName}.` : `Loaded ${fmt(amt)} onto ${cardName}.`);
-          render();
-        }
-        // Keep pills, field color, and the action button in sync with the
-        // chosen direction.
-        function syncDirection() {
-          const out = loadDirection === 'out';
-          dirIn.setAttribute('aria-selected', out ? 'false' : 'true');
-          dirIn.style.background = out ? 'transparent' : 'var(--accent-soft)';
-          dirIn.style.color = out ? 'var(--muted)' : 'var(--accent)';
-          dirIn.style.borderColor = out ? 'var(--line)' : 'transparent';
-          dirOut.setAttribute('aria-selected', out ? 'true' : 'false');
-          dirOut.style.background = out ? 'color-mix(in srgb, var(--negative) 9%, transparent)' : 'transparent';
-          dirOut.style.color = out ? 'var(--negative)' : 'var(--muted)';
-          dirOut.style.borderColor = out ? 'transparent' : 'var(--line)';
-          loadAmount.style.borderColor = out ? 'var(--negative)' : 'var(--accent)';
-          loadAmount.style.color = out ? 'var(--negative)' : 'var(--ink)';
-          // The action button matches the input: solid red when money is going
-          // out, back to the emerald primary when loading in.
-          saveBtn.style.background = out ? 'var(--negative)' : '';
-          saveBtn.style.color = out ? '#FFFFFF' : '';
-          saveBtn.style.boxShadow = out ? '0 10px 34px -10px rgba(185,28,28,0.4)' : '';
-          saveBtn.innerHTML = '';
-          saveBtn.append(iconSpan(out ? 'minus' : 'plus', 'sm'), $('span', {}, out ? outLabel : 'Load'));
-        }
-        // A leading '-' remains a shorthand for money-out: flip the toggle and
-        // strip the sign so the field keeps a clean positive amount.
-        const syncLoadSign = () => {
-          const raw = String(loadAmount.value);
-          if (raw.startsWith('-')) {
-            loadDirection = 'out';
-            loadAmount.value = raw.replace(/^-+/, '');
-          }
-          syncDirection();
+      let loadDirection = 'in'; // 'in' = load/top-up, 'out' = withdraw/spend
+      const outLabel = isGiftCard ? 'Spend' : 'Withdraw';
+      const loadAmount = $('input', { type: 'text', inputmode: 'decimal', value: '', placeholder: '0.00', 'aria-label': `${label} load amount`, autocomplete: 'off', style: `width:${isNarrow() ? '86px' : '104px'};padding:6px 8px;border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:12px;transition:border-color .15s,color .15s;` });
+      const loadDate = $('input', { type: 'date', value: today(), max: today(), 'aria-label': `${label} load date`, style: `width:${isNarrow() ? '124px' : '138px'};padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius);font-size:12px;` });
+      // Explicit direction toggle so money-out isn't hidden behind a leading '-'.
+      const dirIn = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'true', 'aria-label': `Load onto ${label}`, style: 'height:24px;padding:0 10px;font-size:10px;border-radius:6px;cursor:pointer;', onClick: () => { loadDirection = 'in'; syncDirection(); } }, 'Load');
+      const dirOut = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'false', 'aria-label': `${outLabel} from ${label}`, style: 'height:24px;padding:0 10px;font-size:10px;border-radius:6px;cursor:pointer;', onClick: () => { loadDirection = 'out'; syncDirection(); } }, outLabel);
+      const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:11px;', onClick: loadSave }, iconSpan('plus', 'sm'), 'Load');
+      function loadSave() {
+        const raw = String(loadAmount.value).trim();
+        const isDebit = loadDirection === 'out';
+        const amt = parseAmount(raw);
+        if (!Number.isFinite(amt) || amt <= 0) { toast('Enter a valid amount.'); loadAmount.focus(); return; }
+        if (!isValidCheckpointDate(loadDate.value) || loadDate.value > today()) { toast('Choose today or an earlier date.'); loadDate.focus(); return; }
+        const eid = uid();
+        const cardName = methodShort(methodId);
+        // Direction is carried by `type`, and amounts stay positive.
+        const kind = isDebit ? (isGiftCard ? 'spend' : 'withdrawal') : 'load';
+        const loadEntry = {
+          id: eid, createdAt: nowIso(), date: loadDate.value,
+          type: isDebit ? 'expense' : 'credit', category: 'misc',
+          details: `${cardName} ${kind}`, amount: amt, method: methodId, note: ''
         };
-        loadAmount.addEventListener('input', syncLoadSign);
-        loadAmount.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadSave(); } if (ev.key === 'Escape') { editing = false; draw(); } });
-        loadDate.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadSave(); } if (ev.key === 'Escape') { editing = false; draw(); } });
-        syncDirection();
-        row.append(
-          $('div', { style: 'flex:1 1 100%;display:flex;flex-direction:column;gap:8px;min-width:0;' },
-            $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;min-width:0;' },
-              $('div', { style: 'display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;' },
-                $('span', { style: 'font-weight:500;white-space:nowrap;' }, label),
-                $('div', { role: 'tablist', 'aria-label': 'Money direction', style: 'display:inline-flex;align-items:center;gap:4px;' }, dirIn, dirOut),
-              ),
-              $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;' },
-                loadAmount, loadDate, saveBtn,
-                $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:11px;', onClick: () => { editing = false; draw(); } }, 'Cancel'),
-              ),
-            ),
-            $('div', { class: 'muted balance-editor-help', style: 'font-size:10px;line-height:1.35;' }, isGiftCard ? 'Tops up this card, or records spend against it.' : 'Adds money to this account, or withdraws from it.'),
-          ),
-        );
-        queueMicrotask(() => loadAmount.focus());
-        return;
-      }
-      // ---- Reconcile mode ----
-      const amount = $('input', { type: 'text', inputmode: 'decimal', value: actualBalance().toFixed(2), 'aria-label': `${label} actual balance`, autocomplete: 'off', style: `width:${isNarrow() ? '86px' : '104px'};padding:6px 8px;border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:12px;` });
-      const date = $('input', { type: 'date', value: today(), max: today(), 'aria-label': `${label} reconciliation date`, style: `width:${isNarrow() ? '124px' : '138px'};padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius);font-size:12px;` });
-      const help = $('div', { class: 'muted balance-editor-help', style: 'font-size:10px;line-height:1.35;' }, 'Amount is authoritative when saved. Later same-day edits and entries still apply.');
-      const refreshAmountForDate = () => {
-        const existing = userCheckpointFor(methodId, date.value);
-        amount.value = (existing?.date === date.value ? existing.balance : bookBalanceAt(methodId, date.value)).toFixed(2);
-      };
-      function save() {
-        const rawAmount = String(amount.value || '').trim();
-        const next = rawAmount.startsWith('-') ? -parseAmount(rawAmount.slice(1)) : parseAmount(rawAmount);
-        if (!Number.isFinite(next) || next < -1000000 || next > 1000000) { toast('Enter a valid actual balance.'); amount.focus(); return; }
-        if (!isValidCheckpointDate(date.value) || date.value > today()) { toast('Choose today or an earlier reconciliation date.'); date.focus(); return; }
-        const prevPoints = (getBalanceCheckpoints()[methodId] || []).map(p => ({ ...p }));
-        if (!saveBalanceCheckpoint(methodId, date.value, next)) { toast('Could not save that reconciliation.'); return; }
-        // Reconcile is undoable like every other write: undo restores the
-        // checkpoints exactly as they were before this save.
-        trackAction(() => {
-          state.settings.balanceCheckpoints[methodId] = prevPoints;
-          clearBalanceCaches();
-          persist();
-        }, `${label} reconciliation`);
+        state.entries.push(loadEntry);
+        state.entries.sort((a, b) => a.date.localeCompare(b.date));
+        persist();
+        trackAction(() => { state.entries = state.entries.filter(e => e.id !== eid); tombstoneIds([eid]); persist(); }, `${cardName} ${kind} ${fmt(amt)}`, [loadEntry]);
         editing = false;
-        toast(`${label} reconciled at ${fmt(next)}.`);
+        toast(isDebit ? `Removed ${fmt(amt)} from ${cardName}.` : `Loaded ${fmt(amt)} onto ${cardName}.`);
         render();
       }
-      const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:11px;', onClick: save }, 'Save');
-      // One-tap confirm: while the amount still matches the book balance, the
-      // single primary action is "Confirm (€X)" - recording it marks the
-      // account reconciled without any editing.
-      const syncConfirmLabel = () => {
-        const raw = String(amount.value || '').trim();
-        const val = raw.startsWith('-') ? -parseAmount(raw.slice(1)) : parseAmount(raw);
-        const book = bookBalanceAt(methodId, date.value);
-        const unchanged = Number.isFinite(val) && Math.abs(val - book) < 0.005;
-        saveBtn.textContent = unchanged ? `Confirm (${fmt(book)})` : 'Save';
-        help.textContent = unchanged
-          ? 'Matches the book balance - one tap confirms the reconciliation.'
-          : 'Amount is authoritative when saved. Later same-day edits and entries still apply.';
+      // Keep pills, field color, and the action button in sync with the
+      // chosen direction.
+      function syncDirection() {
+        const out = loadDirection === 'out';
+        dirIn.setAttribute('aria-selected', out ? 'false' : 'true');
+        dirIn.style.background = out ? 'transparent' : 'var(--accent-soft)';
+        dirIn.style.color = out ? 'var(--muted)' : 'var(--accent)';
+        dirIn.style.borderColor = out ? 'var(--line)' : 'transparent';
+        dirOut.setAttribute('aria-selected', out ? 'true' : 'false');
+        dirOut.style.background = out ? 'color-mix(in srgb, var(--negative) 9%, transparent)' : 'transparent';
+        dirOut.style.color = out ? 'var(--negative)' : 'var(--muted)';
+        dirOut.style.borderColor = out ? 'transparent' : 'var(--line)';
+        loadAmount.style.borderColor = out ? 'var(--negative)' : 'var(--accent)';
+        loadAmount.style.color = out ? 'var(--negative)' : 'var(--ink)';
+        // The action button matches the input: solid red when money is going
+        // out, back to the emerald primary when loading in.
+        saveBtn.style.background = out ? 'var(--negative)' : '';
+        saveBtn.style.color = out ? '#FFFFFF' : '';
+        saveBtn.style.boxShadow = out ? '0 10px 34px -10px rgba(185,28,28,0.4)' : '';
+        saveBtn.innerHTML = '';
+        saveBtn.append(iconSpan(out ? 'minus' : 'plus', 'sm'), $('span', {}, out ? outLabel : 'Load'));
+      }
+      // A leading '-' remains a shorthand for money-out: flip the toggle and
+      // strip the sign so the field keeps a clean positive amount.
+      const syncLoadSign = () => {
+        const raw = String(loadAmount.value);
+        if (raw.startsWith('-')) {
+          loadDirection = 'out';
+          loadAmount.value = raw.replace(/^-+/, '');
+        }
+        syncDirection();
       };
-      date.addEventListener('change', () => { refreshAmountForDate(); syncConfirmLabel(); });
-      amount.addEventListener('input', syncConfirmLabel);
-      amount.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); save(); } if (ev.key === 'Escape') { editing = false; draw(); } });
-      date.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); save(); } if (ev.key === 'Escape') { editing = false; draw(); } });
-      syncConfirmLabel();
+      loadAmount.addEventListener('input', syncLoadSign);
+      loadAmount.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadSave(); } if (ev.key === 'Escape') { editing = false; draw(); } });
+      loadDate.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadSave(); } if (ev.key === 'Escape') { editing = false; draw(); } });
+      syncDirection();
       row.append(
         $('div', { style: 'flex:1 1 100%;display:flex;flex-direction:column;gap:8px;min-width:0;' },
           $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;min-width:0;' },
-            $('div', { style: 'display:flex;align-items:center;gap:8px;min-width:0;' },
+            $('div', { style: 'display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;' },
               $('span', { style: 'font-weight:500;white-space:nowrap;' }, label),
-              secondary ? $('span', { class: 'muted balance-row-meta' }, secondary) : null,
-              isGiftCard ? $('span', { style: 'font-size:10px;background:var(--accent-soft);color:var(--accent);padding:2px 7px;border-radius:var(--radius);' }, 'Reconcile') : null,
+              $('div', { role: 'tablist', 'aria-label': 'Money direction', style: 'display:inline-flex;align-items:center;gap:4px;' }, dirIn, dirOut),
             ),
             $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;' },
-              amount, date, saveBtn,
+              loadAmount, loadDate, saveBtn,
               $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:11px;', onClick: () => { editing = false; draw(); } }, 'Cancel'),
             ),
           ),
-          help,
+          $('div', { class: 'muted balance-editor-help', style: 'font-size:10px;line-height:1.35;' }, isGiftCard ? 'Tops up this card, or records spend against it.' : 'Adds money to this account, or withdraws from it.'),
         ),
       );
-      queueMicrotask(() => amount.focus());
+      queueMicrotask(() => loadAmount.focus());
       return;
     }
-    const balance = actualBalance();
-    const summary = reconciliationSummary();
-    const difference = summary?.difference || 0;
+    const balance = balanceAt(methodId);
     row.append(
       $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
         $('span', { style: `display:inline-block;width:8px;height:8px;border-radius:50%;background:${balance >= 0 ? 'var(--positive)' : 'var(--negative)'};flex-shrink:0;` }),
         $('span', { style: 'font-weight:500;white-space:nowrap;' }, label),
         secondary ? $('span', { class: 'muted balance-row-meta', title: secondaryHint || null }, secondary) : null,
-        summary ? $('span', { class: 'muted balance-row-meta' }, `reconciled ${friendlyDate(summary.point.date)}`) : null,
       ),
       $('div', { class: 'balance-editor-controls', style: 'display:flex;align-items:center;gap:8px;flex-shrink:0;min-width:0;' },
         $('div', { style: 'text-align:right;' },
           $('div', { class: 'display-num', style: `font-size:14px;color:${balance >= 0 ? 'var(--positive)' : 'var(--negative)'};` }, fmt(balance)),
-          summary && Math.abs(difference) >= 0.01
-            ? $('div', { style: 'margin-top:2px;' }, $('span', { class: `signed-chip ${difference >= 0 ? 'is-positive' : 'is-negative'}`, style: 'font-size:10px;font-weight:700;padding:2px 9px;' }, `${difference >= 0 ? '+' : ''}${fmt(difference)} vs book`))
-            : null,
         ),
         // Sizing lives in .balance-row-actions, not inline: an inline padding
         // outranks the mobile rule, and these had stayed 22×19 there.
         editable && (isGiftCard || canLoad) ? $('span', { class: 'balance-row-actions' },
-          $('button', { type: 'button', class: 'btn-link', onClick: () => { editMode = 'load'; editing = true; draw(); }, 'aria-label': `Load ${label}` }, iconSpan('plus', 'sm'), 'Load'),
-          $('button', { type: 'button', class: 'btn-link', onClick: () => { editMode = 'reconcile'; editing = true; draw(); }, 'aria-label': `Reconcile ${label}` }, iconSpan('pencil', 'sm')),
+          $('button', { type: 'button', class: 'btn-link', onClick: () => { editing = true; draw(); }, 'aria-label': `Load ${label}` }, iconSpan('plus', 'sm'), 'Load'),
           isGiftCard ? $('button', { type: 'button', class: 'btn-link', onClick: () => openGiftCardHistoryModal(methodId), 'aria-label': `${label} history` }, iconSpan('clipboard', 'sm')) : null,
-        ) : editable ? $('button', { type: 'button', class: 'btn-link', onClick: () => { editing = true; draw(); }, 'aria-label': `Reconcile ${label}` }, iconSpan('pencil', 'sm')) : null,
-        editable && summary ? $('button', { type: 'button', class: 'btn-link', style: 'color:var(--negative);', onClick: async () => {
-          if (!(await swalConfirm({ title: 'Remove reconciliation?', text: `Remove the ${label} reconciliation from ${friendlyDate(summary.point.date)}?`, confirmButtonText: 'Remove', danger: true }))) return;
-          const removed = removeBalanceCheckpoint(methodId, summary.point.date);
-          if (removed) {
-            trackAction(() => {
-              state.settings.balanceCheckpoints[methodId] = [
-                ...(state.settings.balanceCheckpoints?.[methodId] || []).filter(point => point.date !== removed.date),
-                removed,
-              ].sort((a, b) => a.date.localeCompare(b.date));
-              persist();
-            }, `Removed ${label} reconciliation`, null, [{ methodId, point: { ...removed } }]);
-            toast(`${label} reconciliation removed.`);
-            render();
-          }
-        }, 'aria-label': `Remove ${label} reconciliation` }, 'Clear') : null,
+        ) : editable ? null : null,
       ),
     );
   };
@@ -3743,31 +3398,25 @@ function thursdaysInMonth(year, month) {
  *  All return values (balance and points) use the same end-of-day
  *  checkpoint-aware actuals so the dashboard sparkline, headline balance,
  *  and History transaction rows are always consistent. */
-function computeBalance(asOfDate = today(), checkpointsByMethod = null) {
+function computeBalance(asOfDate = today()) {
   const entries = state.entries;
-  const sorted = [...entries]
-    .filter(e => e.date <= asOfDate && ACCOUNT_METHOD_IDS.includes(e.method))
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.id < b.id ? -1 : 1));
-  // The dashboard sparkline only reads the last 30 points, and each distinct
-  // date costs an O(n) totalAccountBalanceAt walk, so computing every
-  // historical date made the whole screen quadratic as the account grew.
-  // Walk the sorted list once, collect the 30 most recent distinct dates, and
-  // compute balances only for those - identical output, O(n) total.
+  const accountEntries = entries.filter(e => ACCOUNT_METHOD_IDS.includes(e.method));
+  // Dashboard sparkline: one point per distinct date, newest first, capped at 30.
   const points = [];
-  for (let index = sorted.length - 1; index >= 0 && points.length < 30; index--) {
-    const e = sorted[index];
-    if (points.at(-1)?.date === e.date) continue;
-    points.push({ date: e.date, balance: totalAccountBalanceAt(e.date, checkpointsByMethod) });
+  const seenDates = new Set();
+  for (let index = accountEntries.length - 1; index >= 0 && points.length < 30; index--) {
+    const e = accountEntries[index];
+    if (seenDates.has(e.date)) continue;
+    seenDates.add(e.date);
+    points.push({ date: e.date, balance: totalAccountBalanceAt(e.date) });
   }
   points.reverse();
-  return { balance: totalAccountBalanceAt(asOfDate, checkpointsByMethod), points };
+  return { balance: totalAccountBalanceAt(asOfDate), points };
 }
 
-/** Running balance immediately after an entry, respecting dated checkpoints.
- * A row before a checkpoint on the same day is intentionally shown at the
- * reconciled checkpoint amount because the checkpoint is the authoritative
- * record for that date. Entries created after the checkpoint are applied in
- * timestamp/id order. */
+/** Running balance immediately after an entry, from the cumulative ledger.
+ * Entries are applied in date/created order; the "after entry" balance is the
+ * running total at that row. */
 // A row's "After entry" figure is the balance after the WHOLE row, and a split
 // payment is one row made of several ledger entries. Which of them comes last
 // cannot be read off the display order: History renders newest-first, so the
@@ -3790,93 +3439,36 @@ function lastLedgerEntry(entries) {
 
 function balanceForEntry(entry, entries = state.entries, checkpointsByMethod = null) {
   if (!entry || !BALANCE_METHOD_IDS.includes(entry.method)) return 0;
-  const checkpoints = checkpointsForEntries(entries, checkpointsByMethod);
-  const checkpoint = checkpointFor(entry.method, entry.date, checkpoints);
-  const baseline = checkpoints[entry.method]?.find(point => point.date === '1970-01-01');
-  const checkpointTime = checkpoint
-    ? (checkpoint.at ? Date.parse(checkpoint.at) : Date.parse(`${checkpoint.date}T23:59:59.999Z`))
-    : NaN;
-  // Once a checkpoint exists on the entry's date, use that authoritative
-  // end-of-day balance for every row on that date. Pre-checkpoint rows are
-  // intentionally anchored to the checkpoint; only later same-day activity is
-  // added as the row order advances.
-  const useBookBalance = !checkpoint || checkpoint.date > entry.date;
-  // When walking live state (the History path), reuse the memoized sort and a
-  // Map lookup instead of sorting the full dataset once per row.
-  const usingLiveState = entries === state.entries && !checkpointsByMethod;
-  if (useBookBalance && usingLiveState) {
-    // Fast path: the precomputed one-pass running balance covers every row
-    // before any reconciliation checkpoint. Equivalent to the cumulative
-    // book-balance sum below, but O(1) per row instead of O(n).
+  // Fast path: the one-pass running balance covers every row, O(1) lookup.
+  if (entries === state.entries) {
     const running = liveRunningBalances();
     const value = running.get(entry.id);
     if (value !== undefined) return value;
   }
-  if (!useBookBalance && usingLiveState) {
-    // Fast path: rows at/after a reconciliation checkpoint read from the
-    // one-pass per-checkpoint running balance instead of re-walking the whole
-    // dataset once per row.
-    const cpMap = checkpointRunningBalances(entry.method, checkpoint);
-    const value = cpMap.get(entry.id);
-    if (value !== undefined) return value;
-  }
-  const sorted = usingLiveState ? sortedView() : null;
-  const ordered = sorted
-    ? sorted.ordered
-    : [...entries].sort((a, b) => a.date.localeCompare(b.date)
+  // Fallback for foreign entry lists: cumulative sum up to this entry.
+  const ordered = [...entries]
+    .filter(e => e.method === entry.method && e.type !== 'note')
+    .sort((a, b) => a.date.localeCompare(b.date)
       || ((a.createdAt || '')).localeCompare(b.createdAt || '')
       || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const targetIndex = sorted
-    ? (sorted.index.get(entry.id) ?? -1)
-    : ordered.findIndex(candidate => candidate.id === entry.id);
-  if (targetIndex < 0) return 0;
-  let balance = useBookBalance ? (baseline?.balance || 0) : checkpoint.balance;
-  for (let index = 0; index < ordered.length; index++) {
-    const candidate = ordered[index];
-    if (useBookBalance) {
-      if (index <= targetIndex) balance += balanceDelta(candidate, entry.method);
-      continue;
-    }
-    const mutationTime = entryMutationTime(candidate);
-    const changedAfterCheckpoint = Number.isFinite(mutationTime) && mutationTime > checkpointTime;
-    const historical = entryVersionAt(candidate, checkpointTime);
-    const historicalCreated = historical?.createdAt ? Date.parse(historical.createdAt) : NaN;
-    const oldIncluded = changedAfterCheckpoint
-      && Number.isFinite(historicalCreated) && historicalCreated <= checkpointTime
-      && versionIncludedAtCheckpoint(historical, checkpoint.date, checkpointTime);
-    // A historical effect must be removed even when the current row moved to a
-    // later date, so inspect every entry. Current activity is capped at this row.
-    const currentIncluded = index <= targetIndex
-      && candidate.date <= entry.date
-      && (candidate.date > checkpoint.date || changedAfterCheckpoint);
-    if (currentIncluded) balance += balanceDelta(candidate, entry.method);
-    if (oldIncluded) balance -= balanceDelta(historical, entry.method);
+  let balance = 0;
+  for (const candidate of ordered) {
+    balance += balanceDelta(candidate, entry.method);
+    if (candidate.id === entry.id) return balance;
   }
-  return balance;
+  return 0;
 }
 
-/** Gift card balance: loading adds, spending subtracts, with reconciliation checkpoints. */
+/** Gift card balance: loading adds, spending subtracts. */
 function computeGiftCardBalance(entries, methodId, asOfDate = today()) {
-  const checkpoints = checkpointsForEntries(entries);
-  const balance = balanceAtForEntries(entries, methodId, asOfDate, checkpoints);
-  const checkpoint = checkpointFor(methodId, asOfDate, checkpoints);
-  // Checkpoints imported from older builds have no `at`; treat those as
-  // end-of-day checkpoints rather than silently dropping same-day history.
   let loaded = 0;
   let spent = 0;
-  if (!checkpoint) {
-    for (const entry of entries) {
-      if (entry.method !== methodId || entry.date > asOfDate || entry.type === 'note' || isBalanceAdjustmentEntry(entry)) continue;
-      if (entry.type === 'credit' || entry.category === 'GC') loaded += entry.amount;
-      else if (entry.type === 'expense') spent += entry.amount;
-    }
-  } else {
-    for (const entry of entries) {
-      const delta = supportingTotalsDelta(entry, methodId, asOfDate, checkpoint);
-      loaded += delta.loaded;
-      spent += delta.spent;
-    }
+  for (const entry of entries) {
+    if (entry.method !== methodId || entry.date > asOfDate || entry.type === 'note' || isBalanceAdjustmentEntry(entry)) continue;
+    if (entry.type === 'credit' || entry.category === 'GC') loaded += entry.amount;
+    else if (entry.type === 'expense') spent += entry.amount;
   }
+  const balance = loaded - spent;
   return { balance, loaded, spent };
 }
 
@@ -3887,22 +3479,18 @@ function openGiftCardHistoryModal(methodId) {
   const totals = computeGiftCardBalance(state.entries, methodId);
   const isNarrowView = isNarrow();
 
-  // Gather entries + checkpoints, sorted by date then id
+  // Gather entries, sorted by date then id
   const cardEntries = state.entries
     .filter(e => e.method === methodId && e.type !== 'note')
     .sort((a, b) => a.date.localeCompare(b.date) || (a.id < b.id ? -1 : 1));
-  const checkpoints = (getBalanceCheckpoints()[methodId] || [])
-    .filter(cp => cp.date !== '1970-01-01');
 
-  // Build entry lookup map for fast id-based access in the balance walk
-  const entryById = new Map(cardEntries.map(e => [e.id, e]));
-  const sortedCheckpoints = [...checkpoints].sort((a, b) => a.date.localeCompare(b.date));
-
-  // Build timeline: merge entries + checkpoints, sorted by date (entries before checks on same date)
-  const rawTimeline = [];
+  // Build timeline: entries only, running balance walks forward
+  const timeline = [];
+  let running = 0;
   for (const entry of cardEntries) {
     const isLoad = entry.type === 'credit' || entry.category === 'GC';
-    rawTimeline.push({
+    running += balanceDelta(entry, methodId);
+    timeline.push({
       kind: 'entry',
       date: entry.date,
       id: entry.id,
@@ -3910,25 +3498,8 @@ function openGiftCardHistoryModal(methodId) {
       isLoad,
       amount: isLoad ? entry.amount : -entry.amount,
       entryAmount: entry.amount,
+      runningBalance: running,
     });
-  }
-  for (const cp of sortedCheckpoints) {
-    rawTimeline.push({ kind: 'checkpoint', date: cp.date, balance: cp.balance });
-  }
-  rawTimeline.sort((a, b) => a.date.localeCompare(b.date) || (a.kind === 'checkpoint' ? 1 : -1));
-
-  // Walk forward, applying balanceDelta per entry and resetting at checkpoints
-  const timeline = [];
-  let running = 0;
-  for (const item of rawTimeline) {
-    if (item.kind === 'checkpoint') {
-      running = item.balance;
-      timeline.push({ ...item });
-    } else {
-      const entry = entryById.get(item.id);
-      running += balanceDelta(entry, methodId);
-      timeline.push({ ...item, runningBalance: running });
-    }
   }
 
   // Build modal
@@ -3970,28 +3541,18 @@ function openGiftCardHistoryModal(methodId) {
   const sortedTimeline = [...timeline].reverse();
 
   for (const item of sortedTimeline) {
-    if (item.kind === 'checkpoint') {
-      list.appendChild($('div', { style: `display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:var(--accent-soft);border-radius:var(--radius);font-size:12px;` },
-        $('div', { style: 'display:flex;align-items:center;gap:8px;' },
-          $('span', { style: 'font-size:11px;font-weight:500;' }, friendlyDate(item.date)),
-          $('span', { style: 'font-size:10px;background:var(--accent);color:#fff;padding:1px 6px;border-radius:10px;' }, 'Reconciled'),
+    const sign = item.isLoad ? '+' : '−';
+    const color = item.isLoad ? 'var(--positive)' : 'var(--negative)';
+    list.appendChild($('div', { style: `display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px;` },
+      $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
+        $('span', { style: 'font-size:11px;color:var(--muted);white-space:nowrap;' }, friendlyDate(item.date)),
+        $('div', { style: 'min-width:0;' },
+          $('div', { style: 'font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' }, item.details || '-'),
+          $('div', { class: 'display-num', style: `font-size:11px;color:${color};` }, `${sign}${fmt(item.entryAmount)}`),
         ),
-        $('span', { class: 'display-num', style: 'font-size:13px;font-weight:500;' }, fmt(item.balance)),
-      ));
-    } else {
-      const sign = item.isLoad ? '+' : '−';
-      const color = item.isLoad ? 'var(--positive)' : 'var(--negative)';
-      list.appendChild($('div', { style: `display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px;` },
-        $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
-          $('span', { style: 'font-size:11px;color:var(--muted);white-space:nowrap;' }, friendlyDate(item.date)),
-          $('div', { style: 'min-width:0;' },
-            $('div', { style: 'font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' }, item.details || '-'),
-            $('div', { class: 'display-num', style: `font-size:11px;color:${color};` }, `${sign}${fmt(item.entryAmount)}`),
-          ),
-        ),
-        $('div', { class: 'display-num', style: `font-size:12px;text-align:right;color:${item.runningBalance >= 0 ? 'inherit' : 'var(--negative)'};` }, fmt(item.runningBalance)),
-      ));
-    }
+      ),
+      $('div', { class: 'display-num', style: `font-size:12px;text-align:right;color:${item.runningBalance >= 0 ? 'inherit' : 'var(--negative)'};` }, fmt(item.runningBalance)),
+    ));
   }
   modal.appendChild(list);
 
@@ -4822,18 +4383,17 @@ function openTescoFillModal(prefillDate, unpaidThursdays) {
 // The toast captures the slot at creation time so a later action can't re-wire
 // an earlier Undo button; the persistent undo button always reverts the latest.
 let _undoStack = [];
-function trackAction(undoFn, label, journalEntries, journalCheckpoints) {
+function trackAction(undoFn, label, journalEntries) {
   const hasEntries = Array.isArray(journalEntries) && journalEntries.length;
-  const hasCheckpoints = Array.isArray(journalCheckpoints) && journalCheckpoints.length;
-  const serialisable = !!(hasEntries || hasCheckpoints);
+  const serialisable = !!hasEntries;
   _undoStack.unshift({ undo: undoFn, label, serialisable });
   if (_undoStack.length > UNDO_STACK_MAX) _undoStack.length = UNDO_STACK_MAX;
   if (serialisable) {
     saveUndoJournal({
       label,
       at: nowIso(),
-      entries: hasEntries ? journalEntries.map(e => ({ ...e })) : [],
-      checkpoints: hasCheckpoints ? journalCheckpoints.map(c => ({ methodId: c.methodId, point: { ...c.point } })) : [],
+      entries: journalEntries.map(e => ({ ...e })),
+      checkpoints: [],
     });
   }
   // An action that cannot be serialised no longer WIPES the reload-safe record
@@ -4841,20 +4401,15 @@ function trackAction(undoFn, label, journalEntries, journalCheckpoints) {
   // older record is still true after a reload even though this one is not.
 }
 
-// Entries/checkpoints from a journal that are still missing from live state.
+// Entries from a journal that are still missing from live state.
 function missingJournalData(journal) {
   const entries = Array.isArray(journal.entries) ? journal.entries : [];
-  const checkpoints = Array.isArray(journal.checkpoints) ? journal.checkpoints : [];
   return {
     entries: entries.filter(j => j && !state.entries.some(e => e.id === j.id)),
-    checkpoints: checkpoints.filter(c =>
-      c && c.methodId && c.point
-      && !(state.settings.balanceCheckpoints?.[c.methodId] || []).some(point => point.date === c.point.date)
-    ),
   };
 }
 
-// Restore the entries/checkpoints captured in a reload-safe journal. Shared by
+// Restore the entries captured in a reload-safe journal. Shared by
 // the boot offer and the persistent undo button. Returns true if anything was
 // actually re-added (false when the data already exists again).
 function restoreUndoJournal(journal) {
@@ -4864,14 +4419,8 @@ function restoreUndoJournal(journal) {
     state.entries.sort((a, b) => a.date.localeCompare(b.date));
     untombstoneIds(missing.entries.map(e => e.id));
   }
-  for (const c of missing.checkpoints) {
-    state.settings.balanceCheckpoints[c.methodId] = [
-      ...(state.settings.balanceCheckpoints[c.methodId] || []).filter(point => point.date !== c.point.date),
-      c.point,
-    ].sort((a, b) => a.date.localeCompare(b.date));
-  }
-  if (missing.entries.length || missing.checkpoints.length) persist();
-  return !!(missing.entries.length || missing.checkpoints.length);
+  if (missing.entries.length) persist();
+  return !!missing.entries.length;
 }
 
 // The most recent undoable action: the live in-memory stack first, then the
@@ -5572,9 +5121,6 @@ function accountBalanceHistory() {
   const methods = METHODS.filter(m => ACCOUNT_METHOD_IDS.includes(m.id));
   const monthKeys = [...new Set([
     ...state.entries.map(e => monthKey(e.date)),
-    ...methods.flatMap(m => getBalanceCheckpoints()[m.id]
-      .filter(point => point.date !== '1970-01-01')
-      .map(point => monthKey(point.date))),
   ])];
   const current = monthKey(today());
   if (!monthKeys.includes(current)) monthKeys.push(current);
@@ -5649,18 +5195,15 @@ function spendingForecast(key = monthKey(today())) {
 }
 
 function accountStatus(methodId) {
-  const checkpoint = userCheckpointFor(methodId, today());
-  // On a ledger with nothing in it, "Not reconciled" reads as a fault rather
-  // than as a step not taken yet.
-  if (!checkpoint) return {
-    label: state.entries.length ? 'Not reconciled' : 'Set a balance',
-    hint: 'No end-of-day balance has been saved for this account. Reconcile it once and the app can tell your book balance from the real one.',
+  const hasEntries = state.entries.some(e => e.method === methodId);
+  if (!hasEntries) return {
+    label: 'Not started',
+    hint: 'No entries yet for this account. Add one to start tracking its balance.',
   };
-  const ageDays = Math.max(0, Math.round((Date.parse(`${today()}T00:00:00Z`) - Date.parse(`${checkpoint.date}T00:00:00Z`)) / 86400000));
-  const hint = 'Days since this account\u2019s balance was checked against the real one.';
-  if (ageDays === 0) return { label: 'Reconciled today', hint };
-  if (ageDays <= 7) return { label: `Reconciled ${ageDays}d ago`, hint };
-  return { label: 'Reconcile soon', hint };
+  return {
+    label: 'Tracking',
+    hint: 'Balance is the running total of all recorded entries for this account.',
+  };
 }
 
 function monthComparison(key = monthKey(today())) {
@@ -5703,39 +5246,6 @@ function computeMilestones() {
   return { monthsUnderBudget, entryCount: state.entries.length };
 }
 
-function checkpointCoversVersion(version, checkpoint) {
-  if (!version || !checkpoint || checkpoint.date === '1970-01-01') return false;
-  const versionTime = version.createdAt ? Date.parse(version.createdAt) : NaN;
-  const checkpointTime = checkpoint.at
-    ? Date.parse(checkpoint.at)
-    : Date.parse(`${checkpoint.date}T23:59:59.999Z`);
-  // A transaction backdated after reconciliation was not part of that
-  // checkpoint, even if its transaction date is earlier than the checkpoint.
-  if (Number.isFinite(versionTime) && Number.isFinite(checkpointTime) && versionTime > checkpointTime) return false;
-  if (version.date < checkpoint.date) return true;
-  if (version.date > checkpoint.date) return false;
-  return !Number.isFinite(versionTime) || !Number.isFinite(checkpointTime) || versionTime <= checkpointTime;
-}
-function reconciliationProtectionFor(entry) {
-  if (!entry) return null;
-  const checkpoints = getBalanceCheckpoints();
-  // Evaluate the version that was active when each checkpoint was saved. A
-  // later edit may move the current row to another date/account; checking the
-  // current row directly would over-block a deletion that is otherwise safe.
-  for (const methodId of BALANCE_METHOD_IDS) {
-    for (const point of checkpoints[methodId] || []) {
-      if (point.date === '1970-01-01') continue;
-      const checkpointTime = point.at
-        ? Date.parse(point.at)
-        : Date.parse(`${point.date}T23:59:59.999Z`);
-      const historical = entryVersionAt(entry, checkpointTime);
-      if (historical?.method === methodId && checkpointCoversVersion(historical, point)) {
-        return { methodId, point };
-      }
-    }
-  }
-  return null;
-}
 function deletionEntriesFor(id) {
   const target = state.entries.find(e => e.id === id);
   if (!target) return [];
@@ -5747,21 +5257,6 @@ async function deleteEntryOrTransfer(id) {
   const target = state.entries.find(e => e.id === id);
   if (!target) return false;
   const removed = deletionEntriesFor(id);
-  // Reconciliation no longer hard-blocks deletion: it warns first, so a
-  // mistaken checkpoint can always be worked around. Deleting inside a
-  // reconciled period makes balances before the checkpoint drift from the
-  // reconciled figure — the confirm exists so that consequence is a choice,
-  // not a surprise. The delete itself stays fully undoable.
-  const protection = removed.map(reconciliationProtectionFor).find(Boolean);
-  if (protection) {
-    const ok = await swalConfirm({
-      title: 'Entry is inside a reconciled period',
-      text: `${methodShort(protection.methodId)} is reconciled through ${friendlyDate(protection.point.date)}, and this ${removed.length > 1 ? 'transfer pair is part of' : 'entry is part of'} that checkpoint. Delete anyway? Balances before that date will drift from the reconciled figure. You can undo this.`,
-      confirmButtonText: 'Delete anyway',
-      danger: true,
-    });
-    if (!ok) return false;
-  }
   const transferId = target.transferId;
   state.entries = transferId
     ? state.entries.filter(entry => entry.transferId !== transferId)
@@ -5773,11 +5268,6 @@ async function deleteEntryOrTransfer(id) {
   // Repaint immediately: persist() already cleared the balance caches, and
   // render() coalesces frames so the caller's own render becomes a no-op.
   render();
-  // The displayed balance is pinned to the latest reconciliation: deleting an
-  // entry inside a reconciled period rewrites the book history but leaves the
-  // shown number exactly where the checkpoint put it. Say so, or the delete
-  // looks like it did nothing.
-  if (protection) toast(`${methodShort(protection.methodId)} stays at its reconciled balance until you reconcile again.`);
   return true;
 }
 
@@ -5788,16 +5278,6 @@ async function removeDuplicateEntry(id) {
   const removed = target.transferId
     ? state.entries.filter(e => e.transferId === target.transferId)
     : [target];
-  const protection = removed.map(reconciliationProtectionFor).find(Boolean);
-  if (protection) {
-    const ok = await swalConfirm({
-      title: 'Duplicate is inside a reconciled period',
-      text: `${methodShort(protection.methodId)} is reconciled through ${friendlyDate(protection.point.date)}, and this duplicate is part of that checkpoint. Delete anyway? Balances before that date will drift from the reconciled figure.`,
-      confirmButtonText: 'Delete anyway',
-      danger: true,
-    });
-    if (!ok) return;
-  }
   const removedIds = new Set(removed.map(e => e.id));
   state.entries = state.entries.filter(e => !removedIds.has(e.id));
   tombstoneIds([...removedIds]);
@@ -6241,16 +5721,13 @@ function buildMenuLevel(id) {
       // undo itself.
       const before = JSON.parse(JSON.stringify(state));
       const journalEntries = state.entries.map(e => ({ ...e }));
-      const journalCheckpoints = Object.entries(state.settings.balanceCheckpoints || {})
-        .flatMap(([methodId, points]) => (Array.isArray(points) ? points : [])
-          .map(point => ({ methodId, point: { ...point } })));
       syncRevision++;
       state = resetToBlank();
       clearBalanceCaches();
       scheduleSyncPush();
-      trackAction(() => { state = validateState(before); persist(); clearBalanceCaches(); render(); }, 'reset all data', journalEntries, journalCheckpoints);
+      trackAction(() => { state = validateState(before); persist(); clearBalanceCaches(); render(); }, 'reset all data', journalEntries);
       render();
-      toast(journalEntries.length || journalCheckpoints.length
+      toast(journalEntries.length
         ? `All data cleared \u2014 ${journalEntries.length} entr${journalEntries.length === 1 ? 'y' : 'ies'} can be brought back with Undo.`
         : 'All data cleared.');
     } }));
@@ -7014,15 +6491,9 @@ function screenDashboard() {
 
   // Net worth sparkline card (if enough data) - points already computed above.
   // A point is the balance at an ENTRY's date, so the last one equals today's
-  // total only when the last account entry IS today. A reconciliation recorded
-  // after the last entry - the normal reconcile-then-wait window - changes
-  // every balance on screen but not that point, so the card kept showing the
-  // pre-reconcile BOOK value (inflated whenever the actual was lower, which is
-  // the reason one reconciles) while the hero and the Balances screen showed
-  // the truth; it only self-healed on the next transaction. The figure is
-  // today's checkpoint-aware total, and the trend gets a final point at today
-  // so the line lands on the number it labels and the up/down colour judges
-  // the real direction.
+  // total only when the last account entry IS today. The figure is today's
+  // total, and the trend gets a final point at today so the line lands on the
+  // number it labels and the up/down colour judges the real direction.
   if (points.length >= 2) {
     const trend = points.at(-1).date < today()
       ? [...points, { date: today(), balance: runningBalance }]
@@ -7119,8 +6590,7 @@ function screenDashboard() {
   // Only a card that has actually been used can be "running low": a brand-new
   // account legitimately sits at €0.00, and alerting on every untouched card
   // would greet a fresh install with two warnings about money it never had.
-  const giftCardUsed = (id) => state.entries.some(e => e.method === id)
-    || (state.settings.balanceCheckpoints?.[id] || []).length > 0;
+  const giftCardUsed = (id) => state.entries.some(e => e.method === id);
   const lowGiftCards = ['TG', 'LG']
     .map(id => ({ id, label: methodShort(id), balance: computeGiftCardBalance(state.entries, id).balance }))
     .filter(card => giftCardUsed(card.id));
@@ -7521,9 +6991,9 @@ function screenDashboard() {
          const totals = computeGiftCardBalance(state.entries, id);
          return renderBalanceEditorRow(id, {
            label: m?.label?.includes(' · ') ? m.label.split(' · ')[1] : (m?.label || id),            secondary: totals.loaded || totals.spent
-              ? `${userCheckpointFor(id, today()) ? 'net adjustments · loads' : 'recorded loads'} ${fmt(totals.loaded)} · spending ${fmt(totals.spent)}`
+              ? 'recorded loads' : ''
               : '',
-           secondaryHint: 'Loads are what went ON the card, spending what came off it. After a reconciliation the figure is your adjustments plus those loads.',
+           secondaryHint: 'Loads are what went ON the card, spending what came off it.',
            editable: false,
          });
        }),
@@ -8894,45 +8364,11 @@ function screenHistory() {
     const ids = [...selected];
     if (!ids.length) return;
     const affected = [];
-    const protectedIds = [];
     const seen = new Set();
-    let protectedOldest = null;
     const addAll = (list) => { for (const e of list) { if (!seen.has(e.id)) { seen.add(e.id); affected.push(e); } } };
     for (const id of ids) {
       const removed = deletionEntriesFor(id);
-      const protection = removed.map(reconciliationProtectionFor).find(Boolean);
-      if (protection) {
-        protectedIds.push(...removed.map(e => e.id));
-        if (!protectedOldest || protection.point.date < protectedOldest) protectedOldest = protection.point.date;
-        continue;
-      }
       addAll(removed);
-    }
-    // Deleting inside a reconciled period is allowed on explicit confirm: the
-    // balance drift it causes is a known, undoable trade-off, not a wall.
-    if (protectedIds.length && affected.length) {
-      const includeProtected = await swalConfirm({
-        title: `${protectedIds.length} selected ${protectedIds.length === 1 ? 'entry is' : 'entries are'} inside a reconciled period`,
-        text: `AIB is reconciled through ${friendlyDate(protectedOldest)}. Include them in the deletion anyway? Balances before that date will drift from the reconciled figure. You can undo this.`,
-        confirmButtonText: 'Delete everything',
-        cancelButtonText: 'Delete the rest only',
-        danger: true,
-      });
-      if (includeProtected) {
-        const protectedSet = new Set(protectedIds);
-        addAll(state.entries.filter(e => protectedSet.has(e.id)));
-      }
-    } else if (protectedIds.length && !affected.length) {
-      const deleteProtected = await swalConfirm({
-        title: `All ${protectedIds.length} selected ${protectedIds.length === 1 ? 'entry is' : 'entries are'} inside a reconciled period`,
-        text: `AIB is reconciled through ${friendlyDate(protectedOldest)}. Delete them anyway? Balances before that date will drift from the reconciled figure. You can undo this.`,
-        confirmButtonText: 'Delete anyway',
-        danger: true,
-      });
-      if (deleteProtected) {
-        const protectedSet = new Set(protectedIds);
-        addAll(state.entries.filter(e => protectedSet.has(e.id)));
-      }
     }
     if (!affected.length) {
       toast('Nothing was deleted.');
@@ -9254,7 +8690,6 @@ function screenBalances() {
     $('h1', { class: 'page-title' }, 'Balances'),
     $('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;justify-content:flex-end;' },
       tabVisible('history') ? $('a', { href: '#history', class: 'btn btn-ghost', style: 'padding:8px 14px;font-size:12px;' }, 'Transaction history') : null,
-      $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:8px 14px;font-size:12px;', onClick: reconcileAll }, 'Reconcile all'),
     ),
   ));
 
@@ -9262,7 +8697,7 @@ function screenBalances() {
     $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px;' },
       $('div', null,
         $('div', { class: 'eyebrow' }, 'Account balances'),
-        $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Reconcile end-of-day actual balances by date; no transaction records are changed.'),
+        $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Account balances are the running total of all recorded entries.'),
       ),
       $('span', { class: 'muted', style: 'font-size:11px;' }, 'AIB · Revolut (Main + Savings)'),
     ),
@@ -9291,9 +8726,9 @@ function screenBalances() {
         return renderBalanceEditorRow(id, {
           label: method?.label?.includes(' · ') ? method.label.split(' · ')[1] : (method?.label || id),
           secondary: totals.loaded || totals.spent
-            ? `${userCheckpointFor(id, today()) ? 'net adjustments · loads' : 'recorded loads'} ${fmt(totals.loaded)} · spending ${fmt(totals.spent)}`
+            ? 'recorded loads' : ''
             : '',
-          secondaryHint: 'Loads are what went ON the card, spending what came off it. After a reconciliation the figure is your adjustments plus those loads.',
+          secondaryHint: 'Loads are what went ON the card, spending what came off it.',
           editable: true,
           startInLoad: id === autoLoadId,
         });
@@ -9996,8 +9431,6 @@ function openSyncSettings() {
  * three things that actually start the app instead, in the order they matter.
  */
 function getStartedCard() {
-  const hasCheckpoint = Object.values(state.settings.balanceCheckpoints || {})
-    .some(points => Array.isArray(points) && points.length > 0);
   const hasRecurring = Array.isArray(state.settings.recurring) && state.settings.recurring.length > 0;
   const step = (index, text, hint, action) => $('div', {
     style: 'display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);',
@@ -10025,8 +9458,8 @@ function getStartedCard() {
     ),
     step(1, 'Add your first entry', 'Quick entry takes an amount and a note.',
       tabVisible('add') ? $('a', { href: '#add', class: 'btn btn-primary', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, 'Add entry') : null),
-    step(2, 'Set your main balance', hasCheckpoint ? 'Reconciled - edit it any time.' : 'What is actually in the account today.',
-      tabVisible('balances') ? $('a', { href: '#balances', class: 'btn btn-ghost', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, hasCheckpoint ? 'Edit' : 'Set balance') : null),
+    step(2, 'Set your main balance', 'What is actually in the account today.',
+      tabVisible('balances') ? $('a', { href: '#balances', class: 'btn btn-ghost', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, 'Set balance') : null),
     step(3, 'Add a recurring bill', hasRecurring ? 'Rent and subscriptions are on the list.' : 'Rent, subscriptions - the charges that arrive on schedule.',
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;', onClick: () => openRecurringManager() }, hasRecurring ? 'Edit' : 'Add a bill')),
   );
