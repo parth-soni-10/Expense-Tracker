@@ -1821,7 +1821,6 @@ export function screenTesco(ctx) {
     // The class marks the card whose fields must not be rebuilt while one of them
     // holds the caret (see payslipFieldFocused).
     const card = $('div', { class: 'card tesco-payslips-card' });
-    card.appendChild($('div', { class: 'tesco-card-title' }, 'Payslips — tax paid', iconSpan('wallet', 'md')));
     const list = $('div', {});
     const slips = [...payslips()].sort((a, b) => b.weekStart.localeCompare(a.weekStart));
     if (!slips.length) list.appendChild($('div', { class: 'muted', style: 'font-size:13px;' }, 'Enter the tax figures from each payslip. Refunds go in as negatives.'));
@@ -1831,10 +1830,19 @@ export function screenTesco(ctx) {
     if (slips.length > 6) list.appendChild($('button', { type: 'button', class: 'btn btn-ghost', style: 'margin-top:10px;', onClick: () => { showAllSlips = !showAllSlips; render(); } },
       showAllSlips ? 'Show fewer' : `Show all ${slips.length} payslips`));
 
-    const addBtn = $('button', { type: 'button', class: 'btn btn-ghost', style: 'margin-top:10px;', onClick: () => {
+    // Add a week at the top, beside the header — the first thing you reach for
+    // when the table is empty or starting a new payslip.
+    const addBtn = $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => {
       const ws = slips.length ? nextWeekStart(slips[0].weekStart) : weekStartOf(todayIso());
       addPayslip({ id: uid(), weekStart: ws, paye: 0, usc: 0, prsi: 0, futureFund: 0, createdAt: new Date().toISOString() });
     } }, '+ Add payslip week');
+
+    // Header row: the card title beside the add-payslip button.
+    card.appendChild($('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;' },
+      $('div', { class: 'tesco-card-title' }, 'Payslips — tax paid', iconSpan('wallet', 'md')),
+      addBtn,
+    ));
+    card.appendChild(list);
 
     // Per-component totals — the spreadsheet's SUBTOTAL footer. Re-filled in
     // place while a figure above is being typed, so the totals keep up without
@@ -1852,8 +1860,6 @@ export function screenTesco(ctx) {
     }
     paintTotals();
     derivedRefreshers.push(paintTotals);
-    card.appendChild(list);
-    card.appendChild(addBtn);
     card.appendChild($('div', { class: 'tesco-totals' },
       $('span', null, 'Total tax paid'),
       compPaye, compUsc, compPrsi, compFf, compSum,
