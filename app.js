@@ -2078,6 +2078,54 @@ function openCsvPicker() {
   csvInput.click();
 }
 
+/** Export CSV with an optional date range. Shows a small dialog so the user can
+ *  restrict which rows are written before downloading. */
+function openExportCsvDialog() {
+  const fromInput = $('input', { type: 'date', 'aria-label': 'From date', style: 'width:130px;font-size:12px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);' });
+  const toInput = $('input', { type: 'date', 'aria-label': 'To date', style: 'width:130px;font-size:12px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);' });
+  const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Export CSV', tabindex: '-1', style: 'max-width:420px;' });
+  bg.appendChild(modal);
+  document.body.appendChild(bg);
+  const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); };
+  const onKey = ev => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  const go = () => {
+    closeAppMenu();
+    bg.remove();
+    const from = fromInput.value || '';
+    const to = toInput.value || '';
+    let entries = state.entries;
+    if (from || to) {
+      entries = entries.filter(e => {
+        if (from && e.date < from) return false;
+        if (to && e.date > to) return false;
+        return true;
+      });
+    }
+    exportEntriesCsv(state, { category: categoryLabel, method: methodLabel }, { entries });
+    toast(`Exported ${entries.length} entry${entries.length !== 1 ? 's' : ''}.`);
+  };
+  modal.appendChild($('div', { class: 'page-title-row' },
+    $('h1', { class: 'page-title' }, 'Export CSV'),
+    $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
+  ));
+  modal.appendChild($('div', { style: 'display:flex;gap:8px;align-items:center;margin-bottom:24px;' },
+    $('div', null,
+      $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:6px;' }, 'From date'),
+      fromInput,
+    ),
+    $('div', null,
+      $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:6px;' }, 'To date'),
+      toInput,
+    ),
+  ));
+  modal.appendChild($('div', { style: 'display:flex;justify-content:flex-end;gap:8px;margin-top:24px;' },
+    $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
+    $('button', { type: 'button', class: 'btn btn-primary', onClick: go }, 'Export'),
+  ));
+}
+
 /** The label → id mirrors of categoryLabel/methodLabel. entriesCsv() is handed
  *  the forward pair at export time; these are the same rules asked the other
  *  way, against the SAME tables (allCategories()/everyMethod()), so a custom
@@ -5710,10 +5758,10 @@ function buildMenuLevel(id) {
     // The same ledger as a spreadsheet. The labels are resolved by this file's
     // own categoryLabel/methodLabel, so the file a user opens names a category
     // the way the screen does  including their custom ones.
+    // Export CSV with optional date range filter.
     list.append(menuRowEl({ icon: 'download', label: 'Export CSV', note: 'One row per entry, for a spreadsheet', onClick: () => {
       closeAppMenu();
-      exportEntriesCsv(state, { category: categoryLabel, method: methodLabel });
-      toast('Exported CSV.');
+      openExportCsvDialog();
     } }));
     // The export's counterpart. Same merge-and-Undo promise as Restore from
     // backup: parseEntriesCsv() reads the file back (labels resolved to ids by
