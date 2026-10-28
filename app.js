@@ -3398,6 +3398,11 @@ function thursdaysInMonth(year, month) {
  *  All return values (balance and points) use the same end-of-day
  *  checkpoint-aware actuals so the dashboard sparkline, headline balance,
  *  and History transaction rows are always consistent. */
+/** Total balance across all account methods at the end of a date (baseline 0). */
+function totalAccountBalanceAt(date = today()) {
+  return ACCOUNT_METHOD_IDS.reduce((sum, id) => sum + balanceAt(id, date), 0);
+}
+
 function computeBalance(asOfDate = today()) {
   const entries = state.entries;
   const accountEntries = entries.filter(e => ACCOUNT_METHOD_IDS.includes(e.method));
