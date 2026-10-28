@@ -6,7 +6,7 @@
  * rendered DOM, but the two ways this failed are both static and both silent.
  *
  *   1. A figure reached the card UNFORMATTED. The Insights row read
- *      `statCard('Average / month', avg)` — the raw float — and printed
+ *      `statCard('Average / month', avg)` - the raw float - and printed
  *      `5924.6900000000005` at 30px, wider than the 306px card, in a card whose
  *      overflow is visible, so it simply drew past its own border. Every
  *      sibling stat went through fmt(); this one did not, and nothing about
@@ -15,7 +15,7 @@
  *      a bare number, a bare identifier or a bare member chain is refused.
  *
  *   2. A value was too long for the type size it was set at. `statValueSize()`
- *      is lifted out of app.js and run here (app.js cannot be imported — it
+ *      is lifted out of app.js and run here (app.js cannot be imported - it
  *      touches the DOM on evaluation), so the tiers are checked rather than
  *      eyeballed: a longer value never gets a bigger size, a size is never
  *      larger than the row's own 30px, and the two values this row really
@@ -27,13 +27,13 @@
  * The third part is the same failure in the dock. Six tabs at a 10px label and
  * a 22px icon came to 323px inside a 277px bar: `flex: 1` cannot shrink an item
  * past its min-content width, and a flex item's min-content is its longest
- * word, so the last tab — Insights, on the screen this was found on — hung off
+ * word, so the last tab - Insights, on the screen this was found on - hung off
  * the edge of the display instead of compressing. `min-width: 0` is what
  * unlocks the shrink and the label's own ellipsis guard is what stops it
  * spilling if a seventh tab is ever added.
  *
  * Every fix here was measured on the served app at 320, 360, 390, 480 and
- * 1000px, on all six routes (laying every row out first — `content-visibility:
+ * 1000px, on all six routes (laying every row out first - `content-visibility:
  * auto` means a below-the-fold row is never laid out, so a static audit of the
  * page reports it clean). What a Node guard can hold is the part that regresses
  * without a browser: change `fmt(avg)` back to `avg` or delete one `min-width`
@@ -44,7 +44,7 @@
  * bleeding into its card's padding, while the button's own box does not
  * overflow); the heatmap's `.heat-tip` (absolutely positioned, `opacity: 0`, and
  * `display: none` once tippy has wired the scope); and the `body[data-wide]`
- * history table, whose `.card` is `overflow-x: auto` on purpose — its children
+ * history table, whose `.card` is `overflow-x: auto` on purpose - its children
  * past the viewport are the table scrolling inside its own box.
  *
  * Run: node scripts/check-mobile-layout.mjs
@@ -111,7 +111,7 @@ ok('statCard is still called from the Insights row', calls.length >= 2, true);
 ok('and every call passes a label and a value',
   calls.filter(c => c.args.length !== 2).map(c => c.where), []);
 
-// A bare value: `avg`, a number literal, or `x.y` — a figure handed over as
+// A bare value: `avg`, a number literal, or `x.y` - a figure handed over as
 // itself rather than as the string the card renders. `fmt(x)`, `String(x)` and a
 // literal are the shapes that are allowed; anything else has to be a phrase the
 // caller built, which an inline call or ternary covers.
@@ -139,7 +139,7 @@ if (fnAt < 0 || fnEnd < 0) {
 }
 const fnCode = insights.slice(fnAt, fnEnd + 2);
 if (!/function statValueSize/.test(fnCode) || fnCode.length > 600) {
-  console.error(`check-mobile-layout: lifted an implausible slice (${fnCode.length} chars) — check the markers in insights.js.`);
+  console.error(`check-mobile-layout: lifted an implausible slice (${fnCode.length} chars) - check the markers in insights.js.`);
   process.exit(1);
 }
 const statValueSize = new Function(`${fnCode}\nreturn statValueSize;`)();
@@ -210,7 +210,7 @@ ok('and can wrap rather than spill its card',
 
 // The phone has to be able to change the row: an inline gap/margin outranks a
 // media query, which is how the phone rule below was dead text. Scanned across
-// both files — the row itself is built in insights.js since the boot split.
+// both files - the row itself is built in insights.js since the boot split.
 ok('the stat row carries no inline layout the phone cannot override',
   /class: 'insight-stats', style:/.test(app + insights), false);
 const phoneStats = mediaBody(css, 'max-width: 639px', '.stat-card');
@@ -231,7 +231,7 @@ ok('the dock is sized for the tabs the app declares',
 
 // ---- 5. the History row's columns cannot be starved by its buttons -------
 // The phone layout is `auto minmax(0, 1fr) auto`: the middle track is the one
-// that gives, and the third is `auto`, so it is sized by its widest cell — and
+// that gives, and the third is `auto`, so it is sized by its widest cell - and
 // the two action buttons ("Exclude budget" is 106px on its own) are far wider
 // than any figure. Measured at a 320px viewport the middle column came out 28px
 // wide and the method pill ("Revolut Main", 77px) painted over the button beside
@@ -267,12 +267,12 @@ ok('and can wrap on a phone, where the row is stacked and has no room',
   /\.balance-row-meta\s*\{\s*white-space\s*:\s*normal/.test(mediaBody(css, 'max-width: 639px', '.balance-row-meta') ?? ''), true);
 
 // ---- 7. the net worth figure is TODAY's balance, not the last entry's ----
-// The dashboard card painted `vals[vals.length - 1]` — the balance at the most
+// The dashboard card painted `vals[vals.length - 1]` - the balance at the most
 // recent ENTRY's date, which equals today's total only when the last account
 // entry IS today. A reconcile recorded after that entry (the normal
 // reconcile-then-wait window) changes every balance on screen but not that
-// point, so the card showed the pre-reconcile BOOK value — inflated whenever
-// actual < book, which is the very reason one reconciles — while the hero and
+// point, so the card showed the pre-reconcile BOOK value - inflated whenever
+// actual < book, which is the very reason one reconciles - while the hero and
 // the Balances screen showed the truth, self-healing only on the next
 // transaction. Reproduced at 479.78 vs 50.00 on a seeded ledger. The figure
 // must be `runningBalance` (today's checkpoint-aware total), and the trend
@@ -294,7 +294,7 @@ ok('and the sparkline ends at today, where the number reads',
 // Three cards are drawn inside a shell that changes width by route: the History
 // route sets body[data-wide], which takes --shell-max from 980px to 1,780px so
 // the table below the calendar can hold its columns. Anything measured in `fr`
-// follows that — so on a 1440px window the month grid's seven cells came to
+// follows that - so on a 1440px window the month grid's seven cells came to
 // 184px each with a square aspect-ratio and the card to 1,083px, taller than the
 // viewport and pushing the very list the calendar filters off screen; the pulse's
 // `auto-fit` grid put six figures in one row and the seventh alone against five
@@ -321,7 +321,7 @@ ok('and nothing in that strip stretches the chart again',
 // ---- 9. a figure the user owns is not hidden by reading zero ----------------
 // The Tesco paper-vouchers pill returned null at €0.00. On a phone that is the
 // only place the figure appears on the dashboard, so a tally of zero looked like
-// a feature that does not exist rather than a count of nothing — and the pill is
+// a feature that does not exist rather than a count of nothing - and the pill is
 // also the way into the editor that sets it. It is drawn at €0.00 in the same
 // muted ink Cash uses, so the two read alike.
 const vStart = app.indexOf('function voucherWidget() {');
@@ -337,5 +337,5 @@ ok('it is drawn at €0.00 in the muted ink, as Cash is',
 
 console.log(fails.length
   ? `check-mobile-layout: ${fails.length} FAILED\n\n${fails.join('\n')}`
-  : `check-mobile-layout: OK — ${pass} assertions passed (a figure reaches its card formatted, at a size its own length chose; the card and the value can neither push their track wider nor spill; six dock tabs compress instead of hanging off the screen; a history row's action buttons cannot starve the column its labels sit in, and the account meta line wraps where the row stacks; net worth reads today's checkpoint-aware balance, never the last entry's book value; and the three cards that only break on a wide shell — the month grid, the pulse figures and the net worth strip — keep their measure there; and the voucher pill reads €0.00 instead of disappearing)`);
+  : `check-mobile-layout: OK - ${pass} assertions passed (a figure reaches its card formatted, at a size its own length chose; the card and the value can neither push their track wider nor spill; six dock tabs compress instead of hanging off the screen; a history row's action buttons cannot starve the column its labels sit in, and the account meta line wraps where the row stacks; net worth reads today's checkpoint-aware balance, never the last entry's book value; and the three cards that only break on a wide shell - the month grid, the pulse figures and the net worth strip - keep their measure there; and the voucher pill reads €0.00 instead of disappearing)`);
 process.exitCode = fails.length ? 1 : 0;

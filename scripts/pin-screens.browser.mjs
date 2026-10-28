@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Gate C, part 2 — the browser leg. Load the frozen document into the real,
+ * Gate C, part 2 - the browser leg. Load the frozen document into the real,
  * rendered app behind the test PIN, in a fresh Playwright context, and assert
  * that the screens agree with the document.
  *
  * Part 1 (`scripts/test-load-existing.mjs`) proves the storage contract: the
  * ported core reads, saves and round-trips the fixture unchanged in an
  * in-memory context. This half proves the other end of Gate C: the app a person
- * actually sees renders *that document* — the same net worth, the same eight
- * entries, the same checkpoint, the same categories — rather than merely
+ * actually sees renders *that document* - the same net worth, the same eight
+ * entries, the same checkpoint, the same categories - rather than merely
  * accepting its bytes.
  *
  * What makes it a fresh context, and why that matters:
@@ -17,17 +17,17 @@
  *     is a new profile with no `cents:profiles`, no `cents:p/<id>/*`, no PIN and
  *     no credential. The only things it ever holds are the fixture and the
  *     default profile the app itself creates.
- *   · The document is written under `cents:p/personal/state` — the real key —
+ *   · The document is written under `cents:p/personal/state` - the real key -
  *     and a PIN is seeded under `cents:p/personal/privacy` the way the Privacy
  *     lock screen stores one: PBKDF2 with the app's own iteration count. There
  *     is no built-in PIN to unlock with any more, so a leg that wants a lock
- *     has to make one — and a run with no seeded credential is asserted to open
+ *     has to make one - and a run with no seeded credential is asserted to open
  *     without one.
  *   · The clock is pinned inside the fixture's own month. The fixture is frozen
  *     (October 2026), so a dashboard keyed on "this month" would go blank the
  *     moment the calendar moved past it; `page.clock.setFixedTime` a day after
  *     its newest entry makes every figure deterministic forever. Timers are
- *     untouched — only the wall clock is fixed.
+ *     untouched - only the wall clock is fixed.
  *   · The page is served with the production `Content-Security-Policy` from
  *     `_headers`, applied to every response, so a figure that renders only when
  *     the policy is relaxed cannot pass here.
@@ -71,7 +71,7 @@ const MINUS = '\u2212';
 
 const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8'));
 const entries = fixture.entries;
-if (!Array.isArray(entries) || !entries.length) throw new Error(`${FIXTURE}: no entries — the fixture is not usable.`);
+if (!Array.isArray(entries) || !entries.length) throw new Error(`${FIXTURE}: no entries - the fixture is not usable.`);
 
 /* ── what the fixture says the screens must say ──────────────────────────────
    Every expectation below is derived from the document, not typed from a
@@ -93,7 +93,7 @@ const topCategory = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1])[0
 const budget = fixture.settings.monthlyBudget;
 const vouchers = fixture.settings.tescoVouchers;
 const checkpoint = fixture.settings.balanceCheckpoints?.AIB?.[0];
-if (!checkpoint) throw new Error(`${FIXTURE}: no AIB balance checkpoint — the leg asserts the checkpoint on screen.`);
+if (!checkpoint) throw new Error(`${FIXTURE}: no AIB balance checkpoint - the leg asserts the checkpoint on screen.`);
 /* A checkpoint is the account's actual balance on its date; later movements add
    to it. The fixture's only entry on that date is a €0 note, so >= is exact. */
 const methodSum = method => entries.filter(e => e.method === method && e.date >= checkpoint.date)
@@ -181,7 +181,7 @@ const MIME = {
 };
 const cspMatch = /^\s+Content-Security-Policy:\s*(.+)$/m.exec(readFileSync(join(root, '_headers'), 'utf8'));
 const CSP = cspMatch ? cspMatch[1].trim() : null;
-if (!CSP) throw new Error('_headers carries no Content-Security-Policy — the leg would run without the policy the site is served under.');
+if (!CSP) throw new Error('_headers carries no Content-Security-Policy - the leg would run without the policy the site is served under.');
 
 function startServer() {
   return new Promise((ready, reject) => {
@@ -245,7 +245,7 @@ try {
   equal('no profile registry exists before the fixture is loaded', await page.evaluate(() => localStorage.getItem('cents:profiles')), null);
 
   /* 2. Load the frozen document under the real key, and seed a PIN of this
-        run's own — the app has no credential to fall back on. */
+        run's own - the app has no credential to fall back on. */
   const salt = randomUUID();
   const hash = pbkdf2Sync(PIN, salt, PBKDF2_ITERATIONS, 32, 'sha256').toString('hex');
   await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [KEY, JSON.stringify(fixture)]);
@@ -264,7 +264,7 @@ try {
     await page.waitForFunction(m => document.querySelector('#app')?.innerText.includes(m), marker, { timeout: 15000 });
   };
 
-  /* 3. Dashboard — the figures the document holds, in the fixture's month. */
+  /* 3. Dashboard - the figures the document holds, in the fixture's month. */
   const dash = await appText();
   equal("net worth is the document's net worth", (await page.locator('.net-worth-head .display-num').innerText()).trim(), money(netWorth));
   includes("the dashboard is in the fixture's month", dash, expectedMonth);
@@ -279,7 +279,7 @@ try {
 
   /* The read-outs: one Pulse card, whose spent figure is the month's spending
      and whose runway figure is a whole number of days. (These used to check
-     the Hairline three-figure strip, removed with the redesign — the card that
+     the Hairline three-figure strip, removed with the redesign - the card that
      carries the same job is checked instead of the surface that no longer
      exists.) */
   const pulse = page.locator('.financial-pulse');
@@ -291,7 +291,7 @@ try {
   includes('the by-category card measures a funded category against its own target',
     dash, `of ${money(fundedBudgets[0][1])}`);
 
-  /* 4. History — the same rows, with the split pair grouped and the tombstone
+  /* 4. History - the same rows, with the split pair grouped and the tombstone
         gone. */
   await openScreen('#history', 'MONTHLY SUM');
   const hist = await appText();
@@ -325,7 +325,7 @@ try {
   const transfers = entries.filter(e => e.transferId);
   includes('the transfer in credits the receiving account', histText, `+${money(transfers.find(e => e.type === 'credit').amount)}`);
 
-  /* 5. Balances — the checkpoint and the per-account movements. */
+  /* 5. Balances - the checkpoint and the per-account movements. */
   await openScreen('#balances', 'ACCOUNT BALANCES');
   const balanceRows = await page.evaluate(() => [...document.querySelectorAll('.balance-editor-row')]
     .map(el => el.textContent.replace(/\s+/g, ' ').trim()));
@@ -338,7 +338,7 @@ try {
   includes('Revolut Savings holds the transfer in', balanceRow('Revolut Savings'), money(savingsBalance));
   includes('paper vouchers are on the balances screen', await appText(), money(vouchers));
 
-  /* 6. Insights — the month's totals from the same entries. */
+  /* 6. Insights - the month's totals from the same entries. */
   await openScreen('#insights', 'THE SHORT VERSION');
   const insights = await appText();
   const led = /led by (.+?) at €([\d,]+\.\d{2})/.exec(insights);
@@ -348,14 +348,14 @@ try {
   includes('insights counts the spending entries', insights, `SPENDING ENTRIES ${entries.filter(e => e.type === 'expense' && !e.transferId).length}`);
   includes("insights totals the month's spend", insights, `BY CATEGORY ${money(spend)} spent`);
 
-  /* 7. Tesco — the shift the document stores. */
+  /* 7. Tesco - the shift the document stores. */
   await openScreen('#tesco', 'HOURS THIS MONTH');
   const tesco = await appText();
   const shift = fixture.tesco?.shifts?.[0];
   if (shift) includes('the Tesco shift is on its week', tesco, `${shift.start}`);
   includes('the Tesco screen reads the stored shift end', tesco, `${shift.end.replace('-', '\u2013')}`);
 
-  /* 8. Add — the document's custom category and method reach the form. */
+  /* 8. Add - the document's custom category and method reach the form. */
   await openScreen('#add', 'QUICK CAPTURE');
   const customCategory = fixture.settings.customCategories?.[0];
   const customMethod = fixture.settings.customMethods?.[0];
@@ -388,11 +388,11 @@ try {
 }
 
 const failed = results.filter(r => !r.ok);
-for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'}  ${r.name}${r.ok || !r.detail ? '' : ` — ${r.detail}`}`);
+for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'}  ${r.name}${r.ok || !r.detail ? '' : ` - ${r.detail}`}`);
 if (pageErrors.length) console.error(`page errors:\n  ${pageErrors.join('\n  ')}`);
 if (cspRefusals.length) console.error(`CSP refusals:\n  ${cspRefusals.join('\n  ')}`);
 if (failed.length) {
   console.error(`\npin-screens: ${failed.length} of ${results.length} check(s) failed`);
   process.exit(1);
 }
-console.log(`\npin-screens: OK — ${results.length} checks, ${entries.length} entries, PIN ${PIN}, ${expectedMonth}`);
+console.log(`\npin-screens: OK - ${results.length} checks, ${entries.length} entries, PIN ${PIN}, ${expectedMonth}`);

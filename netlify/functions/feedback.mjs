@@ -1,5 +1,5 @@
 /* ============================================================
-   Function — visitor feedback (served from /api/feedback by
+   Function - visitor feedback (served from /api/feedback by
    functions/_router.js, plus its pre-rename /.netlify/functions/feedback
    spelling for a device that stored that one).
 
@@ -12,7 +12,7 @@
 
    The write is `fb:cents:<uuid>` in the deployment's EXISTING namespace
    (CENTS_KV), with a 90-day TTL. No new binding, no D1, and no key that
-   outlives the TTL — feedback is a note to the owner, not part of anybody's
+   outlives the TTL - feedback is a note to the owner, not part of anybody's
    ledger, and it must not accumulate in the store that holds their expense
    documents.
 
@@ -20,7 +20,7 @@
    Blobs-shaped and cannot carry `expirationTtl` (see lib/feedback-kv.mjs).
    The cost of using it here would be feedback that never expires.
 
-   Auth: none, deliberately — a visitor has no password, and this is the one
+   Auth: none, deliberately - a visitor has no password, and this is the one
    public write in the app. It is bounded instead: a 4 KB body cap, a 2000
    character message cap, a honeypot field (`website`), a JSON-only contract,
    and no read path (nothing in the app or the router can list what was

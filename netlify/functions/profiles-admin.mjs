@@ -1,5 +1,5 @@
 /* ============================================================
-   Function — profile administration, for the OWNER only (served from
+   Function - profile administration, for the OWNER only (served from
    /api/profiles-admin by functions/_router.js, and under its pre-rename
    /.netlify/functions/profiles-admin spelling for a device that stored it).
 
@@ -20,11 +20,11 @@
      → writes that account's tab policy into its cloud file, for an
        account that is already syncing from another device. Only
        settings.enabledTabs is touched: this endpoint cannot read or
-       write anyone's entries, deliberately — an owner who holds the
+       write anyone's entries, deliberately - an owner who holds the
        site password gains no sight of what their friends spend.
 
    Auth: the caller must present the DEFAULT profile's password
-   (APP_PASSWORD) — that is the owner's credential. A friend's own
+   (APP_PASSWORD) - that is the owner's credential. A friend's own
    password is refused here, and the owner's password is refused on
    the regular sync path for a profile that is not theirs. Same
    constant-time compare, failure sleep and per-IP throttle as the
@@ -34,7 +34,7 @@
    APP_PASSWORD_<ID> for each account being invited (the refusal names the
    exact variable to set). The root secret is what encrypts the invite links,
    so it is the only one of these that has to stay the same from one deploy to
-   the next — see lib/secret.mjs. REPO_OWNER/REPO_NAME/REPO_BRANCH/REPO_FILE
+   the next - see lib/secret.mjs. REPO_OWNER/REPO_NAME/REPO_BRANCH/REPO_FILE
    belong to the optional GitHub mirror instead (lib/gh.mjs's
    mirrorConfigured): without them a policy write goes to the store alone,
    exactly like every other save, rather than failing the request.
@@ -144,7 +144,7 @@ export default async (request, _context) => {
 async function applyPolicy({ target, tabs, cors }) {
   // No repo-coordinate refusal here either: the coordinates configure the
   // optional mirror (see the env vars note at the top), so a deployment that
-  // has none still writes the policy through the store — lib/cloud.mjs decides
+  // has none still writes the policy through the store - lib/cloud.mjs decides
   // whether that store could take it.
   const config = ghConfig();
 

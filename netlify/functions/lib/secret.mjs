@@ -1,5 +1,5 @@
 /* ============================================================
-   lib/secret.mjs — the deployment's root secret.
+   lib/secret.mjs - the deployment's root secret.
 
    One thing in this app needs a server-only, high-entropy value that never
    reaches the browser: the recovery links are ENCRYPTED with it
@@ -8,7 +8,7 @@
    deployment has to be re-created without the old value: changing a PAT would
    orphan every outstanding recovery link, i.e. a feature would break because of
    a code host's credential rotation. So the root secret gets a name of its own,
-   CENTS_SECRET, and the PAT is kept as the fallback — a deployment configured
+   CENTS_SECRET, and the PAT is kept as the fallback - a deployment configured
    the old way keeps working.
 
    (Until the daily reminder was removed, its Web Push signing pair was derived

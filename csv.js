@@ -1,12 +1,12 @@
 /* ============================================================
-   csv.js — the one CSV field rule this app writes with, and reads
+   csv.js - the one CSV field rule this app writes with, and reads
    back.
 
    Two modules need it and they sit on opposite sides of the boot
    path: storage.js writes the entries export AND reads one back
    (always available), and tesco.js reads a workbook back (fetched on
    the first visit to #tesco). A rule with two implementations is a
-   rule that can disagree with itself, so it lives here — a few
+   rule that can disagree with itself, so it lives here - a few
    hundred bytes the boot path can afford, named by
    scripts/check-boot-payload.mjs and warmed by sw.js like every
    other boot module. That covers both directions: csvCell/
@@ -19,21 +19,21 @@
    note travels in.
    ============================================================ */
 
-// A field is quoted only when it has to be, so the file stays readable — and a
+// A field is quoted only when it has to be, so the file stays readable - and a
 // note containing a comma survives the round trip.
 //
 // A value that a spreadsheet would read as a formula (a leading =, +, - or @
 // after any whitespace) gets an apostrophe in front. Excel, LibreOffice and
 // Sheets all treat a leading apostrophe as "this cell is text", which is what
 // stops a note like "=HYPERLINK(…)" or "=cmd|…" from executing when the export
-// is opened — notes can be typed, imported from a file someone else made, or
+// is opened - notes can be typed, imported from a file someone else made, or
 // arrive in a synced cloud copy, so the file is not a safe container for one.
 // csvUnquote() strips the apostrophe back off on import, so the round trip
 // through this app is lossless.
 const CSV_FORMULA_PREFIX = /^\s*[+\-=@]/;
 // The shape a guard is stripped from on the way back in: a formula-looking
 // remainder, OR one that starts with an apostrophe of its own (the escape of an
-// escape — see csvCell). Defined once because the writer and the reader have to
+// escape - see csvCell). Defined once because the writer and the reader have to
 // agree about it exactly, and they are the two halves of one rule.
 const CSV_GUARDED = (s) => CSV_FORMULA_PREFIX.test(s) || s.startsWith("'");
 // A plain number, negative included. Guarded separately from formula text: the
@@ -53,7 +53,7 @@ export function csvCell(v) {
   let s = v == null ? '' : String(v);
   // `CSV_GUARDED(s.slice(1))` is the round trip, not a flourish: a value that
   // already begins with an apostrophe AND reads as a formula after it would
-  // otherwise come back with that apostrophe eaten — csvUnquote sees `'=x`,
+  // otherwise come back with that apostrophe eaten - csvUnquote sees `'=x`,
   // takes the leading apostrophe for its own guard and answers `=x`, so a note
   // the user typed was quietly edited by an export/import (measured: `'=x`).
   // Escaping it doubles the apostrophe, and the reader strips exactly one.
@@ -61,7 +61,7 @@ export function csvCell(v) {
   return /[",\n\r]|^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** Reverse of csvCell's apostrophe guard — the one field it can land on.
+/** Reverse of csvCell's apostrophe guard - the one field it can land on.
  *  Whitespace after the apostrophe is allowed because the guard fires on a
  *  value like "  @break" too, and the import trims it away regardless.
  *  A doubled apostrophe (`''=x`) is one escaped apostrophe, not the guard. */
@@ -78,7 +78,7 @@ export function csvDocument(rows) {
 
 // The read side of the same rule: a real CSV splitter. Quoted fields may hold
 // commas, doubled quotes and newlines, Excel writes CRLF, and its export of a
-// sheet can open with an empty column A — all of which a split(',') would
+// sheet can open with an empty column A - all of which a split(',') would
 // mangle. Both readers of a CSV this app writes (the Tesco workbook import and
 // the entries import in storage.js) split rows here, so a file that round trips
 // through this module cannot be read two different ways.
@@ -86,7 +86,7 @@ export function csvRows(text) {
   // Any scalar is text; nothing at all is no text, and no text has no rows.
   // Every other reader in this file coerce the same way (csvCell, csvUnquote,
   // csvDate, isRealDate), and this one is handed file bytes from three
-  // different callers — a splitter that can throw on the empty case is a
+  // different callers - a splitter that can throw on the empty case is a
   // caller that has to ask "is this even a string" before every read.
   const src = String(text == null ? '' : text);
   const rows = [];
@@ -111,15 +111,15 @@ export function csvRows(text) {
  *
  * The one date rule in this app, and it lives beside csvDate because that is
  * where dates arrive from outside: a file, a workbook, a locale-formatted cell.
- * Every validator that matters delegates here — `isValidCheckpointDate` in
+ * Every validator that matters delegates here - `isValidCheckpointDate` in
  * storage.js (entries, checkpoints, recurring bills, the Tesco tables) and
- * `dateOk` in tesco-pay.js — because a rule with three implementations is a
+ * `dateOk` in tesco-pay.js - because a rule with three implementations is a
  * rule that can disagree with itself, and the disagreement is silent: one side
  * drops a row the other accepted.
  *
  * The check is a round trip, and it has to be. Date.UTC ROLLS OVER an
- * out-of-range day — `Date.parse('2026-02-31')` answers a finite timestamp for
- * 2026-03-03, and `new Date('2026-02-31T00:00:00Z')` is a valid Date — so
+ * out-of-range day - `Date.parse('2026-02-31')` answers a finite timestamp for
+ * 2026-03-03, and `new Date('2026-02-31T00:00:00Z')` is a valid Date - so
  * neither "the shape looks right" nor "it parses" is the question being asked.
  * Reading the day back out and comparing it to what was written is the only
  * form of the check a rollover cannot pass: a string naming a day that does not
@@ -134,9 +134,9 @@ export function isRealDate(value) {
 }
 
 // Dates arrive as ISO, as an Excel serial, or in a sheet's own day-first
-// locale format — all three things a spreadsheet puts in a date column between
+// locale format - all three things a spreadsheet puts in a date column between
 // exporting and re-saving. Answers an ISO day (YYYY-MM-DD) or null when the
-// cell holds no date at all, so a caller can drop the row rather than guess —
+// cell holds no date at all, so a caller can drop the row rather than guess -
 // and "holds no date" includes a day that does not exist: a cell reading
 // `31/02/2026` is a typo or a mis-typed year, not the 3rd of March, and a
 // reader that silently rolls it over invents a date the file never stated.

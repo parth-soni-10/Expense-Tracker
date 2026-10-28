@@ -6,7 +6,7 @@
  * index.html boots from five inline scripts (theme init, chrome sync, SW
  * register, boot-fail diagnostic, splash removal) and _headers pins each
  * one by SHA-256. Edit any of them without re-hashing and the browser silently
- * refuses to run it: the app still loads, but boot behaviour goes missing —
+ * refuses to run it: the app still loads, but boot behaviour goes missing -
  * and it looks fine locally, because a static dev server sends no CSP at all.
  *
  * Run: node scripts/check-csp-hashes.mjs
@@ -20,7 +20,7 @@ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const headers = readFileSync(new URL('../_headers', import.meta.url), 'utf8');
 
 // `_headers` syntax: the directive sits on its own line in the /* block, as
-// `Name: value` — not as netlify.toml's `Name = "value"`.
+// `Name: value` - not as netlify.toml's `Name = "value"`.
 const cspMatch = /^[ \t]*Content-Security-Policy:[ \t]*(.+)$/m.exec(headers);
 if (!cspMatch) {
   console.error('check-csp-hashes: no Content-Security-Policy found in _headers.');
@@ -49,7 +49,7 @@ const stale = [...declared].filter(h => !actual.has(h));            // dead allo
 
 if (missing.length || stale.length) {
   if (missing.length) {
-    console.error(`check-csp-hashes: ${missing.length} inline script hash(es) missing from the CSP — the browser will refuse to run them:`);
+    console.error(`check-csp-hashes: ${missing.length} inline script hash(es) missing from the CSP - the browser will refuse to run them:`);
     for (const h of missing) console.error('  MISSING ' + actual.get(h));
   }
   if (stale.length) {
@@ -58,4 +58,4 @@ if (missing.length || stale.length) {
   }
   process.exit(1);
 }
-console.log(`check-csp-hashes: OK — all ${actual.size} inline scripts are hashed in the CSP.`);
+console.log(`check-csp-hashes: OK - all ${actual.size} inline scripts are hashed in the CSP.`);

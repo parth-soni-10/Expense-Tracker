@@ -1,4 +1,4 @@
-/* Slide Commit — a slide-to-confirm handle in place of a blocking confirm().
+/* Slide Commit - a slide-to-confirm handle in place of a blocking confirm().
  *
  * The gesture is the confirmation: a drag that returns true only when the knob
  * reaches the end of the rail. A tap cannot do it, so the dialog is harder to
@@ -123,7 +123,7 @@
 
     // Taken before the lock is applied, because settle() puts it back: the
     // reader's own scroll lock (a sheet already open behind this one) has to
-    // survive the dialog closing. It went unrecorded for a while — the restore
+    // survive the dialog closing. It went unrecorded for a while - the restore
     // read `s.prevOverflow`, which nothing ever wrote, so a slide-to-commit
     // left the page unscrollable.
     var prevOverflow = doc.documentElement.style.overflow;

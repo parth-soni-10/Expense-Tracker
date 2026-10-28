@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * The image guard's own test — the thing that keeps `check-image-hygiene`
+ * The image guard's own test - the thing that keeps `check-image-hygiene`
  * honest.
  *
  * Why it exists: a source-scanning guard fails in two directions and only one of
  * them is loud. A re-introduced camera makes it fail, which is the point. But a
  * typo in its walk, an over-broad skip list, a renamed constant or a needle
- * quietly dropped from the list makes it pass everything — and a guard that
+ * quietly dropped from the list makes it pass everything - and a guard that
  * passes everything looks exactly like a codebase with no images in it. Nothing in
  * the suite could tell those apart, because the only input the guard ever read was
  * the repo it was written against.
@@ -78,7 +78,7 @@ function verdict(files) {
 const said = files => verdict(files).messages;
 
 // ============================================================
-// 1. A clean tree is silent — otherwise every case below proves nothing
+// 1. A clean tree is silent - otherwise every case below proves nothing
 // ============================================================
 {
   const clean = verdict({
@@ -133,7 +133,7 @@ for (const directory of ['vendor', 'node_modules', 'scripts', 'docs', 'tests', '
   ok(`${directory}/ is not scanned (it is not part of the shipped app)`, messages, []);
 }
 
-// Non-source files are not scanned at all — a `.json` fixture naming the engine is
+// Non-source files are not scanned at all - a `.json` fixture naming the engine is
 // a record, not a call site.
 {
   const messages = said({ 'fixtures/roster-words.json': '{ "source": "tesseract.js reading a roster" }\n' });
@@ -169,7 +169,7 @@ ok('the tombstone list still names the four removed surfaces', TOMBSTONES,
   ['ocr-prep-worker.js', 'ocr-pixels.js', 'ocr-harness.html', 'vendor/tesseract']);
 
 // ============================================================
-// 5. The one allowed object URL — allowed by shape, in one file, once
+// 5. The one allowed object URL - allowed by shape, in one file, once
 // ============================================================
 {
   const allowed = said({ 'storage.js': `export const download = (text, mime) => ${ALLOWED_OBJECT_URL.shape};\n` });
@@ -229,7 +229,7 @@ ok('the storage rule still covers all four writes',
   NO_STORAGE.forbidden.map(([needle]) => needle), ['localStorage', 'sessionStorage', 'indexedDB', 'fetch(']);
 
 // ============================================================
-// 8. The real CLI still runs the real repo — an entry check that silently stops
+// 8. The real CLI still runs the real repo - an entry check that silently stops
 //    matching would make the guard a no-op that prints nothing and exits 0
 // ============================================================
 {
@@ -245,4 +245,4 @@ if (fails.length) {
   for (const failure of fails) console.error(`  ✗ ${failure}`);
   process.exit(1);
 }
-console.log(`test-image-hygiene: OK — ${total} assertions (the scan, its skip list, every tombstone and the one allowed object URL all behave)`);
+console.log(`test-image-hygiene: OK - ${total} assertions (the scan, its skip list, every tombstone and the one allowed object URL all behave)`);

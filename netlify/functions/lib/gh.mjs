@@ -1,5 +1,5 @@
 /* ============================================================
-   lib/gh.mjs — the GitHub Contents API plumbing shared by the
+   lib/gh.mjs - the GitHub Contents API plumbing shared by the
    functions that read and write cloud copies.
 
    Repo coordinates come from env (REPO_OWNER / REPO_NAME /
@@ -30,7 +30,7 @@ export async function ghFetch(path, opts = {}) {
 /**
  * True when a mirror is configured at all: a token AND repository coordinates.
  *
- * The mirror is optional by design — the primary store is the commit point
+ * The mirror is optional by design - the primary store is the commit point
  * (lib/cloud.mjs), and the GitHub copy is a second, human-readable one. So a
  * deployment with no token has no mirror rather than a broken one, and that has
  * to be distinguishable from a mirror that failed: "there is nothing to read"

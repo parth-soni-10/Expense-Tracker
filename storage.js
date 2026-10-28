@@ -1,5 +1,5 @@
 /* ============================================================
-   Storage layer — localStorage CRUD + JSON export/import
+   Storage layer - localStorage CRUD + JSON export/import
    Strict validation: NaN amounts and empty dates are filtered.
    UUID fallback for older browsers / file:// previews.
 
@@ -48,7 +48,7 @@ const CATEGORIES_OK = new Set(BASE_CATEGORIES);
 // Built-in payment methods. They are structural: the Balances screen keys a
 // row, a checkpoint series and the account math to 'AIB'/'Revolut'/'RS', the
 // gift-card totals to 'TG'/'LG'/'AG', and the budget filters to 'RS'. None of
-// them can be REMOVED — but a user who does not use one can hide it from the
+// them can be REMOVED - but a user who does not use one can hide it from the
 // pickers (settings.methodHidden), and it keeps validating and keeps naming the
 // history that used it. See updateAllowedMethods().
 const BASE_METHODS = ['AIB','Revolut','RS','TG','LG','AG','Cash'];
@@ -71,8 +71,8 @@ export function updateAllowedCategories(ids) {
   }
 }
 
-/** Let validateEntry accept custom-method ids the user added at runtime, and —
- *  this is the load-bearing half — keep accepting the ones they removed from
+/** Let validateEntry accept custom-method ids the user added at runtime, and -
+ *  this is the load-bearing half - keep accepting the ones they removed from
  *  the pickers. validateEntry DROPS an entry whose method is unknown, so a
  *  removal that took the id out of here would delete that entry's whole history
  *  on the next load. Removing a method is a tombstone (settings.methodHidden),
@@ -251,7 +251,7 @@ function normalizeCustomMethods(raw) {
   }, []);
 }
 
-/** `{ [methodId]: true|false }` — whether each method is out of the pickers.
+/** `{ [methodId]: true|false }` - whether each method is out of the pickers.
  *  A flag rather than a removal, for the two reasons in updateAllowedMethods()
  *  and sync-merge.js: an entry that already used the method has to keep
  *  validating, and a method deleted from customMethods alone would resurrect
@@ -259,7 +259,7 @@ function normalizeCustomMethods(raw) {
  *
  *  `false` is a VALUE, not an absent key, and that is load-bearing. The merge is
  *  a per-key last-write-wins spread, and a spread can add or overwrite a key but
- *  never delete one — so "shown again" written as a deletion could never beat the
+ *  never delete one - so "shown again" written as a deletion could never beat the
  *  other device's `true`, and a Restore would be re-asserted by every sync for as
  *  long as a second device held the flag. Written as an explicit false, the
  *  fresher side simply overwrites it, in both directions. It also means a stale
@@ -277,7 +277,7 @@ function normalizeMethodHidden(raw, knownIds) {
 }
 
 /** What the ledger has already been told about Tesco pay, per pay date:
- *  `{ [payDate]: { id, amount } }` — the line this app wrote for that pay date
+ *  `{ [payDate]: { id, amount } }` - the line this app wrote for that pay date
  *  and the figure it wrote it at. The rule that reads it is
  *  tescoPayLedgerWrites in tesco-pay.js.
  *
@@ -411,16 +411,16 @@ function normalizeCategoryBudgets(raw, validIds) {
 // It is validated rather than written out by hand, and that is the whole point:
 // this is what loadState() hands the app on a fresh install (no stored key,
 // blocked storage, unreadable bytes) and what validateState() answers for
-// anything that is not a document — so a literal here was a SECOND shape, eight
+// anything that is not a document - so a literal here was a SECOND shape, eight
 // settings keys short of the one the validator produces (customCategories,
 // customMethods, methodHidden, recurring, coins, tescoRates, tescoWeekNos,
-// tescoPayLedger — none of them in SEED_SETTINGS). Every reader guards with
+// tescoPayLedger - none of them in SEED_SETTINGS). Every reader guards with
 // `|| []`/`|| {}`, so nothing broke; what it cost was a first session running on
 // a document its own validator would have rewritten, and a stored shape that
-// changed by itself on the second load — validateState was not idempotent
+// changed by itself on the second load - validateState was not idempotent
 // (measured: 8 settings keys, then 16). Validating the literal closes the class
 // at the source instead of at every reader: there is one shape, and this is it.
-// The literal carries entries/tesco/schemaVersion so it takes the normal path —
+// The literal carries entries/tesco/schemaVersion so it takes the normal path -
 // never the junk-input branch, which leads back here.
 function defaultState() {
   return validateState({
@@ -445,7 +445,7 @@ const TESCO_MAX_PAYSLIPS = 500;
 // never be consulted anyway.
 const TESCO_PAY_LEDGER_MAX = 520;
 // At least as large as the biggest tab, because "Delete all weeks" tombstones
-// every row of both tables in one go — a smaller cap would trim away part of
+// every row of both tables in one go - a smaller cap would trim away part of
 // that burst on the next load and let the wiped weeks return from the cloud.
 const TESCO_MAX_TOMBSTONES = TESCO_MAX_SHIFTS + TESCO_MAX_PAYSLIPS;
 
@@ -455,7 +455,7 @@ function tescoMoney(v) {
   return Math.round(n * 100) / 100;
 }
 
-/** A row's own hours or pay, when the file stated one — undefined when it did
+/** A row's own hours or pay, when the file stated one - undefined when it did
  *  not or the figure is unusable, so the engine falls back to deriving it. */
 function tescoStated(v, max) {
   if (v == null || v === '') return undefined;
@@ -465,7 +465,7 @@ function tescoStated(v, max) {
 }
 
 // Normalize the Tesco Pay block. Unknown/corrupt shapes fall back to empty
-// collections, never throw — this data rides in the same state document as
+// collections, never throw - this data rides in the same state document as
 // entries and must tolerate hand-edited or legacy cloud files.
 function normalizeTesco(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -484,7 +484,7 @@ function normalizeTesco(raw) {
       const end = TESCO_TIME_RE.test(String(s.end || '')) ? s.end : '';
       // A shift needs clock times OR its own hours. The sheet books a full week
       // off with hours and no times at all, and requiring both dropped that row
-      // — and the week's bank pay with it.
+      // - and the week's bank pay with it.
       const hours = tescoStated(s.hours, 168);
       if (!start && hours === undefined) continue;
       const gross = tescoStated(s.gross, 100000);
@@ -528,7 +528,7 @@ function normalizeTesco(raw) {
         prsi: tescoMoney(p.prsi),
         futureFund: tescoMoney(p.futureFund),
         // The net that reached the bank, when the payslip records it (the
-        // sheet's Final Bank Pay column). Absent — never 0 — when blank, so a
+        // sheet's Final Bank Pay column). Absent - never 0 - when blank, so a
         // week with no figure keeps falling back to gross − tax.
         bankPay: p.bankPay == null || p.bankPay === '' || !Number.isFinite(Number(p.bankPay)) ? undefined : tescoMoney(p.bankPay),
         createdAt: typeof p.createdAt === 'string' ? p.createdAt : undefined,
@@ -552,7 +552,7 @@ function normalizeTesco(raw) {
 }
 
 /** Which tabs a profile may open. Canonical order, unknown ids dropped, and
- *  the dashboard is always present — it is the landing page, so a document
+ *  the dashboard is always present - it is the landing page, so a document
  *  that hid it (or a typo'd list that removed everything) would strand the
  *  user on a blank screen with no navigation. */
 function normalizeEnabledTabs(raw) {
@@ -649,7 +649,7 @@ export function validateState(s) {
   return out;
 }
 
-// Editable pay rules for the Tesco tab — scalars only, bounded.
+// Editable pay rules for the Tesco tab - scalars only, bounded.
 function normalizeTescoRates(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const out = {};
@@ -671,7 +671,7 @@ function normalizeTescoRates(raw) {
 
 // The user's own week numbering, per pay week: {"2026-09-20": 30}. The sheet
 // hand-types this column (it counts 1..52/53 from the week its pay year starts
-// in — for the current sheet, the first Sunday of March — and restarts at 1),
+// in - for the current sheet, the first Sunday of March - and restarts at 1),
 // so a stored number is the only way to match it exactly. Bounded like every
 // other settings map: date-shaped keys, small integers.
 function normalizeWeekNos(raw) {
@@ -690,7 +690,7 @@ function normalizeWeekNos(raw) {
 }
 // The holiday balance (settings.tescoHoliday): the hours Tesco showed on one
 // day, and any holiday used that the tab's own weeks off do not account for.
-// Three scalars, each bounded — the balance is a figure the user read off a
+// Three scalars, each bounded - the balance is a figure the user read off a
 // payslip, so "unreadable" reads as "not set up" (anchorDate empty) rather than
 // as 0 hours accrued from the beginning of time. See holidayBalance in
 // tesco-pay.js for what is derived from it.
@@ -806,7 +806,7 @@ export function resetToBlank() {
   return fresh;
 }
 
-// A file the user asked for, written from memory — no server round trip. Both
+// A file the user asked for, written from memory - no server round trip. Both
 // exports go through here so the object URL and the anchor are cleared the same
 // way (revoking the URL is what frees the blob).
 export function downloadText(filename, text, mime = 'text/plain') {
@@ -821,8 +821,8 @@ export function downloadText(filename, text, mime = 'text/plain') {
 // ---------- restoring a backup ----------
 // Export has always existed; reading a file back was the missing half, which
 // made "Export data" a one-way door (the notice on a full quota tells the user
-// to export a backup, and nothing could ever open it). These two are pure —
-// text in, verdict out, no DOM and no storage — so the rules are testable.
+// to export a backup, and nothing could ever open it). These two are pure -
+// text in, verdict out, no DOM and no storage - so the rules are testable.
 
 /** A file bigger than this is refused before it is parsed: the whole document
  *  is held as one string and JSON.parse'd on the UI thread, so an absurd file
@@ -841,12 +841,12 @@ export const MAX_BACKUP_ENTRIES = 100000;
  * wrong with the file instead of showing a generic failure.
  *
  * Two things are deliberately stripped before validation:
- *   · `settings.pinHash` — legacy PIN material must never arrive from a file.
+ *   · `settings.pinHash` - legacy PIN material must never arrive from a file.
  *     validateState MIGRATES a legacy hash into device storage when the device
  *     has no PIN, so a hostile (or just stale) file would otherwise get to set
  *     this device's lock. The app's own export deletes the key, so a genuine
  *     backup is unaffected;
- *   · `localResetAt` — a whole-document tombstone means "everything before this
+ *   · `localResetAt` - a whole-document tombstone means "everything before this
  *     is void" and is compared across devices by the sync path. A restored copy
  *     of an old reset stamp would re-assert a reset that later data superseded.
  */
@@ -889,7 +889,7 @@ export function parseBackup(text) {
  *  does not? Used by the second-tab guard: two tabs of this app are two
  *  in-memory copies of one document, and each write replaces the whole file, so
  *  the tab that writes second silently erases the other's new entry. The tab
- *  that receives the write merges both copies and must write the union back —
+ *  that receives the write merges both copies and must write the union back -
  *  but only when it actually HAS something the writer missed, or the two tabs
  *  would write at each other forever. */
 export function foreignWriteNeeded(merged, incoming) {
@@ -947,16 +947,16 @@ export function exportJSON(state) {
 }
 
 // ---------- the ledger as a table ----------
-// The JSON export is the document itself — it is what Restore from backup reads
+// The JSON export is the document itself - it is what Restore from backup reads
 // back. This is the same ledger for a person: one row per entry, the readable
-// label instead of the stored id, in a file any spreadsheet opens — and read
+// label instead of the stored id, in a file any spreadsheet opens - and read
 // back by parseEntriesCsv() below, which matches columns BY NAME, so a column
 // may be added (or reordered in a spreadsheet) without breaking a round trip.
 //
 // The label resolvers are handed in rather than looked up here: app.js owns
 // categoryLabel/methodLabel and the custom-category table behind them, and a
 // second copy of those rules in this file would be a second answer to "what is
-// category 'gro' called" — one free to drift from the one on screen.
+// category 'gro' called" - one free to drift from the one on screen.
 export const ENTRIES_CSV_HEADER = Object.freeze(['Date', 'Type', 'Category', 'Details', 'Amount', 'Method', 'Note']);
 
 export function entriesCsv(state, labels = {}, ordered = null) {
@@ -970,14 +970,14 @@ export function entriesCsv(state, labels = {}, ordered = null) {
   // `ordered` is the caller's already-sorted view (the History screen's own
   // export, which can be oldest-first or a search ranking): a list the caller
   // chose the order of is taken as given, and everything else gets the file's
-  // own contract below. The filter applies either way — a row that is not an
+  // own contract below. The filter applies either way - a row that is not an
   // object has no fields to print.
   const source = Array.isArray(ordered)
     ? ordered
     : (Array.isArray(state?.entries) ? state.entries : []);
   const entries = source
     // A row that is not an object has no fields to print, and a validated
-    // document cannot hold one — but this is also reachable from a hostile
+    // document cannot hold one - but this is also reachable from a hostile
     // merge, and a pure function that can throw half way through is worse than
     // one that skips a row it cannot read.
     .filter(e => e && typeof e === 'object')
@@ -1026,18 +1026,18 @@ export const CSV_REFUSAL = {
 };
 
 /** The other direction of entriesCsv(): read a CSV this app exported back into
- *  entries. Never throws, and answers with parseBackup's shape —
- *  { ok: false, reason } or { ok: true, entries, kept, dropped, duplicates } —
+ *  entries. Never throws, and answers with parseBackup's shape -
+ *  { ok: false, reason } or { ok: true, entries, kept, dropped, duplicates } -
  *  because it is the same promise: a file the user picked must either merge or
  *  explain itself, never half-apply or throw at them.
  *
  *  The header is matched BY NAME (case- and whitespace-insensitive) rather than
  *  by position: the file goes out through a spreadsheet, and a spreadsheet
  *  reorders, renames and re-saves columns without asking. Date, Type, Category,
- *  Amount and Method are required — they are what validateEntry needs to accept
+ *  Amount and Method are required - they are what validateEntry needs to accept
  *  a row; Details and Note are optional and default to empty.
  *
- *  `resolve` maps a LABEL back to the stored id — the mirror of the label
+ *  `resolve` maps a LABEL back to the stored id - the mirror of the label
  *  resolvers entriesCsv() is handed (app.js owns categoryLabel/methodLabel and
  *  the custom tables behind them, so the rules live there, once). A cell that
  *  matches no label is kept as written, so a hand-edited file that already
@@ -1046,12 +1046,12 @@ export const CSV_REFUSAL = {
  *  `existing` is this device's entries: a row identical to one already in the
  *  ledger is counted as a duplicate and NOT re-added, so importing the same
  *  file twice does not double the ledger (export writes no ids, so identity
- *  can only be by content — and the match is multiset, so a day with two
+ *  can only be by content - and the match is multiset, so a day with two
  *  identical coffees imports both when neither is here and neither twice when
  *  both are).
  *
- *  What the CSV does not carry — ids, the transfer/split pairing and the
- *  budget-excluded flag — comes back without them: legs import as independent
+ *  What the CSV does not carry - ids, the transfer/split pairing and the
+ *  budget-excluded flag - comes back without them: legs import as independent
  *  rows (and validateState's normalizeTransferGroups turns a lone transfer row
  *  into an ordinary expense, which is what an unpaired leg has to be). */
 export function parseEntriesCsv(text, resolve = {}, existing = []) {
@@ -1059,7 +1059,7 @@ export function parseEntriesCsv(text, resolve = {}, existing = []) {
   if (text.length > MAX_BACKUP_BYTES) return { ok: false, reason: 'too-large' };
   // The export puts a BOM in front of the file for Excel's benefit. It never
   // reaches a comparison: csvRows keeps it as an ordinary character, and `norm`
-  // below TRIMS every header cell — U+FEFF is whitespace to String.trim — so
+  // below TRIMS every header cell - U+FEFF is whitespace to String.trim - so
   // the first header reads as "date" rather than "\uFEFFDate" (an explicit
   // replace would be the same rule written twice).
   const rows = csvRows(text);
@@ -1090,7 +1090,7 @@ export function parseEntriesCsv(text, resolve = {}, existing = []) {
   };
   const raw = [];
   for (const row of body) {
-    // csvDate answers ISO or null — a cell that holds no date at all (or a
+    // csvDate answers ISO or null - a cell that holds no date at all (or a
     // serial outside Excel's epoch) fails validateEntry below and is counted
     // as dropped rather than guessed at.
     const amountCell = csvUnquote(cell(row, 'amount').trim());
@@ -1133,15 +1133,15 @@ export function parseEntriesCsv(text, resolve = {}, existing = []) {
 // ---------- persistent undo journal ----------
 // A single-slot undo record that survives a reload. The in-memory `_undoStack`
 // (app.js) holds closures and cannot be serialised, so destructive actions also
-// write their removed entries here — one record each, newest first. On boot,
+// write their removed entries here - one record each, newest first. On boot,
 // app.js offers the newest one that still has something to restore. The journal
 // is intentionally kept out of the synced state: it is a per-device safety net,
 // never part of the cloud payload.
 const UNDO_KEY = () => nsKey('undo');
 // The undo journal is a STACK of up to UNDO_STACK_MAX records, newest first:
 // the FAB offering "the last action" only ever read the newest one, so an older
-// record was being overwritten rather than outgrown. A single object — the
-// pre-stack shape, still sitting in storage for a session that wrote it — reads
+// record was being overwritten rather than outgrown. A single object - the
+// pre-stack shape, still sitting in storage for a session that wrote it - reads
 // as a one-record stack.
 export const UNDO_STACK_MAX = 5;
 function readUndoStack() {
@@ -1157,7 +1157,7 @@ function readUndoStack() {
 
 export function saveUndoJournal(journal) {
   // Pushed onto that stack rather than replacing the one record. Newest first,
-  // capped, one record per undoable action — each self-contained (the
+  // capped, one record per undoable action - each self-contained (the
   // entries/checkpoints THAT action needs), so undoing twice after a reload
   // re-adds two independent batches.
   try {
@@ -1177,7 +1177,7 @@ export function popUndoJournal() {
     localStorage.setItem(UNDO_KEY(), JSON.stringify(stack.slice(1)));
   } catch { /* noop */ }
 }
-/** Spend ONE record — the one a captured toast closure holds — without
+/** Spend ONE record - the one a captured toast closure holds - without
  *  touching a newer action that may already be in front of it. Unmatched
  *  records fall back to the front, which is what the offer was made from. */
 export function dropUndoJournal(record) {

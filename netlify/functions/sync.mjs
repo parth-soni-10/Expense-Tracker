@@ -1,5 +1,5 @@
 /* ============================================================
-   Function v2 — cloud sync proxy for cents, bundled into the Worker.
+   Function v2 - cloud sync proxy for cents, bundled into the Worker.
 
    Holds each profile's JSON document in the deployment's durable store
    (a KV namespace on Cloudflare) and mirrors it
@@ -29,9 +29,9 @@
      REPO_FILE       default "data.json"
 
    Profiles: the client sends X-Cents-Profile (<profile-id>, a short
-   slug). The password is resolved per profile — APP_PASSWORD for the
+   slug). The password is resolved per profile - APP_PASSWORD for the
    default "personal" id, APP_PASSWORD_<ID> for any other, with NO
-   fallback between them — and the document is kept under that id,
+   fallback between them - and the document is kept under that id,
    privately in that store and mirrored to data-<id>.json.
    Two profiles therefore never share a password or a document, so one
    profile's credential cannot read another's data. A profile whose
@@ -41,15 +41,15 @@
    Auth hardening:
      * the resolved password is compared in constant time.
      * Failed attempts are throttled per client IP (in-memory,
-       best-effort — resets on cold start) and each failure sleeps
+       best-effort - resets on cold start) and each failure sleeps
        500ms to slow brute force.
      * CORS reflects the request Origin (with Vary) instead of
-       granting every origin — cross-origin clients still work,
+       granting every origin - cross-origin clients still work,
        but the blanket '*' is gone.
 
    The mirror gap. lib/cloud.mjs owns each profile's document in the durable
-   store and mirrors it to GitHub, and it compares the two after every save —
-   the record's version token against the repo blob's own bytes — because a
+   store and mirrors it to GitHub, and it compares the two after every save -
+   the record's version token against the repo blob's own bytes - because a
    mirror that failed is logged rather than returned (a code host must not fail
    somebody's save). This function is where that verdict becomes visible:
 
@@ -57,14 +57,14 @@
                     whether a mirror exists at all (mirrorConfigured). Costs
                     nothing: it rides along with the record the read already
                     returned.
-     GET ?mirror=1  measures it now — the record against the blob — and answers
+     GET ?mirror=1  measures it now - the record against the blob - and answers
                     with the verdict ALONE, no document. This is what the
                     app's Data screen asks for, so opening that screen cannot
                     cost a re-download of the ledger.
      PUT            answers with the verdict when this deployment could reach
                     one before answering (a host with no waitUntil: local runs,
                     the tests). On a real deployment the mirror write and its
-                    check are handed to waitUntil, so `mirror` is null there —
+                    check are handed to waitUntil, so `mirror` is null there -
                     which means "not measured yet", never "in sync".
    ============================================================ */
 
@@ -79,7 +79,7 @@ function corsHeaders(request) {
   const cors = {
     // X-Cents-Profile belongs here: the client sends it on every call, and a
     // cross-origin endpoint (a self-hosted sync domain) is preflighted, which
-    // same-origin requests never are — so omitting it made sync work only when
+    // same-origin requests never are - so omitting it made sync work only when
     // the endpoint was on this origin. Same list as setup-token and profiles-admin.
     'Access-Control-Allow-Headers': 'Content-Type, X-Cents-Password, X-Cents-Setup-Token, X-Cents-Profile',
     'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
@@ -338,7 +338,7 @@ export default async (request, context) => {
   // the supported "no mirror" shape: the KV record is the only home and the
   // answers say `mirrorConfigured: false` / verdict `unconfigured`. Refusing
   // the whole request instead failed every read and every save of a deployment
-  // whose cloud copy was working — and a local run is always that deployment,
+  // whose cloud copy was working - and a local run is always that deployment,
   // because `wrangler pages dev` reads .dev.vars but NOT wrangler.toml's
   // [vars], which is how the app's Sync screen came to report
   // "REPO_OWNER / REPO_NAME env vars not set on the function" against a local
@@ -374,7 +374,7 @@ export default async (request, context) => {
         // for local-vs-cloud freshness checks.
         lastModifiedAt: doc.updatedAt,
         commitSha: doc.commitSha,
-        // The last save's gap verdict (never measured here — a plain read must
+        // The last save's gap verdict (never measured here - a plain read must
         // not cost a GitHub round trip), and whether this deployment has a
         // mirror at all. Both are for the app's Data screen.
         mirror: doc.mirror || null,
@@ -419,7 +419,7 @@ export default async (request, context) => {
         branch: branchParam,
         // Handed to the platform so the mirror runs after the answer, not
         // before it. Absent on a local run (and in the tests), where the
-        // mirror is awaited as it always was — see lib/cloud.mjs.
+        // mirror is awaited as it always was - see lib/cloud.mjs.
         defer: context?.waitUntil ? promise => context.waitUntil(promise) : null,
       });
       if (result.conflict) return ok({ conflict: true, status: 409 }, 200, cors);

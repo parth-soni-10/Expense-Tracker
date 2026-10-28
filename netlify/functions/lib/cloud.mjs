@@ -1,8 +1,8 @@
 /* ============================================================
-   lib/cloud.mjs — where a profile's cloud document actually lives.
+   lib/cloud.mjs - where a profile's cloud document actually lives.
 
    The deployment's durable store holds it (Netlify Blobs there, a KV namespace
-   on Cloudflare — see lib/store.mjs and lib/kv-store.mjs); GitHub holds a mirror
+   on Cloudflare - see lib/store.mjs and lib/kv-store.mjs); GitHub holds a mirror
    of it, when a mirror is configured at all. It is optional and stays optional:
    nothing below fails a save or a read because there is no token, only because
    the store that COMMITS the save did not take it.
@@ -10,7 +10,7 @@
    Why the move: the GitHub Contents API was the only store, so every
    read and every save was a round trip to a code host that rate-limits,
    records a commit per save, and refuses the save the moment the sha
-   has moved — with the document itself never queryable, just one JSON
+   has moved - with the document itself never queryable, just one JSON
    blob in a repo. Blobs is the runtime this deployment already runs on
    (the security-token store uses it), so a save stops being a commit.
    GitHub stays as the mirror: a second, human-readable copy in history,
@@ -18,7 +18,7 @@
 
    THE VERSION TOKEN is the SHA-256 of the document's bytes, which the
    client round-trips as `sha`. A write is accepted only if the document
-   still hashes to the token the client last saw — exactly the guarantee
+   still hashes to the token the client last saw - exactly the guarantee
    a conflict check needs ("the cloud still holds what I saw"), stable
    across both stores, and immune to the order two devices finish in. An
    identical re-push is therefore not a conflict, and no client change is
@@ -30,7 +30,7 @@
                             written on every save and its failure is
                             logged, never returned: a code host having a
                             bad day must not fail someone's save. Losing
-                            the PRIMARY is different — that is reported,
+                            the PRIMARY is different - that is reported,
                             because claiming success over a stale primary
                             would leave every other device reading the
                             previous document.
@@ -42,7 +42,7 @@
                             non-Netlify host and every local test honest.
 
    Reads consult GitHub only for a profile that has no document in the primary
-   store yet, and that read seeds the primary — which is what migrates an
+   store yet, and that read seeds the primary - which is what migrates an
    existing deployment rather than emptying it. After that the mirror is
    written, not read. With no mirror configured (no token) that lookup is
    skipped outright: an absent mirror has no document to offer, and asking a
@@ -55,13 +55,13 @@
                 save worked, and on nothing else. The mirror is best-effort by
                 contract, so a slow (or dead) code host must not sit between a
                 keystroke and the answer. A caller that can hand work off to
-                the platform — a Worker's ctx.waitUntil, passed in as `defer`
-                — gets that promise returned while the mirror is still in
+                the platform - a Worker's ctx.waitUntil, passed in as `defer`
+                - gets that promise returned while the mirror is still in
                 flight; a caller that cannot (local runs, the tests, any host
                 with no such hook) waits for it as before.
 
      correctness the backup must never lead the primary. Written first, a mirror
-                would keep content the primary then REFUSED — the save answers
+                would keep content the primary then REFUSED - the save answers
                 an error, the store still holds the previous document, and the
                 "backup" is the only place the rejected version exists.
 
@@ -69,17 +69,17 @@
    new sha before it is written, so the record is patched afterwards, when the
    mirror returns one (and only while it still holds the version we wrote). A
    hand-off that never lands therefore leaves a stale mirror sha behind, which
-   costs the NEXT save one conflict-and-retry against the code host — the
-   mirror's own 409 path, already exercised — and never a failed save.
+   costs the NEXT save one conflict-and-retry against the code host - the
+   mirror's own 409 path, already exercised - and never a failed save.
 
    Recovery: to fall back to the GitHub copy for one profile, delete its key in
-   the primary store (cents-cloud / doc/<profile>.json — under the KV prefix
+   the primary store (cents-cloud / doc/<profile>.json - under the KV prefix
    cents:cents-cloud: on Cloudflare); the next read seeds from the mirror again.
 
    THE GAP CHECK, and why it is measured rather than assumed. Everything above
    is arranged so a code host can fail without anybody noticing: the mirror is
    written after the primary, and its failure is logged rather than returned. The
-   cost of that is exactly the thing worth knowing — the two homes can drift
+   cost of that is exactly the thing worth knowing - the two homes can drift
    apart in silence, with the KV record holding a version the repo does not have,
    and the first person to find out is whoever restores from the mirror. So every
    save now ENDS by comparing the two for real: the record's version token
@@ -91,8 +91,8 @@
    The mirror write's answer says what the WRITER believed it sent; the question
    here is what the repository holds NOW, which a second device, a force-push or
    a hand edit all change without changing the answer the writer got. It runs
-   after the save has been answered — handed to the caller's waitUntil where
-   there is one — so a keystroke never waits on it.
+   after the save has been answered - handed to the caller's waitUntil where
+   there is one - so a keystroke never waits on it.
 
    A verdict always describes ONE version: `recordVersion` is the record's token
    at the moment of the comparison, so a verdict that arrives after the next save
@@ -130,13 +130,13 @@ export function versionOf(json) {
 /* ---------- the mirror gap ----------
  *
  * The vocabulary of a comparison between the record's version and the repo
- * blob. Every consumer renders one of these and nothing else — the Data menu
- * (sync.js's mirrorStatus), the save response and the stored verdict — so the
+ * blob. Every consumer renders one of these and nothing else - the Data menu
+ * (sync.js's mirrorStatus), the save response and the stored verdict - so the
  * set is closed on purpose:
  *
  *   in_sync       the blob hashes to the record's version; the two agree
  *   pending       the blob differs and NO save's check has landed for this
- *                 version yet — a save is still being mirrored, or its check
+ *                 version yet - a save is still being mirrored, or its check
  *                 died with the process that owed it. Not a gap: nothing has
  *                 been claimed about this version, so nothing is being denied
  *                 either. (A save answers BEFORE its mirror write, so this
@@ -146,7 +146,7 @@ export function versionOf(json) {
  *   behind        the blob is readable and differs, and the save this check
  *                 belongs to did not reach it (its mirror write failed)
  *   diverged      the blob is readable and differs, and this save's write DID
- *                 report success — so something else owns the mirror's head
+ *                 report success - so something else owns the mirror's head
  *   missing       the repo has no file at that path (deleted, REPO_FILE
  *                 renamed, or a token that can no longer see it)
  *   unverifiable  the blob could not be read, so nothing can be said of it
@@ -156,7 +156,7 @@ export function versionOf(json) {
 export const MIRROR_STATES = ['in_sync', 'pending', 'behind', 'diverged', 'missing', 'unverifiable', 'no_document', 'unconfigured'];
 
 /**
- * Classify one comparison. Pure — no store, no GitHub, no request — so the whole
+ * Classify one comparison. Pure - no store, no GitHub, no request - so the whole
  * vocabulary can be exercised without any of them.
  *
  * `blobExists` is null when the read itself failed, which is a different answer
@@ -170,7 +170,7 @@ export function classifyMirror({ recordExists, blobExists, recordVersion, mirror
   if (!blobExists) return 'missing';
   if (mirrorVersion === recordVersion) return 'in_sync';
   // Nothing claimed about this version, so a difference is unexplained rather
-  // than a gap somebody can act on — the save that owes the check may still be
+  // than a gap somebody can act on - the save that owes the check may still be
   // in flight (see the states above).
   if (wrote === null) return 'pending';
   // A differing blob is explained by the write: one that failed leaves the
@@ -186,15 +186,15 @@ export function classifyMirror({ recordExists, blobExists, recordVersion, mirror
  * true, false, or null when nothing is known about a write (an on-demand check
  * that found no verdict to inherit).
  *
- * Returns the verdict — { state, checkedAt, recordVersion, mirrorVersion,
- * commit, wrote } — and never throws: a comparison that cannot complete is the
+ * Returns the verdict - { state, checkedAt, recordVersion, mirrorVersion,
+ * commit, wrote } - and never throws: a comparison that cannot complete is the
  * `unverifiable` state, which the caller reports as "not checked" rather than as
  * a mirror that is fine.
  */
 export async function checkMirror(profileId, config, recordVersion, { wrote = null } = {}) {
   const checkedAt = new Date().toISOString();
   const base = { checkedAt, recordVersion: recordVersion || null, mirrorVersion: null, commit: null, wrote };
-  // No token, no coordinates, nothing to compare with — and asking a code host
+  // No token, no coordinates, nothing to compare with - and asking a code host
   // with no credential is an error, not a read (lib/gh.mjs).
   if (!mirrorConfigured()) return { ...base, state: 'unconfigured' };
   // Nothing recorded to compare against. Worth saying, and not worth a read of
@@ -223,14 +223,14 @@ export async function checkMirror(profileId, config, recordVersion, { wrote = nu
 /**
  * The gap as it stands right now, for a caller who asked (sync.mjs's
  * `?mirror=1`, which the Data menu uses). Reads the record and the blob and
- * nothing else — no document — so asking on demand costs two small reads rather
+ * nothing else - no document - so asking on demand costs two small reads rather
  * than a re-download of the ledger.
  *
  * The written-ness of the last save is inherited from the recorded verdict when
  * that verdict describes the same version, so the on-demand answer cannot
  * disagree with the one the save recorded (a differing blob would otherwise read
  * as `behind` here and `diverged` there). Where there is no such verdict this
- * passes `wrote: null`, which classifies a difference as `pending` — the save
+ * passes `wrote: null`, which classifies a difference as `pending` - the save
  * that owes the answer has not given it yet, and reporting that as `behind`
  * would be an alarm about a write that may be a second away from landing.
  */
@@ -246,7 +246,7 @@ export async function mirrorGap(profileId, config) {
  * Read a profile's cloud document: { exists, content, version, updatedAt,
  * commitSha }. Throws CloudError when the only store that could hold it is
  * unreachable. A document that could not be parsed comes back as a present
- * entry with content null — the caller reports that as malformed.
+ * entry with content null - the caller reports that as malformed.
  */
 export async function readCloudDoc(profileId, config) {
   const { store, durable } = await openStore(CLOUD_STORE);
@@ -262,7 +262,7 @@ export async function readCloudDoc(profileId, config) {
     }
   }
   const gh = await readGithubDoc(profileId, config);
-  // Seed the primary on the way past — this is the one moment an existing
+  // Seed the primary on the way past - this is the one moment an existing
   // deployment's document is known to be somewhere else. Only a durable one:
   // a memory map is not a place to keep the only copy of anything.
   if (gh.exists && durable) {
@@ -277,14 +277,14 @@ export async function readCloudDoc(profileId, config) {
 
 /**
  * Commit a document. `expectedVersion` is the token the client last saw, and
- * null means "I believe no document exists yet" — the same contract GitHub's
+ * null means "I believe no document exists yet" - the same contract GitHub's
  * sha had, so a client that predates this module still recovers through its
  * normal pull-merge-retry path.
  *
  * `defer` is optional and is how a caller says "I can hand background work to
  * the platform": it is called with a promise to keep alive (a Worker passes
  * ctx.waitUntil). Only the mirror uses it, and only when the primary is the
- * commit point — a deployment whose commit point IS the mirror has to wait for
+ * commit point - a deployment whose commit point IS the mirror has to wait for
  * it, so there the hook is ignored.
  *
  * Returns { ok, version, updatedAt, commitSha, mirrored, mirror }
@@ -293,12 +293,12 @@ export async function readCloudDoc(profileId, config) {
  *        not take it.
  * `mirrored: null` means the mirror write was handed off and its outcome is not
  * known yet; `commitSha` is null in that case, because the code host has not
- * answered. Nothing that reads this response needs either field — the client
+ * answered. Nothing that reads this response needs either field - the client
  * round-trips `version` and nothing else.
  *
  * `mirror` is the gap verdict for the version just saved: an object, or null
  * when the mirror write AND its check were handed to the platform and their
- * outcome is not known yet — which is the normal case on a real deployment. A
+ * outcome is not known yet - which is the normal case on a real deployment. A
  * null here is "not measured yet", never "in sync"; the verdict is written into
  * the record when it lands, so the next read (or an on-demand ?mirror=1 check)
  * is where a caller learns it.
@@ -313,7 +313,7 @@ export async function writeCloudDoc(profileId, config, { content, expectedVersio
   let ghSha = rec?.ghSha || null;
   if (!rec) {
     // Nothing recorded, so the honest answer about what is out there has to come
-    // from the mirror — it may be the only copy of an older document.
+    // from the mirror - it may be the only copy of an older document.
     const gh = await readGithubDoc(profileId, config);
     current = gh.exists ? gh.version : null;
     ghSha = gh.ghSha;
@@ -353,7 +353,7 @@ export async function writeCloudDoc(profileId, config, { content, expectedVersio
     // a failed write is the case where the difference matters most.
     const verdict = await checkMirror(profileId, config, version, { wrote: !!wrote });
     // Remember the sha the mirror answered with, so the next save updates it
-    // instead of colliding with its own last write — and the verdict, so the
+    // instead of colliding with its own last write - and the verdict, so the
     // next reader learns whether this save actually reached the code host.
     // Re-read first: a second device may have committed while this one was
     // talking to it, and the patch must not resurrect the version it is
@@ -404,7 +404,7 @@ async function readRecord(store, key) {
   }
 }
 
-/** Read the GitHub copy. `ghSha` is not part of the document — the writer
+/** Read the GitHub copy. `ghSha` is not part of the document - the writer
  *  needs it to update the mirror instead of colliding with it. */
 async function readGithubDoc(profileId, config) {
   // No mirror, nothing to read from it. Returning an absent document here (not
@@ -439,7 +439,7 @@ async function readGithubDoc(profileId, config) {
  * Write the GitHub mirror. Best-effort by contract: it returns null instead of
  * throwing, so the caller decides whether a mirror failure is fatal (it is,
  * but only when the mirror is the sole durable home).
- * A 409/422 means the mirror moved — re-read its sha and retry once, because a
+ * A 409/422 means the mirror moved - re-read its sha and retry once, because a
  * mirror conflict must never become a failed save for the user.
  */
 async function mirrorToGithub(profileId, config, json, { sha, message, branch }) {

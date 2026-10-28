@@ -1,6 +1,6 @@
 {
   "id": "/",
-  "name": "cents. — expense tracker",
+  "name": "cents. - expense tracker",
   "short_name": "cents.",
   "description": "A local-first expense tracker. Log spending by typing it, track balances, budgets and gift cards, and read Tesco payslips from a photo of the roster. Your ledger lives on your device.",
   "start_url": "/",

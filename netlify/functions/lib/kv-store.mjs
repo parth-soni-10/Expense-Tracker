@@ -1,16 +1,16 @@
 /* ============================================================
-   lib/kv-store.mjs — the durable store, on Cloudflare.
+   lib/kv-store.mjs - the durable store, on Cloudflare.
 
    lib/store.mjs runs on Netlify Blobs because that runtime provides
    `getStore(name)`. It documents ONE injection point for a host that has
-   something else — `useBlobsModule(mod)`, "anything with getStore(name) →
-   store" — and that is what this file provides: a KV namespace in the shape
+   something else - `useBlobsModule(mod)`, "anything with getStore(name) →
+   store" - and that is what this file provides: a KV namespace in the shape
    store.mjs already calls.
 
    That indirection is the whole reason this port is small: no caller of
-   openStore() changed, and store.mjs's `durable: true` answer — which is what
+   openStore() changed, and store.mjs's `durable: true` answer - which is what
    decides whether a cloud document is committed to the primary or to the
-   GitHub mirror (lib/cloud.mjs) — stays a true statement. A memory map would
+   GitHub mirror (lib/cloud.mjs) - stays a true statement. A memory map would
    have answered `false` and quietly turned someone's only cloud copy into a
    GitHub commit.
 
@@ -24,8 +24,8 @@
    consistent across Cloudflare's locations (a write is immediately visible
    where it was made; other locations converge within about a minute). The
    cloud document has carried a version token of its own bytes since before
-   this port — that is what makes a late-arriving copy a detectable conflict
-   instead of a lost edit — but a second device reading seconds after a save
+   this port - that is what makes a late-arriving copy a detectable conflict
+   instead of a lost edit - but a second device reading seconds after a save
    can still be answered with the previous version at a distant location. The
    app's own pull-merge-retry path is the same one it used when a GitHub
    commit's sha moved, so the behaviour is unchanged in kind, and a single
@@ -40,7 +40,7 @@ const DEFAULT_ROOT = 'cents';
  *
  * `getStore(name)` returns the seven methods lib/store.mjs's wrapper calls
  * (get / set / delete / list), and list() hands back `{ blobs: [{ key }] }`
- * with the store prefix already stripped — the shape the wrapper's own
+ * with the store prefix already stripped - the shape the wrapper's own
  * `blobs.list({ prefix }).then(r => r.blobs || [])` expects.
  *
  * Returns null when handed something that is not a KV namespace, so a missing

@@ -1,28 +1,28 @@
 #!/usr/bin/env node
 /**
- * Holiday hours — the Tesco tab's accrual, pinned.
+ * Holiday hours - the Tesco tab's accrual, pinned.
  *
- * The rule the user states is one sentence — every Thursday, 8% of the previous
- * week's hours goes onto the holiday balance — and it hides three decisions that
+ * The rule the user states is one sentence - every Thursday, 8% of the previous
+ * week's hours goes onto the holiday balance - and it hides three decisions that
  * are easy to get subtly wrong, all of them about which weeks count:
  *
  *   · a pay week runs Sunday → Saturday and is paid on that Sunday + 11 (a
  *     Thursday), so "every Thursday" means one pay week at a time, and the
  *     Thursday the week is PAID is the Thursday its holiday posts;
  *   · the opening figure is the balance Tesco showed on a day, so the week that
- *     figure already contains is never credited again — a balance of 35.10 set
+ *     figure already contains is never credited again - a balance of 35.10 set
  *     on a Thursday accrues from the NEXT Thursday, which is exactly what the
  *     user asked for and exactly what a naive "sum every week" would break;
  *   · taken holiday is a week off that has come ROUND (not one merely booked),
- *     and a row with clock times is work — it is already in the week's credit,
+ *     and a row with clock times is work - it is already in the week's credit,
  *     so subtracting it as well would take the same hours twice.
  *
  * holidayBalance is pure arithmetic in tesco-pay.js, so this file runs it
  * directly against fixed days. The rest pins the two halves that are not
  * arithmetic: the document shape (storage.js's validator and sync-merge.js's
  * merge, because a balance that a merge can eat is a balance that vanishes),
- * and the wiring in app.js/tesco.js, which cannot be run here — those files
- * touch the DOM on evaluation — so their source text is asserted the way
+ * and the wiring in app.js/tesco.js, which cannot be run here - those files
+ * touch the DOM on evaluation - so their source text is asserted the way
  * test-motion.mjs asserts paintFigure's.
  *
  * Run: node scripts/test-tesco-holiday.mjs
@@ -80,7 +80,7 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
 // 3. The week already inside the opening figure is not credited twice
 // ============================================================
 {
-  // The balance was read on the Thursday the week was paid — so that week's
+  // The balance was read on the Thursday the week was paid - so that week's
   // holiday is part of the 35.10, and accrual begins with the NEXT Thursday.
   const shifts = [worked('2026-10-11'), worked('2026-10-12')];
   const sameDay = holidayBalance(shifts, hol({ anchorDate: '2026-10-22' }), {}, '2026-10-22');
@@ -206,7 +206,7 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
     { date: '2026-10-15', kind: 'credit', weekStart: '2026-10-04', workedHours: 7, hours: 0.56, balance: 35.66 });
   ok('then a week off that has come round, on its own day', b.ledger[2],
     { date: '2026-10-19', kind: 'weekOff', hours: -7, balance: 28.66 });
-  ok('then the typed figure — undated, and last', b.ledger[3],
+  ok('then the typed figure - undated, and last', b.ledger[3],
     { kind: 'typed', date: '', hours: -2, balance: 26.66 });
   ok('the last balance is the outstanding figure', b.ledger.at(-1).balance, b.outstanding);
   ok('and there is nothing else in it', b.ledger.length, 4);
@@ -215,7 +215,7 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
   okTrue('a week off still ahead is booked, not taken', !b.ledger.some(row => row.date === '2026-10-26'));
   okTrue('and a week whose Thursday has not come round is not credited', !b.ledger.some(row => row.date === '2026-10-29'));
 
-  // The running balance is the previous one plus the movement, every line — that
+  // The running balance is the previous one plus the movement, every line - that
   // is what makes it checkable against a payslip rather than a total to trust.
   ok('every row continues the one before it',
     b.ledger.every((row, i) => i === 0 ? row.balance === row.hours : row.balance === r2(b.ledger[i - 1].balance + row.hours)),
@@ -224,7 +224,7 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
     b.ledger.slice(1).every((row, i) => !row.date || !b.ledger[i].date || b.ledger[i].date <= row.date), true);
 
   // An unconfigured document has no working to show, and a typed figure on its
-  // own is a movement with no date — neither may invent a row.
+  // own is a movement with no date - neither may invent a row.
   ok('no balance, no ledger', holidayBalance([], HOLIDAY_DEFAULT, {}, '2026-10-22').ledger, []);
   const onlyTyped = holidayBalance([], hol({ anchorDate: '2026-10-22', anchorHours: 10, taken: 1 }), {}, '2026-10-22');
   ok('a typed figure with no other movement is still a line', onlyTyped.ledger.map(row => row.kind), ['opening', 'typed']);
@@ -257,7 +257,7 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
     (tesco.match(/onKeydown: commitOnEnter/g) || []).length === 2 && /const commitOnEnter = e => \{ if \(e\.key === 'Enter'\) e\.target\.blur\(\); \}/.test(tesco));
 
   // The card is the READING of the balance, so a field showing 35.10 beside a
-  // card reading 0.00h is the card contradicting the user — which is what a
+  // card reading 0.00h is the card contradicting the user - which is what a
   // `change`-only commit produced. Only `input` has the value while it is being
   // typed, so that is where the card has to follow from.
   okTrue('the fields commit as they are typed, not only when left',
@@ -275,7 +275,7 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
 
   // A paid Thursday used to print its figure with no way to touch it, so a wrong
   // amount could only be fixed by finding the row in History. The card offers the
-  // edit now — but only for the line it is counting, identified by being Tesco
+  // edit now - but only for the line it is counting, identified by being Tesco
   // pay, so an unrelated credit landing on a Thursday is left alone.
   okTrue('a paid Thursday offers Edit on the line the card counted',
     /const payLine = paid\s*\n\s*\? state\.entries\.find\(e => e\.date === d && e\.type === 'credit' && e\.details === 'Tesco pay'\)\s*\n\s*: null;/.test(app));
@@ -285,7 +285,7 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
 
   okTrue('the dashboard card carries the refresh control', /onClick: refreshTescoPay/.test(app));
   // The dashboard's holiday figure must be the tab's, computed by the SAME
-  // engine from the same tables — a second arithmetic is a second answer to a
+  // engine from the same tables - a second arithmetic is a second answer to a
   // figure the user reads off a payslip. Only once it is set up, too: 0.00h on
   // an unconfigured document would read as "none earned".
   okTrue('the dashboard reads the holiday balance from the one engine',
@@ -307,4 +307,4 @@ if (fails.length) {
   for (const failure of fails) console.error(`  ✗ ${failure}`);
   process.exit(1);
 }
-console.log(`test-tesco-holiday: OK — ${total} assertions (8% a week on the Thursday, the opening figure never counted twice, taken is weeks off that have come round, and the card + refresh are wired)`);
+console.log(`test-tesco-holiday: OK - ${total} assertions (8% a week on the Thursday, the opening figure never counted twice, taken is weeks off that have come round, and the card + refresh are wired)`);

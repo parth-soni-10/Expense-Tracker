@@ -11,7 +11,7 @@
  *      where `--surface` does not exist computes to the property's initial
  *      value, so the surface renders transparent. This file shipped exactly
  *      that on `.split-leg` for months, and it is the failure mode a rename
- *      leaves behind — the token's consumers are plain strings, and a find and
+ *      leaves behind - the token's consumers are plain strings, and a find and
  *      replace that misses one leaves a declaration that simply stops working.
  *      A use WITH a fallback (`var(--mx, 50%)`) is exempt: that is a value the
  *      code is deliberately allowed to supply at runtime.
@@ -27,7 +27,7 @@
  *
  *   3. **Braces balance.** A scripted edit that cuts a block by markers can take
  *      one closing brace too many, and CSS recovers by swallowing every rule
- *      after it as part of the previous declaration block — the app renders
+ *      after it as part of the previous declaration block - the app renders
  *      unstyled and the diff looks small. Counting is one line and catches it
  *      before a browser has to.
  *
@@ -78,12 +78,12 @@ const undefinedTokens = [...usedNoFallback.entries()]
   .filter(([name]) => !defined.has(name))
   .map(([name, files]) => `${name} (used in ${[...files].join(', ')})`);
 if (undefinedTokens.length) {
-  problems.push(`read but never defined — the declaration silently falls back to the property's initial value:\n    ${undefinedTokens.join('\n    ')}`);
+  problems.push(`read but never defined - the declaration silently falls back to the property's initial value:\n    ${undefinedTokens.join('\n    ')}`);
 }
 fails.push(['every custom property the app reads is defined somewhere', undefinedTokens, []]);
 
 /* A token defined in :root that nothing reads is the other half of a rename.
-   Only the two theme blocks are checked — a definition inside a rule is local
+   Only the two theme blocks are checked - a definition inside a rule is local
    and may legitimately be set for one consumer. */
 const tokenBlocks = [...css.matchAll(/:root\s*\{([\s\S]*?)\}|\[data-theme="dark"\]\s*\{([\s\S]*?)\n\}/g)]
   .map((m) => m[1] || m[2]);
@@ -117,13 +117,13 @@ const allText = SOURCES.map(read).join('\n');
 const animatedNames = [...animated].filter((n) => keyframes.has(n) || new RegExp(`animation:\\s*${n}\\b`).test(allText));
 const orphanKeyframes = [...keyframes].filter((n) => !new RegExp(`(^|[;{\\s])animation(-name)?\\s*:[^;}]*\\b${n}\\b`, 'm').test(rules) && !new RegExp(`animation(-name)?\\s*:[^;"'\`]*\\b${n}\\b`).test(allText));
 if (orphanKeyframes.length) {
-  problems.push(`@keyframes nothing animates — dead motion that reads as a feature:\n    ${orphanKeyframes.join(', ')}`);
+  problems.push(`@keyframes nothing animates - dead motion that reads as a feature:\n    ${orphanKeyframes.join(', ')}`);
 }
 fails.push(['every @keyframes is animated by something', orphanKeyframes, []]);
 
 const missingKeyframes = [...animatedNames].filter((n) => !keyframes.has(n) && !new RegExp(`@keyframes\\s+${n}\\b`).test(allText));
 if (missingKeyframes.length) {
-  problems.push(`animation names with no @keyframes anywhere — a silently dead animation:\n    ${missingKeyframes.join(', ')}`);
+  problems.push(`animation names with no @keyframes anywhere - a silently dead animation:\n    ${missingKeyframes.join(', ')}`);
 }
 fails.push(['every animation name has its @keyframes', missingKeyframes, []]);
 
@@ -132,7 +132,7 @@ fails.push(['every animation name has its @keyframes', missingKeyframes, []]);
 const open = (css.match(/\{/g) || []).length;
 const close = (css.match(/\}/g) || []).length;
 if (open !== close) {
-  problems.push(`styles.css braces do not balance (${open} open, ${close} close) — everything after the unclosed rule is parsed as its declaration value`);
+  problems.push(`styles.css braces do not balance (${open} open, ${close} close) - everything after the unclosed rule is parsed as its declaration value`);
 }
 fails.push(['styles.css braces balance', open === close ? [] : ['unbalanced'], []]);
 
@@ -149,5 +149,5 @@ if (problems.length) {
   console.error(`\ncheck-css-tokens: ${problems.length} problem(s)\n  ${problems.join('\n  ')}\n`);
   process.exitCode = 1;
 } else {
-  console.log(`check-css-tokens: OK — ${pass} assertions passed (${defined.size} custom properties read and defined, ${keyframes.size} keyframes all in use, braces balanced)`);
+  console.log(`check-css-tokens: OK - ${pass} assertions passed (${defined.size} custom properties read and defined, ${keyframes.size} keyframes all in use, braces balanced)`);
 }

@@ -7,10 +7,10 @@
  * roster OCR used to read a photographed sheet, and this lint walked the three
  * files that could hold its pixels (the reader, the prep worker, the shared pixel
  * layer) for a persistence call or a missing release step. Commit `97fb40f`
- * removed the whole pipeline — engine pool, tesseract, camera modal, file input,
+ * removed the whole pipeline - engine pool, tesseract, camera modal, file input,
  * prep workers, `ocr-pixels.js`, `ocr-harness.html`, `vendor/tesseract/`. The pure
  * text side outlived it for a sprint (`parseRosterWords` and the grid helpers) with
- * no caller at all, and batch 34 deleted that too — a parser for a page that can no
+ * no caller at all, and batch 34 deleted that too - a parser for a page that can no
  * longer be photographed is the same decision read backwards. A lint that still
  * named those files would fail on their absence and, worse, would pass a
  * re-introduced camera: it only ever looked at the reader.
@@ -29,7 +29,7 @@
  * `tesco.js`'s no-storage rule survives the removal and is the one non-image pin
  * here: the module takes storage as function arguments (`foldGet`/`foldSet` reach
  * it through the screen's `ctx`) and writes none itself. That is how the fold
- * preference is kept out of device storage, so the rule is kept — and it is
+ * preference is kept out of device storage, so the rule is kept - and it is
  * exactly the rule that failed the first time someone reached for `localStorage`
  * inside it.
  *
@@ -80,7 +80,7 @@ export const IMAGE = [
 
 // The one image-adjacent call the app legitimately makes: `downloadText` builds a
 // text download from memory (CSV, JSON). There are no image bytes in it, so it is
-// allowed by exact shape and only in the files that carry that one call — a second
+// allowed by exact shape and only in the files that carry that one call - a second
 // `createObjectURL` there, or any in another file, is a fetched copy of something
 // and fails below.
 //
@@ -88,22 +88,22 @@ export const IMAGE = [
 // loads, and the Data sheet's exports put `downloadText` in it: esbuild keeps the
 // call's shape, so the built file contains exactly this text download and nothing
 // else. Without the bundle here the scan would fail on every build that includes
-// an export — a rule that fires on the one allowed call is a rule nobody can keep.
+// an export - a rule that fires on the one allowed call is a rule nobody can keep.
 export const ALLOWED_OBJECT_URL = {
   files: ['storage.js', 'app/dist/main.js'],
   shape: 'URL.createObjectURL(new Blob([text], { type: mime }))',
 };
 
-// A module that must not write device storage, and why — see the header. `fetch(`
+// A module that must not write device storage, and why - see the header. `fetch(`
 // is here for the same reason the reader's file list once carried it: the module
 // is given what it needs, it does not go and get it.
 export const NO_STORAGE = {
   file: 'tesco.js',
   forbidden: [
-    ['localStorage', 'device storage — take it as a function argument (foldGet/foldSet) instead'],
-    ['sessionStorage', 'device storage — take it as a function argument instead'],
-    ['indexedDB', 'device storage — take it as a function argument instead'],
-    ['fetch(', 'a network call — the screen is handed what it needs by app.js'],
+    ['localStorage', 'device storage - take it as a function argument (foldGet/foldSet) instead'],
+    ['sessionStorage', 'device storage - take it as a function argument instead'],
+    ['indexedDB', 'device storage - take it as a function argument instead'],
+    ['fetch(', 'a network call - the screen is handed what it needs by app.js'],
   ],
 };
 
@@ -133,7 +133,7 @@ export function shippedFiles(directory, skipDirectories = SKIP_DIRECTORIES) {
 export function checkTombstones(treeRoot = root) {
   return TOMBSTONES
     .filter(tombstone => existsSync(join(treeRoot, tombstone)))
-    .map(tombstone => `${tombstone} is back — the roster-photo pipeline was removed on purpose (97fb40f); this app reads no images.`);
+    .map(tombstone => `${tombstone} is back - the roster-photo pipeline was removed on purpose (97fb40f); this app reads no images.`);
 }
 
 /**
@@ -157,7 +157,7 @@ export function inspectShippedCode(treeRoot = root) {
       const allowed = src.split(ALLOWED_OBJECT_URL.shape).length - 1;
       const objectUrls = src.split('createObjectURL').length - 1;
       if (allowed !== objectUrls) {
-        messages.push(`${name} builds an object URL that is not the text download \`${ALLOWED_OBJECT_URL.shape}\` (${objectUrls} call(s), ${allowed} of them that shape) — a URL made from anything else can outlive the file it came from.`);
+        messages.push(`${name} builds an object URL that is not the text download \`${ALLOWED_OBJECT_URL.shape}\` (${objectUrls} call(s), ${allowed} of them that shape) - a URL made from anything else can outlive the file it came from.`);
       }
       src = src.split(ALLOWED_OBJECT_URL.shape).join('');
     }
@@ -181,7 +181,7 @@ function main() {
     for (const failure of failures) console.error(`check-image-hygiene: ${failure}`);
     process.exit(1);
   }
-  console.log(`check-image-hygiene: OK — no capture or pixel path exists in the shipped code, and the OCR pipeline stays deleted (${TOMBSTONES.join(', ')}). ${NO_STORAGE.file} writes no device storage.`);
+  console.log(`check-image-hygiene: OK - no capture or pixel path exists in the shipped code, and the OCR pipeline stays deleted (${TOMBSTONES.join(', ')}). ${NO_STORAGE.file} writes no device storage.`);
 }
 
 const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;

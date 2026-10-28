@@ -1,20 +1,20 @@
 /* ============================================================
-   lib/store.mjs — tiny durable key/value adapter for the functions
+   lib/store.mjs - tiny durable key/value adapter for the functions
    under netlify/functions/ (the directory is named for the host this
    code came from; the functions themselves are hosted by functions/_router.js
    and served from the same paths).
 
    The durable store is always handed in: functions/_router.js installs
    lib/kv-store.mjs's module, which puts a KV namespace into this shape.
-   Nothing is auto-detected from the host any more — the runtime that
+   Nothing is auto-detected from the host any more - the runtime that
    used to provide its own store is gone, and a dynamic import of a
    package that is not installed is a fallback that can only ever fail.
-   Where no module is installed — the unit tests, a bare local run — it
+   Where no module is installed - the unit tests, a bare local run - it
    falls back to an in-memory map so the functions never hard-fail for
    want of a store.
 
-   The adapter is intentionally narrow — getJSON / setJSON / an
-   atomic consume-once / delete / prefix list — so its callers
+   The adapter is intentionally narrow - getJSON / setJSON / an
+   atomic consume-once / delete / prefix list - so its callers
    (single-use setup tokens, the cloud document store) stay
    readable and testable.
 
@@ -56,14 +56,14 @@ function durableStore(name) {
       const s = durableModule.getStore(name);
       if (s && typeof s.get === 'function') store = s;
     } catch {
-      store = null; // the module is misconfigured — fall back to in-memory
+      store = null; // the module is misconfigured - fall back to in-memory
     }
   }
   durableStores.set(name, store);
   return store;
 }
 
-// Module-level singleton maps — one per store name — so in-process state
+// Module-level singleton maps - one per store name - so in-process state
 // persists across requests, mirroring how the Blobs path is naturally
 // persistent for local runs and tests that call openStore() repeatedly.
 const memMaps = new Map();

@@ -1,5 +1,5 @@
 /* ============================================================
-   Structural defaults — categories, payment methods, settings.
+   Structural defaults - categories, payment methods, settings.
    Entries start empty; populate via the app or import a JSON file.
    ============================================================ */
 

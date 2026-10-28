@@ -4,7 +4,7 @@
  *
  * Why it exists: the guards are only as good as the thing that runs them. On
  * Netlify the list lived in netlify.toml's build command, and Netlify parses
- * its config BEFORE it runs that command — so a config mistake failed the deploy
+ * its config BEFORE it runs that command - so a config mistake failed the deploy
  * with every guard unreported (the `[[functions]]` array form did exactly that
  * for seven commits and froze production). The suite therefore has to be
  * runnable somewhere the failure is visible first: here, before a push, and in
@@ -16,7 +16,7 @@
  * missing from here or a name here has no file. Adding a guard is one line here
  * plus its entry in README.md (also checked).
  *
- * Run: node scripts/run-guards.mjs      (Node 22+ — see the note below)
+ * Run: node scripts/run-guards.mjs      (Node 22+ - see the note below)
  */
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 //
 // The runtime note is not decoration. Several guards import this repo's plain
 // .js modules (seed.js, tesco.js) and this repo has no package.json, so Node
-// decides ESM-vs-CommonJS by syntax detection — on by default from 22.7/20.19,
+// decides ESM-vs-CommonJS by syntax detection - on by default from 22.7/20.19,
 // and on Node 18 it parses them as CommonJS and dies with "Cannot use import
 // statement outside a module". CI pins the same version.
 const GUARDS = [
@@ -53,12 +53,12 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 console.log(`run-guards: ${GUARDS.length} guard(s)\n`);
 
 for (const [index, guard] of GUARDS.entries()) {
-  // stdio inherited so a failing guard's own output is what the reader sees —
+  // stdio inherited so a failing guard's own output is what the reader sees -
   // it already says which file, which line and why.
   const result = spawnSync(process.execPath, [`scripts/${guard}`], { cwd: root, stdio: 'inherit' });
   if (result.status !== 0) {
     console.error(`\nrun-guards: FAILED at ${index + 1}/${GUARDS.length} (${guard}, exit ${result.status ?? 1})`
-      + ` — the ${GUARDS.length - index - 1} guard(s) after it did not run.`);
+      + ` - the ${GUARDS.length - index - 1} guard(s) after it did not run.`);
     process.exit(result.status || 1);
   }
 }

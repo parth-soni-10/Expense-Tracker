@@ -1,4 +1,4 @@
-/* Transaction List — the compact row and the detail it opens into.
+/* Transaction List - the compact row and the detail it opens into.
  *
  * The list is a stack of rows, not a table: a date, what it was, what it cost,
  * and a chevron that says the row carries more. Pressing one grows it in place
@@ -119,7 +119,7 @@
 
 /* The cut: the box whose height animates. `grid-template-rows: 0fr` is a
    zero-height track even though its child has content, and 1fr is exactly the
-   content's height — no measuring, no jump on a resize. */
+   content's height - no measuring, no jump on a resize. */
 .tl-cut {
   display: grid;
   grid-template-rows: 0fr;

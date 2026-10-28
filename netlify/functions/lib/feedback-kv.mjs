@@ -1,5 +1,5 @@
 /* ============================================================
-   lib/feedback-kv.mjs — the raw KV namespace, for feedback only.
+   lib/feedback-kv.mjs - the raw KV namespace, for feedback only.
 
    Every other store in this project goes through lib/store.mjs, which wraps a
    Blobs-shaped module (getStore/get/set/delete/list). That wrapper cannot
@@ -15,7 +15,7 @@
 
    functions/_router.js calls useFeedbackKv(env.CENTS_KV) in wireBindings(),
    before any handler runs. A missing binding leaves the slot empty, and the
-   handler answers 503 rather than throwing — the same shape the other hosts'
+   handler answers 503 rather than throwing - the same shape the other hosts'
    feedback routes use.
    ============================================================ */
 

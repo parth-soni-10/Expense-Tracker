@@ -1,12 +1,12 @@
 /* ============================================================
-   tesco-pay.js — the Tesco Pay engine: rates, shift hours, the
+   tesco-pay.js - the Tesco Pay engine: rates, shift hours, the
    Sunday premium, the Irish tax simulation, and the week/month
    roll-ups those feed.
 
    This module exists so the app shell can have its figures without
    the rest of Tesco Pay. The dashboard shows a month's hours, an
    anticipated net and what the bank has received, and those come
-   from here — but the screen, the roster-photo reader, the pixel
+   from here - but the screen, the roster-photo reader, the pixel
    pipeline and the workbook importer (tesco.js) are ~240 KB that a
    session may never need. app.js therefore imports THIS file on
    boot and fetches tesco.js on the first visit to #tesco, which
@@ -40,19 +40,19 @@ export const TESCO_RATE_DEFAULTS = Object.freeze({
   // statute moved on 1 Oct 2026 (4.2% → 4.35%): the rates card names both rates and
   // this field is where the new one is typed, rather than a default that would
   // silently rewrite the tax on every week the sheet was built from.
-  prsiRate: 4.2,          // % class A1 — 4.35% from 1 Oct 2026
+  prsiRate: 4.2,          // % class A1 - 4.35% from 1 Oct 2026
 });
 export const PAY_LAG_DAYS = 11;   // the sheet's pay-date formula: week start + 11 (Thursday)
 // 0=Sun..6=Sat. The workbook anchors each pay week on its **Sunday**: the
 // weekly SUM block (L = SUM(J…:J…)) sits on the Sunday row and sums Sunday →
 // Saturday, and every hand-entered "Week Start Date" in the tax table is a
 // Sunday. Anchoring on Saturday instead shifted whole weeks by a day, which
-// moved a week's gross — and therefore its tax, pension and net — into the
+// moved a week's gross - and therefore its tax, pension and net - into the
 // neighbouring week.
 export const WEEK_START_DOW = 0;
 
 // ---------- small helpers ----------
-// Currency rounding, half away from zero — matches Excel's ROUND(). The
+// Currency rounding, half away from zero - matches Excel's ROUND(). The
 // epsilon matters: 0.2*550.525-76.93 is 33.174999... in binary, which plain
 // Math.round would take down to 33.17 where the spreadsheet says 33.18.
 export function r2(v) {
@@ -81,8 +81,8 @@ export function isoToUtcMidnight(dateStr) {
 }
 // A REAL calendar day, asked of csv.js's one date rule rather than answered
 // here a second way. The old shape check (`^\d{4}-\d{2}-\d{2}$` plus "does it
-// parse") passed 2026-02-31 happily — Date.UTC rolls an out-of-range day over
-// to March 3 and hands back a finite timestamp — so a workbook cell typed
+// parse") passed 2026-02-31 happily - Date.UTC rolls an out-of-range day over
+// to March 3 and hands back a finite timestamp - so a workbook cell typed
 // `31/02/2026` arrived as a shift dated the 31st of February: shown on the
 // card as a day that does not exist and grouped by weekStartOf into the week of
 // the 3rd of March. Every caller of this one (the shift importer, the week-off
@@ -119,8 +119,8 @@ export function statedHours(v) {
 export function shiftPay(shift, rates) {
   const R = { ...TESCO_RATE_DEFAULTS, ...rates };
   const start = parseHM(shift.start), end = parseHM(shift.end);
-  // Was this row a shift at all? A booked absence — a week off, which the sheet
-  // and the Week off card both write as hours and no clock times — is not, and
+  // Was this row a shift at all? A booked absence - a week off, which the sheet
+  // and the Week off card both write as hours and no clock times - is not, and
   // that is what the premium below turns on.
   const worked = start != null && end != null;
   // A row's own hours win over its clock times. The sheet states them, and its
@@ -135,7 +135,7 @@ export function shiftPay(shift, rates) {
   // with clock times; a row that states its hours and no times is a booked week
   // off paying those hours at the card rate, unless the row itself says special
   // (which is what a week the sheet paid at premium carries). Dating a week off
-  // on the week's Sunday used to pay it at ×1.5 silently — the Week off card dates
+  // on the week's Sunday used to pay it at ×1.5 silently - the Week off card dates
   // its row there so the week is unambiguous, and a 7h week off came out as
   // €151.62 instead of €101.08.
   const special = !!shift.special || (worked && isSunday(shift.date));
@@ -164,7 +164,7 @@ export function simulateTax(gross, rates) {
   );
   // PRSI, class A employee. Two rules, and the first one is not "4.35% with a
   // credit": an employee on €352 a week or less is EXEMPT from PRSI altogether.
-  // Charging the full rate below that threshold was a real over-estimate — a
+  // Charging the full rate below that threshold was a real over-estimate - a
   // €300 week (about 20 hours) owes €0 PRSI, not the €12.60 this used to take, and
   // its whole tax bill is the USC (€2.54), which is what a payslip for such a week
   // shows. Above the threshold the €12 weekly credit tapers away by one-sixth of
@@ -197,8 +197,8 @@ export function payDateOf(weekStart) {
   d.setUTCDate(d.getUTCDate() + PAY_LAG_DAYS);
   return d.toISOString().slice(0, 10);
 }
-// The week number to show for a pay week. A stored number — typed by hand on a
-// week card, or imported from the sheet's own column — always wins; otherwise
+// The week number to show for a pay week. A stored number - typed by hand on a
+// week card, or imported from the sheet's own column - always wins; otherwise
 // the nearest stored number earlier in the year carries forward one per week,
 // which is how the sheet's counter behaves. With nothing stored anywhere, the
 // ISO number is a sane placeholder. (The sheet restarts at 1 each March, so a
@@ -212,7 +212,7 @@ export function weekNumberOf(weekStart, weekNos) {
   const own = stored(weekStart);
   if (own != null) return own;
   // Otherwise the nearest stored number either side carries across, one per
-  // week — so a single week typed by hand numbers the weeks around it too.
+  // week - so a single week typed by hand numbers the weeks around it too.
   // Counting through a March reset would land at nought or below, so a
   // candidate that does is passed over and the ISO week stands in instead.
   const base = isoToUtcMidnight(weekStart);
@@ -227,8 +227,8 @@ export function weekNumberOf(weekStart, weekNos) {
   return isoWeekNumber(weekStart);
 }
 
-// The week number a payslip row prints. A number the payslip carries itself —
-// typed on the sheet's tax table, or imported from its Week column — wins,
+// The week number a payslip row prints. A number the payslip carries itself -
+// typed on the sheet's tax table, or imported from its Week column - wins,
 // because that is the number printed on the payslip the row is transcribing.
 // Otherwise it is the week's own number, derived exactly as the week card above
 // derives it, so the two cards never disagree. Null when the row has no usable
@@ -269,7 +269,7 @@ export function buildPayWeeks(shifts, payslips, rates) {
     w.payslips.sort((a, b) => String(a.weekStart).localeCompare(String(b.weekStart)));
     // One payslip per week is the normal case, and the row the tab edits. A
     // correction run inside the same week adds to it instead of one silently
-    // replacing the other — the sheet's tax table holds both rows, and the
+    // replacing the other - the sheet's tax table holds both rows, and the
     // importer has always summed them.
     w.payslip = w.payslips[w.payslips.length - 1] || null;
     w.paid = r2(w.payslips.reduce((sum, p) => sum + payslipTotal(p), 0));
@@ -277,7 +277,7 @@ export function buildPayWeeks(shifts, payslips, rates) {
     // actually landed, which no formula here can derive (holiday pay, a refund
     // or a correction are all reasons it differs from gross − tax). The sheet
     // keeps it on the week's shift row; the tab edits it on the payslip, which
-    // therefore wins where one records a net — otherwise a week carrying the net
+    // therefore wins where one records a net - otherwise a week carrying the net
     // on its shift row alone (no payslip of its own) would drop the figure.
     const finite = list => list.filter(x => x.bankPay != null && Number.isFinite(Number(x.bankPay)));
     const netted = finite(w.payslips).length ? finite(w.payslips) : finite(w.shifts);
@@ -293,19 +293,19 @@ export function buildPayWeeks(shifts, payslips, rates) {
 
 // What one pay week's money did, in order of authority:
 //   * Final Bank Pay, typed off a statement: the money the user watched land, so
-//     it wins — and, unlike an estimate below, it counts whatever the calendar
+//     it wins - and, unlike an estimate below, it counts whatever the calendar
 //     says (holiday pay, a refund or a correction is exactly why it differs from
 //     gross − tax, and the shift rows cannot express any of them);
 //   * otherwise the sheet's Calculated Income (O = Gross Income − Potential Tax
 //     − Pension): the week's gross minus the tax + Future Fund its payslips
 //     recorded. A refund week's negative tax lands as money in, which is the
 //     sheet's own arithmetic;
-//   * otherwise the week's simulated net — the very "→ net €X" figure the week
+//   * otherwise the week's simulated net - the very "→ net €X" figure the week
 //     card prints under its estimate, so what the month claims and what the week
 //     shows are one piece of arithmetic.
 // A week with a payslip but no shift rows is the one case nothing can be derived
 // from: its tax alone says nothing about the gross it was taken out of, so only a
-// refund (negative tax) is money that landed — a positive total there is not money
+// refund (negative tax) is money that landed - a positive total there is not money
 // arriving, and it claims nothing.
 function weekReceived(w, rates) {
   if (w.bankPaid != null) return w.bankPaid;
@@ -318,7 +318,7 @@ function weekReceived(w, rates) {
 // once its pay date has come round, because a week of the current month is
 // normally paid in the NEXT one (pay date = the week's Sunday + 11) and an
 // estimate for a week the bank has not paid yet would claim money that has not
-// arrived. A typed bank figure is counted regardless — the user saw that money.
+// arrived. A typed bank figure is counted regardless - the user saw that money.
 // Weeks with no record at all are estimated rather than counted as €0, which is
 // what made a month's Received add up to one bank line while three worked weeks
 // sat in it (see monthSummary).
@@ -329,22 +329,22 @@ function receivedTotal(weeks, rates, today) {
   }, 0));
 }
 /**
- * What each pay date brought, keyed by the date the money landed (`payDateOf` —
+ * What each pay date brought, keyed by the date the money landed (`payDateOf` -
  * the week's Sunday + 11, the Thursday the sheet pays on). This is the join
  * between the Tesco Pay tab and the ledger's Tesco pay tracker: the tracker's
  * entry for a Thursday is the same figure as the tab's own Received for the week
  * that was paid on it, rather than a second opinion about one payment.
  *
  * Only a week with something RECORDED is offered, and the source travels with
- * the amount so a caller can say which: `bank` is a typed Final Bank Pay — money
- * the user watched land — and `recorded` is the week's own arithmetic, gross
+ * the amount so a caller can say which: `bank` is a typed Final Bank Pay - money
+ * the user watched land - and `recorded` is the week's own arithmetic, gross
  * minus the tax its payslips withheld (the sheet's Calculated Income). A week
  * with nothing recorded yet is left out on purpose: its simulated net is an
  * estimate, and an estimate written into the ledger as income is a wrong figure
- * the user never sees arrive (the month card may count it as received — the
+ * the user never sees arrive (the month card may count it as received - the
  * ledger must not, which is why the two diverge here and only here).
  *
- * A week that brought nothing in is left out too — a zero-amount ledger entry is
+ * A week that brought nothing in is left out too - a zero-amount ledger entry is
  * not a payment.
  *
  * And a week whose pay date has not come round is not received either - the rule
@@ -374,7 +374,7 @@ export function receivedByPayDate(shifts, payslips, rates, today) {
 
 /**
  * Where a recorded Tesco pay lands in the ledger: the account the payslip pays
- * INTO, which is the bank — never the Tesco gift card.
+ * INTO, which is the bank - never the Tesco gift card.
  *
  * The method id decides more than a label. `balanceDelta` treats a credit on a
  * TG/LG/AG method as a card LOAD, so a week's wages written on TG did three
@@ -383,12 +383,12 @@ export function receivedByPayDate(shifts, payslips, rates, today) {
  * read as if the user had topped the card up), and the account the money
  * actually arrived in was short by the whole week.
  *
- * One constant, read by every writer — the per-row Fill, Auto-fill, the amount
- * modal and the automatic recording — because four copies of a method id is
+ * One constant, read by every writer - the per-row Fill, Auto-fill, the amount
+ * modal and the automatic recording - because four copies of a method id is
  * four chances for one of them to disagree about where someone's wages go.
  * `'AIB'` is a built-in in seed.js's METHODS, so it is always a valid method id
  * whatever the user has removed from their pickers (a hidden method still
- * resolves, and a dropped entry is irreversible — see updateAllowedMethods).
+ * resolves, and a dropped entry is irreversible - see updateAllowedMethods).
  */
 export const TESCO_PAY_METHOD = 'AIB';
 
@@ -418,7 +418,7 @@ export function tescoPayWriteWindow(today) {
 }
 
 /**
- * The ledger lines a Tesco recording owes — the automatic half of the tracker
+ * The ledger lines a Tesco recording owes - the automatic half of the tracker
  * above. `recorded` is receivedByPayDate's map, `entries` the ledger's own, and
  * `written` this app's record of what it has already written
  * (`settings.tescoPayLedger`: pay date → `{ id, amount }`, the line and the
@@ -426,20 +426,20 @@ export function tescoPayWriteWindow(today) {
  *
  * Three rules, and each one closes a way the ledger could disagree with the tab:
  *   * a pay date with a recorded figure and NOTHING on it in the ledger is a
- *     create — unless an income entry already sits on that date, which is the
+ *     create - unless an income entry already sits on that date, which is the
  *     user's own line (a Fill, or a payslip typed into the Add screen) and wins;
  *   * a pay date this app wrote before is followed only while the line is still
  *     the one it wrote: the entry is there, at the amount written. A line the
  *     user has since edited by hand is theirs to keep, so a correction to the
  *     week does not overwrite their figure;
  *   * a pay date in `written` whose entry is gone is a line the user DELETED.
- *     It is never created again — which is the whole reason the record is worth
+ *     It is never created again - which is the whole reason the record is worth
  *     keeping, since without it the next recording of that week would undo the
  *     deletion and the money would keep coming back.
  *
  * A fourth case is the third rule reaching past the recorder's own lines: a
  * mark tagged `by: 'fill'` is a line the USER filled (app.js's
- * `withTescoFillMark`), and such a date is theirs end to end — not created over
+ * `withTescoFillMark`), and such a date is theirs end to end - not created over
  * while their line exists, not created after they delete it, and not moved when
  * the week's figure changes. Without that tag rule 1 only ever saw the
  * recorder's marks, so a hand-filled Thursday deleted in History looked simply
@@ -451,7 +451,7 @@ export function tescoPayWriteWindow(today) {
  * leaves the money it already paid where it is.
  *
  * The "is this date already paid?" test mirrors app.js's isIncomeEntry for the
- * yes/no it needs — a credit that is not half of a transfer. A same-date entry
+ * yes/no it needs - a credit that is not half of a transfer. A same-date entry
  * of the user's own is the only thing it stops a line for, so reading it too
  * widely can only ever hold a line back, never double one up.
  */
@@ -475,7 +475,7 @@ export function tescoPayLedgerWrites(recorded, entries, written, writeWindow) {
     const mark = marks[date];
     // A date the USER filled is theirs end to end: never created over, even
     // once their line is gone (which is the whole point of the tag), and never
-    // followed when the week's figure moves — a figure they typed is their
+    // followed when the week's figure moves - a figure they typed is their
     // reading of what landed, not this app's.
     if (mark && mark.by === 'fill') continue;
     if (!mark) {
@@ -494,13 +494,13 @@ export function tescoPayLedgerWrites(recorded, entries, written, writeWindow) {
 
 // The week card's "vs est" chip: how far the week's recorded money sits from the
 // estimate printed above it, and which of the estimate's figures it was measured
-// against — a comparison of two different bases is a number that belongs to
+// against - a comparison of two different bases is a number that belongs to
 // neither line, which is how a week recording a €469.78 bank figure against an
 // estimated €69.11 of withholding printed "+0.81 vs est" beside a net estimate of
 // €470.59. The precedence is the recorded line's own, top down:
 //   * a net that reached the bank is measured against the estimate's NET, the two
 //     figures a week can be checked side by side against a statement ("Received
-//     €469.78" against "→ net €470.59") — and it is the only base that means
+//     €469.78" against "→ net €470.59") - and it is the only base that means
 //     anything on a week whose bank figure arrived with no payslip of its own;
 //   * a week with a payslip and no bank figure has only its withholding to go on,
 //     and a payslip total is PAYE+USC+PRSI+Future Fund, so what it is measured
@@ -522,22 +522,22 @@ export function weekVsEstimate(w, rates) {
  * Where a week's final bank pay is written.
  *
  * The sheet types it off a bank statement, so it is the one figure here that no
- * formula can derive — holiday pay, a refund or a correction all make it
+ * formula can derive - holiday pay, a refund or a correction all make it
  * disagree with gross − tax. It is also a WEEK's figure, not a row's, and the tab
  * has two homes for it: the sheet keeps it on the week's shift row (tescoCsv
- * calls that row the week's carrier — its first row by date, the Sunday when one
+ * calls that row the week's carrier - its first row by date, the Sunday when one
  * was worked), while the Payslips card has a Bank field of its own.
  *
  * buildPayWeeks sums every figure it finds on a week's records (a payslip's when
  * any payslip has one, otherwise the shift rows'), so writing one figure into two
  * homes would pay it twice. This puts it on the week's carrier row AND on the
- * week's own payslip — the row the tab edits, the last of that week — and clears
+ * week's own payslip - the row the tab edits, the last of that week - and clears
  * it from every other record of that week, so the week's received figure is
  * exactly what was typed and the two homes can never disagree.
  *
  * A blank or unreadable amount clears the week: "not known" is a real state here
  * (the received line hides), and quietly zeroing it would claim the bank paid
- * nothing. A negative is kept — a clawback is a real statement line.
+ * nothing. A negative is kept - a clawback is a real statement line.
  *
  * Returns new arrays; the caller commits them. `carrierId` is the row the cell
  * was typed on, so the week comes from the row rather than from a date two rows
@@ -570,14 +570,14 @@ export function weekBankWrite(shifts, payslips, carrierId, amount) {
   };
 }
 
-// Month summary — the sheet's monthly stats block. The three figures sit on two
+// Month summary - the sheet's monthly stats block. The three figures sit on two
 // bases on purpose, and the labels say which:
-//   * hours are the month's own shifts, by shift date — the hours worked in this
+//   * hours are the month's own shifts, by shift date - the hours worked in this
 //     month, which is what "hours this month" means;
 //   * the anticipated figure is a NET, and a net is a weekly thing (the PAYE
 //     credit, the USC bands and the PRSI threshold are all per week), so it is
 //     simulated once per pay week on the week's whole gross and the week is
-//     placed in the month its Sunday falls in — the sheet's own month rule. It is
+//     placed in the month its Sunday falls in - the sheet's own month rule. It is
 //     never prorated across a boundary: half a week's tax is a fiction, and a
 //     straddling week would otherwise be counted in two months;
 //   * received is money that landed, so it follows the PAY DATE, not the week: the
@@ -604,7 +604,7 @@ export function monthSummary(shifts, payslips, rates, year, monthIdx, today = to
   return { hours: r2(hours), anticipated: r2(anticipated), received };
 }
 // The same figures over every week the tab holds. Expected and received are both
-// nets, so the two compare directly here too — one is what the hours should pay,
+// nets, so the two compare directly here too - one is what the hours should pay,
 // the other what the bank has actually paid.
 export function lifetimeTotals(shifts, payslips, rates, today = todayIso()) {
   const weeks = buildPayWeeks(shifts, payslips, rates);
@@ -619,13 +619,13 @@ export function payslipTotal(p) { return r2((+p.paye || 0) + (+p.usc || 0) + (+p
 
 // ---------- holiday hours ----------
 /**
- * Holiday accrues at 8% of the hours worked — the statutory rate for a rota
+ * Holiday accrues at 8% of the hours worked - the statutory rate for a rota
  * whose hours vary (four working weeks a year, banked as you earn them).
  *
  * The clock and the amount are different things, and the difference is the
  * whole rule: a pay week runs Sunday → Saturday, its pay date is that week's
  * Sunday + 11 days (`payDateOf`), and the credit lands ON that Thursday. So
- * "every Thursday, 8% of the previous week's hours" is one pay week at a time —
+ * "every Thursday, 8% of the previous week's hours" is one pay week at a time -
  * the Thursday the week is paid is the Thursday its holiday is posted, which is
  * why this needs no second schedule of its own.
  */
@@ -641,7 +641,7 @@ function isoAddDays(iso, days) {
   return d.toISOString().slice(0, 10);
 }
 // Pay dates are Thursdays (week start + 11), so the next credit is the next
-// Thursday — read off the calendar rather than off the weeks on file, because
+// Thursday - read off the calendar rather than off the weeks on file, because
 // the week that is about to be paid may have no shifts entered yet and the
 // card still has to say when the next posting is.
 function nextThursdayAfter(iso) {
@@ -654,7 +654,7 @@ function nextThursdayAfter(iso) {
  * The holiday balance: what has accrued since the opening figure, minus what has
  * been taken.
  *
- * `holiday` is `settings.tescoHoliday` — `{ anchorDate, anchorHours, taken }`:
+ * `holiday` is `settings.tescoHoliday` - `{ anchorDate, anchorHours, taken }`:
  * the balance Tesco showed on a day, and any hours used that the tab's own weeks
  * off do not account for. Three rules, and the third is the one that keeps the
  * opening figure honest:
@@ -662,25 +662,25 @@ function nextThursdayAfter(iso) {
  *   * a week's credit is 8% of the hours that week paid (`buildPayWeeks`'
  *     hours, so a row stating its own hours is credited what it was paid for),
  *     posted on `payDateOf(weekStart)`;
- *   * a credit counts only once its Thursday has come round — a shift entered
- *     ahead of the rota, or a week still in progress, has not been earned yet —
+ *   * a credit counts only once its Thursday has come round - a shift entered
+ *     ahead of the rota, or a week still in progress, has not been earned yet -
  *     and only when that Thursday is AFTER `anchorDate`, because the opening
  *     figure is the balance as it stood that day: replaying the week already
  *     inside it would count the same hours twice. That is why the balance of
  *     35.10 set on a Thursday accrues again from the NEXT Thursday;
- *   * taken holiday is a week-off row (hours and no clock times — what booking
+ *   * taken holiday is a week-off row (hours and no clock times - what booking
  *     holiday looks like here, see shiftPay) that has come round by today, dated
  *     after the anchor, plus the manual figure. A row with clock times is work,
  *     and it is already in the week's credit: subtracting it as well would take
  *     the same hours twice. A week off still ahead is booked, not used.
  *
- * The returned `ledger` is the same arithmetic written out line by line — the
+ * The returned `ledger` is the same arithmetic written out line by line - the
  * opening figure, every posted credit, every week off and the typed figure,
- * each with the balance after it — so a balance read off a payslip can be
+ * each with the balance after it - so a balance read off a payslip can be
  * checked movement by movement instead of trusted as a total. It is built HERE
  * and not in the card for the reason this module exists: a card that assembles
  * its own rows is a second set of rules. Its last row's `balance` IS
- * `outstanding` (pinned in the harness), and the typed figure has no date —
+ * `outstanding` (pinned in the harness), and the typed figure has no date -
  * it is one adjustment, not a movement on a day.
  *
  * Nothing here writes, and nothing throws: a document with junk in the holiday
@@ -701,7 +701,7 @@ export function holidayBalance(shifts, holiday, rates, today = todayIso()) {
   // The rows are filtered before any arithmetic: buildPayWeeks assumes a record
   // with a date (it is handed the document's validated tables everywhere else),
   // and this function is also read by a harness and by a card that must never
-  // throw — a null row or a day that does not exist is simply not a week.
+  // throw - a null row or a day that does not exist is simply not a week.
   const rows = (Array.isArray(shifts) ? shifts : [])
     .filter(s => s && typeof s === 'object' && !Array.isArray(s) && dateOk(s.date));
   const creditOf = (hours) => r2(Number(hours) * HOLIDAY_ACCRUAL_PCT / 100);

@@ -1,12 +1,12 @@
 /* ============================================================
-   lib/auth.mjs — shared auth helpers for the Netlify functions.
+   lib/auth.mjs - shared auth helpers for the Netlify functions.
 
    safeEqual: constant-time string comparison (compares SHA-256
    digests, so length differences do not leak either).
 
    createFailureThrottle: best-effort in-memory sliding-window
    throttle on failed auth attempts per client IP. The host's
-   functions are stateless, so this resets on cold start — it
+   functions are stateless, so this resets on cold start - it
    stops sustained bursts from a single IP, not a distributed
    attack, and should be paired with platform-level rate limits.
 
@@ -31,13 +31,13 @@ export function safeEqual(a, b) {
  * Only the platform-set client IP is trusted, and each host sets its own:
  * Cloudflare Pages sets `cf-connecting-ip`, Netlify sets
  * `x-nf-client-connection-ip`. Both are read, in that order, because a
- * header name that is not the host's is not an empty string — it is
+ * header name that is not the host's is not an empty string - it is
  * whatever the caller sent. Pages forwards `x-nf-client-connection-ip`
  * untouched, so preferring it would let a caller pick its own bucket and
  * rotate past the limit at will; Cloudflare overwrites `cf-connecting-ip`
  * on the way in, so it is the one name a Pages caller cannot choose.
  *
- * x-forwarded-for is deliberately NOT used — it is client-spoofable, so
+ * x-forwarded-for is deliberately NOT used - it is client-spoofable, so
  * throttling on it would let an attacker both rotate past the limit and
  * impersonate a victim's IP to lock them out. When neither platform header
  * is present (a local run, or a host that sets neither), the throttle fails

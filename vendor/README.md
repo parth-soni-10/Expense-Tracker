@@ -1,8 +1,8 @@
-# vendor/ — vendored third-party libraries
+# vendor/ - vendored third-party libraries
 
 All files here are minified UMD/browser builds, vendored locally so the app
 works fully offline and with no build step or CDN dependency. Every
-integration in `app.js` degrades gracefully — if a file is missing, the app
+integration in `app.js` degrades gracefully - if a file is missing, the app
 falls back to native behaviour.
 
 | File                    | Library          | Version   | License | Source                                                    |
@@ -18,7 +18,7 @@ falls back to native behaviour.
 | `focus-trap.umd.min.js` | focus-trap       | 8.2.2     | MIT     | https://github.com/focus-trap/focus-trap                  |
 | `xlsx.mini.min.js`      | SheetJS (workbook import) | 0.18.5 | Apache-2.0 | https://git.sheetjs.com/sheetjs/sheetjs           |
 
-### `tesseract/` — roster OCR (Tesco Pay tab)
+### `tesseract/` - roster OCR (Tesco Pay tab)
 
 | File                                | What it is                              | License    |
 | ----------------------------------- | --------------------------------------- | ---------- |
@@ -42,7 +42,7 @@ the download. Sources: npm `tesseract.js@5.1.1`, `tesseract.js-core@5.1.1`,
 tesseract.js-core publishes both; the `*.wasm.js` files used here are the
 *glue* from the split build, which fetches its sibling `.wasm` binary as a
 normal same-origin request. The other published variant inlines that binary
-as a base64 `data:` URL the core loads, and a strict `connect-src` blocks it —
+as a base64 `data:` URL the core loads, and a strict `connect-src` blocks it -
 it still scanned, but only by falling back, logging a CSP error per scan.
 
 That split build only resolves its `.wasm` sibling when the worker has a real
@@ -52,13 +52,13 @@ wraps the worker in a blob URL, and a relative URL cannot be resolved against
 load-bearing: change one and the scan stops finding its core.
 
 `_headers` also pins `Content-Type: application/wasm` for `*.wasm`, which
-the streaming compiler requires — a mislabelled response is rejected outright.
+the streaming compiler requires - a mislabelled response is rejected outright.
 
 ## Load strategy (kept deliberately light)
 
 `index.html` loads **only `sweetalert2.min.js`** eagerly (confirm dialogs are
-used by every destructive action). Everything else — flatpickr (+ its CSS),
-tippy + Popper, SortableJS, Fuse, tabbable + focus-trap and SheetJS — is
+used by every destructive action). Everything else - flatpickr (+ its CSS),
+tippy + Popper, SortableJS, Fuse, tabbable + focus-trap and SheetJS - is
 **fetched lazily on first use** by `loadVendor()` in `app.js`, so the initial
 page load downloads ~200KB less JavaScript. `vendor/*` files still ship with the
 site; they're just requested on demand (e.g. the first time a date field is
@@ -82,7 +82,7 @@ tippy's UMD bundle reads `window.Popper` at load time and throws if it's
 missing. `loadVendor()` in `app.js` resolves Popper first, then tippy.
 
 The same rule applies to `tabbable.umd.min.js` before `focus-trap.umd.min.js`:
-focus-trap's UMD build does **not** bundle tabbable — it calls it as a global
+focus-trap's UMD build does **not** bundle tabbable - it calls it as a global
 (`t(a, e.tabbable)`), so a focus trap created without tabbable on the page
 throws and the modal is left untrapped. `loadVendor('tabbable')` is awaited
 before `loadVendor('focus-trap')` in `syncModalFocusTrap()`.
@@ -91,11 +91,11 @@ before `loadVendor('focus-trap')` in `syncModalFocusTrap()`.
 
 Fuse.js is pinned at **6.6.2**, the last release that publishes a UMD browser
 build (`dist/fuse.min.js`). 7.x ships `.mjs`/`.cjs` only, which a no-build,
-`script-src 'self'` app cannot load from a `<script>` tag — so a "bump Fuse"
+`script-src 'self'` app cannot load from a `<script>` tag - so a "bump Fuse"
 edit is not a version bump, it is a rewrite of the loader.
 
 ## Updating
 
 Download the same file paths from jsDelivr/unpkg (the URLs in the git
 history of this folder), or re-fetch from the project repos above. Keep the
-filenames identical — `app.js` references them by name.
+filenames identical - `app.js` references them by name.

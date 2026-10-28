@@ -46,7 +46,7 @@
   --chart-line: #157A4A;
   --chart-bar: #157A4A;
 
-  /* Filter controls — 28px height, 13/16px medium, 6px radius */
+  /* Filter controls - 28px height, 13/16px medium, 6px radius */
   --filter-h: 28px;
   --filter-radius: 6px;
 
@@ -71,10 +71,10 @@
   --page-gap: 24px;
   --page-title-gap: 28px;
 
-  /* Motion tokens — calm, professional micro-interactions */
+  /* Motion tokens - calm, professional micro-interactions */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  /* Slide Commit — the sheet that replaced the confirm dialog on destructive
+  /* Slide Commit - the sheet that replaced the confirm dialog on destructive
      actions. Six hooks, so the component never has to guess at this palette;
      the accent is --negative because every host for it here is destructive. */
   --sc-sheet-bg: var(--card);
@@ -86,7 +86,7 @@
   --sc-sheet-on-accent: #FFFFFF;
 }
 
-/* ── Dark mode — warm espresso night ── */
+/* ── Dark mode - warm espresso night ── */
 [data-theme="dark"] {
   /* Tells the browser the page is dark, so scrollbars, form controls and the
      native date picker stop being painted light against it. */
@@ -124,7 +124,7 @@
 
 /* ── Seasonal palette shifts (accent + gradient drift together) ── */
 
-/* Seasonal paper tint — the background takes a barely-there cast so the
+/* Seasonal paper tint - the background takes a barely-there cast so the
    season change feels holistic, not just an accent swap. */
 
 /* ============================================================
@@ -138,7 +138,7 @@ html, body { transition: none; }
    Chrome's pull-to-refresh (reloading the app mid-scroll, which no native app
    does), and a two-finger horizontal swipe starts a history navigation that
    competes with the cards' own swipe-to-dismiss. `none` on both axes turns off
-   overscroll *chaining* only — in-page scrolling, rubber-banding inside a
+   overscroll *chaining* only - in-page scrolling, rubber-banding inside a
    scrollable sheet and every touch handler the app binds are untouched. */
 html, body { overscroll-behavior: none; }
 /* Mobile tap feel: no grey highlight flash on tap, no double-tap zoom delay,
@@ -175,7 +175,7 @@ button, a, [role='button'], select, input[type='checkbox'], input[type='radio'],
 body:has(#screen) .skip-link { display: block; }
 .skip-link:focus-visible { transform: translateY(0); outline: 2px solid var(--ink); outline-offset: 2px; }
 /* The programmatic focus target for that skip link. Not tab-reachable, so a
-   ring on it would only ever be noise — every operable control keeps one. */
+   ring on it would only ever be noise - every operable control keeps one. */
 .screen:focus { outline: none; }
 .btn, .pill, .nav-link, .bottom-tab, .menu-row, .menu-back, .menu-close, .cal-day, .history-action-btn,
 .footer-action, .menu-trigger, .admin-trigger, .heat-cell, .history-row, .btn-link {
@@ -194,7 +194,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.015em; }
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; cursor: pointer; }
 /* Bare icon buttons (a row's edit/delete). Without this the browser's own
-   chrome showed through — a grey outset box in the middle of a monochrome card —
+   chrome showed through - a grey outset box in the middle of a monochrome card -
    because the class carried no rule at all. Colour is left to the caller so the
    destructive one can still turn red on hover. */
 .icon-btn {
@@ -216,7 +216,7 @@ button { font-family: inherit; cursor: pointer; }
    the number's own width shifting as the digits roll, which is what makes a
    counting figure read as one figure moving rather than text being retyped. */
 .dashboard-total { font-variant-numeric: tabular-nums; }
-/* Metrics — Inter 18/24 semi bold, -0.1px tracking (the ledger face) */
+/* Metrics - Inter 18/24 semi bold, -0.1px tracking (the ledger face) */
 .display-num {
   font-family: 'IBM Plex Mono', 'Space Grotesk', monospace;
   font-feature-settings: 'tnum';
@@ -231,14 +231,14 @@ button { font-family: inherit; cursor: pointer; }
 /* ── Shared micro-interaction timing ──
    Calm and fast: hovers glide at 0.14–0.15s, presses land in ~0.12s. The old
    bouncy curve (1.56 overshoot) wobbled on every pill/button and read as
-   sluggish on lower-end GPUs — professional UIs use tight, controlled motion. */
+   sluggish on lower-end GPUs - professional UIs use tight, controlled motion. */
 .btn, .pill, .nav-link, .btn-link {
   transition: transform 0.14s var(--ease-out), background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.2s;
 }
 .btn:active, .pill:active { transform: scale(0.96); }
 .btn-primary:active { transform: scale(0.97); }
 
-/* Labels — Inter 12/16 medium */
+/* Labels - Inter 12/16 medium */
 .eyebrow {
   font-size: 12px;
   line-height: 16px;
@@ -249,7 +249,7 @@ button { font-family: inherit; cursor: pointer; }
 }
 
 /* ============================================================
-   Cards — one solid surface with a hairline border
+   Cards - one solid surface with a hairline border
    ============================================================ */
 
 .card {
@@ -303,7 +303,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   background: transparent;
   transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.12s var(--ease-out), box-shadow 0.2s;
 }
-/* Primary — a solid emerald fill */
+/* Primary - a solid emerald fill */
 .btn-primary {
   position: relative;
   overflow: hidden;
@@ -324,7 +324,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   border-radius: var(--radius);
 }
 .btn-ghost:hover { background: var(--bg-deep); border-color: var(--muted); box-shadow: var(--shadow-sm); }
-/* Destructive — real button chrome (soft red fill + border) instead of
+/* Destructive - real button chrome (soft red fill + border) instead of
    floating red text, so danger actions read as buttons everywhere. */
 .btn-danger {
   color: var(--negative);
@@ -346,7 +346,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .btn-link:hover { border-bottom-color: var(--accent); opacity: 0.85; }
 .btn-link:active { opacity: 0.6; transform: translateY(1px); }
 
-/* Quick-entry example chips — tappable on-ramps that fill the parser field */
+/* Quick-entry example chips - tappable on-ramps that fill the parser field */
 .quick-chip {
   font-size: 12px;
   padding: 6px 12px;
@@ -407,7 +407,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 
 /* The Type row is adopted by Rubber Segment (see screenHistory in app.js).
  * The thumb is the accent fill, so the chosen pill keeps only its ink and lets
- * the thumb show through — that is what makes the stretch visible as it
+ * the thumb show through - that is what makes the stretch visible as it
  * crosses the gap between two types. */
 [data-rubber-segment] {
   --rs-thumb: var(--accent);
@@ -420,8 +420,8 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 }
 
 /* The Add/Edit form's Type tabs are one pill bar, adopted by Fluid Tabs (see
- * formView in app.js). The chosen tab keeps its own fill — the kit clears it
- * only while the travelling pill is on screen — so the bar reads the same at
+ * formView in app.js). The chosen tab keeps its own fill - the kit clears it
+ * only while the travelling pill is on screen - so the bar reads the same at
  * rest and moves as a single shape between types. --ft-radius is the tabs'
  * own 6px, and --ft-fill is the wash they already used. */
 .type-tabs {
@@ -516,7 +516,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   box-shadow: none;
 }
 
-/* Menu trigger + admin shortcut — glass circles */
+/* Menu trigger + admin shortcut - glass circles */
 .menu-trigger, .admin-trigger {
   display: inline-flex; align-items: center; justify-content: center;
   width: 40px; height: 40px;
@@ -566,7 +566,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .header-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; margin-left: auto; }
 /* The header row is the SAME box the content sits in. It used to run the full
    viewport while `.shell` capped itself at --shell-max, so on a wide screen the
-   logo sat at x=0 and the reading column started 250px in — and the nav, which
+   logo sat at x=0 and the reading column started 250px in - and the nav, which
    centres itself in the space between the logo and the actions, landed 28px
    left of the column it belongs to (the actions are wider than the logo).
    Both are fixed here: the padding mirrors .shell's own math, and above 1024px
@@ -589,7 +589,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    the wrap below could not move it to its own line: between 1024px and the
    ~1250px the links actually need, it painted straight over the wordmark
    ("ce…" behind the Dashboard pill) and the action cluster. The header's
-   content box is capped at --shell-max, so ONE line never fits — the nav
+   content box is capped at --shell-max, so ONE line never fits - the nav
    takes its own centred line at every desktop width instead, and the column
    being centred is what keeps that line centred on the page. */
 
@@ -629,14 +629,14 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .page-section > .card:last-child, .dashboard-section > .card:last-child { margin-bottom: 0 !important; }
 
 /* ============================================================
-   Dashboard — two columns once there is room for them
+   Dashboard - two columns once there is room for them
    ============================================================
    The dashboard was one 980px column of thirteen cards: measured at 3072px
    tall on a 900px viewport, which is three and a half screens of scrolling for
    a glance. Above 1080px it becomes two columns; the cards that ARE the top of
    the page (the hero, the pulse, and any alert) and the ones whose contents
    are a grid of their own span both, and the rest pair up. Reading order is
-   row-major — DOM order and the order the eye follows stay the same.
+   row-major - DOM order and the order the eye follows stay the same.
    The column gap is the page gap, and each card keeps its own bottom margin,
    so the vertical rhythm is identical to the single-column layout. */
 @media (min-width: 1080px) {
@@ -649,7 +649,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
        bottom, or the white gap under it (measured at 51px beside the budget
        card, 62px beside balances) reads as a hole in the grid rather than as a
        card that simply had less to say. The taller card still sizes the row, so
-       the page gets no longer — only the ragged edge goes. */
+       the page gets no longer - only the ragged edge goes. */
     align-items: stretch;
   }
   .dashboard-section > .dashboard-hero,
@@ -664,8 +664,8 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   /* Grid items do not collapse margins, and this screen carries BOTH
      conventions: cards that declare margin-bottom (budget, recurring,
      upcoming) and cards that declare margin-top (balances, gift cards). A row
-     that mixed them put its two cards 24px out of alignment — measured on the
-     balances/month-numbers pair: one top at 1212, the other at 1188 — and
+     that mixed them put its two cards 24px out of alignment - measured on the
+     balances/month-numbers pair: one top at 1212, the other at 1188 - and
      stacked the two margins into a 48px gap where the single-column layout
      below 1080px collapses them to 24px. So the row's rhythm is row-gap and
      nothing else: every child's vertical margin off (an author !important also
@@ -676,7 +676,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 }
 /* The two-card row (category share + recent) keeps its own rule: its columns
    were an inline style, which is the one thing a media query cannot override
-   — the phone rule below this would have been dead text. */
+   - the phone rule below this would have been dead text. */
 .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: stretch; }
 @media (min-width: 640px) {
   .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -691,7 +691,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    Transitions API made the browser capture the old state before it would call
    back, and a document that cannot produce a compositor frame therefore waited
    out a whole fallback budget before drawing anything: measured at ~270ms per tab
-   switch (~250 of it the budget) against ~20ms with no transition at all — on top
+   switch (~250 of it the budget) against ~20ms with no transition at all - on top
    of the 180/220ms cross-fade everywhere else. Do the render; be done.
 
    screenIn is still used, by things that appear INTO a screen that is already
@@ -714,7 +714,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   }
 }
 
-/* ── Dashboard hero — gradient bento panel with glow blob ── */
+/* ── Dashboard hero - gradient bento panel with glow blob ── */
 .dashboard-hero {
   position: relative;
   align-items: flex-end;
@@ -770,7 +770,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   position: fixed; inset: 0; background: rgba(16, 18, 16, 0.5);
   display: grid; place-items: center; padding: 20px; z-index: 50;
   /* No backdrop-filter: the dark scrim alone gives the focus, and a full-screen
-     blur behind a near-opaque card re-samples on every keystroke/scroll — the
+     blur behind a near-opaque card re-samples on every keystroke/scroll - the
      exact jank we removed from the menu. The page is locked while open, so
      nothing is lost visually. */
   animation: fadeIn 0.18s ease-out;
@@ -828,7 +828,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 }
 .toast .toast-undo:hover { background: rgba(255,255,255,0.16); }
 
-/* ── Undo menu — last tasks you can undo to, bottom right ── */
+/* ── Undo menu - last tasks you can undo to, bottom right ── */
 .undo-menu {
   position: fixed;
   right: 16px;
@@ -978,7 +978,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 }
 
 /* ============================================================
-   History table — shared grid classes (perf: one parsed style each)
+   History table - shared grid classes (perf: one parsed style each)
    ============================================================ */
 .history-row {
   display: grid;
@@ -998,7 +998,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   /* The intrinsic size is the CONTENT box, so it has to be the row's height
      minus its 30px padding and 1px rule (69px on the desk). Declared as 54px
      every offscreen row stood 16px too tall, and the document shrank by ~800px
-     as the history came into view — which moved every jump target out from
+     as the history came into view - which moved every jump target out from
      under the pinned day bar. `auto` also remembers a row's real height once
      it has been laid out, for the rows that wrap. */
   contain-intrinsic-size: auto 38px;
@@ -1007,7 +1007,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .history-row.income-row { border-left-color: var(--positive); }
 /* Unwrapped rows only: once the swipe kit adopts a row it is its wrapper's
    second child (the pane is the first), so `nth-child(even)` would match every
-   one of them — and a transparent surface is what lets the pane show through. */
+   one of them - and a transparent surface is what lets the pane show through. */
 .history-row:nth-child(even):not(.sr-surface) { background: rgba(16,18,16,0.02); }
 [data-theme="dark"] .history-row:nth-child(even):not(.sr-surface) { background: rgba(255,255,255,0.02); }
 .history-row:hover {
@@ -1015,7 +1015,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   box-shadow: inset 0 0 0 1px var(--hairline-a), var(--shadow-sm);
 }
 /* History rows on a phone are a swipe row: the pane behind one reads these
-   hooks (swipe-row.css). The gesture is only adopted in the stacked layout —
+   hooks (swipe-row.css). The gesture is only adopted in the stacked layout -
    the 1310px table scrolls sideways on wider screens, and the kit's wrapper
    clips what it holds, which would hide the Method and Edit columns the card
    exists to reach. */
@@ -1031,7 +1031,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 }
 /* The zebra stripe lived on .history-row itself. Once the kit wraps a row it is
    always its wrapper's first child, so the parity has to be read from the
-   wrapper instead — the header row is child 1, so the first data row is even,
+   wrapper instead - the header row is child 1, so the first data row is even,
    exactly as before. It moves into the kit's own surface hook: a `background`
    on .history-row would win over .sr-surface and leave the row translucent,
    which is exactly how the pane behind it would show through. */
@@ -1108,8 +1108,8 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 
 /* ── Desktop-wide history table ─────────────────────────────
    On the History route (>=1024px viewports) the shell, footer, and table
-   expand to the full window so every column — date, description, amount,
-   after-entry balance, method, actions — fits without horizontal scrolling
+   expand to the full window so every column - date, description, amount,
+   after-entry balance, method, actions - fits without horizontal scrolling
    on typical desktops. The renderer sets body[data-wide] only on the
    history route; other routes keep the 980px column. The header is
    full-bleed on every route already, so it needs no adjustment. */
@@ -1150,7 +1150,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .heat-cell-wrap:hover .heat-tip { opacity: 1; }
 
 /* The budget % used to fade-and-rise here on a 0.5s countUp, which replayed
-   every time the dashboard was drawn — including every tab switch back to it.
+   every time the dashboard was drawn - including every tab switch back to it.
    It is a figure the reader is coming to read, not an arrival to announce. */
 
 /* ── Recurring "Paid" satisfaction animation ── */
@@ -1172,14 +1172,14 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .empty-icon { display: block; margin: 0 auto 12px; opacity: 0.35; transition: opacity 0.3s; }
 
 /* ============================================================
-   Mobile bottom tab bar — floating glass dock with animated pill
+   Mobile bottom tab bar - floating glass dock with animated pill
    ============================================================ */
 .bottom-tab-bar { display: none; }
 @media (max-width: 639px) {
   .bottom-tab-bar {
     display: flex;
     position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 40;
-    /* Fully opaque like the sticky header — no translucency over the content
+    /* Fully opaque like the sticky header - no translucency over the content
        scrolling behind this fixed dock. */
     background: var(--bg);
     border: 1px solid var(--line);
@@ -1193,7 +1193,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
     display: flex; flex-direction: column; align-items: center; gap: 3px;
     padding: 6px 10px; border-radius: 14px;
     /* `flex: 1` below cannot actually shrink a flex item past its min-content
-       width, and its min-content is the longest label word — so six tabs once
+       width, and its min-content is the longest label word - so six tabs once
        the Tesco tab is switched on came to 323px inside a 277px dock and the
        last one hung off the screen edge instead of compressing. That is what
        `min-width: 0` unlocks; the label's own ellipsis guard is what keeps a
@@ -1223,7 +1223,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 /* Six labels at a 22px icon and 10px letters do not fit a dock that is 320-479px
    wide: at that size the label "Balances" alone wants 44px and the tab has 30.
    Something has to give, and it is the label's type and the padding, not the tab
-   — a label trimmed to "Balanc…" still reads, a tab hanging off the screen edge
+   - a label trimmed to "Balanc…" still reads, a tab hanging off the screen edge
    cannot be tapped at all. Measured from 320px up with all six tabs on. */
 @media (max-width: 479px) {
   .bottom-tab-bar { left: 8px; right: 8px; }
@@ -1336,13 +1336,13 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 
 @media (min-width: 1000px) {
   /* The one-line header needs ~1238px for the brand, six nav links and the
-     action cluster (which is `flex-shrink: 0`) — and the header's content box
+     action cluster (which is `flex-shrink: 0`) - and the header's content box
      is the shell column, capped at --shell-max (980px), so at no width does
      one line have the room. The nav is `flex: 1`, and a flex item's default
      `min-width: auto` refuses to compress past its own content, so without a
      wrap nothing could give and the page scrolled sideways (1000–1249px) or
      the absolutely-positioned nav overlapped its neighbours (≥1024px). The
-     nav therefore takes its own centred line at every desktop width — the
+     nav therefore takes its own centred line at every desktop width - the
      same shape the phone layout already uses, and centred in the column is
      centred on the page because the column is centred. */
   .app-header { flex-wrap: wrap; gap: 16px 32px; }
@@ -1369,7 +1369,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   .app-header { gap: 8px; padding-bottom: 14px; margin-bottom: 22px; }
   .nav-link { font-size: 13px; padding: 8px 13px; }
   /* On phones the bottom tab bar carries all six destinations, so the header
-     strip was a second copy of the same navigation — and at 390px its last
+     strip was a second copy of the same navigation - and at 390px its last
      item was clipped mid-word. The burger menu still lists every route. */
   .app-header .nav { display: none; }
 }
@@ -1456,7 +1456,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 }
 .pulse-grid {
   display: grid;
-  /* Two columns on a phone, four above it — deliberately not `auto-fit`, which
+  /* Two columns on a phone, four above it - deliberately not `auto-fit`, which
      put the seven figures six-to-a-row and left the seventh alone against five
      columns of white space. 4 + 3 gives every figure the same width and uses
      the card's full measure, and the layout no longer depends on how wide the
@@ -1491,7 +1491,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    cannot override: below 480px this row stacks (see the block further down) and
    the line, 202px of nowrap text behind the account name, then pushed the row
    22px past its own card at a 320px viewport. Wrapping only where the row is
-   stacked — above 640px there is room to keep it on one line beside the name. */
+   stacked - above 640px there is room to keep it on one line beside the name. */
 .balance-row-meta { font-size: 10px; white-space: nowrap; }
 
 .history-row:focus-visible,
@@ -1522,7 +1522,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    because a phone has to be able to change it: the inline `gap`/`margin-bottom`
    it used to carry outrank the media query below, so the phone rule was dead
    text. `min-width: 0` on the card and on the value is what actually keeps a
-   figure inside its box — a grid item is `min-width: auto` by default, which
+   figure inside its box - a grid item is `min-width: auto` by default, which
    lets its content push the track wider than the grid meant it to be. */
 .insight-stats {
   display: grid;
@@ -1534,14 +1534,14 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 /* The value is set at a size statValueSize() chooses. A pixel font-size rides
    the .display-num line-height of 24px, which was written for 30px type: a long
    value at 18px floated in that band, and a wrapped one put its second line
-   exactly 24px down — inside the first line's own glyphs. */
+   exactly 24px down - inside the first line's own glyphs. */
 .stat-value { overflow-wrap: anywhere; min-width: 0; line-height: 1.15; }
 /* Separates the two range pickers while they sit side by side. */
 .range-sep { font-size: 13px; display: inline-flex; }
 
 /* The Load / Reconcile / history row actions per account. Sized here rather
    than inline: the inline padding used to outrank the mobile rule below, so
-   these chips stayed 22×19 on phones — under the 24×24 WCAG 2.2 AA target. */
+   these chips stayed 22×19 on phones - under the 24×24 WCAG 2.2 AA target. */
 .balance-row-actions { display: flex; align-items: center; gap: 4px; }
 .balance-row-actions .btn-link { font-size: 11px; padding: 6px 8px; }
 
@@ -1558,7 +1558,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
      support of four figures. */
   .insight-stats { gap: 10px; margin-bottom: 24px; }
   .stat-card { padding: 14px 14px; }
-  /* The pickers cannot share a phone's width, so they wrap — and the separator
+  /* The pickers cannot share a phone's width, so they wrap - and the separator
      then trails the first one, separating nothing. */
   .range-sep { display: none; }
   .history-action-btn { padding: 9px 10px; }
@@ -1631,10 +1631,10 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
      and with the same contract (set around window.print(), cleared on
      afterprint). Two things it needs that the review sheet does not:
        * paper is ~816px and the desktop table's min-width is 1310px, so rows
-         go block — date, description, amount, balance, method read as one
+         go block - date, description, amount, balance, method read as one
          wrapped line instead of being clipped mid-column;
        * rows carry content-visibility: auto, and a below-the-fold row that
-         was never laid out prints BLANK — the whole point of the sheet — so
+         was never laid out prints BLANK - the whole point of the sheet - so
          visibility is lifted for the print. */
   body.printing-history .app-header,
   body.printing-history .bottom-tab-bar,
@@ -1668,7 +1668,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
 }
 
 /* ============================================================
-   Vendored UI libraries (vendor/*) — themed to match
+   Vendored UI libraries (vendor/*) - themed to match
    ============================================================ */
 
 /* ── SweetAlert2 ── */
@@ -1763,7 +1763,7 @@ body .flatpickr-current-month .numInputWrapper span.arrowDown:after {
 }
 body .flatpickr-calendar .flatpickr-weekday,
 body .flatpickr-calendar .flatpickr-weekwrapper .flatpickr-weekday { color: var(--muted); }
-/* The month arrows ship as near-black SVG fills — invisible on a dark panel. */
+/* The month arrows ship as near-black SVG fills - invisible on a dark panel. */
 body .flatpickr-calendar .flatpickr-prev-month svg,
 body .flatpickr-calendar .flatpickr-next-month svg { fill: var(--muted); }
 body .flatpickr-calendar .flatpickr-prev-month:hover svg,
@@ -1798,7 +1798,7 @@ body .flatpickr-time .numInputWrapper span.arrowDown:after { border-color: var(-
 .cal-cell { aspect-ratio: 1; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; }
 /* The month grid keeps a calendar's measure. The History route widens the shell
    to 1,780px for the table below it, and seven `1fr` cells carrying a square
-   aspect-ratio grew to 184px each — a 1,083px-tall card, taller than the
+   aspect-ratio grew to 184px each - a 1,083px-tall card, taller than the
    viewport, which pushed the list the calendar exists to filter off screen.
    The card's content is capped and centred as ONE column (header, grid and
    legend together, so nothing is left hanging at the card's far left) and the
@@ -1957,8 +1957,8 @@ html.modal-open { overflow: hidden; }
    another (menuRowIn, 0.16s, with eight nth-child delays ramping to 0.125s), on
    top of the level's own slide. Measured on a menu open and on every drill: 19-21
    live animations and 285ms before the panel stopped moving, for rows the user
-   had just asked to see. That is the same trade the screen entrance lost — an
-   animation that reads as latency rather than information — so the rows now
+   had just asked to see. That is the same trade the screen entrance lost - an
+   animation that reads as latency rather than information - so the rows now
    arrive with the panel and the only thing that moves is the level, which is the
    part that says which direction you just travelled. The menu settles in 120ms
    with three animations instead. Pinned in scripts/test-motion.mjs. */
@@ -1991,7 +1991,7 @@ html.modal-open { overflow: hidden; }
 
 .menu-row-label { flex: 1; min-width: 0; }
 
-/* A row with a subtitle (label above, note under it) — used by the Admin row. */
+/* A row with a subtitle (label above, note under it) - used by the Admin row. */
 .menu-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .menu-row-main .menu-row-label { flex: none; }
 .menu-row-note { font-size: 11.5px; font-weight: 400; color: var(--muted); }
@@ -2022,7 +2022,7 @@ html.modal-open { overflow: hidden; }
 }
 
 /* The explaining half of an info line: its own line, full width, muted by
-   default — it is what the label and value above it mean. */
+   default - it is what the label and value above it mean. */
 .menu-info-note {
   flex-basis: 100%;
   font-size: 11.5px; line-height: 1.5;
@@ -2065,7 +2065,7 @@ html.modal-open { overflow: hidden; }
 }
 
 /* ============================================================
-   Visual polish — stroke icons, signed chips, wordmark gradient,
+   Visual polish - stroke icons, signed chips, wordmark gradient,
    grain texture, empty-state motif, focus rings
    ============================================================ */
 
@@ -2078,7 +2078,7 @@ html.modal-open { overflow: hidden; }
 .icon.sm svg { width: 12px; height: 12px; }
 .icon.md svg { width: 14px; height: 14px; }
 
-/* Signed-number chips — soft tinted pills for balances that can go either way */
+/* Signed-number chips - soft tinted pills for balances that can go either way */
 .signed-chip {
   display: inline-flex; align-items: center;
   padding: 3px 10px; border-radius: 999px;
@@ -2097,7 +2097,7 @@ html.modal-open { overflow: hidden; }
   border-color: color-mix(in srgb, var(--negative) 30%, transparent);
 }
 
-/* Empty-state motif — soft accent blob behind the illustrated icon */
+/* Empty-state motif - soft accent blob behind the illustrated icon */
 .empty-state { position: relative; overflow: hidden; }
 .empty-icon { opacity: 0.5; }
 
@@ -2134,7 +2134,7 @@ input:focus-visible, textarea:focus-visible {
    ============================================================ */
 
 /* Headings never leave one word stranded on its own line, and body copy keeps
-   its last line from a single orphan. Both are hints — a browser that does not
+   its last line from a single orphan. Both are hints - a browser that does not
    support them lays the text out exactly as before. */
 h1, h2, h3, h4, .pulse-status { text-wrap: balance; }
 p, li, .muted { text-wrap: pretty; }
@@ -2148,7 +2148,7 @@ p, li, .muted { text-wrap: pretty; }
 /* Filled buttons and chips take white text in light mode, where the accent is
    deep (#157A4A, 5.4:1) and the danger fill is #C0392B (5.4:1). Dark mode
    brightens both so they stay legible AS TEXT on the dark page (#35B877,
-   #F06A5B) — but that leaves white on the fill at 2.5:1 and 3.0:1. So ink
+   #F06A5B) - but that leaves white on the fill at 2.5:1 and 3.0:1. So ink
    those fills dark instead. One rule, so no surface can be missed. */
 [data-theme="dark"] .btn-primary,
 [data-theme="dark"] .app-header .logo .mark,
@@ -2190,12 +2190,12 @@ p, li, .muted { text-wrap: pretty; }
 }
 
 /* Below 360px the two action buttons and the figures can no longer share a row.
-   The third track is `auto`, so it is sized by its widest cell — and the buttons
+   The third track is `auto`, so it is sized by its widest cell - and the buttons
    are far wider than any figure ("Exclude budget" is 106px on its own), while
    the middle track is the `1fr` and so is the one that gives. Measured at a
    320px viewport: the middle column came out 28px wide and the method pill
    ("Revolut Main", 77px) painted straight over the button beside it in the same
-   grid row — an overlap of painted text, not a tight gap, confirmed by measuring
+   grid row - an overlap of painted text, not a tight gap, confirmed by measuring
    the text ranges. Giving the buttons a line of their own frees the figures'
    column to size to the figures (72px) and the middle column to 133px. The same
    row fits as it is from 360px up, so this is scoped to where it actually
@@ -2206,7 +2206,7 @@ p, li, .muted { text-wrap: pretty; }
 
 
 /* ============================================================
-   Tesco Pay tab — shift ledger, pay weeks, payslips, import
+   Tesco Pay tab - shift ledger, pay weeks, payslips, import
    ============================================================ */
 .tesco-section .card { margin-bottom: 20px; }
 .tesco-card-title {
@@ -2216,7 +2216,7 @@ p, li, .muted { text-wrap: pretty; }
 /* The title IS the control for a folded card: the whole heading is one button,
    so the accessible name comes from the visible text and there is no second
    hit target to aim at. The chevron sits at the far end of the row and is the
-   only thing that moves — 0.16s, the same budget the menu's close uses. */
+   only thing that moves - 0.16s, the same budget the menu's close uses. */
 .tesco-fold-btn {
   display: flex; align-items: center; gap: 8px;
   width: 100%; margin: 0; padding: 0; border: 0;
@@ -2235,7 +2235,7 @@ p, li, .muted { text-wrap: pretty; }
 }
 /* An equal-width cell per figure, label over value. The value is pushed to the
    cell's bottom so the three figures share one line even when a longer label
-   (Anticipated (est. net)) wraps to a second line on a phone — otherwise that
+   (Anticipated (est. net)) wraps to a second line on a phone - otherwise that
    cell's figure sat a line lower than its neighbours'. */
 .tesco-stat { display: flex; flex-direction: column; }
 .tesco-stat-value {
@@ -2289,7 +2289,7 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-shiftrow:last-child { border-bottom: none; }
 .tesco-shift-day { width: 30px; color: var(--muted); }
 .tesco-shift-time { font-variant-numeric: tabular-nums; min-width: 92px; }
-/* The row's tail — the week's gross, the bank cell and the two buttons — as one
+/* The row's tail - the week's gross, the bank cell and the two buttons - as one
    group: day + times + badge + hours on the left, this at the right edge, and on
    a phone the group is wider than what is left of the line so it wraps whole to
    its own line rather than splitting. Wrapping the group is what keeps both
@@ -2305,7 +2305,7 @@ p, li, .muted { text-wrap: pretty; }
 }
 .tesco-shift-actions { display: inline-flex; align-items: center; gap: 5px; flex: none; }
 /* The week's final bank pay: one cell per week, on the row the sheet keeps that
-   figure on. Sized like the row's other figures rather than a full-width field —
+   figure on. Sized like the row's other figures rather than a full-width field -
    it sits inside a 12px row, beside the week's gross and its two buttons, and on
    a phone it wraps to its own line with them (see the 359px breakpoint below). */
 .tesco-shift-bank { display: inline-flex; align-items: center; gap: 5px; flex: none; }
@@ -2324,8 +2324,8 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-edit:hover { color: var(--accent); }
 /* The edit sheet: one row per pair of fields, so the order never shuffles, with
    the date and the note across the full width. The 116px basis is a time
-   control's own minimum — below it the native clock icon is the first thing to
-   go — so on a very narrow phone a pair wraps to a field per row rather than
+   control's own minimum - below it the native clock icon is the first thing to
+   go - so on a very narrow phone a pair wraps to a field per row rather than
    squeezing one under its own width. */
 .tesco-edit-sheet { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .tesco-edit-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -2339,14 +2339,14 @@ p, li, .muted { text-wrap: pretty; }
 }
 .tesco-payslip:first-of-type { border-top: none; }
 .tesco-payslip-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-/* The row's week number: a display, not a field — the week card owns the value,
+/* The row's week number: a display, not a field - the week card owns the value,
    and the number is what ties this row to the payslip it transcribes. */
 .tesco-payslip-wk { font-variant-numeric: tabular-nums; }
 .tesco-payslip-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .tesco-numfield { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
 .tesco-derived { font-size: 11px; color: var(--accent); font-variant-numeric: tabular-nums; }
 /* The label line is a row so a derived figure can sit beside its label ("Sunday
-   × = €21.66/h") instead of on a line of its own under the input — that extra
+   × = €21.66/h") instead of on a line of its own under the input - that extra
    line made the cell taller than the one beside it, and the grid's rows were
    then spaced 30px, 10px, 10px. `nowrap` keeps the hint on the line at 320px,
    where the cell is at its narrowest. */
@@ -2372,13 +2372,13 @@ p, li, .muted { text-wrap: pretty; }
    tablet and 5+1 just below the width where all six fit, and a cell sized to
    its own contents came out 30px wider than its neighbours once its label line
    carried the derived Sunday figure. `minmax(0, 1fr)` is what stops a cell's
-   content from deciding its width. Six columns need 6 x 114px — the Sunday
-   label line's own width — plus five 10px gaps, hence the 950 threshold. */
+   content from deciding its width. Six columns need 6 x 114px - the Sunday
+   label line's own width - plus five 10px gaps, hence the 950 threshold. */
 .tesco-rates-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 @media (min-width: 640px) { .tesco-rates-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 950px) { .tesco-rates-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
-/* Holiday ledger — the balance's working, line by line. Three columns: the day,
+/* Holiday ledger - the balance's working, line by line. Three columns: the day,
    what moved, and the movement above the balance after it (a statement's shape;
    the two figures are one right-aligned cell so a long row cannot push the
    running balance out of the card). `minmax(0, 1fr)` on the middle column is what
@@ -2396,7 +2396,7 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-ledger-row + .tesco-ledger-row { border-top: 1px solid var(--line); }
 .tesco-ledger-date { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* A movement from another year: the year sits under the day it belongs to, not
-   beside it — the date column is 62px at 320px, where "Thu 30 Jul 2025" would
+   beside it - the date column is 62px at 320px, where "Thu 30 Jul 2025" would
    run into the movement text beside it. */
 .tesco-ledger-year { display: block; font-size: 10px; line-height: 1.2; opacity: .8; }
 .tesco-ledger-what { min-width: 0; }
@@ -2431,7 +2431,7 @@ p, li, .muted { text-wrap: pretty; }
 }
 
 /* ============================================================
-   Profiles — Netflix-style picker, header chip, manager rows.
+   Profiles - Netflix-style picker, header chip, manager rows.
    Sharp 12px cards, ledger-precise: consistent with the app's
    radius system; avatar initials in display font on emerald.
    ============================================================ */
@@ -2476,7 +2476,7 @@ p, li, .muted { text-wrap: pretty; }
 /* ---- Profile picker + manager: phone polish ---- */
 /* Picker: center the Manage profiles text link (btn-link is an inline-flex
    button, so text-align alone leaves the flex item at flex-start) and give it
-   a real touch height — a text link is 25px tall otherwise. */
+   a real touch height - a text link is 25px tall otherwise. */
 .profile-picker .btn-link { text-align: center; width: 100%; justify-content: center; min-height: 44px; }
 /* Manager rows: wrap gracefully on narrow screens. Name truncates on one
    line; action buttons keep legible tap targets without crushing the name
@@ -2500,7 +2500,7 @@ p, li, .muted { text-wrap: pretty; }
 
 /* ---- Avatars: an inline SVG glyph on a profile-derived colour ---- */
 /* The glyph is a child <svg> with no width/height of its own, so the box has to
-   size it — otherwise it renders at the SVG default of 300x150. */
+   size it - otherwise it renders at the SVG default of 300x150. */
 .profile-avatar svg { width: 58%; height: 58%; display: block; }
 .avatar-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));

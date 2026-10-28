@@ -1,24 +1,24 @@
 /* ============================================================
-   sync-merge.js — pure cloud-reconciliation merge logic.
+   sync-merge.js - pure cloud-reconciliation merge logic.
 
    Deliberately has zero dependencies (no DOM, no localStorage) so
    it can be unit-tested in Node and reasoned about in isolation.
 
    Model:
-     * Entries   — union by id; for a shared id the version with the
+     * Entries   - union by id; for a shared id the version with the
                    later mutation time wins (updatedAt > last
                    mutationHistory.at > createdAt).
-     * Settings  — scalar values (monthlyBudget, currency, coins)
+     * Settings  - scalar values (monthlyBudget, currency, coins)
                    come from the side with the later lastLocalChangeAt;
                    additive collections (customCategories, customMethods,
                    recurring) are unioned, and
                    methodHidden is per-key last-write-wins.
-     * Deletions — tombstones in settings.deletedEntryIds. Any entry
+     * Deletions - tombstones in settings.deletedEntryIds. Any entry
                    whose id is tombstoned on EITHER side is dropped.
                    Unknown settings keys pass through both validators
                    (server: validIncomingSettings; client: validateState),
                    so tombstones travel with the cloud file untouched.
-     * Resets    — localResetAt is a whole-document tombstone handled
+     * Resets    - localResetAt is a whole-document tombstone handled
                    by the caller (whoever reset more recently wins).
    ============================================================ */
 
@@ -109,7 +109,7 @@ function mergeRecurring(older = [], newer = []) {
   return out;
 }
 
-/** coins: {denomination: count} — additive per-denomination counts, so union
+/** coins: {denomination: count} - additive per-denomination counts, so union
  *  across devices keeping the max count per denomination (never a wholesale
  *  replace, which would silently drop the other device's coins). */
 function mergeCoins(a = {}, b = {}) {
@@ -130,7 +130,7 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
   return {
     ...newer,
     customCategories: unionById(older.customCategories, newer.customCategories),
-    // customMethods is additive for the same reason customCategories is — a
+    // customMethods is additive for the same reason customCategories is - a
     // method added on either device survives. Note what is NOT here: removing a
     // method must not delete it from this list, because the union would pull it
     // straight back from the other side. A removal is the methodHidden tombstone
@@ -147,7 +147,7 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
     // `...newer` spread). A max-union rule here would make spending vouchers
     // un-syncable: the lower value could never win a merge against a device
     // still holding the higher one, so a redeemed amount would resurrect.
-    // categoryBudgets: per-key LWW — a target set on either side survives, and
+    // categoryBudgets: per-key LWW - a target set on either side survives, and
     // the fresher side wins a clash for the same category.
     categoryBudgets: { ...(older.categoryBudgets || {}), ...(newer.categoryBudgets || {}) },
     // tescoWeekNos is per-week too: a week number typed on either device
@@ -159,16 +159,16 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
     // and a block replace would silently drop one of them.
     tescoHoliday: { ...(older.tescoHoliday || {}), ...(newer.tescoHoliday || {}) },
     // tescoPayLedger is what the ledger has already been told about Tesco pay,
-    // per pay date — the line this app wrote and the figure it wrote it at.
+    // per pay date - the line this app wrote and the figure it wrote it at.
     // Per-key LWW, like methodHidden, and a date only ONE side has survives the
     // union: that is what keeps a line the other device deleted from being
     // written back by the merge. The id, the amount and the `by: 'fill'` tag
     // travel together as one value, so neither can be paired with the other
-    // side's figure — and a fill recognised on one device stays a fill here.
+    // side's figure - and a fill recognised on one device stays a fill here.
     tescoPayLedger: { ...(older.tescoPayLedger || {}), ...(newer.tescoPayLedger || {}) },
     // enabledTabs is a POLICY, not a collection: unioning it would let any
     // device that still lists a tab re-grant it after the admin hid it. The
-    // fresher side wins outright — with the fallback for a side that predates
+    // fresher side wins outright - with the fallback for a side that predates
     // the feature and so carries no list at all (that must not read as
     // "everything visible" and undo a restriction).
     enabledTabs: Array.isArray(newer.enabledTabs) ? newer.enabledTabs : older.enabledTabs,
@@ -176,7 +176,7 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
   };
 }
 
-/** Merge two full state documents into one raw state object (unvalidated —
+/** Merge two full state documents into one raw state object (unvalidated -
  *  callers run it through validateState() before adopting). */
 /** Union one id-keyed Tesco collection (shifts / payslips) with LWW per id,
  *  dropping tombstones. Mirrors mergeEntries, minus the entry-shape rules. */

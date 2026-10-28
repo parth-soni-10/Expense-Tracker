@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Vendored-UI harness — the three libraries wired in beside the app's own code.
+ * Vendored-UI harness - the three libraries wired in beside the app's own code.
  *
  * app.js cannot be imported anywhere (it touches the DOM the moment it is
  * evaluated) and this repo has no test framework, so the one piece of pure logic
@@ -10,16 +10,16 @@
  * and the alternative is a browser.
  *
  * What it pins, and why each one matters:
- *   · Fuse.js ranks a query the way the search field promises — a typo ("cofee",
+ *   · Fuse.js ranks a query the way the search field promises - a typo ("cofee",
  *     "sainsburys") still finds the entry, and the category, the account and the
  *     amount are searchable, not just the description. The ranker is the VENDORED
  *     library (require()d out of vendor/fuse.min.js), not a stand-in, so a
  *     vendored build that behaves differently fails here;
- *   · with no library the field is still live — the local matcher answers, and the
+ *   · with no library the field is still live - the local matcher answers, and the
  *     filters compose with either;
  *   · a search is a ranking (the closest match first) while an empty field leaves
  *     the month's own newest-first order untouched;
- *   · every vendor path referenced by the app exists on disk and is not empty — a
+ *   · every vendor path referenced by the app exists on disk and is not empty - a
  *     typo'd path is a widget that silently degrades to nothing;
  *   · the focus trap's two load-order rules and its two Escape rules (see below).
  *
@@ -54,7 +54,7 @@ if (from < 0 || to < 0 || to <= from) {
 }
 const searchCode = appSrc.slice(from, to);
 if (!/function searchEntries/.test(searchCode) || !/function rankEntries/.test(searchCode) || searchCode.length > 6000) {
-  console.error(`test-ui-libs: lifted an implausible search slice (${searchCode.length} chars) — check the markers in app.js.`);
+  console.error(`test-ui-libs: lifted an implausible search slice (${searchCode.length} chars) - check the markers in app.js.`);
   process.exit(1);
 }
 
@@ -92,8 +92,8 @@ const ids = list => list.map(e => e.id);
 // The fallback: the local subsequence matcher, and the filters it composes with.
 ok('with no library the field still answers', ids(none.searchEntries(entries, 'coffee', {})), ['b']);
 ok('and matches by subsequence, not by field', ids(none.searchEntries(entries, 'cofee', {})), ['b']);
-// The floor reads the SAME fields the ranker does — the description, the note, the
-// category, the account and the amount as printed — so searching for an account or
+// The floor reads the SAME fields the ranker does - the description, the note, the
+// category, the account and the amount as printed - so searching for an account or
 // an amount works before the library lands. What it cannot do is forgive: it is a
 // subsequence matcher, so a wrong letter is a miss ("electricety") and a short query
 // over-matches (every letter of "elec" appears somewhere in three different rows).
@@ -145,7 +145,7 @@ ok('and an empty field never does', (() => { buildSearch.loaded.length = 0; none
 // The index is built once per DATA VERSION, not once per keystroke: every
 // mutation clears the balance caches (which bumps the version here), while
 // typing changes no data and reuses the index it already has. Two failure modes
-// this pins — rebuilding the whole index per keystroke (the felt lag), and
+// this pins - rebuilding the whole index per keystroke (the felt lag), and
 // NEVER rebuilding (a new entry that no query can find because the version guard
 // never fires).
 const idx = withFuse.peekSearchIndex;
@@ -186,13 +186,13 @@ ok('every vendor path exists and is not empty',
 // walkthrough for a stranger's first run, which an app with one user does not need,
 // so app.js carries no tour wiring, no tour module is imported, and no driver.js
 // asset is named. This is where that coverage lived (the steps, the popover hook,
-// the advance bound) — a pin that names the thing it lost is how the removal stays
+// the advance bound) - a pin that names the thing it lost is how the removal stays
 // a decision instead of an accident. The two structural halves are pinned elsewhere
 // anyway: a re-imported tour module fails check-boot-payload's boot ledger, and a
 // re-named driver path fails the "every vendor path exists" assertion above.
 // Both are substring tests rather than word tests on purpose: a re-addition is as
 // likely to arrive as `tourSteps` or `loadVendor('driver')` as it is as the word on
-// its own, and app.js holds no occurrence of either string today — so the pin is as
+// its own, and app.js holds no occurrence of either string today - so the pin is as
 // strict as the removal was, and a mutation that appends one identifier fails it.
 // It does mean a comment in app.js cannot mention the tour either: that note belongs
 // here, in the harness that lost the coverage, rather than in the app's own text.
@@ -200,7 +200,7 @@ ok('the walkthrough is not wired into the app', /tour/i.test(appSrc), false);
 ok('and no driver.js asset is named anywhere in it', /driver/i.test(appSrc), false);
 
 // The focus trap: tabbable must be fetched BEFORE focus-trap (its UMD reads
-// window.tabbable as it loads — the same trap popper → tippy has), the trap must be
+// window.tabbable as it loads - the same trap popper → tippy has), the trap must be
 // driven by the DOM rather than by each of the twenty call sites, and it must not
 // take Escape away from the modals that already handle it.
 const tabbableAt = appSrc.indexOf("loadVendor('tabbable'");
@@ -220,7 +220,7 @@ ok('Escape stays the modals\' own business (isTopModal)',
 ok('the trap is built with focus-trap\'s own factory',
   /focusTrap\.createFocusTrap\(top, \{/.test(appSrc), true);
 // Tabbing inside a modal must not be able to reach the page behind it, and the two
-// modal systems (app.js's and tesco.js's) both produce `.modal-bg` — the class is
+// modal systems (app.js's and tesco.js's) both produce `.modal-bg` - the class is
 // the observer's handle, so a module that swapped it for a class of its own would
 // silently escape the trap. The count is a floor, not a census: the OCR removal
 // took tesco.js's camera modal with it, leaving the shift editor, and a screen that
@@ -244,4 +244,4 @@ if (fails.length) {
   for (const f of fails) console.error(`  ✗ ${f}`);
   process.exit(1);
 }
-console.log(`test-ui-libs: OK — ${total} assertions passed (the search ranks through the vendored Fuse, and every vendor path resolves)`);
+console.log(`test-ui-libs: OK - ${total} assertions passed (the search ranks through the vendored Fuse, and every vendor path resolves)`);

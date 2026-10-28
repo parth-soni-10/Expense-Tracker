@@ -1,4 +1,4 @@
-/* Fluid Tabs — host-agnostic shared-layout pill.
+/* Fluid Tabs - host-agnostic shared-layout pill.
  *
  * Set --ft-fill to the pill's colour (it defaults to 10% of currentColor, so an
  * unconfigured host still shows a soft shape) and --ft-radius to the host's own
@@ -41,7 +41,7 @@
   transition: none;
 }
 
-/* No pill is drawn when the bar cannot take one — hidden, zero-width, or with
+/* No pill is drawn when the bar cannot take one - hidden, zero-width, or with
    no tab to sit under. Without this the layer would keep the last rectangle
    painted over whatever the bar became. */
 .fluid-tabs:not(.ft-on) .ft-pill {

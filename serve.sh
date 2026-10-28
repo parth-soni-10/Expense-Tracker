@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# serve.sh — Local dev server for cents.
+# serve.sh - Local dev server for cents.
 #
 # Browsers refuse to load ES modules over file://, so opening index.html
 # directly shows a blank page. This script picks the first available
@@ -33,7 +33,7 @@ fi
 
 # Each candidate is PROBED, not just looked for. On Windows, `python3`/`python`
 # often resolve to the Microsoft Store's App Execution Alias: a real file on
-# PATH that only prints "Python was not found" and exits — so `command -v`
+# PATH that only prints "Python was not found" and exits - so `command -v`
 # succeeds, the script announces a server, and nothing ever listens (a silent
 # failure with a success message, the worst kind). Running the interpreter is
 # the only check that tells a Python from a stub, and `py` is the launcher that

@@ -1,18 +1,18 @@
 # Files in this repo that are NOT part of the published site.
 #
 # The assets directory is the repository root (the same directory Netlify
-# published), so this file is the whole answer to "what is downloadable" — it
+# published), so this file is the whole answer to "what is downloadable" - it
 # replaces netlify.toml's nine 404 rules. On Cloudflare nothing here is uploaded
 # at all, which is a stronger statement than refusing it at the CDN: a path that
 # never reached the edge cannot be served by a rule that was later edited away.
 #
 # It is also, unlike the old redirect rules, one engine with one glob syntax
 # (gitignore's), so check-freshness.mjs reads it directly and fails the suite
-# when a published file is neither an app asset nor listed here — and when a
+# when a published file is neither an app asset nor listed here - and when a
 # rule here would exclude something the app itself loads (sw.js's SHELL list).
 # The rules that used to be written one-per-path because Netlify's redirect
-# globbing could not express them — the docs, the README imagery, the two
-# harnesses, the spikes — are now single lines with the same effect.
+# globbing could not express them - the docs, the README imagery, the two
+# harnesses, the spikes - are now single lines with the same effect.
 
 # Repo plumbing and local tooling.
 .git/
@@ -26,7 +26,7 @@ node_modules/
 
 # The function sources, the config, and the Pages Function that reaches them.
 # Pages compiles functions/ from the repository at deploy time, so the sources
-# are not needed in the upload — and publishing them would hand out the sync
+# are not needed in the upload - and publishing them would hand out the sync
 # proxy's validation logic and every env var name (what netlify.toml's rules
 # refused).
 netlify/
@@ -35,7 +35,7 @@ wrangler.toml
 _headers
 .assetsignore
 
-# Local secrets for `wrangler dev` — the same file .gitignore refuses.
+# Local secrets for `wrangler dev` - the same file .gitignore refuses.
 .dev.vars
 
 # The guard suite: laptop-run, and its scripts read the deploy's own config.
@@ -44,7 +44,7 @@ testing/
 
 # README imagery, and the docs themselves: they carry the install steps, the
 # secret names and the hosting model. A bare name matches at any depth, so
-# README.md covers vendor/README.md too — which had its own Netlify rule for
+# README.md covers vendor/README.md too - which had its own Netlify rule for
 # exactly this reason.
 screenshots/
 README.md
@@ -73,7 +73,7 @@ tesco_full.txt
 # The new Cents app: the cutover target. Its source, typed logic core and
 # tsconfig are development files while the old root app serves, so none of it
 # may be downloadable. The cutover commit removes this line together with the
-# flip to app/ as the assets directory — the two must move as one.
+# flip to app/ as the assets directory - the two must move as one.
 app/
 
 # Standard noise

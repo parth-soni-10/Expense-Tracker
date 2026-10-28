@@ -1,4 +1,4 @@
-# Freebuff (local app / assistant data — do NOT upload)
+# Freebuff (local app / assistant data - do NOT upload)
 .freebuff/
 
 # OS / editor noise
@@ -19,7 +19,7 @@ desktop.ini
 # Logs
 *.log
 
-# Test files — development-only, never ship or commit
+# Test files - development-only, never ship or commit
 /testing/
 
 # Build outputs (when scaffolding the real app)

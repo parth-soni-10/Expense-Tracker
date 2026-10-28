@@ -37,7 +37,7 @@ const MAX_PUSH_BYTES = 6 * 1024 * 1024;
 
 /** Which failure class an HTTP status belongs to (see the header comment). */
 // Every 4xx that is not a genuine conflict is 'rejected': the server refused
-// this request — payload too large, invalid data, bad permissions, wrong repo —
+// this request - payload too large, invalid data, bad permissions, wrong repo -
 // and none of those improve by resending the same bytes. Retrying them on a
 // timer is how a permanent 403 (token without contents:write) becomes a request
 // every 15 seconds. 5xx and platform errors stay transient, because they do
@@ -81,7 +81,7 @@ function endpointHost(endpoint) {
  * own words ("Bad app password") are true and, on their own, useless: the
  * credential it refused is the one saved on THIS device, and the usual reason
  * it is refused is that it was saved before the secret was changed. Read as an
- * instruction, the old wording produced exactly the wrong move — the owner
+ * instruction, the old wording produced exactly the wrong move - the owner
  * checks and even re-sets the server secret, which is already right, and the
  * device goes on sending the old password. So the message names what was
  * refused, which profile's secret it has to match, which host refused it, and
@@ -114,7 +114,7 @@ async function authedFetch(init = {}, endpointOverride = null) {
 
   let resp;
   try {
-    // endpointOverride is the same endpoint with a query on it — the gap
+    // endpointOverride is the same endpoint with a query on it - the gap
     // check's `?mirror=1`. It goes through this one function so the credential,
     // the profile header and the timeout are the same ones every other call
     // uses; a second fetch here is how one of them quietly stops being sent.
@@ -140,7 +140,7 @@ async function authedFetch(init = {}, endpointOverride = null) {
  *
  *  The result names the profile it was fetched for. A response can land after
  *  the user switched profiles, and merging one person's file into another's
- *  document is the worst thing this app could do — so the caller checks. */
+ *  document is the worst thing this app could do - so the caller checks. */
 export async function syncPull() {
   const profile = getActiveProfileId() || 'personal';
   const r = await authedFetch({ method: 'GET' });
@@ -190,8 +190,8 @@ export async function syncPush(content, { sha = null, message = 'cents: update e
  *
  * The save path already does this after every save and records the verdict with
  * the document, so this is the on-demand half: the Data screen asks when it
- * opens, because a gap that appeared a minute ago — on another device, or in a
- * save whose check never came back — should not need a fresh save to become
+ * opens, because a gap that appeared a minute ago - on another device, or in a
+ * save whose check never came back - should not need a fresh save to become
  * visible. The reply carries no document, so asking cannot cost a re-download of
  * the ledger.
  *
@@ -251,7 +251,7 @@ export async function syncTestConnection(endpoint, password) {
 
 /** Derive the sibling setup-token function URL from the sync endpoint.
  *  Works for the same-origin default (/api/sync → /api/setup-token) and for
- *  custom endpoints that follow the same endpoint layout — including the
+ *  custom endpoints that follow the same endpoint layout - including the
  *  pre-rename name a device may still have saved, which sits in the same
  *  directory and derives the same sibling. Returns null when the endpoint has
  *  no path segment to replace. */
@@ -262,7 +262,7 @@ function setupTokenEndpoint(endpoint) {
 }
 
 /** Ask the Worker to mint a signed, expiring setup token. The link
- *  that goes into the URL contains this token — never the raw password. */
+ *  that goes into the URL contains this token - never the raw password. */
 export async function syncIssueSetupToken() {
   const s = getSyncSettings();
   if (!s.endpoint || !s.password) return { ok: false, reason: 'not_configured' };
@@ -352,7 +352,7 @@ function adminEndpoint(endpoint) {
 
 /** Owner-only administration: mint an invite for one account, or write that
  *  account's tab policy into its cloud file. Both are authorised by the
- *  owner's own password — a friend's password is refused server-side, and the
+ *  owner's own password - a friend's password is refused server-side, and the
  *  owner's is refused on that account's own data path. */
 async function postAdmin(payload, { expectTabs = false } = {}) {
   const s = getSyncSettings();
@@ -389,7 +389,7 @@ export function syncIssueProfileInvite(profileId, tabs = null) {
 
 /** Write an account's tab policy into its cloud file (for an account that is
  *  not on this device, or whose copy here is not the one that syncs).
- *  Returns { pending: true } when that account has not synced yet — there is
+ *  Returns { pending: true } when that account has not synced yet - there is
  *  no document to carry the policy, and the next invite does instead. */
 export function syncPushProfilePolicy(profileId, tabs) {
   return postAdmin({ action: 'policy', profile: profileId, enabledTabs: tabs });
@@ -408,7 +408,7 @@ export function syncStatus() {
 /* ---------- the GitHub mirror's gap ----------
  *
  * The mirror is a second copy of the ledger in a repo, written after the store
- * that actually commits a save, and its failure is logged rather than returned —
+ * that actually commits a save, and its failure is logged rather than returned -
  * a code host having a bad day must not fail somebody's save. The proxy measures
  * the consequence after every save (the record's version against the repo blob's
  * own bytes) and this is the wording for what it found. The states are
@@ -461,7 +461,7 @@ const MIRROR_GAPS = new Set(['behind', 'diverged', 'missing', 'unverifiable']);
 /**
  * The Data screen's line for the mirror, from a verdict (or nothing yet).
  *
- * `known: false` is a real answer — nothing has been checked — and is rendered
+ * `known: false` is a real answer - nothing has been checked - and is rendered
  * as such rather than as a pass, because the one thing this line must never do
  * is read as "fine" when nobody looked.
  */

@@ -1,4 +1,4 @@
-/* Transaction List — a compact list that opens each row into its own detail.
+/* Transaction List - a compact list that opens each row into its own detail.
  *
  *   TransactionList.mount(host, {
  *     label: 'Recent entries',
@@ -20,7 +20,7 @@
  *   });
  *
  * A row is one line: date, what it was, what it cost. Pressing it opens the row
- * into the detail it was already carrying — the card grows where it stands
+ * into the detail it was already carrying - the card grows where it stands
  * instead of pushing a dialog over the list or a page onto the history. One row
  * is open at a time, because the list is scanned, not compared.
  *
@@ -29,7 +29,7 @@
  * editor that already exists stays the only editor. A row with no actions is a
  * read-only detail, which is the normal case for a list you look at.
  *
- * Rows are rebuilt by refresh(items) — a host that re-renders its month hands
+ * Rows are rebuilt by refresh(items) - a host that re-renders its month hands
  * the new array over and the open row stays open if it is still in the list.
  *
  * CSP-safe: classes, attributes and CSS custom properties only. No injected

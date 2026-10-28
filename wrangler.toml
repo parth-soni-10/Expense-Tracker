@@ -3,9 +3,9 @@
 #   npx wrangler pages dev .           → local test on http://localhost:8788
 #   npx wrangler pages deploy          → publish .pages-dist to the project
 #
-# There is no Worker config and no Worker. The function half of the site — the
+# There is no Worker config and no Worker. The function half of the site - the
 # five endpoints under /api/* and their pre-rename /.netlify/functions/*
-# spelling — is a Pages Function: `functions/[[path]].js` catches every request
+# spelling - is a Pages Function: `functions/[[path]].js` catches every request
 # and hands it to `functions/_router.js`, which routes it to the module under
 # netlify/functions/ that answers it. Pages compiles those files as part of the
 # deploy, so nothing is bundled here, there is no `_worker.js` to stage, and
@@ -33,13 +33,13 @@ compatibility_date = "2026-10-01"
 # node:crypto's CIPHER half and Node's Buffer are the newest part of the
 # polyfill and a deployed bundle built before they landed throws
 # `[unenv] crypto.createCipheriv is not implemented yet!` at the moment a link is
-# minted — which is how every tap of Copy in Cloud sync came to answer
+# minted - which is how every tap of Copy in Cloud sync came to answer
 # "Unexpected server error" while sync and auth stayed fine. check-worker-config
 # asserts the module stays free of both.
 compatibility_flags = ["nodejs_compat"]
 
 # The KV namespace every profile's cloud document, its sync state and its push
-# subscriptions live in — the only copy.
+# subscriptions live in - the only copy.
 [[kv_namespaces]]
 binding = "CENTS_KV"
 id = "b07228078d274906ab86bbb9a7cd07f4"

@@ -1,10 +1,10 @@
 /* ============================================================
-   profiles.js — device-local user profiles (Netflix-style).
+   profiles.js - device-local user profiles (Netflix-style).
 
    A shared device can hold several isolated spaces: each profile
    has its own entries, balances, settings, PIN, biometric
    credential, sync credentials and cloud file. The
-   registry itself is a DEVICE concept — it lives in localStorage
+   registry itself is a DEVICE concept - it lives in localStorage
    and never syncs.
 
    Sharing one profile across devices (the whole point of sync):
@@ -34,11 +34,11 @@
 
    The active profile is resolved at module load. sessionStorage
    remembers the choice (so a reload lands straight on that
-   profile's lock rather than "Who's tracking?" — see
+   profile's lock rather than "Who's tracking?" - see
    hasSessionChoice), and a switch in the running app re-resolves
    through setActiveProfileId + app.js's loadProfileIntoApp rather
    than a reload. Every reader must therefore go through nsKey()
-   per call — never capture a resolved id at module load.
+   per call - never capture a resolved id at module load.
    ============================================================ */
 
 const REGISTRY_KEY = 'cents:profiles';
@@ -47,7 +47,7 @@ const MAX_PROFILES = 6;
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,23}$/;
 
 // Logical storage bases. Every one is namespaced per profile, and every
-// one is removed when a profile is deleted — a base missing from this
+// one is removed when a profile is deleted - a base missing from this
 // list is a key that survives a delete and leaks into the next profile.
 const BASES = ['state', 'quarantine', 'privacy', 'bio', 'sync', 'undo', 'alerts'];
 const LEGACY_KEYS = {
@@ -68,7 +68,7 @@ function validRegistry(value) {
       && typeof p.id === 'string' && ID_RE.test(p.id)
       && typeof p.name === 'string' && p.name.length > 0 && p.name.length <= 24
       // `icon` is OPTIONAL and loosely typed on purpose. Rejecting an unknown
-      // one would reject the whole registry — and a rejected registry means the
+      // one would reject the whole registry - and a rejected registry means the
       // app rebuilds it from scratch, i.e. every profile and its data would be
       // treated as gone. An id this build does not draw simply falls back to
       // the initial (see profileAvatar in app.js).
@@ -83,7 +83,7 @@ function readRegistry() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     // A malformed picture is cosmetic, so it is dropped rather than treated as
-    // a corrupt registry — rejecting the registry would rebuild it from
+    // a corrupt registry - rejecting the registry would rebuild it from
     // scratch and strand every other profile's data (their keys would still be
     // on the device, but nothing would point at them).
     if (parsed && Array.isArray(parsed.profiles)) {
@@ -126,7 +126,7 @@ function migrateLegacyKeysInto(profileId) {
 let registry = null;
 let activeId = null;
 
-// Resolved once, at module load — every later read on this page belongs
+// Resolved once, at module load - every later read on this page belongs
 // to this profile. A switch re-resolves through a full reload.
 (function initProfiles() {
   registry = readRegistry();
@@ -270,7 +270,7 @@ export function renameProfile(id, name) {
 }
 
 /** Remove a profile and every storage key it owns. Refuses the last one, and
- *  refuses the admin — see isAdminProfile. */
+ *  refuses the admin - see isAdminProfile. */
 export function deleteProfile(id) {
   if (isAdminProfile(id)) return { error: 'The owner profile cannot be deleted.' };
   if (registry.profiles.length <= 1) return { error: 'The last profile cannot be deleted.' };

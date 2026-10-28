@@ -1,11 +1,11 @@
 /**
- * Cents — the routing half of this app's Pages Function.
+ * Cents - the routing half of this app's Pages Function.
  *
  * This file only adapts how the functions under netlify/functions/ are hosted.
  * Pages compiles this directory (see `functions/[[path]].js`, the catch-all
  * route) and it imports those files, so the sync proxy, the cloud document
  * store, the recovery tokens and the profiles admin keep exactly one
- * implementation — the one the site ran on, and the one the guard suite
+ * implementation - the one the site ran on, and the one the guard suite
  * exercises. The `_` prefix keeps this file out of the routing table: the only
  * route is the catch-all beside it.
  *
@@ -16,9 +16,9 @@
  *              (CENTS_KV), handed to lib/store.mjs through the injection point
  *              that file already documented for hosts other than Netlify; see
  *              lib/kv-store.mjs. No caller changed, and the store's answer to
- *              "is this durable?" — which is what decides whether a profile's
+ *              "is this durable?" - which is what decides whether a profile's
  *              cloud document commits to the primary or falls back to the
- *              GitHub mirror (lib/cloud.mjs) — is still true.
+ *              GitHub mirror (lib/cloud.mjs) - is still true.
  *
  *   config     Netlify put the project's environment variables and secrets in
  *              process.env; the runtime hands them over as bindings. They are copied
@@ -39,7 +39,7 @@
  *              fall-through below is the routing contract rather than a
  *              shortcut.
  *
- * These are Netlify v2 functions — `export default (request, context)` — so the
+ * These are Netlify v2 functions - `export default (request, context)` - so the
  * Request is passed straight through and their Response is returned as-is.
  * That also means no response shaping happens here: every CORS header, cache
  * header and status code below is still the function's own.
@@ -106,7 +106,7 @@ function wireBindings(env) {
   useFeedbackKv(env.CENTS_KV);
 }
 
-/** A thrown handler is reported, not described — the same call sync.mjs makes. */
+/** A thrown handler is reported, not described - the same call sync.mjs makes. */
 function failed(path, error) {
   console.error(`${path} failed:`, (error && error.stack) || error);
   return new Response(JSON.stringify({ error: 'Unexpected server error', code: 500 }), {

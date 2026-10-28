@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <script>
-    // Prevent flash of the wrong theme — light is the default
+    // Prevent flash of the wrong theme - light is the default
     (function(){
       var t = localStorage.getItem('cents-theme');
       if (t === 'dark') document.documentElement.dataset.theme = 'dark';
@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#F5F5F2" />
   <script>
     // Keep browser chrome (scrollbars, address bar, status bar) in sync with
-    // the app theme — light mode should not leave dark chrome behind.
+    // the app theme - light mode should not leave dark chrome behind.
     (function () {
       var schemeMeta = document.querySelector('meta[name="color-scheme"]');
       var themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -41,11 +41,11 @@
   <!-- The page title STARTS WITH the manifest's name byte for byte, and that is
        the whole of the naming rule: an installed window is titled by Chromium's
        WebAppBrowserController::GetTitle, which shows "<app name> - <page title>"
-       unless the page title already starts with the app name — in which case it
+       unless the page title already starts with the app name - in which case it
        shows the page title alone. A tagline the app name does not prefix is
-       therefore printed twice in the title bar ("cents. — expense tracker -
+       therefore printed twice in the title bar ("cents. - expense tracker -
        cents. - personal expense tracker"). scripts/check-app-shell.mjs pins it. -->
-  <title>cents. — expense tracker</title>
+  <title>cents. - expense tracker</title>
   <!-- Ledger Mark favicon: the open c and double ledger lines echo the header logo. -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101110'/%3E%3Cpath d='M23 8.5a9.3 9.3 0 1 0 0 15' fill='none' stroke='%2335B877' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M3.5 10.5h12M3.5 21.5h12' fill='none' stroke='%23E8EBE5' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
   <!-- PWA: manifest + install icons make an added-to-homescreen copy open
@@ -55,15 +55,15 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
 
   <script>
-    // Register the service worker immediately — before the app bundle is even
-    // fetched — so Chrome can mark the site installable the moment the page
+    // Register the service worker immediately - before the app bundle is even
+    // fetched - so Chrome can mark the site installable the moment the page
     // starts loading instead of waiting for the 344 KB app.js to download and
     // run. Silent failure: the app works with or without SW support.
     //
     // updateViaCache 'none': the browser must never answer the worker script
     // itself from its own HTTP cache. By default Chrome may keep a cached
-    // sw.js for up to 24 hours, which holds back a new worker — and with it
-    // the new cache namespace and the shell warm — for a day after a deploy.
+    // sw.js for up to 24 hours, which holds back a new worker - and with it
+    // the new cache namespace and the shell warm - for a day after a deploy.
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(function () {});
     }
@@ -95,13 +95,13 @@
        UI font in parallel with the render-blocking stylesheet instead of
        waiting for the parser to reach the bottom of the body. app.js uses
        modulepreload (not preload) so its fetch matches the module script's
-       credentials mode — a plain preload would be orphaned and downloaded
+       credentials mode - a plain preload would be orphaned and downloaded
        twice. -->
   <link rel="modulepreload" href="app.js" />
   <link rel="preload" href="fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
 
   <!-- ============================================================
-       Self-diagnostic — runs BEFORE the module script.
+       Self-diagnostic - runs BEFORE the module script.
        If app.js fails to load, parse, or initialize, this paints a
        styled "blank-page" panel with concrete next steps instead of
        dead air. The build marker lets you verify which deploy you got.
@@ -247,7 +247,7 @@
        blank screen. Removed as soon as the app's first render lands (or the
        boot-fail panel appears, or after a hard backstop). -->
   <div id="splash" aria-hidden="true">
-    <!-- Draw-on: the ledger mark writes itself once on startup — the C sweeps
+    <!-- Draw-on: the ledger mark writes itself once on startup - the C sweeps
          around, the two balance lines draw in left-to-right, then the wordmark
          settles beneath. Plays one shot and holds (the splash is removed the
          moment the app boots). Reduced-motion users get the finished mark. -->
@@ -307,7 +307,7 @@
       }
       @media (prefers-reduced-motion: reduce) {
         /* The draw-on is a tiny contained brand mark, so it plays on every
-           device — a reduced-motion phone must behave like the laptop. Only
+           device - a reduced-motion phone must behave like the laptop. Only
            the decorative settle pulse (scale + glow) is suppressed here, and
            the handoff fade in the script stays short for these users. */
         #splash .splash-mark, #splash .splash-mark svg { animation: none; }
@@ -321,13 +321,13 @@
     // alone can't signal readiness). The boot-fail panel and a hard backstop
     // guarantee it can never trap the user.
     //
-    // Phone rules — the splash must behave identically whether the tab boots
+    // Phone rules - the splash must behave identically whether the tab boots
     // in the foreground or is restored into the background (a PWA launched
     // from the app switcher, or a tab reopened): while the document is hidden
     // the splash is never removed, and the on-screen clock only counts time
     // the mark is actually SEEN. Before this, a backgrounded boot consumed
     // the logo invisibly and the auth box was already up the moment the user
-    // looked — the phone-only failure.
+    // looked - the phone-only failure.
     (function () {
       // Wired as `start()` below so a warm back/forward-cache restore (closing
       // the tab and reopening it, or browser Back) can replay the splash
@@ -356,7 +356,7 @@
           // The wordmark is the last element to animate; its animationend
           // marks the end of the draw-on sequence. The timeout backstop covers
           // browsers that throttle or never fire animationend (hidden tabs,
-          // battery saver, 'remove animations') — the finished mark is the CSS
+          // battery saver, 'remove animations') - the finished mark is the CSS
           // default, so logoDone only times the handoff, it never decides
           // whether the logo is visible.
           var name = splash.querySelector('.splash-name');
@@ -395,10 +395,10 @@
           if (bootFail && !bootFail.hidden) return hide();
           // Never hand off while the document is hidden (see the phone rules
           // above). Timers here may be throttled to ~1 Hz in a hidden tab; the
-          // worst case is the splash simply waits — which is the point.
+          // worst case is the splash simply waits - which is the point.
           if (document.hidden) { setTimeout(check, 150); return; }
           if (!st.seen) {
-            // First moment the mark can actually be seen — cold start, or a
+            // First moment the mark can actually be seen - cold start, or a
             // backgrounded boot finally brought forward. Start the floor
             // clock here and arm the completion cues, now that animations
             // (and animationend) can actually run.
@@ -415,7 +415,7 @@
       }
       start();
       // A tab reopened from the back/forward cache comes back exactly as it
-      // was left — splash already gone — so the auth bubble would appear the
+      // was left - splash already gone - so the auth bubble would appear the
       // instant the page paints, cutting the logo out entirely. Catch those
       // restores and replay the splash over everything (z-index 100000 beats
       // every overlay, including the lock at 10000 and onboarding at 10001)
@@ -429,8 +429,8 @@
     })();
   </script>
   <div id="boot-fail" hidden></div>
-  <!-- No vendor script is loaded eagerly. Every library — SweetAlert2
-       included — is fetched lazily on first use from app.js (swalConfirm
+  <!-- No vendor script is loaded eagerly. Every library - SweetAlert2
+       included - is fetched lazily on first use from app.js (swalConfirm
        waits for the 49 KB script, falling back to native confirm() only if
        the download itself fails), so the boot critical path is just
        styles.css + app.js and the module's tiny static imports. All

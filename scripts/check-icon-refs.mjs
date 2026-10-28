@@ -6,13 +6,13 @@
  * `innerHTML` (it refuses to write the literal word "undefined" into an
  * element), so an icon name the map does not have renders as an EMPTY element
  * with no error at all. The admin shortcut in the header shipped as a blank
- * circle for exactly that reason — `MENU_ICONS.user` was undefined because the
- * person glyph lives in the larger `ICONS` map — and nothing but a screenshot
+ * circle for exactly that reason - `MENU_ICONS.user` was undefined because the
+ * person glyph lives in the larger `ICONS` map - and nothing but a screenshot
  * caught it. A missing glyph must fail the build instead.
  *
  * Two shapes are checked, because the lookup can be either:
- *   1. a member access — `MENU_ICONS.chevron`, `ICONS.user`
- *   2. a name handed to a helper — `menuRowEl({ icon: 'user' })`
+ *   1. a member access - `MENU_ICONS.chevron`, `ICONS.user`
+ *   2. a name handed to a helper - `menuRowEl({ icon: 'user' })`
  *
  * `ICONS` is declared as `{ ...MENU_ICONS, …extras }`, so its runtime set is
  * the union; this reads the spread rather than assuming it.
@@ -44,7 +44,7 @@ function keysOf(name) {
 const menuIcons = keysOf('MENU_ICONS');
 const icons = keysOf('ICONS');
 if (!menuIcons || !icons) {
-  console.error('check-icon-refs: could not find MENU_ICONS / ICONS in app.js — this guard can no longer read the maps it checks.');
+  console.error('check-icon-refs: could not find MENU_ICONS / ICONS in app.js - this guard can no longer read the maps it checks.');
   process.exit(1);
 }
 
@@ -58,13 +58,13 @@ const emptyIcons = new Set([...emptyBody.matchAll(/^\s{4}([a-zA-Z][\w]*):/gm)].m
 
 const problems = [];
 
-// 1. member accesses — a miss here renders an element with nothing in it.
+// 1. member accesses - a miss here renders an element with nothing in it.
 for (const [file, text] of callers) for (const [, map, key, offset] of text.matchAll(/(MENU_ICONS|ICONS)\.([a-zA-Z][\w]*)/g)) {
   const known = map === 'MENU_ICONS' ? menuIcons : iconsRuntime;
   const where = map === 'MENU_ICONS' ? 'MENU_ICONS' : iconsSpreadsMenu ? 'ICONS (which spreads MENU_ICONS)' : 'ICONS';
   if (!known.has(key)) {
     const line = text.slice(0, offset).split('\n').length;
-    problems.push(`${file}:${line} reads ${map}.${key}, but ${where} has no "${key}" — it renders empty, with no error.`);
+    problems.push(`${file}:${line} reads ${map}.${key}, but ${where} has no "${key}" - it renders empty, with no error.`);
   }
 }
 
@@ -84,5 +84,5 @@ if (problems.length) {
 
 const accesses = callers.reduce((n, [, text]) => n + [...text.matchAll(/(MENU_ICONS|ICONS)\.[a-zA-Z][\w]*/g)].length, 0);
 const names = new Set(callers.flatMap(([, text]) => [...text.matchAll(/icon: '([a-zA-Z][\w]*)'/g)].map((m) => m[1])));
-console.log(`check-icon-refs: OK — ${accesses} direct lookup(s) and ${names.size} named icon(s) all resolve` +
+console.log(`check-icon-refs: OK - ${accesses} direct lookup(s) and ${names.size} named icon(s) all resolve` +
   (iconsSpreadsMenu ? '' : ' (ICONS no longer spreads MENU_ICONS: only its own keys are accepted)') + '.');

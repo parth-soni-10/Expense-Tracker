@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cloud storage contract test — the durable path.
+ * Cloud storage contract test - the durable path.
  *
  * `netlify/functions/lib/cloud.mjs` keeps each profile's document in the
  * deployment's durable store (the KV namespace, reached through a module the
@@ -8,7 +8,7 @@
  * Nothing is auto-detected from the host, so every other test exercises only
  * the fallback branch, where the GitHub mirror is the commit point. That
  * leaves the code that actually runs in production as the one path no test
- * reaches — which is what `useBlobsModule` in lib/store.mjs exists for: this
+ * reaches - which is what `useBlobsModule` in lib/store.mjs exists for: this
  * file hands the store a durable, getStore-compatible module and drives the
  * REAL sync and profiles-admin handlers against it, with a stubbed GitHub
  * API, no network and nothing written anywhere.
@@ -26,7 +26,7 @@
  *   - the owner's tab policy lands where the account's device will read it
  *   - THE MIRROR GAP: every save ends by comparing the record's version against
  *     the repo blob's own bytes and recording the verdict with the document, so
- *     a mirror that silently fell behind is a fact the next reader sees — and a
+ *     a mirror that silently fell behind is a fact the next reader sees - and a
  *     difference nobody has judged yet reads as pending, never as a gap
  *   - FEEDBACK: the one public write lands as `fb:cents:<uuid>` in the same
  *     namespace with a 90-day TTL, refuses oversize/empty/non-POST, and answers
@@ -50,7 +50,7 @@ process.env.REPO_FILE = 'data.json';
 
 // ---- the store's Blobs seam -------------------------------------------------
 // One shared backing map, so swapping the module (to make writes fail) keeps the
-// data that is already there — the point of a primary is that it persists.
+// data that is already there - the point of a primary is that it persists.
 const backing = new Map(); // store name → Map(key → string)
 function fakeBlobs({ failWrite = false } = {}) {
   return {
@@ -94,7 +94,7 @@ let nextSha = 0;
 // test at the end opens it by hand, which is how "the answer came back while the
 // mirror write was still open" is proven instead of timed.
 let gate = null;
-// When set, a PUT stores this INSTEAD of what it was handed — a second writer
+// When set, a PUT stores this INSTEAD of what it was handed - a second writer
 // winning the race. It is the reason the gap check reads the blob back rather
 // than trusting the write's own answer, which in this case is a cheerful 200.
 let overwrite = null;
@@ -151,7 +151,7 @@ const call = (method, body, password = 'test-password-1234', profile = null, con
     body: body ? JSON.stringify(body) : undefined,
   },
 ), context);
-// The on-demand gap check — the request the app's Data menu makes.
+// The on-demand gap check - the request the app's Data menu makes.
 const mirrorCheck = (password = 'test-password-1234', profile = null) => sync(new Request(
   'https://cents.test/.netlify/functions/sync?mirror=1',
   {
@@ -167,7 +167,7 @@ const policy = payload => admin(new Request('https://cents.test/.netlify/functio
 
 let pass = 0;
 const fails = [];
-const check = (label, ok, extra = '') => ok ? pass++ : fails.push(`${label}${extra ? ' — ' + extra : ''}`);
+const check = (label, ok, extra = '') => ok ? pass++ : fails.push(`${label}${extra ? ' - ' + extra : ''}`);
 const DOC_KEY = 'doc/personal.json';
 const SAM_KEY = 'doc/sam.json';
 
@@ -236,7 +236,7 @@ const oneCall = await (await call('PUT', { content: { ...edited, settings: { mon
 // Exactly one PUT, and it comes FIRST: the sha the last write answered with is
 // on the record, so this save updates the mirror without reading it back to find
 // out what it is holding. (The GET that follows is the gap check, which has to
-// come after the write it judges — see the section on it below.)
+// come after the write it judges - see the section on it below.)
 check('a save after a mirror write updates the mirror in one call',
   (gh.calls[0] || '').startsWith('PUT') && gh.calls.filter(c => c.startsWith('PUT')).length === 1,
   gh.calls.join(', '));
@@ -300,7 +300,7 @@ check('so the backup still holds only what the store accepted',
   String(mirrors.get('data.json')).slice(0, 100));
 const duringOutage = await (await call('GET')).json();
 // The mirror holds the NEWER 830 here, so answering 820 is what says this read
-// came from the primary — the same store the refused write could not reach.
+// came from the primary - the same store the refused write could not reach.
 check('and reads still answer from the primary, not the newer backup copy',
   duringOutage.content?.settings?.monthlyBudget === 820
     && JSON.parse(mirrors.get('data.json')).settings.monthlyBudget === 830,
@@ -337,7 +337,7 @@ const samSees = await (await call('GET', null, 'sam-password-123456', 'sam')).js
 check('and the account device reads it back', JSON.stringify(samSees.content?.settings?.enabledTabs) === '["dashboard","history"]', JSON.stringify(samSees.content?.settings));
 check('the policy write did not disturb the entries', JSON.stringify(samSees.content?.entries) === '[]');
 // An account the owner invites may never have synced: there is no document to
-// carry a policy then, which is not an error — the next invite carries it.
+// carry a policy then, which is not an error - the next invite carries it.
 process.env.APP_PASSWORD_KATE = 'kate-password-12345';
 const pending = await (await policy({ action: 'policy', profile: 'kate', enabledTabs: ['dashboard'] })).json();
 check('a never-synced account reports pending, not failure', pending.pending === true, JSON.stringify(pending));
@@ -346,14 +346,14 @@ delete process.env.APP_PASSWORD_KATE;
 
 // ---- the mirror gap: measured after every save, and written down -----------
 // A save commits to the store and hands the mirror to waitUntil, so the repo can
-// lag the record in SILENCE — the failure is logged, never returned, because a
+// lag the record in SILENCE - the failure is logged, never returned, because a
 // code host must not fail somebody's save. That silence is the whole problem
 // this section covers: every save now ends by reading the blob back and
 // comparing its hash with the record's version, and the verdict is recorded with
 // the document, where the app's Data menu can read it.
 //
 // The vocabulary itself is pure, so it is pinned in one place before any of the
-// plumbing is exercised — every branch the classifier can take, and the fact
+// plumbing is exercised - every branch the classifier can take, and the fact
 // that each one is a state the consumers know.
 const vocabulary = [
   classifyMirror({ recordExists: false }),
@@ -425,7 +425,7 @@ check('an on-demand check reports the same gap',
 
 // A write that reported success is not the same as the repo holding it. This is
 // the case the read-back exists for: the PUT answered 200, and the blob is
-// somebody else's version — which only a comparison can tell you.
+// somebody else's version - which only a comparison can tell you.
 overwrite = JSON.stringify({ ...edited, settings: { monthlyBudget: 1 } });
 const stolen = await (await call('PUT', { content: { ...edited, settings: { monthlyBudget: 980 } }, sha: stillGap.mirror.recordVersion })).json();
 overwrite = null;
@@ -454,7 +454,7 @@ const unclaimed = await (await mirrorCheck()).json();
 check('a difference nobody has judged yet is pending, not a gap',
   unclaimed.mirror?.state === 'pending', JSON.stringify(unclaimed.mirror));
 
-// A code host that cannot be read is "not checked" — which is not a pass: the
+// A code host that cannot be read is "not checked" - which is not a pass: the
 // one answer this may never give is a reassuring one it cannot support.
 gh.broken = 'all';
 const blind = await (await mirrorCheck()).json();
@@ -479,7 +479,7 @@ process.env.GITHUB_TOKEN = savedToken;
 // ---- no mirror configured is a supported shape, not an outage --------------
 // Last, because it empties one profile's document on purpose. A deployment with
 // no token has no mirror at all (lib/gh.mjs's mirrorConfigured), which is the
-// same "one durable primary" shape the site ran on with Blobs — so a missing
+// same "one durable primary" shape the site ran on with Blobs - so a missing
 // document must read as absent, and a save must still commit. Reporting either
 // one as a code host that failed would make a deployment that never had a token
 // look permanently broken.
@@ -520,7 +520,7 @@ gh.broken = null;
 // vanish, so both halves are pinned: what lands in KV (prefix, shape, TTL) and
 // what the route refuses (non-POST, oversize, empty, honeypot). It reaches the
 // namespace directly rather than through the Blobs-shaped store, because that
-// wrapper cannot carry `expirationTtl` — which is why this test injects the raw
+// wrapper cannot carry `expirationTtl` - which is why this test injects the raw
 // namespace instead of reusing `fakeBlobs`.
 const { useFeedbackKv } = await import(REPO + '/netlify/functions/lib/feedback-kv.mjs');
 const { default: feedback, FEEDBACK_TTL } = await import(REPO + '/netlify/functions/feedback.mjs');
@@ -550,7 +550,7 @@ check("it stores under fb:cents:<id>, under no other site's prefix",
 check('the stored note is the trimmed message, its source and an ISO timestamp',
   storedNote?.message === 'the calendar is a day out' && storedNote?.source === 'cents'
     && /^\d{4}-\d{2}-\d{2}T/.test(storedNote?.createdAt || ''), JSON.stringify(storedNote));
-check('the key expires in 90 days — the TTL is part of the contract, not a default',
+check('the key expires in 90 days - the TTL is part of the contract, not a default',
   written?.options?.expirationTtl === FEEDBACK_TTL && FEEDBACK_TTL === 60 * 60 * 24 * 90,
   String(written?.options?.expirationTtl));
 check('and the answer is uncacheable JSON',
@@ -581,4 +581,4 @@ if (fails.length) {
   for (const f of fails) console.error('  ✗ ' + f);
   process.exit(1);
 }
-console.log(`test-cloud: OK — ${pass} checks passed (the store is the primary, GitHub the mirror when one is configured, the version token decides conflicts, and feedback writes one expiring key)`);
+console.log(`test-cloud: OK - ${pass} checks passed (the store is the primary, GitHub the mirror when one is configured, the version token decides conflicts, and feedback writes one expiring key)`);

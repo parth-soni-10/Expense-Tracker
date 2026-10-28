@@ -6,7 +6,7 @@
  * It is built with the OLD modules (`storage.js` + `seed.js` at the repo root),
  * because the point of the test is that a document written by the shipping app
  * still loads in the ported code. The document is synthetic: a small ledger
- * covering the shapes the app actually stores — ordinary expenses and income, a
+ * covering the shapes the app actually stores - ordinary expenses and income, a
  * transfer pair, a split leg, a load adjustment, a recurring bill, a custom
  * category and method, a balance checkpoint, a Tesco week and a deleted-entry
  * tombstone. No profile, PIN, credential or cloud data is included, and nothing
@@ -96,4 +96,4 @@ if (JSON.stringify(stored) !== JSON.stringify(document)) throw new Error('fixtur
 const out = resolve(here, 'fixtures/expense-tracker-v1.schema2.json');
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, `${JSON.stringify(document, null, 2)}\n`);
-console.log(`fixture: wrote ${out} — ${document.entries.length} entries, schemaVersion ${document.schemaVersion}`);
+console.log(`fixture: wrote ${out} - ${document.entries.length} entries, schemaVersion ${document.schemaVersion}`);

@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 /**
- * Motion harness — the app's one piece of self-contained animation logic.
+ * Motion harness - the app's one piece of self-contained animation logic.
  *
  * app.js cannot be imported anywhere: it touches the DOM the moment it is
  * evaluated, and this repo has no test framework. `paintFigure` is the one
- * function in there that is arithmetic rather than DOM plumbing — it decides
- * whether a headline figure moves, from what, and where it comes to rest — so it
+ * function in there that is arithmetic rather than DOM plumbing - it decides
+ * whether a headline figure moves, from what, and where it comes to rest - so it
  * is lifted straight out of the file's own text and run here against a fake
  * clock. Testing a copy would be testing the copy; the slice is found by index
  * and the guard fails loudly if the shape it looks for is gone.
  *
  * What it pins, and why each one matters:
  *   · a figure that has changed counts from where the reader last saw it, and
- *     lands on the formatted target exactly — an intermediate frame must never
+ *     lands on the formatted target exactly - an intermediate frame must never
  *     be where the number comes to rest, or a total would be off by cents;
  *   · a re-render that changed nothing does not move at all (every keystroke
  *     repaints the screen, and a figure that counted on each one would flicker);
@@ -26,7 +26,7 @@
  * The second thing it pins is that a route change costs nothing but the render.
  * It used to hand the change to the View Transitions API, and that was a stall:
  * the browser will not call the update callback until it has captured the old
- * state, and capturing needs a compositor frame — so a document that cannot
+ * state, and capturing needs a compositor frame - so a document that cannot
  * produce one waited out a whole fallback budget before drawing anything.
  * Measured on a webview that was not compositing: ~270ms per tab switch (~250 of
  * it the budget) against ~20ms with no transition. So the guard now pins the
@@ -40,15 +40,15 @@
  * live animations and 285ms to settle on every open and every drill, measured.
  * The rows arrive with the panel now and only the level's directional slide is
  * left, so what is pinned is the absence of the per-row entrance and the presence
- * of a 0.2s ceiling on every duration in the menu section — the felt latency is
+ * of a 0.2s ceiling on every duration in the menu section - the felt latency is
  * the thing that regresses quietly, one rule at a time. The same section carries
  * the file's last backdrop-filter, now gone: a fixed masked band that re-samples
  * the page behind it does that on every scrolled frame.
  *
  * The fourth is the chart popup wiring contract: the attributes the charts emit
  * have to be covered by a `wireChartTips` selector, or a mark is silently
- * unreadable. The trigger itself is tippy's and is not checkable here — a
- * headless bridge emits no hover at all — so this is the half that can be.
+ * unreadable. The trigger itself is tippy's and is not checkable here - a
+ * headless bridge emits no hover at all - so this is the half that can be.
  *
  * Run: node scripts/test-motion.mjs
  * Also a step in scripts/run-guards.mjs.
@@ -59,7 +59,7 @@ const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8')
   // The Insights screen and its chart cluster moved into their own deferred
   // module in the boot split. Appended after app.js so the slices below (which
   // search from the front) still lift app.js's own text, while every absence
-  // and coverage check reads BOTH files — a removed flourish or an unwired tip
+  // and coverage check reads BOTH files - a removed flourish or an unwired tip
   // attribute must not become legal by changing module.
   + '\n' + readFileSync(new URL('../insights.js', import.meta.url), 'utf8');
 const start = src.indexOf('const _figureValues = new Map();');
@@ -73,7 +73,7 @@ const code = src.slice(start, end + 2);
 // A sanity check on the slice: if app.js moved and this grabbed the wrong span of
 // text, every assertion below would pass against nothing at all.
 if (!/function paintFigure/.test(code) || !/_figureValues/.test(code) || code.length > 2600) {
-  console.error(`test-motion: lifted an implausible slice (${code.length} chars) — check the markers in app.js.`);
+  console.error(`test-motion: lifted an implausible slice (${code.length} chars) - check the markers in app.js.`);
   process.exit(1);
 }
 
@@ -88,7 +88,7 @@ const build = (reduceMotion) => {
     code + '\nreturn { paintFigure };')(fmt, reduceMotion, performance, requestAnimationFrame, cancelAnimationFrame);
 };
 const el = () => ({ textContent: '' });
-// Each frame re-queues the next, so a drain must be bounded — an unbounded
+// Each frame re-queues the next, so a drain must be bounded - an unbounded
 // `while (queue.length)` here never terminates.
 const drain = (watched = null, limit = 60) => {
   const out = [];
@@ -132,7 +132,7 @@ ok('it passes through intermediate values',
   'true,true,true');
 ok('and comes to rest on the exact target', [a.textContent, frames[frames.length - 1]], ['€30.00', '€30.00']);
 
-// The count is monotonic from the old value to the new one — no overshoot, the
+// The count is monotonic from the old value to the new one - no overshoot, the
 // 'calm and quick' rule the CSS timing tokens carry.
 // 24 → 30, so each frame is at or above the last, and none passes the target.
 const nums = frames.map(f => Number(f.replace(/[^\d.]/g, '')));
@@ -176,7 +176,7 @@ ok('a non-finite value writes nothing', a.textContent, '');
 // ---------- a route change costs the render and nothing else ----------
 // The delay this exists to keep out: the app used to hand every route change to
 // the View Transitions API, and a browser that cannot capture a compositor frame
-// never runs the update callback — so the tab switch waited out a 250ms budget
+// never runs the update callback - so the tab switch waited out a 250ms budget
 // before drawing at all, with a 180/220ms cross-fade on top of it. That is fixed
 // by not using the API, and the fix is only worth anything if its return fails
 // the build, so the machinery is pinned ABSENT here twice: in app.js, and in the
@@ -249,7 +249,7 @@ ok('screenIn is still there for the things that appear into a screen',
 // The menu was the slowest thing in the app and nobody had measured it. Every
 // row sprang in on its own (menuRowIn, staggered through eight nth-child delays
 // ramping to 0.125s) on top of the level's slide, so a menu open AND every drill
-// ran 19-21 live animations and took 285ms to come to rest — for 15 rows the user
+// ran 19-21 live animations and took 285ms to come to rest - for 15 rows the user
 // had just asked to see. Measured at a phone viewport, before and after: it now
 // settles in 160ms with 6 animations, and the last thing moving is the trigger's
 // own burger-to-X morph, which is the tap's feedback. So the budget below is the
@@ -273,12 +273,12 @@ ok('and nothing in the menu is staggered', /nth-child\(\d+\)\s*\{\s*animation-de
 ok('and app.js no longer arms a per-row entrance', /classList\.add\('shown'\)/.test(src), false);
 
 // The phone edge bands were decorative, and each one was a full-page backdrop
-// sample per scrolled frame — the same trade the sticky header and the modal
+// sample per scrolled frame - the same trade the sticky header and the modal
 // scrims already lost. The rule is the whole file's: no element re-samples the
 // page behind it. The bands themselves went in the slop pass, which is that trade
 // taken one step further: a masked tint costs no re-sampling, but it still costs
 // a painted strip on every scrolled frame plus a scroll listener and a header
-// measurement to reveal it — ornament on a page whose surfaces are already flat.
+// measurement to reveal it - ornament on a page whose surfaces are already flat.
 ok('no declaration anywhere re-samples the page behind an element',
   /backdrop-filter\s*:/.test(cssRules), false);
 ok('and the phone edge bands are gone, with everything that existed to drive them',
@@ -293,7 +293,7 @@ ok('and the phone edge bands are gone, with everything that existed to drive the
 // is trying to read, and two of them carried a vendored library with them. The
 // tests look at rules as well as call sites, so restoring one means deleting an
 // assertion rather than quietly re-adding a rule.
-ok('no confetti — not the burst, not the DOM fallback, not the keyframes',
+ok('no confetti - not the burst, not the DOM fallback, not the keyframes',
   /triggerConfetti|domConfetti|confettiFall|\.confetti-piece/.test(cssRules + src), false);
 ok('and neither of the two pop animations is back',
   /@keyframes (savePop|checkPop)/.test(cssRules), false);
@@ -303,8 +303,8 @@ ok('and no card follows the cursor around',
   /initCardSpotlight|--mx|var\(--my/.test(cssRules + src), false);
 
 // ---------- the chart popup wiring contract ----------
-// A chart mark's popup is the only way to read it — a bar is a shape, not a table
-// cell — so a mark attribute that no wireChartTips() selector covers is a chart
+// A chart mark's popup is the only way to read it - a bar is a shape, not a table
+// cell - so a mark attribute that no wireChartTips() selector covers is a chart
 // nobody can read. The trigger itself cannot be checked here (it is tippy's, and
 // a headless bridge emits no hover), but the contract between the attributes the
 // charts emit and the selectors the scopes are wired for can be, and it is the
@@ -324,5 +324,5 @@ ok('and there is a wiring call per chart scope that needs one',
 
 console.log(fails.length
   ? `test-motion: ${fails.length} FAILED\n\n${fails.join('\n')}`
-  : `test-motion: OK — ${pass} assertions passed (a figure counts when it changes and rests on its exact total; a route change renders and waits on nothing; every chart mark is wired to a popup; nothing animates for its own sake)`);
+  : `test-motion: OK - ${pass} assertions passed (a figure counts when it changes and rests on its exact total; a route change renders and waits on nothing; every chart mark is wired to a popup; nothing animates for its own sake)`);
 process.exitCode = fails.length ? 1 : 0;

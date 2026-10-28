@@ -3,8 +3,8 @@
  * Verifies what the app pays for before it can paint, and that everything it
  * defers actually exists.
  *
- * The boot path used to include Tesco Pay in full — the screen, the roster-photo
- * reader, the pixel pipeline and the workbook importer — because app.js imported
+ * The boot path used to include Tesco Pay in full - the screen, the roster-photo
+ * reader, the pixel pipeline and the workbook importer - because app.js imported
  * tesco.js for the six arithmetic helpers the dashboard's Tesco line needs. That
  * is 240 KB of a 770 KB boot parsed on the lock screen for a session that may
  * never open the tab. The engine now lives in tesco-pay.js (arithmetic only) and
@@ -12,8 +12,8 @@
  *
  * Nothing enforces that by itself, so this does: it walks the STATIC import graph
  * from index.html's module entry, pins the exact set of modules in it, pins the
- * byte ceiling, and checks that every dynamic import() — the lazy screens, the
- * vendor loaders, the OCR worker's module — names a file that is really on disk.
+ * byte ceiling, and checks that every dynamic import() - the lazy screens, the
+ * vendor loaders, the OCR worker's module - names a file that is really on disk.
  * A lazy path that 404s is a screen that never loads, and a heavy module that
  * creeps back onto the boot path is invisible in review; both fail here.
  *
@@ -56,7 +56,7 @@ const DEFERRED_MODULES = ['/tesco.js', '/insights.js'];
 // (The two guards that read it: test-cloud for the comparison and test-sync for
 // the wording.) The number to watch is not the ceiling, it is the shape: this
 // should stay "the shell and arithmetic", with every screen and every library
-// behind import() — so a new EAGER IMPORT still fails loudly (240 KB for tesco.js,
+// behind import() - so a new EAGER IMPORT still fails loudly (240 KB for tesco.js,
 // 39 KB for insights.js).
 //
 // The ceiling itself moved here, from 810 KB, and the reason is measured rather
@@ -64,7 +64,7 @@ const DEFERRED_MODULES = ['/tesco.js', '/insights.js'];
 // after it, so the old number no longer described anything except the last
 // change that happened to fit under it. 826 KB leaves a shell-sized change some
 // room and is still an order of magnitude below one lazy screen, so the thing
-// this guard exists to catch — a new EAGER IMPORT — still fails on the first
+// this guard exists to catch - a new EAGER IMPORT - still fails on the first
 // push rather than months later.
 const BOOT_JS_BUDGET = 826 * 1024;
 
@@ -78,7 +78,7 @@ function staticDeps(source) {
   return [...out];
 }
 
-/** Specifiers handed to import() — the deferred half of the graph. */
+/** Specifiers handed to import() - the deferred half of the graph. */
 function dynamicDeps(source) {
   const out = new Set();
   for (const m of source.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) out.add(m[1]);
@@ -105,7 +105,7 @@ const exists = (p) => existsSync(join(root, p.replace(/^\//, '')));
 const resolveFrom = (from, spec) =>
   '/' + resolve(dirname(from.replace(/^\//, '')), spec).replace(/\\/g, '/').replace(root.replace(/\\/g, '/') + '/', '');
 
-// Walk 1 — the BOOT closure: the entry, then static imports only, transitively.
+// Walk 1 - the BOOT closure: the entry, then static imports only, transitively.
 const boot = new Map();
 const bootQueue = entryPath ? [entryPath] : [];
 while (bootQueue.length) {
@@ -124,7 +124,7 @@ while (bootQueue.length) {
   for (const spec of dynamicDeps(source)) dynamicSpecs.add(spec);
 }
 
-// Walk 2 — the DEFERRED closure: every import() target, then ITS static imports
+// Walk 2 - the DEFERRED closure: every import() target, then ITS static imports
 // transitively. Those files are fetched on the first visit to that screen, so an
 // offline visit needs them in the shell as much as the screen itself does.
 const deferredQueue = [];
@@ -159,7 +159,7 @@ if (unexpected.length) {
 }
 if (absent.length) fail(`expected on the boot path but not reached: ${absent.join(', ')}`);
 for (const mod of DEFERRED_MODULES) {
-  if (boot.has(mod)) fail(`${mod} is back on the boot path — it must be reached only through import()`);
+  if (boot.has(mod)) fail(`${mod} is back on the boot path - it must be reached only through import()`);
 }
 
 // ---- the byte ceiling
@@ -175,7 +175,7 @@ for (const spec of dynamicSpecs) {
   const found = [...boot.keys(), ...deferred.keys()].some(p => p.endsWith(spec.replace('./', '/')));
   if (!found) fail(`import('${spec}') does not resolve to a file on disk`);
 }
-// The Tesco module must still be reached lazily — the split's whole point.
+// The Tesco module must still be reached lazily - the split's whole point.
 if (![...dynamicSpecs].some(s => s.endsWith('./tesco.js'))) {
   fail("nothing imports './tesco.js' dynamically; the screen would never load");
 }
@@ -204,5 +204,5 @@ if (fails.length) {
   process.exit(1);
 }
 
-console.log(`check-boot-payload: OK — ${bootList.length} boot module(s), ${Math.round(bootBytes / 1024)} KB parsed before first paint`
+console.log(`check-boot-payload: OK - ${bootList.length} boot module(s), ${Math.round(bootBytes / 1024)} KB parsed before first paint`
   + ` (budget ${Math.round(BOOT_JS_BUDGET / 1024)} KB); ${deferred.size} deferred module(s), ${Math.round(deferredBytes / 1024)} KB reached only through import()`);

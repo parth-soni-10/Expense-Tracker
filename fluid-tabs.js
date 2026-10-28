@@ -1,4 +1,4 @@
-/* Fluid Tabs — one pill that slides and resizes between the tabs of a bar.
+/* Fluid Tabs - one pill that slides and resizes between the tabs of a bar.
  *
  *   <div role="tablist" data-fluid-tabs>
  *     <button role="tab" aria-selected="true">One</button>
@@ -10,7 +10,7 @@
  * The host keeps its buttons, its aria-selected, its keyboard model and its
  * click handling. The kit appends one decorative layer behind them: a single
  * filled pill that covers whichever tab is chosen. Moving it is one motion, not
- * a teleport and not a stretch — the pill's leading edge travels first and its
+ * a teleport and not a stretch - the pill's leading edge travels first and its
  * trailing edge follows a beat later, so its width is always catching up to its
  * position. That is what makes the move read as liquid being pushed into the
  * next slot rather than a box hopping the gap.
@@ -27,8 +27,8 @@
  *
  * While the pill is drawn, the kit puts .ft-on on the host and the stylesheet
  * clears the chosen tab's own fill, so the two do not stack. The class comes
- * off whenever the host cannot take a pill — hidden, zero-width, or with no
- * tab to sit under — and the host's own painted state is back in charge.
+ * off whenever the host cannot take a pill - hidden, zero-width, or with no
+ * tab to sit under - and the host's own painted state is back in charge.
  */
 (function (global) {
   'use strict';
@@ -119,7 +119,7 @@
     }
 
     /* quiet: a re-measure, not a move. A font settling, a resize or the window
-       coming back must not run the travel — the pill is already in the right
+       coming back must not run the travel - the pill is already in the right
        place, it has just been told where that is. */
     function refresh(quiet) {
       var tabs = tabsOf(host);
@@ -144,7 +144,7 @@
 
     /* Watch what the host changes, never what this refresh writes. The pill and
        the host's own class flips are inside the observed subtree, so feeding
-       them straight back into refresh() made every pass schedule the next one —
+       them straight back into refresh() made every pass schedule the next one -
        a renderer that never goes idle. */
     var raf = 0;
     function isKitOwned(record) {
@@ -200,7 +200,7 @@
   function scan(root) {
     // A host that rebuilds its bar (cents. repaints the whole screen on a route
     // change) leaves the old mount observing a detached node, and its window
-    // resize listener registered for the life of the page — one per render.
+    // resize listener registered for the life of the page - one per render.
     // Drop the dead mounts before adding the new one.
     mounted.slice().forEach(function (m) {
       if (!m.host.isConnected) m.destroy();

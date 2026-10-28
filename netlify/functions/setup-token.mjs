@@ -1,7 +1,7 @@
 /* ============================================================
-   Function — setup-token issuance + redemption (served from /api/setup-token
-   by functions/_router.js — plus its pre-rename /.netlify/functions/setup-token spelling,
-   for a device that stored that one — and derived from the sync endpoint by
+   Function - setup-token issuance + redemption (served from /api/setup-token
+   by functions/_router.js - plus its pre-rename /.netlify/functions/setup-token spelling,
+   for a device that stored that one - and derived from the sync endpoint by
    the app's own sync.js).
 
    POST with header  X-Cents-Password: <app password>
@@ -9,11 +9,11 @@
        ?centsSync= link (instead of the raw password). The payload
        is AES-256-GCM encrypted with a key derived from the
        deployment's root secret (CENTS_SECRET, or GITHUB_TOKEN for a
-       deployment configured before that name existed — see
+       deployment configured before that name existed - see
        lib/secret.mjs), so the password is unrecoverable from the
        token without the server secret.
    POST with header  X-Cents-Setup-Token: <token>
-     → redeems the token for the app password — ONCE. Redemption
+     → redeems the token for the app password - ONCE. Redemption
        records the token's hash in the durable store (Netlify
        Blobs) atomically, so a spent link can never be redeemed
        again (the receiving device keeps the real password and
@@ -22,7 +22,7 @@
        the client, which is correct: both mean "generate a fresh
        link".
 
-   Auth model: whoever holds an UNUSED token holds the capability —
+   Auth model: whoever holds an UNUSED token holds the capability -
    treat setup links like passwords. Tokens cannot be forged or
    read without the root secret, expire after 30 days, and are
    invalidated by first use.
@@ -116,7 +116,7 @@ export default async (request, _context) => {
       return err('Setup token is invalid', 401, cors);
     }
     // Consume atomically: only the first redemption of a given token wins.
-    // Both a spent token and an expired one surface as 410 — the client's
+    // Both a spent token and an expired one surface as 410 - the client's
     // only correct action either way is "generate a fresh link".
     const store = await getStore();
     try {
@@ -130,8 +130,8 @@ export default async (request, _context) => {
       // has been recorded.
       return err('Could not verify setup token - try again', 503, cors);
     }
-    // The profile id rides back so a second device adopts the same id —
-    // and therefore the same cloud file — instead of guessing a slug. The tab
+    // The profile id rides back so a second device adopts the same id -
+    // and therefore the same cloud file - instead of guessing a slug. The tab
     // policy rides with it, so an account invited by the owner arrives already
     // configured with the tabs they allowed.
     return ok({

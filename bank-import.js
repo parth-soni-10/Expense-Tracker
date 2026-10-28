@@ -7,23 +7,23 @@
  * `Completed Date, Description, Amount, Currency`, and half of them offer a
  * separate Debit/Credit pair instead of one signed column. So the header is a
  * guess here, shown to the user as a guess, and one screen of mapping is what
- * makes the file readable — once, per file shape.
+ * makes the file readable - once, per file shape.
  *
  * Everything from "here is a file" to "here is what will be written" is pure
  * and exported: this module is reached only through `import()` (it is ~15 KB
  * of a screen nobody opens twice), and a Node test can read it like any other
- * pure module — no DOM at the top level, for exactly that reason.
+ * pure module - no DOM at the top level, for exactly that reason.
  *
  * Three rules the entries carry with them:
  *   · **Never round imported money.** An amount that is not exact to 2dp is
- *     dropped with a count, not tidied — the same rule `validateEntry` and the
+ *     dropped with a count, not tidied - the same rule `validateEntry` and the
  *     Lidl pull apply, for the same reason.
  *   · **Re-importing a file adds nothing.** Rows are matched against the ledger
  *     (date, direction, description, amount, account) multiset-wise, so the
  *     same statement imported twice is idempotent while two genuinely
  *     identical coffees in one file still both land.
  *   · **The category is guessed by the app's own keyword table**, handed in
- *     from app.js rather than copied — a second copy of those rules is a
+ *     from app.js rather than copied - a second copy of those rules is a
  *     second answer to "what is a Tesco shop", free to drift.
  */
 import { csvRows, csvDate } from './csv.js';
@@ -44,7 +44,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 
 /** A statement's amount cell: `€1,234.56`, `-12.40`, `(12.40)`, `12.40 DR`,
  *  `1 234,56`. Returns a number (sign included) or null when it is not a
- *  number at all — a balance column full of prose must not become money. */
+ *  number at all - a balance column full of prose must not become money. */
 export function bankAmount(raw) {
   const s = String(raw == null ? '' : raw).trim();
   if (!s) return null;
@@ -77,7 +77,7 @@ export function bankAmount(raw) {
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 
 /** A statement's date cell. Anything csvDate already understands (ISO, Excel
- *  serial, day-first `12/09/2026` — Irish banks are day-first) first, then the
+ *  serial, day-first `12/09/2026` - Irish banks are day-first) first, then the
  *  two shapes a spreadsheet turns a date into on the way out: `12 Sep 2026`
  *  and `Sep 12, 2026`. Answers an ISO day or null; it never guesses. */
 export function bankDate(raw) {
@@ -103,7 +103,7 @@ export function bankDate(raw) {
 
 /** Some banks export a table with no header at all (and some separate on a
  *  semicolon, a few on a tab). Both are decided from the text before the split,
- *  never after — a comma inside a quoted field is not a delimiter. */
+ *  never after - a comma inside a quoted field is not a delimiter. */
 function normalizeDelimiters(text) {
   const hasQuotes = text.includes('"');
   const hasComma = text.includes(',');
@@ -152,7 +152,7 @@ const HEADER_SCORE = [
  * One cell of a row that may not be a row at all.
  *
  * A bank file is a print somebody else made, so no shape about it is
- * guaranteed — and not being a list of cells is the same as being an empty
+ * guaranteed - and not being a list of cells is the same as being an empty
  * one. bankAmount/bankDate answer null for junk rather than throwing, and the
  * guesser has to hold that same line: a throw in here takes the whole mapping
  * screen down before it can draw, which is the one moment the user could have
@@ -162,12 +162,12 @@ const cellAt = (row, i) => (row && typeof row === 'object' ? String(row[i] ?? ''
 
 /**
  * The mapper's first guess, from the header words and then from the cells
- * themselves — because a header is only a header if the bank wrote one.
+ * themselves - because a header is only a header if the bank wrote one.
  * Answers indexes into `columns`, `-1` when nothing looks like that field.
  *
  * Total on both arguments, for the reason above: a column list or row list
  * that is missing, empty or the wrong shape gets the same answer a file with
- * no recognisable columns gets — "nothing looks like that field" — which is a
+ * no recognisable columns gets - "nothing looks like that field" - which is a
  * state the screen already knows how to render (every field starts blank and
  * the user picks), where a throw is a screen that never appears.
  */
@@ -202,7 +202,7 @@ export function suggestBankMapping(columns, rows) {
     if (amount < 0) amount = signedNumeric >= 0 ? signedNumeric : anyNumeric;
     if (debit < 0 && credit < 0) {
       // One signed column instead of a pair: leave both unset so the user
-      // picks — guessing is what makes an import wrong in a way nobody sees.
+      // picks - guessing is what makes an import wrong in a way nobody sees.
     }
   }
   let desc = description;
@@ -250,7 +250,7 @@ const normDetails = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, 
  * The mapping, made real: one entry per row that survives all four checks
  * (a date, a non-zero amount exact to 2dp, not already in the ledger).
  *
- * `guessCategory` and `decorate` are handed in — the keyword table lives in
+ * `guessCategory` and `decorate` are handed in - the keyword table lives in
  * app.js (one copy of those rules), and ids/createdAt are app.js's business.
  * Returns the entries plus every reason a row did not become one, because
  * "imported 118 of 140" is a sentence the user can act on and "imported 118"
@@ -308,7 +308,7 @@ export function buildBankEntries({ rows, mapping, method, guessCategory = () => 
   return { entries, ...stats };
 }
 
-/** "118 ready, 22 skipped — 20 had no date we could read, 2 are already here."
+/** "118 ready, 22 skipped - 20 had no date we could read, 2 are already here."
  *  Returns '' when nothing was skipped, so the preview stays clean. */
 export function bankImportSummary(result) {
   const skip = result.noDate + result.badAmount + result.empty + result.duplicates;
@@ -318,7 +318,7 @@ export function bankImportSummary(result) {
   if (result.badAmount) parts.push(`${result.badAmount} with an amount that is not exact money`);
   if (result.empty) parts.push(`${result.empty} with no amount`);
   if (result.duplicates) parts.push(`${result.duplicates} already in your ledger`);
-  return `${skip} row${skip === 1 ? '' : 's'} skipped — ${parts.join(', ')}.`;
+  return `${skip} row${skip === 1 ? '' : 's'} skipped - ${parts.join(', ')}.`;
 }
 
 /**
@@ -327,7 +327,7 @@ export function bankImportSummary(result) {
  *
  * The modal opens FIRST and the file picker lives inside it, which is what
  * makes the surface auditable at all (a page cannot see or dismiss the OS file
- * dialog) — and what lets the mapping be corrected before anything is written.
+ * dialog) - and what lets the mapping be corrected before anything is written.
  */
 export function openBankImport(ctx) {
   const {
@@ -504,16 +504,16 @@ export function openBankImport(ctx) {
         modeBtn('Debit and credit', pair, () => retype(true)),
       ),
       $('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:12px;' },
-        select('Date column', mapping.date, v => { mapping.date = v; }, '— choose —'),
-        select('Description column', mapping.description, v => { mapping.description = v; }, '— none —'),
+        select('Date column', mapping.date, v => { mapping.date = v; }, '- choose -'),
+        select('Description column', mapping.description, v => { mapping.description = v; }, '- none -'),
         pair
           ? $('div', null,
               $('div', { style: 'display:flex;gap:8px;' },
-                select('Debit column', mapping.debit, v => { mapping.debit = v; }, '— none —'),
-                select('Credit column', mapping.credit, v => { mapping.credit = v; }, '— none —'),
+                select('Debit column', mapping.debit, v => { mapping.debit = v; }, '- none -'),
+                select('Credit column', mapping.credit, v => { mapping.credit = v; }, '- none -'),
               ),
             )
-          : select('Amount column', mapping.amount, v => { mapping.amount = v; }, '— choose —'),
+          : select('Amount column', mapping.amount, v => { mapping.amount = v; }, '- choose -'),
         accountSelect(),
       ),
       previewEl = $('div'),

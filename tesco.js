@@ -1,9 +1,9 @@
 /* ============================================================
-   tesco.js — Tesco Pay: the shift records, the workbook import,
+   tesco.js - Tesco Pay: the shift records, the workbook import,
    quick entry and the #tesco screen.
 
    Recreates the Tesco Pay.xlsx model:
-     * Shifts — date + start + end in, everything else derived:
+     * Shifts - date + start + end in, everything else derived:
        paid hours (graduated break deduction), Sunday = special
        rate (×1.5), Sunday→Saturday pay week, pay lands +11 days
        (the sheet's `L = Week Start Date + 11`, i.e. a Thursday).
@@ -12,7 +12,7 @@
        USC (0.5/2/3/8% bands), PRSI (4.35%; EXEMPT at €352/wk or less,
        with the €12 credit tapering away by €424),
        pension/Future Fund 1.5% of gross.
-     * Payslips — the "Total tax paid" table: PAYE / USC / PRSI /
+     * Payslips - the "Total tax paid" table: PAYE / USC / PRSI /
        Future Fund per pay week, negatives = Revenue refunds,
        per-component lifetime totals.
 
@@ -25,14 +25,14 @@
 
 import { uid, downloadText } from './storage.js';
 // One CSV field rule for the whole app: this file writes the workbook out and
-// reads it back, and storage.js writes the entries export with the same rule —
+// reads it back, and storage.js writes the entries export with the same rule -
 // so it lives in csv.js rather than in two places free to disagree. The
 // apostrophe guard in it is what stops a note being read as a formula.
 import { csvCell, csvUnquote, csvDocument, csvRows, csvDate } from './csv.js';
 
 // ---------- the pay engine lives in tesco-pay.js ----------
 // Rates, paid hours, the Sunday premium, the tax simulation and the week/month
-// roll-ups are one module, and the app shell imports IT rather than this file —
+// roll-ups are one module, and the app shell imports IT rather than this file -
 // which is what lets #tesco (this file: the workbook importer, quick entry and
 // the screen) be fetched on first visit instead of on
 // boot. Every name is re-exported below so the harnesses and the screen, which
@@ -58,7 +58,7 @@ export {
 
 // ---------- CSV: the workbook's own table, round-trippable ----------
 // Column for column the reference document's Data sheet (B..Q): one row per
-// shift, newest first, and each week's figures on that week's first row — the
+// shift, newest first, and each week's figures on that week's first row - the
 // Sunday row in the sheet, because the sheet's weeks run Sun → Sat.
 export const TESCO_CSV_HEADER = Object.freeze([
   'Date', 'Effective Date', 'Week', 'Day', 'Start Time', 'End Time', 'Hours',
@@ -69,15 +69,15 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 // The sheet keeps its actual tax figures in a second table (the Summary's
 // "Total tax paid" block), so the file carries one too: the shift table above,
 // the tax table below it.
-// These are the sheet's own columns for that table — the pay week's number and
+// These are the sheet's own columns for that table - the pay week's number and
 // the row's total included, so every cell of the sheet's table is in the file.
 // Final Bank Pay is not one of them: the sheet carries the week's net on that
 // week's own shift row (column 15 above). A file that keeps a bank column here
 // anyway (this app exported one for a while) still imports: read by name.
 export const TESCO_CSV_PAYSLIP_HEADER = Object.freeze(['Week Start Date', 'Pay Date', 'Week', 'PAYE', 'USC', 'PRSI', 'Future Fund', 'Total']);
 
-// csvCell()/csvUnquote()/csvDocument() — the field rule and the document
-// assembler — live in csv.js, shared with storage.js's entries export.
+// csvCell()/csvUnquote()/csvDocument() - the field rule and the document
+// assembler - live in csv.js, shared with storage.js's entries export.
 //
 // Two decimals, so Excel reads the column as numbers rather than text.
 function csvNum(v) { return v == null || v === '' ? '' : r2(v).toFixed(2); }
@@ -98,7 +98,7 @@ export function tescoCsv(shifts, payslips, rates, weekNos) {
     const ws = weekStartOf(s.date);
     const w = weeks.get(ws);
     const row = [
-      // The pay week's own number, from its start — the whole Sun → Sat block
+      // The pay week's own number, from its start - the whole Sun → Sat block
       // shares one, the way the sheet's Week column groups a week.
       s.date, s.date, weekNumberOf(ws, weekNos), DAY_NAMES[isoToUtcMidnight(s.date).getUTCDay()],
       s.start, s.end, csvNum(p ? p.hours : ''), p && p.special ? 'Special' : 'Normal',
@@ -136,7 +136,7 @@ export function tescoCsv(shifts, payslips, rates, weekNos) {
   return csvDocument(rows);
 }
 
-// The row splitter and the date reader live in csv.js — the read side of the
+// The row splitter and the date reader live in csv.js - the read side of the
 // one field rule, shared with storage.js's entries import. Times still arrive
 // as HH:MM(:SS) or as the bare day fraction Excel stores.
 /** A numeric cell, or null when it holds no number at all (0 stays 0). */
@@ -160,7 +160,7 @@ function csvTime(raw) {
 // Reads back anything this engine exports plus a plain Excel "Save as CSV" of
 // the sheet. Columns are matched by header name, so reordering, extra columns
 // and the sheet's empty leading column all work. Hours, gross, tax and pension
-// are derived from the times and the rate card, never trusted from the file —
+// are derived from the times and the rate card, never trusted from the file -
 // but Final Bank Pay is: the sheet types it off a bank statement, and holiday
 // pay, a refund or a correction are all reasons it disagrees with gross − tax,
 // so it is carried through rather than recomputed away.
@@ -169,7 +169,7 @@ export function parseTescoCsv(text) {
   const norm = r => r.map(h => String(h).trim().toLowerCase());
   // Each table's header is found by name rather than assumed to be a given line,
   // so a title row, a blank line or the sheet's own empty column A changes
-  // nothing — and the shift table may sit above a tax table.
+  // nothing - and the shift table may sit above a tax table.
   const findHead = want => rows.findIndex(r => { const h = norm(r); return want.every(n => h.includes(n)); });
   const at = (head, ...names) => names.reduce((hit, n) => (hit >= 0 ? hit : head.indexOf(n)), -1);
 
@@ -193,7 +193,7 @@ export function parseTescoCsv(text) {
     const iHours = at(head, 'hours');
     const iTotal = at(head, 'total');
     // The sheet's Final Bank Pay, read here and put on the week's payslip below
-    // — the sheet keeps a week's net on that week's own shift row, and the tax
+    // - the sheet keeps a week's net on that week's own shift row, and the tax
     // table has no column for it.
     const iBank = at(head, 'final bank pay', 'net paid');
     // The file's own week number, so a sheet's hand-typed count comes across
@@ -207,7 +207,7 @@ export function parseTescoCsv(text) {
       const paid = iTotal < 0 ? null : csvNumber(r[iTotal]);
       const banked = iBank < 0 ? null : csvNumber(r[iBank]);
       if (!date || !dateOk(date)) { skipped++; continue; }
-      // No times at all is only unusable when the row states no hours either —
+      // No times at all is only unusable when the row states no hours either -
       // a "full week off" row has no times but does have its hours, and dropping
       // it silently lost the row and the week's bank pay with it.
       if ((start == null || end == null) && stated == null) { skipped++; continue; }
@@ -272,7 +272,7 @@ export function parseTescoCsv(text) {
       seen.add(key);
       payslips.push(draft);
     }
-    // A week's net lands on one of its payslips — the week's figure is the
+    // A week's net lands on one of its payslips - the week's figure is the
     // week's, and buildPayWeeks adds a week's payslips up, so carrying it once
     // keeps that total right. A run that recorded its own net keeps its own.
     const carried = new Set();
@@ -289,7 +289,7 @@ export function parseTescoCsv(text) {
 // ---------- import: a workbook (.xlsx), read as the sheet's own two tables ----------
 // The reference document is a workbook, and until now the only way in was to save a
 // CSV out of Excel if you prefer, and hand that over. SheetJS reads
-// the file itself — and this is the whole of the new importer: the two sheets' cells
+// the file itself - and this is the whole of the new importer: the two sheets' cells
 // are written back out as the very CSV text `parseTescoCsv` already reads, so every
 // rule about headers, aliases, dates, times, hours and round-trips stays in one
 // place, pinned by one harness, instead of a second importer free to disagree with
@@ -298,9 +298,9 @@ export function parseTescoCsv(text) {
 // Dates are read as the SERIAL NUMBERS Excel stores, not as Date objects: `csvDate`
 // does Excel's 1899-12-30 arithmetic in UTC (TZ-free), while SheetJS's date objects
 // are built in local time and land on the day before in a negative-offset zone. A
-// time cell needs no handling either — it is a fraction of a day, which `csvTime`
+// time cell needs no handling either - it is a fraction of a day, which `csvTime`
 // already reads.
-/** One sheet's rows — arrays of cells, as SheetJS hands them over — as CSV text. */
+/** One sheet's rows - arrays of cells, as SheetJS hands them over - as CSV text. */
 export function sheetRowsToCsv(rows) {
   const list = Array.isArray(rows) ? rows : [];
   return list.map(row => {
@@ -321,7 +321,7 @@ function sheetHasShiftHeader(rows) {
  * the file holds (the tax table), a blank line between them.
  *
  * The order is the point. `parseTescoCsv` reads each table by finding its header, and
- * it stops the shift table at the tax table's header — so a workbook that keeps the
+ * it stops the shift table at the tax table's header - so a workbook that keeps the
  * tax table above the shifts (any order Excel was happy to save) would hide every
  * shift behind it. Putting the shift sheet first is done here rather than by asking
  * the user to reorder their sheets.
@@ -338,7 +338,7 @@ export function workbookToCsv(sheets) {
 // ---------- import: what a parsed row becomes once it is stored ----------
 // Shared by the CSV import and the tab's own add path, so the two can never
 // drift and the rules are testable. Both keep a row's own hours and pay (see
-// shiftPay), and neither drops a row that has no clock times — the sheet books
+// shiftPay), and neither drops a row that has no clock times - the sheet books
 // a week off that way, and dropping it also lost the week's bank pay.
 export function storedShift(s, id, at) {
   if (!dateOk(s.date)) return null;
@@ -362,15 +362,15 @@ export function storedShift(s, id, at) {
 
 // ---------- the Week off card's row ----------
 /**
- * A booked week off: what the card asks for — any date in the week, and the hours
- * of pay — turned into the row that gets stored.
+ * A booked week off: what the card asks for - any date in the week, and the hours
+ * of pay - turned into the row that gets stored.
  *
  * The row is dated on the week's own Sunday rather than on the day that was
  * picked. A pay week runs Sunday → Saturday (WEEK_START_DOW), so the Sunday is the
  * date that says which week this is, and the week card reads a row's date back as
  * its weekday: "Sun 27 Sep · week off 7h". The shape is the sheet's own week-off
- * rows and what the quick entry writes for `week off 7h` — hours, no clock times,
- * the same note — so a week off added here exports, imports and merges exactly
+ * rows and what the quick entry writes for `week off 7h` - hours, no clock times,
+ * the same note - so a week off added here exports, imports and merges exactly
  * like one that arrived in a file.
  *
  * Hours are `statedHours`' bounds (up to 168) with zero excluded: a week off worth
@@ -391,7 +391,7 @@ export function weekOffShift(date, hours) {
 
 // ---------- editing: what a hand edit may change on a stored shift ----------
 // One shift's fields, validated by the same rules `storedShift` applies to a
-// row arriving from a file — the two must agree, or a hand edit could write a
+// row arriving from a file - the two must agree, or a hand edit could write a
 // row the importer would have refused. Returns `{ ok: true, shift }` or
 // `{ ok: false, field, error }`, so the edit sheet can point at the field that
 // is wrong and the harness can pin every rule without a DOM.
@@ -432,7 +432,7 @@ export function applyShiftEdit(shift, fields, others = []) {
   // A row's own pay wins over hours × rate (see shiftPay), which is how the
   // sheet's older rates survive an import. The same rule means fixing the times
   // of such a row would leave its old figure silently in place, so a stated pay
-  // is editable here — blank it to go back to hours × rate.
+  // is editable here - blank it to go back to hours × rate.
   const rawGross = pick('gross');
   const blankGross = rawGross === '' || rawGross == null;
   let gross = null;
@@ -463,7 +463,7 @@ export function applyShiftEdit(shift, fields, others = []) {
 // The row's own date and week number, not the snapped Sunday: the sheet's tax
 // table holds two rows for a week that had two pay runs, and keying by the week
 // merged them. buildPayWeeks snaps the date for grouping, so the week still adds
-// up — while the export writes back the date the sheet actually holds.
+// up - while the export writes back the date the sheet actually holds.
 export function storedPayslip(p, id, at) {
   const no = Math.trunc(Number(p.weekNo));
   const bank = p.bankPay == null || !Number.isFinite(Number(p.bankPay)) ? null : r2(p.bankPay);
@@ -478,7 +478,7 @@ export function storedPayslip(p, id, at) {
 
 // ---------- quick entry: a shift typed as a sentence ----------
 // The Tesco tab's quick entry: one shift per line, written the way the shift is
-// remembered rather than the way a form wants it — "mon 8-4 stock take",
+// remembered rather than the way a form wants it - "mon 8-4 stock take",
 // "yesterday 12:30-20:15", "fri 20:00-01:00", "week off 7h". Pure text → rows,
 // so the harness can pin the grammar the way it pins the spreadsheet's
 // arithmetic, and the card can show exactly what it is about to add.
@@ -500,7 +500,7 @@ const MONTH_INDEX = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, au
 // Longest numeric form first: '1630' must read as 16:30 rather than as the hour
 // 16 followed by a stray '30' left behind in the note.
 const TIME_ATOM = "(\\d{3,4}|\\d{1,2}(?:[:.]\\d{2})?|noon|midday|midnight)\\s*(a\\.?m\\.?|p\\.?m\\.?)?";
-const TIME_RANGE_RE = new RegExp(`${TIME_ATOM}\\s*(?:-|–|—|to|until|till)\\s*${TIME_ATOM}`, 'gi');
+const TIME_RANGE_RE = new RegExp(`${TIME_ATOM}\\s*(?:-|–|-|to|until|till)\\s*${TIME_ATOM}`, 'gi');
 const HOURS_RE = /\b(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:h|hr|hrs|hours)\b/i;
 const SPECIAL_RE = /\b(special|bh|bank\s*holiday|double\s*time|time\s*and\s*a\s*half)\b/i;
 const WEEKDAY_RE = /\b(last|next)?\s*(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues|tue|weds|wed|thurs|thur|thu|fri|sat)\b/i;
@@ -643,7 +643,7 @@ function shiftRange(a, am, b, bm) {
 
 /**
  * Read one shift per line. Returns the rows that are ready to store and, for
- * every line that is not, why — a bad line never costs the good ones beside it.
+ * every line that is not, why - a bad line never costs the good ones beside it.
  */
 export function parseShiftText(text, today) {
   const day = dateOk(today) ? today : todayIso();
@@ -668,7 +668,7 @@ export function parseShiftText(text, today) {
     // rather than one silently winning.
     const ranges = [...rest.matchAll(TIME_RANGE_RE)];
     if (ranges.length > 1) {
-      fail('two sets of times on one line — write one shift per line (a dashed date needs its year: 13/09)');
+      fail('two sets of times on one line - write one shift per line (a dashed date needs its year: 13/09)');
       return;
     }
     let start = null, end = null;
@@ -680,7 +680,7 @@ export function parseShiftText(text, today) {
       take(whole);
     }
 
-    // The rest of the date shapes — now that no time range is left to confuse
+    // The rest of the date shapes - now that no time range is left to confuse
     // them, a partial dashed date is readable here too.
     if (!date) {
       date = readShiftDate(rest, day);
@@ -698,17 +698,17 @@ export function parseShiftText(text, today) {
       take(hoursText[0]);
     }
     if (start == null && hours == null) {
-      fail("no times — try 'mon 8-4', or state the hours for a week off ('mon 7h')");
+      fail("no times - try 'mon 8-4', or state the hours for a week off ('mon 7h')");
       return;
     }
     if (start != null && hours != null) {
-      fail('both times and hours — keep one of them');
+      fail('both times and hours - keep one of them');
       return;
     }
 
     const specialMatch = SPECIAL_RE.exec(rest);
     if (specialMatch) take(specialMatch[0]);
-    const note = rest.replace(/[\s,;·|]+/g, ' ').replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, '').slice(0, 120);
+    const note = rest.replace(/[\s,;·|]+/g, ' ').replace(/^[\s\-–-:]+|[\s\-–-:]+$/g, '').slice(0, 120);
     shifts.push({
       date: date ? date.iso : day,
       start: start == null ? '' : fmtHM(start),
@@ -725,7 +725,7 @@ export function parseShiftText(text, today) {
  * One line of quick entry's preview: what the row will be, in the units the
  * week card will show it in. `pay` is shiftPay's answer for `shift` (or null),
  * `money` the app's currency formatter. Module scope and string-only so the
- * harness can pin it — the card used to branch on whether the shift priced at
+ * harness can pin it - the card used to branch on whether the shift priced at
  * all, which sent a stated-hours row (a booked week off) down the clock-times
  * branch and printed an empty range: "Thu 24 Sep · – +1 · 7h".
  */
@@ -740,7 +740,7 @@ export function shiftPreviewLine(shift, pay, money) {
   }
   if (pay) bits.push(`${pay.special ? 'special' : 'normal'} ${money(pay.rate)}/h → ${money(pay.gross)}`);
   // The note is part of the row that gets written, so it belongs in the
-  // preview — otherwise the only unverified part of the row is the one the
+  // preview - otherwise the only unverified part of the row is the one the
   // user typed in their own words.
   if (shift.note) bits.push(shift.note);
   return bits.join(' · ');
@@ -749,20 +749,20 @@ export function shiftPreviewLine(shift, pay, money) {
 
 // Open/closed state of the "Pay rules & tax rates" panel. Module scope, not
 // screen scope: render() re-invokes screenTesco(), so a local would reset and
-// the panel would snap shut on the debounced repaint after every edit — and
+// the panel would snap shut on the debounced repaint after every edit - and
 // because an input inside a closed <details> can't take focus, that silently
 // dropped the caret too.
 let ratesPanelOpen = false;
 // Which lists are unfolded. Same reason again: render() re-invokes screenTesco(),
-// so a flag declared in there would reset the instant it was toggled — the
+// so a flag declared in there would reset the instant it was toggled - the
 // "show all" button would repaint straight back to the collapsed state.
 let showAllWeeks = false;
 let showAllSlips = false;
 
 // ================= foldable cards =================
 // The Tesco tab is several cards in one scroll, and the ones a user is not
-// working in — the manual form, the week-off card, the tax table, the
-// importer — were all paying for that scroll every visit. Each becomes a
+// working in - the manual form, the week-off card, the tax table, the
+// importer - were all paying for that scroll every visit. Each becomes a
 // disclosure whose title is its own control: no chevron-only affordance, no
 // nested interactive elements, and the choice is remembered between visits.
 //
@@ -819,13 +819,13 @@ export function screenTesco(ctx) {
   // Debounced repaint for the payslip fields, at screen scope because the row
   // builder is a sibling of the card builder, not a child. A keystroke updates
   // its own row instantly (refreshTotal) and everything derived from the figures
-  // follows on a short timer — repainting per character would rebuild the tab
+  // follows on a short timer - repainting per character would rebuild the tab
   // under the caret.
   //
   // The card itself is only rebuilt once the caret has LEFT it. Focus survives a
   // repaint (app.js restores it by aria-label, which is why those labels carry
-  // the payslip id) but the caret does not: a number input has no selection API —
-  // selectionStart is null on type=number — so the replacement field comes back
+  // the payslip id) but the caret does not: a number input has no selection API -
+  // selectionStart is null on type=number - so the replacement field comes back
   // with its value selected and the next digit overwrites the figure just typed.
   // While a field in the card holds the caret, then, the timer refreshes only the
   // text around it (refreshDerived), and the full render follows as soon as the
@@ -833,13 +833,13 @@ export function screenTesco(ctx) {
   let payslipRenderTimer = null;
   let payslipPaintPending = false;
 
-  // Text-only refreshers for the displays derived from the payslip figures — the
+  // Text-only refreshers for the displays derived from the payslip figures - the
   // week cards, the tax footer, the month stats. Each writes into nodes holding
   // no inputs, so refreshing can never disturb the field being typed into.
   const derivedRefreshers = [];
   function refreshDerived() {
     for (const refresh of derivedRefreshers) {
-      try { refresh(); } catch { /* cosmetic only — never break a keystroke for it */ }
+      try { refresh(); } catch { /* cosmetic only - never break a keystroke for it */ }
     }
   }
   function payslipFieldFocused() {
@@ -863,7 +863,7 @@ export function screenTesco(ctx) {
     }
     payslipPaintPending = false;
     // A payslip figure typed into the card is a recording too, and it has no
-    // commit behind it (these fields settle on a timer so a caret survives — see
+    // commit behind it (these fields settle on a timer so a caret survives - see
     // the note above), so the ledger follows here instead, as its own action and
     // only when the figure actually moved. Nothing at all happens while the week
     // holds no recorded pay: the week card's estimate is not money the ledger may
@@ -893,7 +893,7 @@ export function screenTesco(ctx) {
   function paintStats() {
     // The same day the month above is read from, handed to the summary so the two
     // agree about which of the month's weeks the bank has paid yet (see
-    // receivedTotal) — a wall clock could disagree with `now` in a long-lived tab.
+    // receivedTotal) - a wall clock could disagree with `now` in a long-lived tab.
     const today = isoLocal(now);
     const month = monthSummary(shifts(), payslips(), rates, now.getFullYear(), now.getMonth(), today);
     const life = lifetimeTotals(shifts(), payslips(), rates, today);
@@ -909,7 +909,7 @@ export function screenTesco(ctx) {
       statCell('Hours this month', statHours),
       // Both money figures are nets, so they compare directly: what the month's
       // hours should pay after tax, and what the bank has actually paid in. The
-      // labels carry the difference — anticipated is simulated (hence "est."),
+      // labels carry the difference - anticipated is simulated (hence "est."),
       // while received is money that landed, dated by its pay date.
       statCell('Anticipated (est. net)', statAnticipated),
       statCell('Received this month', statReceived),
@@ -926,7 +926,7 @@ export function screenTesco(ctx) {
   // ----- holiday hours -----
   // 8% of each pay week's hours, posted on the Thursday that week is paid. All
   // of the arithmetic is holidayBalance's (tesco-pay.js, harness-pinned); this
-  // card is the reading of it plus the one figure only the user knows — the
+  // card is the reading of it plus the one figure only the user knows - the
   // balance Tesco showed them, on a day they read it. The week already inside
   // that figure is never counted again, which is why a balance set on a Thursday
   // starts accruing from the NEXT one.
@@ -934,7 +934,7 @@ export function screenTesco(ctx) {
 
   function buildHolidayCard() {
     const holiday = () => ({ ...HOLIDAY_DEFAULT, ...(ctx.getState().settings.tescoHoliday || {}) });
-    // Two decimals, because a holiday balance is read against a payslip — "2.4h"
+    // Two decimals, because a holiday balance is read against a payslip - "2.4h"
     // leaves the reader to decide whether that is 2.40 or 2.04.
     const hoursText = (v) => `${r2(Number(v) || 0).toFixed(2)}h`;
     const valueEl = $('div', { class: 'display-num', style: 'font-size:28px;line-height:1.1;margin-top:2px;' });
@@ -942,7 +942,7 @@ export function screenTesco(ctx) {
     const takenEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' });
     const nextEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:6px;' });
 
-    // The working, line by line — the opening figure, each Thursday's credit,
+    // The working, line by line - the opening figure, each Thursday's credit,
     // each week off and the typed figure, with the balance after each. Every
     // row comes from holidayBalance's own `ledger`: this card formats, it never
     // adds. A long history is folded away, and the fold is remembered per device
@@ -1018,8 +1018,8 @@ export function screenTesco(ctx) {
 
     function paintHoliday() {
       const b = holidayBalance(shifts(), holiday(), rates, isoLocal(now));
-      valueEl.textContent = b.configured ? hoursText(b.outstanding) : '—';
-      // A negative is real — holiday taken ahead of what has been earned — and
+      valueEl.textContent = b.configured ? hoursText(b.outstanding) : '-';
+      // A negative is real - holiday taken ahead of what has been earned - and
       // it is the one state worth colouring, so it cannot be read as a typo.
       valueEl.style.color = b.configured && b.outstanding < 0 ? 'var(--negative)' : '';
       paintLedger(b);
@@ -1033,22 +1033,22 @@ export function screenTesco(ctx) {
       takenEl.textContent = `Taken: ${hoursText(b.takenAutomatic)} from weeks off, ${hoursText(b.manualTaken)} typed below`;
       nextEl.textContent = !b.next ? ''
         : b.next.hours > 0
-          ? `Next: ${HOLIDAY_ACCRUAL_PCT}% of ${b.next.hours}h for the week of ${prettyDate(b.next.weekStart)} — +${hoursText(b.next.credit)} on ${prettyDateLong(b.next.payDate)}`
-          : `Next posting is ${prettyDateLong(b.next.payDate)} — no hours on file for the week of ${prettyDate(b.next.weekStart)} yet.`;
+          ? `Next: ${HOLIDAY_ACCRUAL_PCT}% of ${b.next.hours}h for the week of ${prettyDate(b.next.weekStart)} - +${hoursText(b.next.credit)} on ${prettyDateLong(b.next.payDate)}`
+          : `Next posting is ${prettyDateLong(b.next.payDate)} - no hours on file for the week of ${prettyDate(b.next.weekStart)} yet.`;
     }
     paintHoliday();
     derivedRefreshers.push(paintHoliday);
 
     // Committed as it is typed, never only when the field is left. The card IS
     // the reading of the balance, so a field showing 35.10 beside a card reading
-    // 0.00h is the card contradicting the user — and that is exactly what a
+    // 0.00h is the card contradicting the user - and that is exactly what a
     // `change`-only commit produced: the value was in the input, the figure above
     // it still said 0.00h, and nothing moved until the caret left the field.
     //
     // What is NOT done per keystroke is re-rendering the screen. The card repaints
     // itself from the value just written (no input is rebuilt, so the caret and
     // the "35.10" the user typed both stay), the rest of the screen has nothing
-    // to recompute, and the write to storage is debounced — a four-digit figure
+    // to recompute, and the write to storage is debounced - a four-digit figure
     // lands on disk as one document, not four.
     let persistTimer = 0;
     const stopPersistTimer = () => { if (persistTimer) { clearTimeout(persistTimer); persistTimer = 0; } };
@@ -1066,7 +1066,7 @@ export function screenTesco(ctx) {
     const write = (patch) => { stopPersistTimer(); put(patch); persist(); };
     // Enter commits, exactly as it does in the week card's bank cell: the change
     // event fires when the field is left, and a figure typed and followed by
-    // Enter would otherwise keep the caret — and the pending write — where it is.
+    // Enter would otherwise keep the caret - and the pending write - where it is.
     const commitOnEnter = e => { if (e.key === 'Enter') e.target.blur(); };
     // A number input reports "" for text it cannot read yet ("35."), so an
     // unreadable intermediate changes nothing and the card keeps the last real
@@ -1085,13 +1085,13 @@ export function screenTesco(ctx) {
       // balance of nothing.
       value: holiday().anchorHours || '', placeholder: '35.10',
       // Named for whose figure it is. The number above this card is the app's
-      // outstanding balance; this one is Tesco's, on a day — which is why it is
+      // outstanding balance; this one is Tesco's, on a day - which is why it is
       // an opening figure and not a second reading of the same thing.
       'aria-label': 'Holiday balance from Tesco', class: 'tesco-in', style: 'width:100%;',
       onKeydown: commitOnEnter,
       // The first balance typed is dated today, because that is what it is: what
-      // Tesco shows now. The date field beside it is how an older figure — one
-      // read off a payslip — is given the day it was true.
+      // Tesco shows now. The date field beside it is how an older figure - one
+      // read off a payslip - is given the day it was true.
       onInput: e => {
         const n = typedHours(e.target, false);
         if (n !== null) writeLive({ anchorHours: n, anchorDate: holiday().anchorDate || isoLocal(now) });
@@ -1134,7 +1134,7 @@ export function screenTesco(ctx) {
         field('Taken (typed)', takenIn),
       ),
       $('div', { class: 'muted', style: 'font-size:11px;line-height:1.5;margin-top:2px;' },
-        `A week off written on this tab comes off automatically on the day it starts. Type anything else Tesco has recorded as taken — the two are added together.`),
+        `A week off written on this tab comes off automatically on the day it starts. Type anything else Tesco has recorded as taken - the two are added together.`),
       $('div', { class: 'tesco-ledger-wrap' }, ledgerToggle, ledgerBody),
     );
   }
@@ -1149,10 +1149,10 @@ export function screenTesco(ctx) {
   screen.appendChild(fold(buildWeekOffCard(), 'week-off'));
   // The Add tab's quick field, in shift clothes: describe it, watch the preview
   // resolve, then add it. Same grammar-shaped chips and example chips, because
-  // the two fields teach the same habit — say it, check it, save it.
+  // the two fields teach the same habit - say it, check it, save it.
   screen.appendChild(fold(buildQuickCard(), 'quick-entry', true));
   // ----- pay weeks -----
-  // Stays open: it is the screen's answer — the week you were paid for — and
+  // Stays open: it is the screen's answer - the week you were paid for - and
   // the shift rows it holds are the only way to edit one from here.
   screen.appendChild(fold(buildWeeksCard(), 'pay-weeks', true));
   // ----- payslips -----
@@ -1199,13 +1199,13 @@ export function screenTesco(ctx) {
 
   // ================= week off =================
   // A booked week off has no clock times: it is a row that states the hours it
-  // pays and nothing else — the sheet's own shape, and what the quick entry
+  // pays and nothing else - the sheet's own shape, and what the quick entry
   // already writes for "week off 7h". This card is the one place that asks for
   // it outright: which week, and how many hours of pay.
   //
   // The row is weekOffShift's answer (module scope, harness-pinned), dated on the
-  // week's Sunday so the week card reads it back as the week it belongs to —
-  // "Sun 27 Sep · week off 7h" — and pays it at the card rate (see shiftPay: a
+  // week's Sunday so the week card reads it back as the week it belongs to -
+  // "Sun 27 Sep · week off 7h" - and pays it at the card rate (see shiftPay: a
   // row with hours and no times is a booked absence, not a Sunday worked). The
   // preview is shiftPreviewLine over shiftPay, the same two functions the quick
   // card previews with and the week row renders with, so what this card promises
@@ -1216,7 +1216,7 @@ export function screenTesco(ctx) {
     const dateIn = $('input', { type: 'date', value: draft.date, 'aria-label': 'Week off date', class: 'tesco-in', onInput: e => { draft.date = e.target.value; refreshPreview(); } });
     // The bounds are statedHours', with 0 left out: a week off worth nothing is a
     // mistyped week off. `step: any` so the browser never red-outlines an hours
-    // figure (7.3) that this app's own rule accepts — the two would disagree, and
+    // figure (7.3) that this app's own rule accepts - the two would disagree, and
     // the app's rule is the one that writes the row.
     const hoursIn = $('input', { type: 'number', min: '0', max: '168', step: 'any', value: draft.hours, 'aria-label': 'Week off hours', class: 'tesco-in', onInput: e => { draft.hours = e.target.value; refreshPreview(); } });
     const preview = $('div', { class: 'muted', style: 'font-size:12px;min-height:16px;' });
@@ -1234,13 +1234,13 @@ export function screenTesco(ctx) {
       const result = weekOffShift(draft.date, draft.hours);
       if (!result.ok) { toast(result.error); return; }
       // Committing re-renders the tab, so the card comes back with its defaults
-      // (this week, 7h) — the fields themselves need no resetting here.
+      // (this week, 7h) - the fields themselves need no resetting here.
       addShifts([result.shift], 'week off');
     } }, 'Add week off');
 
     return $('div', { class: 'card' },
       $('div', { class: 'tesco-card-title' }, 'Week off', iconSpan('briefcase', 'md')),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-bottom:10px;' }, 'The whole week off: pick any day of that week and the hours it pays — no clock times needed.'),
+      $('div', { class: 'muted', style: 'font-size:12px;margin-bottom:10px;' }, 'The whole week off: pick any day of that week and the hours it pays - no clock times needed.'),
       $('div', { class: 'tesco-form-row' }, dateIn, hoursIn, addBtn),
       preview,
     );
@@ -1281,7 +1281,7 @@ export function screenTesco(ctx) {
     const line = (text, bad) => $('div', { style: bad ? 'color:var(--negative);' : '' }, text);
     const renderPreview = (text) => {
       if (!String(text || '').trim()) {
-        preview.replaceChildren('Write the shift the way you would say it — the preview fills in as you type.');
+        preview.replaceChildren('Write the shift the way you would say it - the preview fills in as you type.');
         syncDetectChips(null);
         return;
       }
@@ -1320,7 +1320,7 @@ export function screenTesco(ctx) {
 
     return $('div', { class: 'card' },
       $('div', { class: 'tesco-card-title' }, 'Quick entry', iconSpan('sparkle', 'md')),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-bottom:10px;' }, 'One shift per line, written the way you remember it — check the preview, then add it.'),
+      $('div', { class: 'muted', style: 'font-size:12px;margin-bottom:10px;' }, 'One shift per line, written the way you remember it - check the preview, then add it.'),
       chips,
       input,
       detectRow,
@@ -1329,7 +1329,7 @@ export function screenTesco(ctx) {
         $('button', { type: 'button', class: 'btn btn-primary', style: 'font-size:12px;', onClick: () => {
           const parsed = parseShiftText(input.value, todayIso());
           if (parsed.problems.length) { toast('Check the lines marked above, then try again.'); return; }
-          if (!parsed.shifts.length) { toast('Describe a shift first — try “mon 8-4”.'); input.focus(); return; }
+          if (!parsed.shifts.length) { toast('Describe a shift first - try “mon 8-4”.'); input.focus(); return; }
           if (addShifts(parsed.shifts, 'shift')) { input.value = ''; renderPreview(''); }
           input.focus();
         } }, 'Add shifts'),
@@ -1337,7 +1337,7 @@ export function screenTesco(ctx) {
     );
   }
 
-  // Normalise a batch and drop anything already stored or repeated inside it —
+  // Normalise a batch and drop anything already stored or repeated inside it -
   // an imported file that lists a day twice must not pay it twice. The caller
   // owns the key set, so one set can span a whole import.
   function freshShifts(list, seen) {
@@ -1354,7 +1354,7 @@ export function screenTesco(ctx) {
     return out;
   }
   // A payslip is keyed by the row's own date, so importing an overlapping file
-  // can never duplicate a row — and a week that had two pay runs keeps both.
+  // can never duplicate a row - and a week that had two pay runs keeps both.
   function freshSlips(list, seen) {
     const out = [];
     const at = new Date().toISOString();
@@ -1367,7 +1367,7 @@ export function screenTesco(ctx) {
     return out;
   }
   // Everything a Tesco action can touch, so `before` is a clean undo snapshot
-  // and `next` is the state to write — one step per action, however much it did.
+  // and `next` is the state to write - one step per action, however much it did.
   function snapshot() {
     return { shifts: [...shifts()], payslips: [...payslips()], weekNos: { ...weekNos() } };
   }
@@ -1380,7 +1380,7 @@ export function screenTesco(ctx) {
     // tables just written: a week Tesco Pay has recorded pay for gets (or
     // follows) its Balances line here, so recording the pay IS the line landing
     // and one Undo takes both back. null when the recording told the ledger
-    // nothing it did not already know — which is every shift-only commit, since a
+    // nothing it did not already know - which is every shift-only commit, since a
     // shift is not money until a payslip or a bank figure says what it paid.
     const ledger = ctx.recordTescoPayToLedger ? ctx.recordTescoPayToLedger() : null;
     const undo = () => {
@@ -1399,7 +1399,7 @@ export function screenTesco(ctx) {
   function addShifts(list, label = 'shift') {
     const before = snapshot();
     const fresh = freshShifts(list, new Set(before.shifts.map(s => `${s.date}|${s.start}|${s.end}`)));
-    if (!fresh.length) { toast('Nothing new to add — those shifts already exist.'); return false; }
+    if (!fresh.length) { toast('Nothing new to add - those shifts already exist.'); return false; }
     commitTesco(before, { ...before, shifts: [...before.shifts, ...fresh] },
       `Add ${fresh.length} ${label}${fresh.length > 1 ? 's' : ''}`,
       `Added ${fresh.length} shift${fresh.length > 1 ? 's' : ''}.`);
@@ -1411,7 +1411,7 @@ export function screenTesco(ctx) {
   // so it is written to the row it was typed on and to the week's own payslip,
   // and cleared from every other record of that week. One commit, one undo step.
   //
-  // Nothing here runs per keystroke — the cell commits on change — so a full
+  // Nothing here runs per keystroke - the cell commits on change - so a full
   // render after it is safe. A value that changed nothing (clicking in and back
   // out) is not an edit and is not toasted: the arrays come back with the very
   // same records, which is what the identity check below asks.
@@ -1442,7 +1442,7 @@ export function screenTesco(ctx) {
       if (Number.isFinite(n) && n >= 1 && n <= 53) weekNosNext[week] = n;
     }
     const numbersAdded = Object.keys(weekNosNext).length > Object.keys(before.weekNos).length;
-    if (!fresh.length && !freshTax.length && !numbersAdded) { toast('Nothing new — that file is already in.'); return; }
+    if (!fresh.length && !freshTax.length && !numbersAdded) { toast('Nothing new - that file is already in.'); return; }
     const parts = [];
     if (fresh.length) parts.push(`${fresh.length} shift${fresh.length > 1 ? 's' : ''}`);
     if (freshTax.length) parts.push(`${freshTax.length} payslip week${freshTax.length > 1 ? 's' : ''}`);
@@ -1526,12 +1526,12 @@ export function screenTesco(ctx) {
     return result;
   }
 
-  // A week card's row is a summary — day, times, hours, pay — so editing one
+  // A week card's row is a summary - day, times, hours, pay - so editing one
   // happens in a sheet rather than inline: five fields inside a 12px row would
   // be unreadable on a phone, and every commit rebuilds the week card, which no
   // field holding a caret survives (see the payslip notes above). The sheet
   // validates through applyShiftEdit and previews the row with
-  // shiftPreviewLine — the same pair the quick entry uses — so what Save writes
+  // shiftPreviewLine - the same pair the quick entry uses - so what Save writes
   // is on screen before it is written, and the rules are the importer's own.
   function openShiftEditor(id) {
     const target = shifts().find(s => s.id === id);
@@ -1542,7 +1542,7 @@ export function screenTesco(ctx) {
     const field = (label, input, cls = '') => $('label', { class: `tesco-edit-field${cls ? ' ' + cls : ''}` }, $('span', null, label), input);
     // Labelled "Edit shift …", not "Shift …": the Add shift card on the screen
     // behind this sheet already owns those names, and two controls sharing an
-    // accessible name in one document is ambiguous to a screen reader — as well
+    // accessible name in one document is ambiguous to a screen reader - as well
     // as to app.js's restoreFocusedField, which looks a field up by aria-label.
     const inCls = 'tesco-in';
     const dateIn = $('input', { type: 'date', class: inCls, value: target.date, 'aria-label': 'Edit shift date' });
@@ -1565,7 +1565,7 @@ export function screenTesco(ctx) {
       hours: hoursIn.value, gross: grossIn.value, note: noteIn.value, special: specialIn.checked,
     });
 
-    // The sheet holds no rendered app state — only its own text nodes — so
+    // The sheet holds no rendered app state - only its own text nodes - so
     // re-validating on every keystroke cannot disturb a caret or a repaint.
     const check = () => {
       const others = shifts().filter(s => s.id !== id).map(s => `${s.date}|${s.start}|${s.end}`);
@@ -1611,7 +1611,7 @@ export function screenTesco(ctx) {
         'Leave the times blank for a booked week off and state its hours; leave the pay blank to use the hours and rates.'),
       // A row per pair, the date and the note across the full width: a date
       // control clips its own text below about 145px, which three fields across
-      // cannot give it — while each half of a pair is exactly what its control
+      // cannot give it - while each half of a pair is exactly what its control
       // needs (see the sheet's CSS).
       $('div', { class: 'tesco-edit-sheet' },
         field('Date', dateIn, 'tesco-edit-field-wide'),
@@ -1620,7 +1620,7 @@ export function screenTesco(ctx) {
         field('Note', noteIn, 'tesco-edit-field-wide')),
       $('label', { style: 'display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;' },
         specialIn,
-        $('span', { class: 'muted', style: 'font-size:12px;' }, 'Special rate ×1.5 — a Sunday is paid special whether or not this is ticked.')),
+        $('span', { class: 'muted', style: 'font-size:12px;' }, 'Special rate ×1.5 - a Sunday is paid special whether or not this is ticked.')),
       errorEl,
       previewEl,
       $('div', { class: 'tesco-edit-actions' },
@@ -1646,7 +1646,7 @@ export function screenTesco(ctx) {
     const card = $('div', { class: 'card' });
     card.appendChild($('div', { class: 'tesco-card-title' }, 'Pay weeks', iconSpan('clock', 'md')));
     if (!weeks.length) {
-      card.appendChild($('div', { class: 'muted', style: 'font-size:13px;' }, 'No shifts yet — add one above, or describe one in Quick entry.'));
+      card.appendChild($('div', { class: 'muted', style: 'font-size:13px;' }, 'No shifts yet - add one above, or describe one in Quick entry.'));
       return card;
     }
     const shown = showAllWeeks ? weeks : weeks.slice(0, 8);
@@ -1678,7 +1678,7 @@ export function screenTesco(ctx) {
       },
       // No onInput here on purpose. Blurring on the first keystroke committed the
       // field, and the render that followed handed the replacement number input
-      // back with its value selected — so the second digit of a two-digit week
+      // back with its value selected - so the second digit of a two-digit week
       // number overwrote the first. Committing on change (Enter, or leaving the
       // field) is what actually lets a number be typed.
     });
@@ -1691,7 +1691,7 @@ export function screenTesco(ctx) {
           `Pay date ${prettyDateLong(payDateOf(w.weekStart))} · wk`, weekNo),
       ),
       $('div', { style: 'text-align:right;' },
-        $('div', { class: 'tesco-week-gross' }, w.gross > 0 ? fmt(w.gross) : '—'),
+        $('div', { class: 'tesco-week-gross' }, w.gross > 0 ? fmt(w.gross) : '-'),
         $('div', { class: 'muted', style: 'font-size:11px;' }, `${w.hours}h`),
       ),
     );
@@ -1709,7 +1709,7 @@ export function screenTesco(ctx) {
       box.appendChild($('div', { class: 'muted', style: 'font-size:11px;margin-top:8px;' },
         `Est. PAYE ${fmt(sim.paye)} · USC ${fmt(sim.usc)} · PRSI ${fmt(sim.prsi)} · FF ${fmt(sim.pension)} → net ${fmt(sim.net)}`));
     }
-    // Shown whenever the week recorded anything — its payslips' tax, a net typed
+    // Shown whenever the week recorded anything - its payslips' tax, a net typed
     // on its row, or both. A net typed on the row used to be invisible here (the
     // line was built only for a week with a payslip) even though receivedTotal has
     // always counted it, so the month's Received said more than the week did.
@@ -1719,7 +1719,7 @@ export function screenTesco(ctx) {
       box.appendChild(actualEl);
       // A payslip figure typed below moves this week's line, so it is re-filled
       // in place rather than by rebuilding the screen: replaceChildren() leaves
-      // the field being typed into — and its caret — untouched.
+      // the field being typed into - and its caret - untouched.
       derivedRefreshers.push(() => {
         const fresh = buildPayWeeks(shifts(), payslips(), rates).find(x => x.weekStart === w.weekStart);
         const figures = fresh ? actualFigures(fresh) : [];
@@ -1732,17 +1732,17 @@ export function screenTesco(ctx) {
 
   // The week's recorded figures: the tax + Future Fund its payslips withheld, the
   // net that reached the bank, and how far the recorded money sits from the
-  // estimate above it. weekVsEstimate owns that comparison — including WHICH of the
+  // estimate above it. weekVsEstimate owns that comparison - including WHICH of the
   // estimate's figures it is against (the net for a bank figure, the withholding
-  // for a payslip-only week) — so the chip and the harness cannot disagree about
+  // for a payslip-only week) - so the chip and the harness cannot disagree about
   // what "vs est" means, and the chip names the base it used.
   // Named, not just totalled: "Payslip total €72.11" beside "Received €478.42" left
-  // the reader to guess what the first figure was — and a week whose payslips were
+  // the reader to guess what the first figure was - and a week whose payslips were
   // all removed in the meantime returns no figures at all, so the line hides.
   function actualFigures(w) {
     const actual = w.payslips.length ? w.paid : null;
     // A week's net is a week's figure whether a payslip or a shift row of that
-    // week states it, so it is shown either way — and its own line, since a week
+    // week states it, so it is shown either way - and its own line, since a week
     // with a net but no payslip has no tax withheld to report.
     const received = w.bankPaid;
     if (actual == null && received == null) return [];
@@ -1763,22 +1763,22 @@ export function screenTesco(ctx) {
     const times = s.start && s.end
       ? `${s.start}–${s.end}${isOvernight(parseHM(s.start), parseHM(s.end)) ? '+1' : ''}`
       : 'week off';
-    // The week's final bank pay is typed on the week's carrier row — its first
+    // The week's final bank pay is typed on the week's carrier row - its first
     // row by date, which is the row the sheet and the CSV put a week's figures on
     // (see weekBankWrite). One cell for the week, not one per row: buildPayWeeks
     // adds a week's figures up, so two typed boxes in one week would pay twice.
     const isCarrier = !!w && w.shifts[0] === s;
     const bankIn = isCarrier ? $('input', {
       type: 'number', step: '0.01', inputmode: 'decimal',
-      class: 'tesco-in tesco-shift-bank-in', placeholder: '—',
+      class: 'tesco-in tesco-shift-bank-in', placeholder: '-',
       value: w.bankPaid == null ? '' : w.bankPaid,
-      // The label names the row's own date, so it is unique in the document —
+      // The label names the row's own date, so it is unique in the document -
       // and it is the pivot the scan card's "pay date" is counted from.
       'aria-label': `Final bank pay ${prettyDateLong(s.date)}`,
-      title: 'Final bank pay — what actually reached the bank. Leave it blank if you have not been paid yet.',
+      title: 'Final bank pay - what actually reached the bank. Leave it blank if you have not been paid yet.',
       // No onInput here on purpose (the same reason the week number above waits
       // for change): render() rebuilds the whole screen, and a rebuilt number
-      // field has no caret to keep — the next digit would land in the wrong
+      // field has no caret to keep - the next digit would land in the wrong
       // place. Leaving the field, or Enter, which blurs it, is the commit.
       onChange: e => writeWeekBank(s.id, e.target.value),
       onKeydown: e => { if (e.key === 'Enter') e.target.blur(); },
@@ -1794,11 +1794,11 @@ export function screenTesco(ctx) {
       // The row's tail: the week's gross, the bank cell and the two buttons, as
       // ONE group. The group wraps whole to its own line when the row runs out of
       // room, which is what keeps the buttons on screen at a phone width (split,
-      // the delete button was the piece that fell off the card) — and on a wide
+      // the delete button was the piece that fell off the card) - and on a wide
       // screen the group's auto margin keeps the amount flush right, exactly where
       // it was before the bank cell existed.
       $('span', { class: 'tesco-shift-tail' },
-        $('span', { class: 'tesco-shift-amt' }, p ? fmt(p.gross) : '—'),
+        $('span', { class: 'tesco-shift-amt' }, p ? fmt(p.gross) : '-'),
         bankIn ? $('label', { class: 'tesco-shift-bank' },
           $('span', { class: 'tesco-shift-bank-label' }, 'Bank'),
           bankIn,
@@ -1807,7 +1807,7 @@ export function screenTesco(ctx) {
           $('button', { type: 'button', class: 'icon-btn tesco-edit', title: 'Edit shift', 'aria-label': `Edit shift ${prettyDate(s.date)} ${times}`, onClick: () => openShiftEditor(s.id) }, iconSpan('pencil', 'md')),
           // Addressed like the pencil beside it: a `aria-label` is how a control is
           // found (restoreFocusedField, the harness probes), so one screen must
-          // never carry two of the same — every row's delete was "Delete shift".
+          // never carry two of the same - every row's delete was "Delete shift".
           $('button', { type: 'button', class: 'icon-btn tesco-del', title: 'Delete shift', 'aria-label': `Delete shift ${prettyDate(s.date)} ${times}`, onClick: async () => {
             if (await swalConfirm({ title: 'Delete shift?', text: `${prettyDate(s.date)} ${times}`, danger: true, confirmButtonText: 'Delete' })) deleteShift(s.id);
           } }, '×')),
@@ -1830,7 +1830,7 @@ export function screenTesco(ctx) {
     if (slips.length > 6) list.appendChild($('button', { type: 'button', class: 'btn btn-ghost', style: 'margin-top:10px;', onClick: () => { showAllSlips = !showAllSlips; render(); } },
       showAllSlips ? 'Show fewer' : `Show all ${slips.length} payslips`));
 
-    // Add a week at the top, beside the header — the first thing you reach for
+    // Add a week at the top, beside the header - the first thing you reach for
     // when the table is empty or starting a new payslip.
     const addBtn = $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => {
       const ws = slips.length ? nextWeekStart(slips[0].weekStart) : weekStartOf(todayIso());
@@ -1839,12 +1839,12 @@ export function screenTesco(ctx) {
 
     // Header row: the card title beside the add-payslip button.
     card.appendChild($('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;' },
-      $('div', { class: 'tesco-card-title' }, 'Payslips — tax paid', iconSpan('wallet', 'md')),
+      $('div', { class: 'tesco-card-title' }, 'Payslips - tax paid', iconSpan('wallet', 'md')),
       addBtn,
     ));
     card.appendChild(list);
 
-    // Per-component totals — the spreadsheet's SUBTOTAL footer. Re-filled in
+    // Per-component totals - the spreadsheet's SUBTOTAL footer. Re-filled in
     // place while a figure above is being typed, so the totals keep up without
     // the card being rebuilt under the caret (see derivedRefreshers).
     const compPaye = $('span'), compUsc = $('span'), compPrsi = $('span'), compFf = $('span');
@@ -1895,13 +1895,13 @@ export function screenTesco(ctx) {
     };
     return $('div', { class: 'tesco-payslip' },
       // Which week this payslip covers, at a glance: the date it is keyed by and
-      // its week number — the number the sheet's tax table prints, and the one
+      // its week number - the number the sheet's tax table prints, and the one
       // the week card above shows for the same week.
       $('div', { class: 'tesco-payslip-head' },
         $('input', { type: 'date', value: p.weekStart, 'aria-label': `Week start ${p.id}`, class: 'tesco-in tesco-in-date', onInput: e => { if (dateOk(e.target.value)) { updatePayslip(p.id, { weekStart: e.target.value }); schedulePayslipRender(); } } }),
         weekNo == null ? null : $('span', {
           class: 'tesco-chip tesco-payslip-wk',
-          title: 'Week number — edit it on the week card above',
+          title: 'Week number - edit it on the week card above',
         }, `Wk ${weekNo}`),
       ),
       $('div', { class: 'tesco-payslip-grid' },
@@ -1913,7 +1913,7 @@ export function screenTesco(ctx) {
       $('div', { class: 'tesco-payslip-foot' },
         // Week start + 11 days is the sheet's own pay-date formula, and the
         // weekday is the point of it: the money lands on the Thursday. Named and
-        // dated in full for that reason — a bare "24 Sep" left it unclear which
+        // dated in full for that reason - a bare "24 Sep" left it unclear which
         // year the row belonged to and which day to look for it on a statement.
         $('span', { class: 'muted', style: 'font-size:11px;' }, `Pay date ${prettyDateLong(payDateOf(ws))}`),
         // Labelled, because a bare number after four input fields was the thing
@@ -2003,21 +2003,21 @@ export function screenTesco(ctx) {
     grid.appendChild(field('PAYE cutoff €', 'payeCutoff'));
     grid.appendChild(field('PRSI %', 'prsiRate'));
     details.appendChild($('div', { class: 'muted', style: 'font-size:11px;margin-top:8px;' },
-      `Pay week runs Sunday → Saturday; the payslip lands ${PAY_LAG_DAYS} days after the week starts (Thursday). USC bands are statutory and fixed; PRSI is exempt at €352 a week or less and its €12 credit tapers away by €424 (4.35% from 1 October 2026, 4.2% before that — set the rate above if you are estimating an older week).`));
+      `Pay week runs Sunday → Saturday; the payslip lands ${PAY_LAG_DAYS} days after the week starts (Thursday). USC bands are statutory and fixed; PRSI is exempt at €352 a week or less and its €12 credit tapers away by €424 (4.35% from 1 October 2026, 4.2% before that - set the rate above if you are estimating an older week).`));
     details.appendChild(grid);
     return details;
   }
 
   // ================= import / export =================
   // The workbook's own table out, and the same table back in. A shift row keeps
-  // the hours and pay it was paid for (see shiftPay) — the sheet's older rows
-  // were worked at rates that have since changed — while the week's own totals
+  // the hours and pay it was paid for (see shiftPay) - the sheet's older rows
+  // were worked at rates that have since changed - while the week's own totals
   // stay derived from the rows, so they cannot disagree with the shifts above
   // them.
   function buildDataCard() {
     // The workbook path: SheetJS reads the .xlsx and hands its sheets back as the CSV
     // text everything below already knows (workbookToCsv), so the import rules live
-    // in one place. Fetched on the first workbook chosen — never at boot, and never
+    // in one place. Fetched on the first workbook chosen - never at boot, and never
     // for a CSV, which must not wait on 245 KB it will not use.
     async function workbookText(file) {
       await loadVendor('xlsx', { js: 'vendor/xlsx.mini.min.js' });
@@ -2030,7 +2030,7 @@ export function screenTesco(ctx) {
       return workbookToCsv(sheets);
     }
     // No FileReader: file.text() is the whole read, and the input is cleared the
-    // moment it hands over — nothing keeps a reference to the file. The legacy .xls
+    // moment it hands over - nothing keeps a reference to the file. The legacy .xls
     // binary is not offered: the vendored SheetJS build reads .xlsx/.xlsm only, and
     // offering an extension the reader cannot open is worse than not offering it.
     const fileIn = $('input', { type: 'file', accept: '.csv,text/csv,.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'aria-label': 'Import a Tesco Pay file', style: 'display:none' });
@@ -2043,7 +2043,7 @@ export function screenTesco(ctx) {
       try {
         text = workbook ? await workbookText(file) : await file.text();
       } catch (err) {
-        toast(workbook ? 'That workbook could not be read — save it as CSV and import that.' : 'That file could not be read.');
+        toast(workbook ? 'That workbook could not be read - save it as CSV and import that.' : 'That file could not be read.');
         return;
       }
       const parsed = parseTescoCsv(text);
@@ -2064,14 +2064,14 @@ export function screenTesco(ctx) {
     const exportBtn = $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => {
       if (!shifts().length) { toast('No shifts to export yet.'); return; }
       downloadText(`tesco-pay-${todayIso()}.csv`, tescoCsv(shifts(), payslips(), rates, weekNos()), 'text/csv');
-      toast(`Exported ${shifts().length} shift${shifts().length > 1 ? 's' : ''} — the workbook's columns.`);
+      toast(`Exported ${shifts().length} shift${shifts().length > 1 ? 's' : ''} - the workbook's columns.`);
     } }, 'Export CSV');
     const importBtn = $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => fileIn.click() }, 'Import');
     return $('div', { class: 'card' },
       $('div', { class: 'tesco-card-title' }, 'Import / export', iconSpan('data', 'md')),
       $('div', { class: 'tesco-form-row' }, exportBtn, importBtn, fileIn),
       $('div', { class: 'muted', style: 'font-size:12px;margin-top:8px;' },
-        'CSV or the workbook itself (.xlsx), in the sheet’s own columns: one row per shift, newest first, each week’s figures on its first row. A workbook’s sheets are read as they are — the tax table may sit above or below the shifts.'),
+        'CSV or the workbook itself (.xlsx), in the sheet’s own columns: one row per shift, newest first, each week’s figures on its first row. A workbook’s sheets are read as they are - the tax table may sit above or below the shifts.'),
     );
   }
 
@@ -2109,16 +2109,16 @@ function weekdayShort(dateStr) {
 }
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function prettyDate(iso) {
-  if (!iso || !dateOk(iso)) return '—';
+  if (!iso || !dateOk(iso)) return '-';
   const d = isoToUtcMidnight(iso);
   return `${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]}`;
 }
 // The same date with its weekday and year. Used for a payslip's pay date, where
 // both carry meaning: the formula lands the money on a Thursday, and a roster
-// spans a year boundary — so "Thu 24 Sep 2026" is matchable against a bank
+// spans a year boundary - so "Thu 24 Sep 2026" is matchable against a bank
 // statement where "24 Sep" is not.
 function prettyDateLong(iso) {
-  if (!iso || !dateOk(iso)) return '—';
+  if (!iso || !dateOk(iso)) return '-';
   const d = isoToUtcMidnight(iso);
   return `${weekdayShort(iso)} ${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }

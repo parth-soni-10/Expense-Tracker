@@ -1,5 +1,5 @@
 /* ============================================================
-   Sync settings — stored separately from app state.
+   Sync settings - stored separately from app state.
    Lives under its own localStorage key so wiping expenses
    doesn't wipe sync config (and vice versa).
 
@@ -20,14 +20,14 @@ const BIOMETRIC_KEY = () => nsKey('bio');
 /**
  * The endpoint a device uses when it has not been pointed somewhere else.
  *
- * A SAME-ORIGIN PATH, not a host: whichever deployment answers — the Worker,
- * or the Pages deployment running the same bundled entry point — serves it,
+ * A SAME-ORIGIN PATH, not a host: whichever deployment answers - the Worker,
+ * or the Pages deployment running the same bundled entry point - serves it,
  * so the app talks to the site it was loaded from and needs no configuration
- * to do it. It is named for the host that serves it — Cloudflare — rather than
+ * to do it. It is named for the host that serves it - Cloudflare - rather than
  * for the host this project migrated off; see LEGACY_SYNC_ENDPOINT below for
  * the old name, which is still recognised and still routed. Everything
  * else the app calls (setup-token, profiles-admin) is DERIVED from this at
- * runtime by replacing the last path segment — sync.js's setupTokenEndpoint —
+ * runtime by replacing the last path segment - sync.js's setupTokenEndpoint -
  * so a device pointed at a custom deployment moves it too.
  */
 export const DEFAULT_SYNC_ENDPOINT = '/api/sync';
@@ -79,15 +79,15 @@ export function isValidEndpoint(candidateEndpoint) {
  * known to be dead ends rather than letting them sit in storage and fail:
  *
  *   * this app's own pre-rename default. It names a host that does not serve
- *     this app — the path is served by Cloudflare — and it still answers, but
+ *     this app - the path is served by Cloudflare - and it still answers, but
  *     leaving it there means the Sync screen keeps showing a Netlify path to
  *     someone whose site never ran on Netlify. Rewritten to the current
  *     default, which is the same same-origin endpoint under its own name.
  *   * a `*.netlify.app` URL. The site used to live on one, and that host is
  *     gone, so a device still pointing at it cannot read a single entry and
- *     reports only a network failure. Rewritten to this site's own endpoint —
+ *     reports only a network failure. Rewritten to this site's own endpoint -
  *     which is where that data lives now, in the KV namespace and the GitHub
- *     mirror — so sync recovers by itself instead of staying broken.
+ *     mirror - so sync recovers by itself instead of staying broken.
  *
  * Anything else is left exactly as it was found. A custom endpoint is a
  * deliberate choice (self-hosted sync, a local `wrangler dev`), not a stale
@@ -102,7 +102,7 @@ function migrateEndpoint(value) {
   return raw;
 }
 
-/** Is this the site's own endpoint — the current default or the name it had
+/** Is this the site's own endpoint - the current default or the name it had
  *  before the rename? Both are "this site", so both are shown and generated as
  *  such: the setup-link flow omits an endpoint the receiving device already
  *  has, and the sync screen labels it "this site" rather than printing a path. */
@@ -120,7 +120,7 @@ function normalizeSyncSettings(raw) {
     endpoint: validEndpoint && candidateEndpoint ? candidateEndpoint : SYNC_DEFAULTS.endpoint,
     // Trimmed like the endpoint, and for the same reason: a paste can carry a
     // trailing space or newline, a password is compared byte for byte, and the
-    // field is type="password" — so a value nothing can be seen wrong with is
+    // field is type="password" - so a value nothing can be seen wrong with is
     // refused forever, and re-saving it by hand reproduces it. A secret with
     // meaningful leading/trailing whitespace cannot exist on the project side
     // anyway (pages-secrets.py strips it), so trimming can only ever heal.
@@ -137,7 +137,7 @@ function normalizeSyncSettings(raw) {
 /**
  * A mirror verdict, kept to what it is: a state name and two short opaque
  * tokens. It is written from a server's answer and rendered in the Data menu, so
- * it is bounded the way every other stored value here is — a value from off the
+ * it is bounded the way every other stored value here is - a value from off the
  * device is not a layout, and an unbounded one would be a way to make the menu
  * unreadable many saves later.
  *
@@ -169,7 +169,7 @@ export function getSyncSettings() {
     // Repair the one thing normalization changes in place. Reading a padded
     // password out and sending the trimmed one is not enough: the value stays
     // in storage for the next reader (the invite flow), and
-    // the modal redraws it from there — so the repair is written back, once,
+    // the modal redraws it from there - so the repair is written back, once,
     // the first time any of them looks.
     if (stored && typeof stored.password === 'string' && stored.password !== settings.password) {
       setSyncSettings(settings);
@@ -243,7 +243,7 @@ export function clearPrivacyPin() {
   }
 }
 
-// Device-only biometric credential (WebAuthn platform authenticator —
+// Device-only biometric credential (WebAuthn platform authenticator -
 // fingerprint / Face ID). Like the PIN hash this lives under its own key,
 // separate from synced expense state, so a credential ID can never be
 // exported or pushed to GitHub. The credential ID is stored base64url.

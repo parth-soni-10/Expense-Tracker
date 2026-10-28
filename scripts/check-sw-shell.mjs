@@ -41,4 +41,4 @@ if (missing.length) {
   process.exit(1);
 }
 
-console.log(`check-sw-shell: OK — all ${urls.length} SHELL entries exist.`);
+console.log(`check-sw-shell: OK - all ${urls.length} SHELL entries exist.`);

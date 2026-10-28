@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>cents. — accessibility harness</title>
+<title>cents. - accessibility harness</title>
 <!--
   Dev-only harness (listed in .assetsignore, so it is never uploaded, like
   scripts/pin-screens.browser.mjs): it loads the real app in an iframe, drives it through every
@@ -12,7 +12,7 @@
 
     · an interactive control with no accessible NAME (an icon-only button whose
       icon span is aria-hidden reads as "button" to a screen reader);
-    · two controls in ONE scope sharing an aria-label — an addressed identity, not
+    · two controls in ONE scope sharing an aria-label - an addressed identity, not
       a label: restoreFocusedField looks fields up by it, and so does this;
     · a form field with no label at all (aria-label, aria-labelledby, a wrapping
       <label>, or a <label for>);
@@ -27,11 +27,11 @@
   modal openers) and never clicks anything inside an open modal, so it cannot
   change the ledger it is auditing. The app must be unlocked: a device with no
   PIN opens straight into the session, and if a lock screen IS up this page says
-  so rather than guessing — there is no built-in PIN to type any more, and the
+  so rather than guessing - there is no built-in PIN to type any more, and the
   one the device holds is not this page's to know.
 
   It also has to run in a state a user can actually BE in. A first run puts the
-  setup overlay over everything, and nothing in the menu is reachable behind it —
+  setup overlay over everything, and nothing in the menu is reachable behind it -
   so the harness walks that overlay out through its own skip control before it
   audits, and reports what it did ("onboarding dismissed"). Without that, a fresh
   device audits a screen no user can reach and its PIN fields count as duplicates
@@ -40,7 +40,7 @@
   It never writes the ledger itself, and must not start: this page is served from
   the app's OWN origin, so it shares the app's localStorage, and seeding a
   document here would overwrite a real one. Dismissing the overlay is safe because
-  it only clicks controls the app owns — and it is the app that persists.
+  it only clicks controls the app owns - and it is the app that persists.
 -->
 <style>
   :root { color-scheme: dark; }
@@ -66,7 +66,7 @@
         white-space: pre-wrap; word-break: break-all; font-size: 11px; color: #B9C0B7; }
   /* The frame must be VISIBLE in the viewport, not parked off-screen: the app
      defers its render to an animation frame (see render() in app.js), and Chrome
-     does not run frames for an iframe that is off-screen — the harness would then
+     does not run frames for an iframe that is off-screen - the harness would then
      audit a DOM the app never got to paint. Scaled down so the report stays
      reachable; a CSS transform does not change what counts as on-screen. */
   #frame-host { width: 682px; height: 558px; margin: 0 0 20px; overflow: hidden;
@@ -76,13 +76,13 @@
 </style>
 </head>
 <body>
-  <h1>cents. — accessibility harness</h1>
+  <h1>cents. - accessibility harness</h1>
   <p class="lede">
     Drives the real app through every route and every surface that opens, and walks each one for
     unnamed controls, duplicate <code>aria-label</code>s in one scope, unlabelled fields and images
     without <code>alt</code>. Nothing inside an open modal is clicked, so the ledger is untouched.
     <strong>Keep this tab in the foreground:</strong> background tabs are throttled, and the app
-    defers its render to an animation frame — a hidden tab audits nothing and appears to hang.
+    defers its render to an animation frame - a hidden tab audits nothing and appears to hang.
   </p>
   <div id="frame-host"></div>
   <div id="summary" class="wait">running…</div>
@@ -114,7 +114,7 @@ function scopes(doc) {
     .filter(node => node && node.isConnected);
 }
 
-/** The four defects, over one surface. Pure DOM reading — nothing is clicked. */
+/** The four defects, over one surface. Pure DOM reading - nothing is clicked. */
 function audit(doc) {
   const unnamed = [];
   const labelled = new Map();
@@ -144,7 +144,7 @@ function audit(doc) {
 function describe(el) {
   const cls = (el.getAttribute('class') || '').trim();
   const html = el.outerHTML.replace(/\s+/g, ' ').slice(0, 160);
-  return `${el.tagName.toLowerCase()}${cls ? '.' + cls.split(/\s+/).join('.') : ''} — ${html}`;
+  return `${el.tagName.toLowerCase()}${cls ? '.' + cls.split(/\s+/).join('.') : ''} - ${html}`;
 }
 
 /* --------------------------------------------------------------- driving */
@@ -209,7 +209,7 @@ async function resetFrame() {
   frame.src = `/?v=a11y-${++reloads}`;
   // Wait for the navigation to COMMIT before trusting anything in the frame:
   // the outgoing document keeps `__centsBooted` until it is replaced, so a slow
-  // commit lets the boot wait below pass against the document being torn down —
+  // commit lets the boot wait below pass against the document being torn down -
   // and the unlock would then run against the wrong document.
   const token = `?v=a11y-${reloads}`;
   if (!await until(() => { try { return win().location.search === token; } catch { return false; } }, { timeout: 8000 })) return false;
@@ -219,15 +219,15 @@ async function resetFrame() {
   return until(() => doc().querySelector('#app > *'), { timeout: 8000 });
 }
 
-/* A first run puts the setup overlay over everything — position:fixed, the whole
-   viewport, pointer-events:auto, z-index 10001 — and it stays until it is
+/* A first run puts the setup overlay over everything - position:fixed, the whole
+   viewport, pointer-events:auto, z-index 10001 - and it stays until it is
    finished. Nothing in the menu is reachable behind it, so a run that drives the
    menu anyway is auditing a state a real user cannot be in: the overlay's own PIN
    fields then count as duplicates of the menu's, which is how a fresh device used
    to report two "problems" that no user could ever see.
 
-   It is walked out the way a user walks it out — the overlay's own skip control
-   advances a step and, on the last one, finishes — so the audit runs against the
+   It is walked out the way a user walks it out - the overlay's own skip control
+   advances a step and, on the last one, finishes - so the audit runs against the
    app as a returning user has it.
 
    Deliberately NON-DESTRUCTIVE: this page is served from the app's own origin, so
@@ -254,7 +254,7 @@ function noteOnboarding(status) {
   if (status === 'dismissed') onboardingSeen = true;
   if (status === 'stuck') { onboardingStuck = true; onboardingSeen = true; }
   onboardingNote = onboardingStuck
-    ? 'COULD NOT DISMISS THE SETUP OVERLAY (a step has no skip control) — the surfaces were audited behind it'
+    ? 'COULD NOT DISMISS THE SETUP OVERLAY (a step has no skip control) - the surfaces were audited behind it'
     : onboardingSeen ? 'setup overlay dismissed' : 'no setup overlay';
 }
 
@@ -280,10 +280,10 @@ async function go(route) {
    app.js's buildMenuLevel(): a new menu item that opens a modal has to be added
    here AND given a step below, so a surface cannot ship unaudited.
    Three openers are deliberately not here, and the guard knows why:
-     · openRestorePicker — it opens the OS file dialog, which this page cannot
+     · openRestorePicker - it opens the OS file dialog, which this page cannot
        see or dismiss;
-     · openCsvPicker — the CSV import's twin of the same picker, same reason;
-     · showProfilePicker — the menu row and the header chip that reach it are
+     · openCsvPicker - the CSV import's twin of the same picker, same reason;
+     · showProfilePicker - the menu row and the header chip that reach it are
        both rendered only when the device holds more than one profile, so a
        step for it would report "skipped" on every ordinary run. A skip has to
        mean "this device could not reach it", not "this device never has it". */
@@ -358,7 +358,7 @@ const STEPS = [
       // The header chip (.admin-trigger) only renders with more than one profile
       // on the device; the menu row (.admin-row) is the owner's way in and is
       // there on a single-profile device too, so reach the panel the way every
-      // device that has an owner can — a step aimed at the chip alone never
+      // device that has an owner can - a step aimed at the chip alone never
       // opened here and read as an unexplained skip.
       await openByText('', '.menu-trigger');
       return openByText('Admin', '.menu-row');
@@ -380,11 +380,11 @@ function row(index, step, result, opened, failure = null) {
   const bad = !opened ? 'skipped' : (result.unnamed.length || result.dupes.length || result.unlabelledFields.length || result.noAlt.length) ? 'bad' : 'ok';
   tr.className = bad;
   tr.innerHTML = `<td>${index}</td><td>${step.name}</td>`
-    + `<td class="n">${opened ? result.unnamed.length : '—'}</td>`
-    + `<td class="n">${opened ? result.dupes.length : '—'}</td>`
-    + `<td class="n">${opened ? result.unlabelledFields.length : '—'}</td>`
-    + `<td class="n">${opened ? result.noAlt.length : '—'}</td>`
-    + `<td>${opened ? `yes (${result.scopes} scope${result.scopes === 1 ? '' : 's'})` : (failure ? `threw: ${escapeHtml(failure)}` : `skipped — needs ${escapeHtml(step.needs || 'a reason (declare one)')}`)}</td>`;
+    + `<td class="n">${opened ? result.unnamed.length : '-'}</td>`
+    + `<td class="n">${opened ? result.dupes.length : '-'}</td>`
+    + `<td class="n">${opened ? result.unlabelledFields.length : '-'}</td>`
+    + `<td class="n">${opened ? result.noAlt.length : '-'}</td>`
+    + `<td>${opened ? `yes (${result.scopes} scope${result.scopes === 1 ? '' : 's'})` : (failure ? `threw: ${escapeHtml(failure)}` : `skipped - needs ${escapeHtml(step.needs || 'a reason (declare one)')}`)}</td>`;
   tbody.appendChild(tr);
   const findings = [
     ['unnamed controls', result.unnamed],
@@ -421,7 +421,7 @@ async function unlock() {
   const booted = await until(() => win().__centsBooted, { timeout: 15000 });
   if (!booted) {
     summary.className = 'bad';
-    summary.textContent = 'the app never booted in the frame — is it being served? (open this page from the served app, not from disk)';
+    summary.textContent = 'the app never booted in the frame - is it being served? (open this page from the served app, not from disk)';
     return;
   }
   unlockNote = await unlock();
@@ -429,7 +429,7 @@ async function unlock() {
   const painted = await until(() => doc().querySelector('#app > *'), { timeout: 8000 });
   if (!painted) {
     summary.className = 'bad';
-    summary.textContent = `the app booted but never painted — ${unlockNote}`;
+    summary.textContent = `the app booted but never painted - ${unlockNote}`;
     return;
   }
   for (let i = 0; i < STEPS.length; i++) {
@@ -468,7 +468,7 @@ async function unlock() {
   const failures = results.filter(r => r.failure);
   const broken = !checked || failures.length || onboardingStuck;
   summary.className = (problems || broken) ? 'bad' : 'ok';
-  // A skip has to say WHY it was skipped — an unexplained one reads as coverage.
+  // A skip has to say WHY it was skipped - an unexplained one reads as coverage.
   const skipReasons = [...new Set(results.filter(r => !r.opened).map(r => r.needs || r.failure || 'no reason declared'))];
   summary.textContent = `${problems} problem(s) across ${checked} surface(s)`
     + (skipped ? `, ${skipped} skipped (${skipReasons.join('; ')})` : '')

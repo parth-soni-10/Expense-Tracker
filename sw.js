@@ -1,10 +1,10 @@
-/* cents. service worker — network-first, with a non-blocking shell warm.
+/* cents. service worker - network-first, with a non-blocking shell warm.
  *
  * Install stays instant: the worker never awaits a precache, so Chrome marks
  * the app installable the moment it activates (a heavyweight addAll() here is
  * exactly the "install never appears" bug this avoids). Instead the shell is
- * warmed in the background — each entry individually caught so one failure can
- * never fail the worker — which lets the first visit still populate the cache
+ * warmed in the background - each entry individually caught so one failure can
+ * never fail the worker - which lets the first visit still populate the cache
  * for a later offline open. The runtime cache below fills in anything the warm
  * missed, so offline boot is guaranteed after one full online visit.
  *
@@ -15,7 +15,7 @@ const CACHE = 'cents-v42';
 // The build this device was last served on a navigation, so a redeploy can be
 // told apart from a first visit. Its OWN cache, and `activate` deliberately does
 // not sweep it: the shell cache above is versioned and a bump has to delete it,
-// but the baseline has exactly the opposite job — it must survive the deploy
+// but the baseline has exactly the opposite job - it must survive the deploy
 // that changed the shell, or the first check after a bump is a first sighting
 // again. See "which build this device last saw" at the foot of this file for why
 // it is in Cache Storage rather than a variable.
@@ -79,11 +79,11 @@ const SHELL = [
   '/profiles.js',
   '/tesco-pay.js',
   '/tesco.js',
-  // The Insights screen and its Year in review modal — the same shape as the
+  // The Insights screen and its Year in review modal - the same shape as the
   // Tesco screen: fetched on the first visit to #insights, so a cold offline
   // open of that tab needs it warm.
   '/insights.js',
-  // The bank statement mapper, reached only from the Data menu — deferred for
+  // The bank statement mapper, reached only from the Data menu - deferred for
   // the same reason every screen is, and warm so an offline import still works.
   '/bank-import.js',
   // The PWA manifest and icons: not a screen, but the only files the browser
@@ -119,8 +119,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   // Only same-origin STATIC responses are cached. The sync endpoint is
   // same-origin by default (/api/sync), so an origin check alone
-  // would persist the response — the user's whole synced document, every entry,
-  // amount and note in it — in Cache Storage, where it survives until the next
+  // would persist the response - the user's whole synced document, every entry,
+  // amount and note in it - in Cache Storage, where it survives until the next
   // cache version bump and is readable without the app password. It would also
   // be replayed as the answer to a later offline sync GET, handing the app a
   // stale cloud copy as if it were fresh. Anything under the Worker's API
@@ -142,7 +142,7 @@ self.addEventListener('fetch', (e) => {
         if (res && res.ok && cacheable) {
           // Both clones are taken in THIS tick. The page consumes the response
           // the moment this promise settles, and a clone taken after that
-          // throws ("body already used") — which is the other way the redeploy
+          // throws ("body already used") - which is the other way the redeploy
           // notification below goes missing without a word.
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
@@ -166,12 +166,12 @@ self.addEventListener('fetch', (e) => {
 // not navigated reloads instead of showing the previous build.
 //
 // THAT BASELINE HAS TO OUTLIVE THE WORKER. It used to be a Map in the worker's
-// own scope, and a service worker is torn down after about thirty seconds idle —
+// own scope, and a service worker is torn down after about thirty seconds idle -
 // so by the time a phone has been in a pocket for a few days, the worker that
 // saw the last build is long gone. Held in memory only, the first check after
 // every restart looked like "no baseline yet", and the branch below records a
-// first sighting silently on purpose. So the ONE case this machinery exists for —
-// a PWA that has not navigated since the deploy — stored the new build, reported
+// first sighting silently on purpose. So the ONE case this machinery exists for -
+// a PWA that has not navigated since the deploy - stored the new build, reported
 // nothing, and kept showing the old one until the app was killed by hand. It is
 // in Cache Storage now, and it is read fresh on every comparison rather than
 // mirrored, because two sources of truth for this is a race waiting to happen.
@@ -187,7 +187,7 @@ async function lastBuild() {
 }
 
 /**
- * Record the build now being served and answer whether that is a CHANGE — i.e.
+ * Record the build now being served and answer whether that is a CHANGE - i.e.
  * whether the tabs need telling. A first sighting (no baseline at all, which is
  * a new device rather than a redeploy) is recorded silently; only a redeploy
  * that arrives after a baseline exists reports one.
@@ -212,7 +212,7 @@ async function tellClients(url) {
 }
 
 // A navigation. The tab that asked is being handed this very document, so it is
-// already getting the new build; the broadcast is for the OTHER tabs — a
+// already getting the new build; the broadcast is for the OTHER tabs - a
 // background tab that has not navigated is the one left showing the previous
 // build. The served document can receive it too when it is already a client, and
 // that is harmless: its reload lands on a baseline that now matches, and the app
@@ -234,7 +234,7 @@ async function maybeBroadcastBuildChange(request, response) {
 // Navigations are the only moment the worker re-diffs index.html on its own.
 // A long-lived PWA opened from the home screen may never navigate again, so
 // the page asks the worker to re-check ("centsCheckUpdate") when the tab
-// regains focus after being away — this is what makes a redeploy reach a
+// regains focus after being away - this is what makes a redeploy reach a
 // phone that has been sitting on the lock screen for days.
 self.addEventListener('message', (event) => {
   if (!event.data || event.data.type !== 'centsCheckUpdate') return;

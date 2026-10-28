@@ -1,5 +1,5 @@
 /* ============================================================
-   insights.js — the #insights screen: the range picker, the
+   insights.js - the #insights screen: the range picker, the
    category donut and its bars, the month-by-month chart, the
    stat cards (Savings rate among them), the data-health card,
    the range as a CSV, and the Year in review modal.
@@ -9,7 +9,7 @@
    at or tabbed to), so a session that never opens the tab never
    parses ~39 KB of drawing code. It reaches back into app.js
    for the shell's helpers through the export block app.js keeps
-   for it — $, state, fmt, the label resolvers, wireChartTips —
+   for it - $, state, fmt, the label resolvers, wireChartTips -
    because a chart and the screen beside it must not become two
    answers to "what is category gro called". The imports from
    storage.js/csv.js are the same modules app.js imports; they
@@ -35,7 +35,7 @@ export function screenInsights() {
   const fromParam = params.get('from') || '';
   const toParam = params.get('to') || '';
   // −89, not −90: "Last 90 days" ending today STARTS 89 days back, and the
-  // two disagreed — so on load no preset was active at all, even though the
+  // two disagreed - so on load no preset was active at all, even though the
   // range on screen was exactly that one.
   const defaultFrom = offsetDateKey(today(), -89);
   let fromDate = isValidCheckpointDate(fromParam) ? fromParam : defaultFrom;
@@ -71,7 +71,7 @@ export function screenInsights() {
       $('span', { class: 'muted range-sep' }, iconSpan('arrow-right', 'sm')),
       toInput,
       (fromParam || toParam) ? $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;', onClick: () => { location.hash = 'insights'; } }, 'Reset') : null,
-      // The range as a file — the category table below, as CSV. Defined later
+      // The range as a file - the category table below, as CSV. Defined later
       // in this function (hoisted), because it reads figures computed below.
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'height:28px;padding:0 10px;font-size:12px;', onClick: () => exportInsightStats() }, 'Export stats'),
     ),
@@ -219,13 +219,13 @@ export function screenInsights() {
   const maxCat = catRows[0]?.[1] || 1;
 
   // One drill for both category figures: the range on screen is the frame the
-  // History screen's range mode takes verbatim, so the two screens compose —
+  // History screen's range mode takes verbatim, so the two screens compose -
   // click a slice or a bar and the ledger opens filtered to that category over
   // exactly these dates.
   const drillCategory = (cat) => { location.hash = `history?from=${fromDate}&to=${toDate}&cat=${cat}`; };
 
   // The range as a spreadsheet: the category table on screen, plus the frame
-  // it was read over. csvCell's own rules ride along through csvDocument — a
+  // it was read over. csvCell's own rules ride along through csvDocument - a
   // category named "=Something" is defused like any other field.
   function exportInsightStats() {
     const rows = [['Category', 'Spending', 'Share of range']];
@@ -400,7 +400,7 @@ function barWithSpark(cat, val, max, isMax, onPick = null) {
   const values = categorySparkData(cat);
   const hasSpark = values.some(v => v > 0);
   // The row is named by its own text (category + amount), so it needs no
-  // aria-label — and must not have one: two controls on one screen sharing an
+  // aria-label - and must not have one: two controls on one screen sharing an
   // addressed identity is a defect in this app, not a nicety.
   const pick = onPick ? {
     role: 'button', tabindex: '0', style: 'cursor:pointer;',
@@ -523,7 +523,7 @@ function monthOverMonthChart() {
     // A month is one target, not two: a bw-wide bar is ~10px, which is not a
     // hover target on a phone, and a month's two figures belong together anyway.
     // Appended last so it sits over the bars it covers, and painted rather than
-    // `fill: none` — a transparent fill is still a fill, so it takes the events.
+    // `fill: none` - a transparent fill is still a fill, so it takes the events.
     // The target doubles as the way into that month's ledger (Enter/Space too,
     // and named, because a shape carries no text). The svg's own role goes with
     // it: a role="img" would declare the children presentational and hide every
@@ -634,7 +634,7 @@ export function openYearInReview() {
 
   modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap;' },
     // Print / save as PDF: the review is the one thing in this app worth
-    // putting on paper, and the print stylesheet shows ONLY this sheet — the
+    // putting on paper, and the print stylesheet shows ONLY this sheet - the
     // header, the screen behind it and the toast stack are all suppressed.
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => {
       document.body.classList.add('printing-review');

@@ -1,5 +1,5 @@
 /* ============================================================
-   lib/profiles.mjs — shared per-profile credential resolution.
+   lib/profiles.mjs - shared per-profile credential resolution.
 
    A profile id is a client-generated slug; the strict shape doubles
    as path/env safety, so an id can never escape into a path or
@@ -10,7 +10,7 @@
    needs no change. Any other id REQUIRES its own APP_PASSWORD_<ID>:
    there is deliberately no fallback to APP_PASSWORD. The fallback a
    previous version had meant a second profile silently shared the
-   owner's password — anyone holding it could read that profile's
+   owner's password - anyone holding it could read that profile's
    file, and a profile the operator thought was isolated was not.
    Without the env var the request is refused with the exact name to
    set, which is also what the app's sync screen tells the user.
@@ -44,7 +44,7 @@ export function cloudFileFor(id, baseFile) {
 /**
  * Resolve the request's profile to its credential.
  * Returns { ok, id, expected, envName, problem } where problem is one of
- * null | 'missing' | 'too-short' — the caller turns that into a message,
+ * null | 'missing' | 'too-short' - the caller turns that into a message,
  * so every function explains the same failure the same way.
  */
 export function resolveProfileForAuth(request) {
