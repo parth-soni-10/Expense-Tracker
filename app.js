@@ -6380,6 +6380,18 @@ function formView({ initial = null, onSubmit, onCancel }) {
   };
   if (typeof data.amount === 'number') data.amount = String(data.amount);
 
+  // Editing a transfer pair: drive the transfer UI (From/To accounts) instead
+  // of the single-method UI, and pre-fill both accounts from the pair's legs.
+  const isEditingTransfer = initial?.transferId;
+  if (isEditingTransfer) {
+    data.type = 'transfer';
+    const pair = state.entries.filter(x => x.transferId === initial.transferId);
+    const fromLeg = pair.find(x => x.type === 'expense');
+    const toLeg = pair.find(x => x.type === 'credit');
+    data.transferFrom = fromLeg?.method || 'AIB';
+    data.transferTo = toLeg?.method || 'Revolut';
+  }
+
   // Type tabs, adopted by Fluid Tabs (fluid-tabs.js). The host keeps the
   // choice — aria-selected, the labels, and the handler that swaps the sections
   // below — and the kit draws the one fill that travels between them, so
@@ -6657,9 +6669,10 @@ function formView({ initial = null, onSubmit, onCancel }) {
     if (!isValidCheckpointDate(data.date)) { toast('Pick a valid date.'); dateInput.focus(); return; }
     if (!data.details.trim()) { toast('Add a description.'); detailsInput.focus(); return; }
     if (isTransfer()) {
-      if (isEdit) { toast('Transfers cannot be edited here. Delete and recreate the pair.'); return; }
       if (data.transferFrom === data.transferTo) { toast('From and To cannot be the same account.'); return; }
-      const pairId = uid();
+      // Editing a transfer pair keeps the same transferId so the pair stays
+      // grouped; creating one mints a fresh id.
+      const pairId = data.transferId || uid();
       const base = { createdAt: nowIso(), date: data.date, amount: amt, details: data.details.trim(), note: data.note?.trim() || '', category: 'misc', transferId: pairId };
       const fromEntry = { ...base, id: uid(), type: 'expense', method: data.transferFrom };
       const toEntry   = { ...base, id: uid(), type: 'credit',  method: data.transferTo };
@@ -9401,76 +9414,6 @@ function insightsLoadingCard() {
   return c;
 }
 
-// ---------- modal: transfer delete ----------
-/** Delete-only modal for transfer pairs - editing is not allowed. */
-function openTransferDelete(e) {
-  const pair = state.entries.filter(x => x.transferId === e.transferId);
-  const opener = document.activeElement;
-  const openerId = opener?.closest?.('[data-id]')?.dataset.id || null;
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
-  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Transfer pair', tabindex: '-1', style: 'max-width:480px;' });
-  bg.appendChild(modal);
-  document.body.appendChild(bg);
-
-  const close = () => {
-    document.removeEventListener('keydown', onEsc, true);
-    bg.remove();
-    render();
-    const restore = () => {
-      const canRestoreOpener = opener?.isConnected
-        && opener !== document.body
-        && typeof opener.matches === 'function'
-        && opener.matches('button, a, input, select, textarea, [tabindex]:not([tabindex="-1"])');
-      if (canRestoreOpener) {
-        opener.focus({ preventScroll: true });
-        return;
-      }
-      if (openerId) {
-        [...document.querySelectorAll('[data-id]')]
-          .find(node => node.dataset.id === openerId)
-          ?.focus({ preventScroll: true });
-      }
-    };
-    if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(restore);
-    else setTimeout(restore, 0);
-  };
-  const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
-  document.addEventListener('keydown', onEsc, true);
-
-  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
-    $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:26px;' }, 'Transfer pair'),
-    $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
-  ));
-  modal.appendChild($('p', { class: 'serif', style: 'font-size:17px;margin:0 0 16px;' }, 'Transfers cannot be edited. Delete and recreate the pair.'));
-
-  for (const p of pair) {
-    modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;' },
-      $('span', null, $('span', { class: 'pill', style: 'border-color:transparent;margin-right:8px;' }, methodShort(p.method)), p.details, ' · ', friendlyDate(p.date)),
-      $('span', { class: 'display-num', style: `color:${p.type === 'credit' ? 'var(--positive)' : 'var(--negative)'};` }, (p.type === 'credit' ? '+' : '') + fmt(p.amount)),
-    ));
-  }
-
-  modal.appendChild($('p', { class: 'serif', style: 'font-size:15px;color:var(--negative);margin:16px 0 8px;' }, 'Delete this transfer pair? You can undo it with the Undo button.'));
-  modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:12px;' },
-    $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
-    $('button', { type: 'button', class: 'btn btn-primary', style: 'background:var(--negative);', onClick: async () => {
-      const removed = pair.map(entry => ({ ...entry }));
-      if (await deleteEntryOrTransfer(e.id)) {
-        trackAction(() => {
-          state.entries.push(...removed);
-          state.entries.sort((a, b) => a.date.localeCompare(b.date) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-          untombstoneIds(removed.map(e => e.id));
-          persist();
-        }, 'Deleted transfer pair', removed);
-        toast('Transfer pair deleted.');
-      }
-      close();
-    } }, 'Delete pair'),
-  ));
-
-  queueMicrotask(() => modal.querySelector('button')?.focus());
-}
-
 // ---------- modal: edit entry ----------
 function openEdit(id) {
   const e = state.entries.find(x => x.id === id);
@@ -9480,12 +9423,6 @@ function openEdit(id) {
   if (e.splitId) {
     const grp = state.entries.filter(x => x.splitId === e.splitId);
     if (grp.length >= 2) { openSplitEditor(grp); return; }
-  }
-
-  // Transfer entries can't be edited - show a delete-only modal
-  if (e.transferId) {
-    openTransferDelete(e);
-    return;
   }
 
   // Capture the row id we opened from so we can restore focus to the
@@ -9539,10 +9476,16 @@ function openEdit(id) {
     onCancel: close,
     onSubmit: (entryOrEntries) => {
       const entries = Array.isArray(entryOrEntries) ? entryOrEntries : [entryOrEntries];
-      // Editing an ordinary entry may turn it into a transfer. Replace the
-      // original atomically with the generated pair rather than silently
-      // discarding the second leg.
-      state.entries = state.entries.filter(x => x.id !== id);
+      // A submitted transfer pair carries transferId on both legs: remove every
+      // leg of the old pair so the pair is replaced as a whole, not just the
+      // single leg that was opened for editing. An ordinary entry replaces
+      // only itself by id.
+      const transferId = entries.find(x => x.transferId)?.transferId;
+      if (transferId) {
+        state.entries = state.entries.filter(x => x.transferId !== transferId);
+      } else {
+        state.entries = state.entries.filter(x => x.id !== id);
+      }
       state.entries.push(...entries);
       state.entries.sort((a, b) => a.date.localeCompare(b.date) || (a.id < b.id ? -1 : 1));
       persist();
