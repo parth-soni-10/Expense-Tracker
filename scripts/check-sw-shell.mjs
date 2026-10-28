@@ -23,7 +23,10 @@ if (!match) {
   process.exit(1);
 }
 
-const urls = [...match[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+// Strip line comments from the array content before extracting URLs,
+// so that a comment containing ']' cannot prematurely end the match.
+const cleanBody = match[1].replace(/\/\/[^\n\r]*/g, '');
+const urls = [...cleanBody.matchAll(/'([^']+)'/g)].map(m => m[1]);
 if (urls.length === 0) {
   console.error('check-sw-shell: SHELL array is empty');
   process.exit(1);
