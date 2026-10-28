@@ -3072,8 +3072,18 @@ function clearBalanceCaches() {
   bumpSearchIndex();
 }
 
+/** Delta a single entry contributes to a method's running balance. */
+function balanceDelta(entry, methodId) {
+  if (!entry || entry.type === 'note' || entry.method !== methodId) return 0;
+  if (GIFT_CARD_IDS.includes(methodId)) {
+    if (entry.type === 'credit' || entry.category === 'GC') return entry.amount;
+    return -entry.amount;
+  }
+  return entry.type === 'credit' ? entry.amount : -entry.amount;
+}
+
 /** Balance at the end of a date, summing all entry deltas up to that date
- *  for the given method (baseline is 0 — no reconciliation checkpoints). */
+ *  for the given method (baseline is 0 - no reconciliation checkpoints). */
 function balanceAtForEntries(entries, methodId, targetDate = today()) {
   return entries
     .filter(entry => entry.method === methodId && entry.date <= targetDate && entry.type !== 'note')
