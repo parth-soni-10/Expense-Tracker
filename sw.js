@@ -68,8 +68,6 @@ const SHELL = [
   '/transaction-list.js',
   '/fluid-tabs.css',
   '/fluid-tabs.js',
-  '/dynamic-button.css',
-  '/dynamic-button.js',
   '/seed.js',
   '/settings.js',
   '/storage.js',

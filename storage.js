@@ -43,6 +43,18 @@ export const uid = () =>
     ? crypto.randomUUID()
     : Date.now().toString(36) + '-' + Math.random().toString(16).slice(2);
 
+// FNV-1a 32-bit hash for document integrity. Not cryptographic - just detects
+// accidental corruption (truncated write, bit flip, storage error).
+function docChecksum(state) {
+  const s = JSON.stringify(state, (k, v) => (k === '_checksum' ? undefined : v));
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = (h + (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24)) | 0;
+  }
+  return h >>> 0;
+}
+
 const BASE_CATEGORIES = ['gro', 'travel', 'misc', 'rent', 'GC'];
 const CATEGORIES_OK = new Set(BASE_CATEGORIES);
 // Built-in payment methods. They are structural: the Balances screen keys a
@@ -737,6 +749,25 @@ export function loadState() {
     return defaultState();
   }
 
+  // Verify document integrity before trusting it. The checksum is stored inside
+  // the document itself under `_checksum`; recompute over the document without
+  // that field and compare. Any mismatch means the document was tampered with
+  // or corrupted - treat as unreadable.
+  const storedChecksum = parsed && typeof parsed === 'object' ? parsed._checksum : null;
+  const docWithoutChecksum = { ...parsed };
+  delete docWithoutChecksum._checksum;
+  const computedChecksum = docChecksum(docWithoutChecksum);
+  if (storedChecksum !== computedChecksum) {
+    try {
+      localStorage.setItem(QUARANTINE_KEY(), raw);
+      storageNotice = `Stored document failed integrity check. A copy has been kept on this device (${QUARANTINE_KEY()}).`;
+    } catch {
+      storageNotice = 'Stored document failed integrity check.';
+    }
+    console.error('cents: stored document checksum mismatch - kept under', QUARANTINE_KEY());
+    return defaultState();
+  }
+
   try {
     const validated = validateState(parsed);
     // Self-heal: when validation changes the stored data (e.g. duplicate
@@ -753,7 +784,8 @@ export function loadState() {
 
 export function saveState(state) {
   try {
-    localStorage.setItem(KEY(), JSON.stringify(state));
+    const doc = { ...state, _checksum: docChecksum(state) };
+    localStorage.setItem(KEY(), JSON.stringify(doc));
     return true;
   } catch (e) {
     // The caller must be able to tell the user: a silent failure here means the

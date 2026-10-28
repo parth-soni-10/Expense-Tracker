@@ -734,7 +734,7 @@ function needsOnboarding() {
   if (state.settings.onboarded) return false;
   if (state.entries.length > 0) return false;
   if (hasPinLock()) return false;
-  return false;
+  return true;
 }
 
 function showOnboarding() {
@@ -808,7 +808,7 @@ function showOnboarding() {
       // Skipping leaves NO PIN, and therefore no lock. There is no default to
       // fall back to, which is why the button says what it does rather than
       // naming a credential the app used to ship.
-      skipEl.textContent = 'Skip  no lock';
+      skipEl.textContent = 'Skip - no lock';
       primaryEl.onclick = async () => {
         const value = pin.value.trim();
         if (!value) { subEl.textContent = 'Choose a PIN, or tap "Skip  no lock".'; pin.focus(); return; }
