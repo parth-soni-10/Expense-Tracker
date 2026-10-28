@@ -3457,15 +3457,6 @@ function balanceForEntry(entry, entries = state.entries, checkpointsByMethod = n
   }
   return 0;
 }
-    // later date, so inspect every entry. Current activity is capped at this row.
-    const currentIncluded = index <= targetIndex
-      && candidate.date <= entry.date
-      && (candidate.date > checkpoint.date || changedAfterCheckpoint);
-    if (currentIncluded) balance += balanceDelta(candidate, entry.method);
-    if (oldIncluded) balance -= balanceDelta(historical, entry.method);
-  }
-  return balance;
-}
 
 /** Gift card balance: loading adds, spending subtracts. */
 function computeGiftCardBalance(entries, methodId, asOfDate = today()) {
