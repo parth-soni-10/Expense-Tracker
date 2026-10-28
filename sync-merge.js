@@ -122,6 +122,28 @@ function mergeCoins(a = {}, b = {}) {
   return out;
 }
 
+/** balanceCheckpoints: {methodId: [{date, at, balance}]} — keep the point
+ *  with the later `at` for the same date, union across methods. */
+function mergeCheckpoints(a = {}, b = {}) {
+  const left = a && typeof a === 'object' && !Array.isArray(a) ? a : {};
+  const right = b && typeof b === 'object' && !Array.isArray(b) ? b : {};
+  const methods = new Set([...Object.keys(left), ...Object.keys(right)]);
+  const out = {};
+  for (const method of methods) {
+    const byDate = new Map();
+    for (const point of (Array.isArray(left[method]) ? left[method] : [])) {
+      if (point && point.date) byDate.set(point.date, point);
+    }
+    for (const point of (Array.isArray(right[method]) ? right[method] : [])) {
+      if (!point || !point.date) continue;
+      const existing = byDate.get(point.date);
+      if (!existing || Date.parse(point.at || '') > Date.parse(existing.at || '')) byDate.set(point.date, point);
+    }
+    out[method] = [...byDate.values()].sort((x, y) => x.date.localeCompare(y.date));
+  }
+  return out;
+}
+
 /** Merge settings. Scalars from the newer side; collections unioned. */
 function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
   const older = cloudFresher ? localSettings : cloudSettings;
@@ -142,6 +164,7 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
     // other side's absence. Both removal and restore therefore sync.
     methodHidden: { ...(older.methodHidden || {}), ...(newer.methodHidden || {}) },
     recurring: mergeRecurring(older.recurring, newer.recurring),
+    balanceCheckpoints: mergeCheckpoints(localSettings.balanceCheckpoints, cloudSettings.balanceCheckpoints),
     coins: mergeCoins(localSettings.coins, cloudSettings.coins),
     // tescoVouchers follows the normal last-write-wins scalar rule (via the
     // `...newer` spread). A max-union rule here would make spending vouchers
