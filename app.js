@@ -8435,6 +8435,8 @@ function screenHistory() {
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;', onClick: () => { selected.clear(); syncBulkBar(); tableWrap.querySelectorAll('input[data-bulk]').forEach(cb => cb.checked = false); } }, 'Clear'),
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;', onClick: bulkChangeCategory }, 'Category'),
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;', onClick: bulkChangeMethod }, 'Account'),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;', onClick: bulkShiftDates }, 'Shift dates'),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;', onClick: bulkAdjustAmount }, 'Adjust amounts'),
       $('button', { type: 'button', class: 'btn btn-danger', style: 'padding:6px 12px;font-size:12px;', onClick: bulkDeleteSelected }, 'Delete selected'),
     ),
   );
@@ -8473,6 +8475,122 @@ function screenHistory() {
     toast(`Deleted ${removedCopy.length} entr${removedCopy.length === 1 ? 'y' : 'ies'}.`);
     selected.clear();
     render();
+  }
+
+  async function bulkShiftDates() {
+    const ids = [...selected];
+    if (!ids.length) return;
+    const fromInput = $('input', { type: 'date', 'aria-label': 'Shift dates from', style: 'width:130px;font-size:12px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);' });
+    const toInput = $('input', { type: 'date', 'aria-label': 'To date', style: 'width:130px;font-size:12px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);' });
+    const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+    const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Shift dates', tabindex: '-1', style: 'max-width:420px;' });
+    bg.appendChild(modal);
+    document.body.appendChild(bg);
+    const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); };
+    const onKey = ev => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
+    document.addEventListener('keydown', onKey, true);
+    const apply = () => {
+      const from = fromInput.value;
+      const to = toInput.value;
+      if (!from || !to) { toast('Pick both dates.'); return; }
+      if (from > to) { toast('From date must be before to date.'); return; }
+      close();
+      const ids = [...selected];
+      if (!ids.length) return;
+      const affected = [];
+      const seen = new Set();
+      const addAll = (list) => { for (const e of list) { if (!seen.has(e.id)) { seen.add(e.id); affected.push(e); } } };
+      for (const id of ids) {
+        const removed = deletionEntriesFor(id);
+        addAll(removed);
+      }
+      const removedCopy = affected.map(e => ({ ...e }));
+      const dayShift = new Date(to).getTime() - new Date(from).getTime();
+      const daysDiff = Math.round(dayDiff / 86400000);
+      state.entries = state.entries.filter(e => !new Set(removedCopy.map(e => e.id)).has(e.id));
+      const shifted = affected.map(e => {
+        const entry = { ...e };
+        const d = new Date(entry.date);
+        d.setDate(d.getDate() + daysDiff);
+        entry.date = d.toISOString().slice(0, 10);
+        return entry;
+      });
+      state.entries = [...state.entries.filter(e => !removedCopy.has(e.id)), ...shifted];
+      tombstoneIds([...removedCopy.map(e => e.id)]);
+      persist();
+      trackAction(() => {
+        state.entries = state.entries.filter(e => !new Set(shifted.map(e => e.id)).has(e.id));
+        state.entries.push(...removedCopy);
+        state.entries.sort((a, b) => a.date.localeCompare(b.date) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        untombstoneIds([...removedCopy.map(e => e.id)]);
+        persist();
+      }, `Shifted ${shifted.length} entr${shifted.length === 1 ? 'y' : 'ies'} by ${daysDiff > 0 ? '+' : ''}${daysDiff} day${Math.abs(daysDiff) !== 1 ? 's' : ''}`);
+      toast(`Shifted ${shifted.length} entr${shifted.length === 1 ? 'y' : 'ies'}.`);
+      selected.clear();
+      render();
+    }
+  }
+
+  async function bulkAdjustAmount() {
+    const ids = [...selected];
+    if (!ids.length) return;
+    const pctInput = $('input', { type: 'number', placeholder: '100', 'aria-label': 'Percentage of current amount', style: 'width:90px;font-size:12px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);' });
+    pctInput.value = '100';
+    const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+    const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Adjust amounts', tabindex: '-1', style: 'max-width:420px;' });
+    bg.appendChild(modal);
+    document.body.appendChild(bg);
+    const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); };
+    const onKey = ev => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
+    document.addEventListener('keydown', onKey, true);
+    const apply = () => {
+      const pct = Number(pctInput.value);
+      if (!Number.isFinite(pct) || pct <= 0) { toast('Enter a positive percentage.'); return; }
+      close();
+      const ids = [...selected];
+      if (!ids.length) return;
+      const affected = [];
+      const seen = new Set();
+      const addAll = (list) => { for (const e of list) { if (!seen.has(e.id)) { seen.add(e.id); affected.push(e); } } };
+      for (const id of ids) {
+        const removed = deletionEntriesFor(id);
+        addAll(removed);
+      }
+      const removedCopy = affected.map(e => ({ ...e }));
+      const adjusted = affected.map(e => {
+        const entry = { ...e };
+        entry.amount = Math.round((entry.amount * pct) * 100) / 100;
+        return entry;
+      });
+      state.entries = state.entries.filter(e => !new Set(adjusted.map(e => e.id)).has(e.id));
+      state.entries.push(...adjusted);
+      tombstoneIds([...removedCopy.map(e => e.id)]);
+      persist();
+      trackAction(() => {
+        state.entries = state.entries.filter(e => !new Set(adjusted.map(e => e.id)).has(e.id));
+        state.entries.push(...removedCopy);
+        state.entries.sort((a, b) => a.date.localeCompare(b.date) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        untombstoneIds([...removedCopy.map(e => e.id)]);
+        persist();
+      }, `Adjusted ${adjusted.length} entr${adjusted.length === 1 ? 'y' : 'ies'} by ${pct}%`);
+      toast(`Adjusted ${adjusted.length} entr${adjusted.length === 1 ? 'y' : 'ies'}.`);
+      selected.clear();
+      render();
+    }
+    modal.appendChild($('div', { class: 'page-title-row' },
+      $('h1', { class: 'page-title' }, 'Adjust amounts'),
+      $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
+    ));
+    modal.appendChild($('div', { style: 'display:flex;gap:8px;align-items:center;margin-bottom:24px;' },
+      $('div', null,
+        $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:6px;' }, 'Percentage of current amount'),
+        pctInput,
+      ),
+    ));
+    modal.appendChild($('div', { style: 'display:flex;justify-content:flex-end;gap:8px;margin-top:24px;' },
+      $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
+      $('button', { type: 'button', class: 'btn btn-primary', onClick: apply }, 'Adjust'),
+    ));
   }
 
   function bulkChangeCategory() {
