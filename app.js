@@ -6621,6 +6621,7 @@ function screenDashboard() {
       sparkHost.style.setProperty('--ac-accent', isUp ? 'var(--positive)' : 'var(--negative)');
       sparkHost.style.setProperty('--ac-area', isUp ? 'color-mix(in srgb, var(--positive) 12%, transparent)' : 'color-mix(in srgb, var(--negative) 12%, transparent)');
     }
+    }
   }
 
   // Resync button - only shown when sync is configured
