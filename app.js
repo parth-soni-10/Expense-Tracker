@@ -6621,7 +6621,6 @@ function screenDashboard() {
       sparkHost.style.setProperty('--ac-accent', isUp ? 'var(--positive)' : 'var(--negative)');
       sparkHost.style.setProperty('--ac-area', isUp ? 'color-mix(in srgb, var(--positive) 12%, transparent)' : 'color-mix(in srgb, var(--negative) 12%, transparent)');
     }
-    }
   }
 
   // Resync button - only shown when sync is configured
@@ -9699,7 +9698,7 @@ function getStartedCard() {
     ),
     step(1, 'Add your first entry', 'Quick entry takes an amount and a note.',
       tabVisible('add') ? $('a', { href: '#add', class: 'btn btn-primary', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, 'Add entry') : null),
-    step(2, 'Set your main balance', hasCheckpoint ? 'Reconciled - edit it any time.' : 'What is actually in the account today.',
+    step(2, 'Set your main balance', 'What is actually in the account today.',
       tabVisible('balances') ? $('a', { href: '#balances', class: 'btn btn-ghost', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, 'Set balance') : null),
     step(3, 'Add a recurring bill', hasRecurring ? 'Rent and subscriptions are on the list.' : 'Rent, subscriptions - the charges that arrive on schedule.',
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;', onClick: () => openRecurringManager() }, hasRecurring ? 'Edit' : 'Add a bill')),

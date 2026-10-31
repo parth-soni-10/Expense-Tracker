@@ -708,7 +708,7 @@ export function parseShiftText(text, today) {
 
     const specialMatch = SPECIAL_RE.exec(rest);
     if (specialMatch) take(specialMatch[0]);
-    const note = rest.replace(/[\s,;·|]+/g, ' ').replace(/^[\s\-–-:]+|[\s\-–-:]+$/g, '').slice(0, 120);
+    const note = rest.replace(/[\s,;·|]+/g, ' ').replace(/^[\s–:-]+|[\s–:-]+$/g, '').slice(0, 120);
     shifts.push({
       date: date ? date.iso : day,
       start: start == null ? '' : fmtHM(start),

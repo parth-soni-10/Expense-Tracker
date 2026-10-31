@@ -38,6 +38,7 @@ const GUARDS = [
   'check-freshness.mjs',       // a deploy always reaches the device
   'check-icon-refs.mjs',       // every icon name app.js looks up exists
   'check-boot-payload.mjs',    // the boot path stays the shell and the arithmetic
+  'check-esm-syntax.mjs',      // every module the browser loads parses as a module
   'check-a11y.mjs',            // the accessibility harness still audits everything
   'check-mobile-layout.mjs',   // a figure cannot leave the box it is drawn in
   'check-css-tokens.mjs',      // the stylesheets' tokens stay in step
