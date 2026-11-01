@@ -49,7 +49,7 @@ const ID_RE = /^[a-z0-9][a-z0-9-]{0,23}$/;
 // Logical storage bases. Every one is namespaced per profile, and every
 // one is removed when a profile is deleted - a base missing from this
 // list is a key that survives a delete and leaks into the next profile.
-const BASES = ['state', 'quarantine', 'privacy', 'bio', 'sync', 'undo', 'alerts'];
+const BASES = ['state', 'quarantine', 'privacy', 'bio', 'sync', 'undo', 'alerts', 'notifs'];
 const LEGACY_KEYS = {
   state: 'expense-tracker:v1',
   quarantine: 'expense-tracker:unreadable',

@@ -10144,14 +10144,62 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
 // ---------- notifications ----------
 // A toast is a message that leaves the screen, and "did that save?" is a
 // question people ask a minute later. Every toast is therefore also kept in a
-// short log, which the footer's Notifications button opens - newest first, five
-// shown. Session-only on purpose: a notification describes something that just
-// happened, and the ledger already holds the outcome of everything durable, so
-// persisting this list would store a second, drifting account of the same acts.
+// short log, which the corner's Notifications pill opens - newest first, five
+// shown.
+//
+// The list is DEVICE state, not part of the ledger: it is kept in this
+// profile's own storage (so a reload, or a phone that was closed mid-action,
+// still shows what happened), it is never synced, and it is not a second
+// account of the data - the ledger holds the durable outcome, this holds the
+// notice that pointed at it. A week is as long as a notice can still explain
+// something, so anything older is dropped on read.
 const NOTIF_SHOWN = 5;
 const NOTIF_KEPT = 20;
+// A notice is worth keeping while it can still explain something that just
+// happened - a week is the same window the feedback route uses for its own
+// records, and it is what stops a reload after a long gap from greeting the
+// reader with a fortnight of history.
+const NOTIF_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const NOTIF_TEXT_MAX = 400;
+const NOTIF_KEY = () => nsKey('notifs');
+
+/** The list as this DEVICE last saw it - like a phone's notification shade, not
+ *  part of the ledger. It lives under the profile namespace so two profiles
+ *  cannot read each other's notices, and nothing here is ever synced: a
+ *  notification describes something that just happened on THIS device. */
+function readStoredNotifications() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(NOTIF_KEY()));
+    if (!raw || typeof raw !== 'object') return { items: [], seenAt: 0 };
+    const now = Date.now();
+    const items = (Array.isArray(raw.items) ? raw.items : [])
+      .filter(n => n && typeof n.text === 'string' && n.text.trim()
+        && Number.isFinite(n.at) && n.at <= now && now - n.at < NOTIF_MAX_AGE_MS)
+      .slice(0, NOTIF_KEPT)
+      .map(n => ({ text: String(n.text).slice(0, NOTIF_TEXT_MAX), at: n.at }));
+    const seenAt = Number.isFinite(raw.seenAt) ? Math.min(raw.seenAt, now) : 0;
+    return { items, seenAt };
+  } catch {
+    return { items: [], seenAt: 0 };
+  }
+}
+
+function saveNotifications() {
+  try {
+    localStorage.setItem(NOTIF_KEY(), JSON.stringify({ items: notificationLog, seenAt: notificationSeenAt }));
+  } catch {
+    // Quota or blocked storage: this is a convenience list, and the ledger is
+    // the thing that must not fail to save. It simply does not survive a reload.
+  }
+}
+
 let notificationLog = [];
 let notificationSeenAt = 0;
+{
+  const stored = readStoredNotifications();
+  notificationLog = stored.items;
+  notificationSeenAt = stored.seenAt;
+}
 
 function noteNotification(text) {
   const body = String(text == null ? '' : text).trim();
@@ -10159,8 +10207,9 @@ function noteNotification(text) {
   // One row per notice, even when two in a row read the same: a repeat is two
   // things that happened, and the time beside each is half of what the list is
   // for - collapsing them would keep only the newer timestamp.
-  notificationLog.unshift({ text: body, at: Date.now() });
+  notificationLog.unshift({ text: body.slice(0, NOTIF_TEXT_MAX), at: Date.now() });
   if (notificationLog.length > NOTIF_KEPT) notificationLog.length = NOTIF_KEPT;
+  saveNotifications();
 }
 
 const unreadNotificationCount = () => notificationLog.filter(n => n.at > notificationSeenAt).length;
@@ -10178,6 +10227,7 @@ function openNotifications() {
   // Opening it is reading it: the badge clears on the way in, and the list
   // below is still what just happened (it is timed, not "seen").
   notificationSeenAt = Date.now();
+  saveNotifications();
   const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Notifications', tabindex: '-1', style: 'max-width:440px;' });
   bg.appendChild(modal);
@@ -10192,7 +10242,7 @@ function openNotifications() {
   // that would do nothing is a control that has to be reasoned about.
   const clearAll = $('button', {
     type: 'button', class: 'btn-link notif-clear',
-    onClick: () => { notificationLog = []; draw(); },
+    onClick: () => { notificationLog = []; saveNotifications(); draw(); },
   }, 'Clear all');
 
   /* Dismissing one row removes that notice, not the list: a notification is a
@@ -10207,6 +10257,7 @@ function openNotifications() {
     const before = [...list.querySelectorAll('.notif-dismiss')];
     const from = before.indexOf(document.activeElement);
     notificationLog = notificationLog.filter(n => n !== entry);
+    saveNotifications();
     draw();
     if (from < 0) return;
     const after = [...list.querySelectorAll('.notif-dismiss')];
@@ -10216,19 +10267,27 @@ function openNotifications() {
   function draw() {
     const rows = notificationLog.slice(0, NOTIF_SHOWN);
     sub.textContent = rows.length
-      ? `The last ${rows.length} of this session, newest first.`
-      : 'Nothing has happened yet this session.';
+      ? `The last ${rows.length} of this device, newest first.`
+      : 'Nothing has happened yet on this device.';
     clearAll.hidden = !rows.length;
-    list.replaceChildren(...(rows.length ? rows.map(entry => $('div', { class: 'notif-row' },
-      $('span', { class: 'muted notif-row-age' }, notificationAge(entry.at)),
-      $('span', { class: 'notif-row-text' }, entry.text),
-      $('button', {
-        type: 'button', class: 'notif-dismiss',
-        'aria-label': `Dismiss notification: ${entry.text}`,
-        onClick: () => dismiss(entry),
-      }, iconSpan('close', 'sm')),
-    )) : [$('div', { class: 'muted notif-row notif-row-empty' },
-      'Nothing yet this session. Saves, balance changes, imports and deletions are noted here as they happen.')]));
+    list.replaceChildren(...(rows.length ? rows.map(entry => {
+      const row = $('div', { class: 'notif-row' },
+        $('span', { class: 'muted notif-row-age' }, notificationAge(entry.at)),
+        $('span', { class: 'notif-row-text' }, entry.text),
+        $('button', {
+          type: 'button', class: 'notif-dismiss',
+          'aria-label': `Dismiss notification: ${entry.text}`,
+          onClick: () => dismiss(entry),
+        }, iconSpan('close', 'sm')),
+      );
+      // Swipe either way to be rid of it - the same gesture the home screen's
+      // notification cards use, so it behaves the way the reader already knows
+      // (a drag past a third of the row dismisses, anything less springs back,
+      // and a swipe that ends on the × does not also fire it).
+      attachSwipeDismiss(row, () => dismiss(entry));
+      return row;
+    }) : [$('div', { class: 'muted notif-row notif-row-empty' },
+      'Nothing yet on this device. Saves, balance changes, imports and deletions are noted here as they happen.')]));
     // The badge is a second view of this list, so it is redrawn with it.
     refreshCornerDock();
   }
