@@ -97,10 +97,16 @@ export function updateAllowedMethods(ids) {
   }
 }
 
+/** The most one entry can hold. Exported because the screens that build an
+ *  entry have to know it too: an entry above this passes every check on the
+ *  form and is then DROPPED here at the next load, which is the one failure a
+ *  user cannot see happening. */
+export const MAX_ENTRY_AMOUNT = 1_000_000;
+
 function validateEntry(e) {
   if (!e || typeof e !== 'object') return null;
   const amt = Number(e.amount);
-  if (!Number.isFinite(amt) || amt < 0 || amt > 1_000_000) return null;
+  if (!Number.isFinite(amt) || amt < 0 || amt > MAX_ENTRY_AMOUNT) return null;
   if (typeof e.date !== 'string' || !isValidCheckpointDate(e.date)) return null;
   if (!TYPES_OK.has(e.type)) return null;
   if (!CATEGORIES_OK.has(e.category)) return null;
@@ -208,7 +214,6 @@ function validateEntry(e) {
 }
 
 export const BALANCE_METHOD_IDS = ['AIB', 'Revolut', 'RS', 'TG', 'LG', 'AG'];
-const MAX_BALANCE = 1_000_000;
 
 function normalizeTimestamp(value) {
   if (typeof value !== 'string' || value.length > 100) return null;
@@ -576,6 +581,10 @@ function normalizeEnabledTabs(raw) {
 export function validateState(s) {
   if (!s || !Array.isArray(s.entries)) return defaultState();
   const out = { ...s };
+  // `_checksum` is storage metadata for the bytes on THIS device (loadState
+  // verifies it before validation runs), not part of the document - carrying it
+  // through would travel to the cloud with a document it no longer describes.
+  delete out._checksum;
   const lastLocalChangeAt = normalizePastTimestamp(s.lastLocalChangeAt);
   const localResetAt = normalizePastTimestamp(s.localResetAt);
   if (lastLocalChangeAt) out.lastLocalChangeAt = lastLocalChangeAt;
@@ -656,6 +665,11 @@ export function validateState(s) {
   // (the spread above copies unknown keys through, so this delete is the only
   // thing that removes one an older build wrote).
   delete out.settings.tourSeen;
+  // `balanceCheckpoints` was the reconciliation series. Reconciliation is gone,
+  // nothing reads it, and the key would otherwise travel between devices
+  // forever (the spread above copies unknown keys through) - shed it here for
+  // the same reason `tourSeen` is deleted one line up.
+  delete out.settings.balanceCheckpoints;
   out.tesco = normalizeTesco(s.tesco);
   out.schemaVersion = 2;
   return out;
@@ -773,7 +787,7 @@ export function loadState() {
     // Self-heal: when validation changes the stored data (e.g. duplicate
     // recurring entries collapsed, legacy fields normalized) write the clean
     // copy back immediately, so the next reload reads tidy storage too.
-    if (JSON.stringify(validated) !== raw) saveState(validated);
+    if (JSON.stringify(validated) !== JSON.stringify(docWithoutChecksum)) saveState(validated);
     return validated;
   } catch {
     // A bug in validation must never take the app down, and must not touch the

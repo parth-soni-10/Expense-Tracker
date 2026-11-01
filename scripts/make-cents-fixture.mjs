@@ -8,9 +8,10 @@
  * still loads in the ported code. The document is synthetic: a small ledger
  * covering the shapes the app actually stores - ordinary expenses and income, a
  * transfer pair, a split leg, a load adjustment, a recurring bill, a custom
- * category and method, a balance checkpoint, a Tesco week and a deleted-entry
- * tombstone. No profile, PIN, credential or cloud data is included, and nothing
- * is read from the device.
+ * category and method, a Tesco week and a deleted-entry tombstone. No profile,
+ * PIN, credential or cloud data is included, and nothing is read from the
+ * device. (No reconciliation checkpoint either: that system is gone, and the
+ * validator sheds the key.)
  *
  * Run: node scripts/make-cents-fixture.mjs
  * Writes: scripts/fixtures/expense-tracker-v1.schema2.json
@@ -75,7 +76,6 @@ const document = validateState({
     coins: { aiB: { amount: 0, updatedAt: at } },
     tescoVouchers: 15,
     categoryBudgets: { gro: 240 },
-    balanceCheckpoints: { AIB: [{ date: '2026-10-01', balance: 1200, at }] },
     deletedEntryIds: [deletedId],
     enabledTabs: ['dashboard', 'add', 'history', 'balances', 'tesco', 'insights'],
     tescoRates: { base: 13.85, sunday: 1.3, night: 1.1, bankHoliday: 1.5, sundayPremium: 3 },

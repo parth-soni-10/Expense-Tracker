@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "entries": [
     {
-      "id": "0727cb50-11f8-4a1a-9559-f16d0cb45ec5",
+      "id": "4e87f9e1-8f9a-4d18-960a-540ed0e53f0e",
       "date": "2026-10-12",
       "type": "expense",
       "category": "gro",
@@ -13,7 +13,7 @@
       "createdAt": "2026-10-12T09:30:00.000Z"
     },
     {
-      "id": "31ab705e-e0a4-42ad-b5a6-7cd1039b0012",
+      "id": "6747d7a6-692f-4fc4-be8d-afa7f815e336",
       "date": "2026-10-11",
       "type": "credit",
       "category": "misc",
@@ -24,7 +24,7 @@
       "createdAt": "2026-10-12T09:30:00.000Z"
     },
     {
-      "id": "d8852cd9-e4fc-4136-97e1-50b6147b3050",
+      "id": "0056613c-b9c8-4a12-b2d3-5b833bdfbb20",
       "date": "2026-10-10",
       "type": "expense",
       "category": "misc",
@@ -33,10 +33,10 @@
       "method": "AIB",
       "note": "",
       "createdAt": "2026-10-12T09:30:00.000Z",
-      "transferId": "dc781d32-d9d0-48ad-8912-13b4462c6639"
+      "transferId": "1a42c683-ba97-4732-a6fb-6ab5769168a3"
     },
     {
-      "id": "b6ff762a-9639-4d62-86aa-18db83e62d68",
+      "id": "24bd80d2-64b3-4f25-8b19-638df1bc5dc2",
       "date": "2026-10-10",
       "type": "credit",
       "category": "misc",
@@ -45,10 +45,10 @@
       "method": "RS",
       "note": "",
       "createdAt": "2026-10-12T09:30:00.000Z",
-      "transferId": "dc781d32-d9d0-48ad-8912-13b4462c6639"
+      "transferId": "1a42c683-ba97-4732-a6fb-6ab5769168a3"
     },
     {
-      "id": "844f6c5c-1a10-48dd-b486-b7f48bf1b635",
+      "id": "7469a105-f4cf-48ac-9ec0-df524fe8eb56",
       "date": "2026-10-09",
       "type": "expense",
       "category": "misc",
@@ -57,10 +57,10 @@
       "method": "AIB",
       "note": "",
       "createdAt": "2026-10-12T09:30:00.000Z",
-      "splitId": "1369dd15-b5e5-4d0d-81b7-4a2c79e72b75"
+      "splitId": "6092d613-19ab-4970-b403-f06c5776896b"
     },
     {
-      "id": "f623fb19-01c1-4a1c-8c58-c8593382bfde",
+      "id": "86708b7f-62f8-4dae-9a90-862da13a9827",
       "date": "2026-10-08",
       "type": "expense",
       "category": "misc",
@@ -69,10 +69,10 @@
       "method": "AIB",
       "note": "",
       "createdAt": "2026-10-12T09:30:00.000Z",
-      "splitId": "1369dd15-b5e5-4d0d-81b7-4a2c79e72b75"
+      "splitId": "6092d613-19ab-4970-b403-f06c5776896b"
     },
     {
-      "id": "9ce4cb4f-10f2-49c4-918b-a4e344568789",
+      "id": "0d084382-2d22-4952-b4d9-bf08f2c5f388",
       "date": "2026-10-01",
       "type": "note",
       "category": "misc",
@@ -84,7 +84,7 @@
       "budgetExcluded": true
     },
     {
-      "id": "268bc9c0-c9c1-4012-bb71-a4621826e703",
+      "id": "a4c13851-0037-41aa-9b84-78021b6e77fc",
       "date": "2026-10-07",
       "type": "credit",
       "category": "misc",
@@ -112,20 +112,6 @@
     "categoryBudgets": {
       "gro": 240
     },
-    "balanceCheckpoints": {
-      "AIB": [
-        {
-          "date": "2026-10-01",
-          "balance": 1200,
-          "at": "2026-10-12T09:30:00.000Z"
-        }
-      ],
-      "Revolut": [],
-      "RS": [],
-      "TG": [],
-      "LG": [],
-      "AG": []
-    },
     "customCategories": [
       {
         "id": "fixcat",
@@ -142,29 +128,29 @@
     "recurring": [],
     "coins": {},
     "deletedEntryIds": [
-      "fce3f693-d029-4627-bfc0-0d2b53a038b7"
+      "8a75649f-626e-4d38-b036-9d37d612c7ee"
     ],
     "tescoRates": {},
-    "tescoHoliday": {
-      "anchorDate": "",
-      "anchorHours": 0,
-      "taken": 0
-    },
     "tescoWeekNos": {
       "2026-10-05": 41
     },
     "tescoPayLedger": {
       "2026-10-07": {
-        "id": "cc3d2ab0-dd61-4073-b9af-8d2bd0a92ea5",
+        "id": "802c40bf-055b-433e-ab28-252cc7670587",
         "amount": 312.4,
         "by": "fill"
       }
+    },
+    "tescoHoliday": {
+      "anchorDate": "",
+      "anchorHours": 0,
+      "taken": 0
     }
   },
   "tesco": {
     "shifts": [
       {
-        "id": "0b4b604e-8d55-4d24-93d6-2359807458ae",
+        "id": "99102e97-1f77-4c03-a506-316981027c41",
         "date": "2026-10-07",
         "start": "09:00",
         "end": "17:00",

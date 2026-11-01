@@ -164,8 +164,23 @@
     // page reads - but out of the flow, so the chip occupies its place.
     el.classList.add(NATIVE);
     el.setAttribute('tabindex', '-1');
-    el.setAttribute('aria-hidden', 'true');
     el.parentNode.insertBefore(this.root, el);
+    // A control focused AT THE MOMENT it is enhanced would be left holding
+    // focus while hidden from the accessibility tree - Chrome refuses that and
+    // logs "Blocked aria-hidden on an element because its descendant retained
+    // focus". The chip is that same control, so focus moves to it first.
+    if (document.activeElement === el) this.trigger.focus({ preventScroll: true });
+    el.setAttribute('aria-hidden', 'true');
+    // The app's own initial-focus calls (a form that focuses its first field,
+    // the setup wizard's account step) put focus on the NATIVE control, which
+    // is out of the accessibility tree - Chrome logs it as a blocked
+    // aria-hidden, and the caret sits on something no reader can see. The chip
+    // is that control, so focus that instead - the same rule as above, applied
+    // when the focus comes later.
+    var self = this;
+    el.addEventListener('focus', function () {
+      if (document.activeElement === el) self.trigger.focus({ preventScroll: true });
+    });
     if (el.hidden || el.style.display === 'none') this.root.hidden = true;
 
     this.bind();

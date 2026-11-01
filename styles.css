@@ -1594,7 +1594,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   .balance-editor-row { display: block !important; }
   .balance-editor-row > :first-child { margin-bottom: 8px; }
   .balance-editor-controls,
-  .balance-editor-edit-controls { width: 100%; justify-content: flex-start !important; }
+  .balance-editor-edit-controls { width: 100%; justify-content: flex-start !important; flex-wrap: wrap; }
   .balance-editor-edit-controls input[type="text"] { flex: 1 1 84px; min-width: 0; }
   .balance-editor-edit-controls input[type="date"] { flex: 1 1 120px; max-width: none; min-width: 0; }
 }

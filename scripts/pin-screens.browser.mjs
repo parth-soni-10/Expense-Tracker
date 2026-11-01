@@ -92,13 +92,13 @@ for (const e of entries) {
 const topCategory = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1])[0];
 const budget = fixture.settings.monthlyBudget;
 const vouchers = fixture.settings.tescoVouchers;
-const checkpoint = fixture.settings.balanceCheckpoints?.AIB?.[0];
-if (!checkpoint) throw new Error(`${FIXTURE}: no AIB balance checkpoint - the leg asserts the checkpoint on screen.`);
-/* A checkpoint is the account's actual balance on its date; later movements add
-   to it. The fixture's only entry on that date is a €0 note, so >= is exact. */
-const methodSum = method => entries.filter(e => e.method === method && e.date >= checkpoint.date)
-  .reduce((s, e) => s + delta(e), 0);
-const aiBalance = checkpoint.balance + methodSum('AIB');
+/* Every balance on screen is the running total of that account's own entries
+   from zero: reconciliation checkpoints were removed from the app, and the
+   document's validator drops a stored `balanceCheckpoints` block on load, so
+   the fixture's (inert) one is deliberately not read here. Notes move nothing,
+   which is what `delta` already says. */
+const methodSum = method => entries.filter(e => e.method === method).reduce((s, e) => s + delta(e), 0);
+const aiBalance = methodSum('AIB');
 const savingsBalance = methodSum('RS');
 const mainBalance = methodSum('Revolut');
 const netWorth = aiBalance + savingsBalance + mainBalance;
@@ -116,11 +116,15 @@ const rowKeysOfType = type => [...new Set(entries.filter(e => e.type === type).m
 /* The filter chips count every entry in a category, transfers and notes
    included; only the monthly spend excludes transfers. */
 const categoryEntryCount = id => entries.filter(e => e.category === id).length;
+/* The TYPE chips count kinds, not stored types (app.js's historyTypeOf): a
+   transfer leg is saved as expense/credit and is neither, so counting raw
+   types would put a chip out of step with the sum beside it. */
+const kindOf = e => (e.type === 'note' ? 'note' : (e.type === 'transfer' || e.transferId) ? 'transfer' : e.type);
+const typeCount = kind => entries.filter(e => kindOf(e) === kind).length;
 const tombstone = fixture.settings.deletedEntryIds?.[0];
 
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY',
   'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
-const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /* Pin the clock inside the fixture's month: one day after its newest entry, or
    on that entry when it is already the month's last day. */
 const latestDate = entries.map(e => e.date).sort().at(-1);
@@ -129,8 +133,6 @@ const nextDay = new Date(frozen);
 nextDay.setUTCDate(nextDay.getUTCDate() + 1);
 if (nextDay.getUTCMonth() === frozen.getUTCMonth()) frozen.setTime(nextDay.getTime());
 const expectedMonth = `${MONTHS[frozen.getUTCMonth()]} ${frozen.getUTCFullYear()}`;
-const checkpointDate = new Date(`${checkpoint.date}T00:00:00Z`);
-const checkpointDay = `${checkpointDate.getUTCDate()} ${MONTHS_SHORT[checkpointDate.getUTCMonth()]}`;
 
 /* Deep equality that does not care about key order: the app re-serialises the
    document it loads, so the stored JSON is not byte-identical to the fixture. */
@@ -316,8 +318,9 @@ try {
     `All · ${entries.length}`,
     `Groceries · ${categoryEntryCount('gro')}`,
     `Misc · ${categoryEntryCount('misc')}`,
-    `Spending · ${entries.filter(e => e.type === 'expense').length}`,
-    `Income · ${entries.filter(e => e.type === 'credit').length}`,
+    `Spending · ${typeCount('expense')}`,
+    `Income · ${typeCount('credit')}`,
+    `Transfers · ${typeCount('transfer')}`,
   ]) includes(`history filter "${chip}"`, hist, chip);
   includes("the month sum is the document's spending", hist, `MONTHLY SUM · EXPENSES ${money(spend)}`);
   equal('both transfer legs are listed', (histText.match(/To savings/g) || []).length, 2);
@@ -325,14 +328,28 @@ try {
   const transfers = entries.filter(e => e.transferId);
   includes('the transfer in credits the receiving account', histText, `+${money(transfers.find(e => e.type === 'credit').amount)}`);
 
-  /* 5. Balances - the checkpoint and the per-account movements. */
+  /* 5. Balances - each account's running total, and nothing about a checkpoint. */
   await openScreen('#balances', 'ACCOUNT BALANCES');
   const balanceRows = await page.evaluate(() => [...document.querySelectorAll('.balance-editor-row')]
     .map(el => el.textContent.replace(/\s+/g, ' ').trim()));
   const balanceRow = label => balanceRows.find(text => text.startsWith(label)) || '';
-  includes('AIB is reconciled on the checkpoint date', balanceRow('AIB bank'), `reconciled ${checkpointDay}`);
-  includes('the AIB balance is the checkpoint plus later movements', balanceRow('AIB bank'), money(aiBalance));
-  includes('the checkpoint is shown against the book', balanceRow('AIB bank'), `+${money(checkpoint.balance)} vs book`);
+  includes("the AIB balance is the running total of its entries", balanceRow('AIB bank'), money(aiBalance));
+  check('no reconciliation copy is left on the row', !/reconcil/i.test(balanceRow('AIB bank')), balanceRow('AIB bank'));
+  /* The row is the only place a balance is set now: a pencil that edits the
+     figure itself, and Load/Withdraw beside it, on every editable account. */
+  for (const label of ['AIB bank', 'Revolut Main', 'Revolut Savings']) {
+    check(`${label} carries its pencil, Load and Withdraw`,
+      await page.evaluate(l => {
+        const row = [...document.querySelectorAll('.balance-editor-row')]
+          .find(el => el.textContent.replace(/\s+/g, ' ').trim().startsWith(l));
+        if (!row) return false;
+        const labels = [...row.querySelectorAll('button')]
+          .map(b => `${b.getAttribute('aria-label') || ''} ${b.textContent || ''}`.replace(/\s+/g, ' ').trim());
+        return labels.some(t => /^edit\b.*\bbalance/i.test(t))
+          && labels.some(t => /^load\b/i.test(t))
+          && labels.some(t => /^(withdraw|spend)\b/i.test(t));
+      }, label), true);
+  }
   includes("Revolut Main holds the document's main-account movement", balanceRow('Revolut Main'),
     `${mainBalance < 0 ? MINUS : ''}${money(Math.abs(mainBalance))}`);
   includes('Revolut Savings holds the transfer in', balanceRow('Revolut Savings'), money(savingsBalance));

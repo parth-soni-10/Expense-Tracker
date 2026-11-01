@@ -2,7 +2,7 @@
    Expense Tracker - editorial-minimal SPA
    Hash routing: #dashboard (default) | #add | #history | #balances | #insights
    ============================================================ */
-import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, isValidCheckpointDate, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, loadStateFor, patchProfileSettings, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, MAX_BACKUP_BYTES, downloadText } from './storage.js';
+import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, isValidCheckpointDate, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, loadStateFor, patchProfileSettings, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, MAX_BACKUP_BYTES, MAX_ENTRY_AMOUNT, downloadText } from './storage.js';
 import { CATEGORIES, METHODS, TABS, HIDEABLE_TABS } from './seed.js';
 import { getSyncSettings, patchSyncSettings, clearSyncSettings, getPrivacyPin, setPrivacyPin, clearPrivacyPin, getBiometricCredential, setBiometricCredential, clearBiometricCredential, DEFAULT_SYNC_ENDPOINT, isDefaultSyncEndpoint } from './settings.js';
 import { syncPull, syncPush, syncTestConnection, syncStatus, syncCheckMirror, mirrorStatus, relativeTime, notifySyncChange, subscribeSync, syncIssueSetupToken, syncExchangeSetupToken, syncIssueProfileInvite, syncPushProfilePolicy } from './sync.js';
@@ -3186,15 +3186,85 @@ function balanceAt(methodId, targetDate = today()) {
 
 function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secondary = '', secondaryHint = '', editable = false, canLoad = false, indent = false, startInLoad = false } = {}) {
   const row = $('div', { class: 'balance-editor-row', style: `display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;${indent ? `padding-left:${isNarrow() ? '26px' : '32px'};` : ''}border-bottom:1px solid var(--line);font-size:13px;` });
-  let editing = false;
   const isGiftCard = GIFT_CARD_IDS.includes(methodId);
-  if (startInLoad && (isGiftCard || canLoad)) { editing = true; }
+  const outLabel = isGiftCard ? 'Spend' : 'Withdraw';
+  // What the row is doing right now: null while it shows its balance, 'load'
+  // or 'out' while the money editor is open in that direction, or 'balance'
+  // while the balance itself is being typed. The direction used to be a toggle
+  // inside one editor; it is two buttons on the row now, so the editor opens
+  // already facing the way the reader asked for.
+  let mode = startInLoad && (isGiftCard || canLoad) ? 'load' : null;
   const draw = () => {
     row.innerHTML = '';
-    if (editing) {
-      // ---- Load money mode (top-up credit entry) ----
-      let loadDirection = 'in'; // 'in' = load/top-up, 'out' = withdraw/spend
-      const outLabel = isGiftCard ? 'Spend' : 'Withdraw';
+    if (mode === 'balance') {
+      // ---- Edit the balance itself ----
+      // A balance is the running total of the ledger, so "set it to X" is
+      // written as ONE adjustment entry for the difference, dated today:
+      // there is no checkpoint, no stored override, and the balance stays the
+      // sum of the entries after a reload, a sync or a restore.
+      const current = balanceAt(methodId);
+      const balanceInput = $('input', { type: 'text', inputmode: 'text', value: String(current.toFixed(2)), 'aria-label': `${label} balance`, autocomplete: 'off', style: `width:${isNarrow() ? '96px' : '116px'};padding:6px 8px;border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:12px;` });
+      const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:11px;', onClick: saveBalance }, 'Save');
+      function saveBalance() {
+        const target = parseSignedAmount(balanceInput.value);
+        // MAX_ENTRY_AMOUNT is the document's own ceiling on one entry, and it
+        // was a silent one here: a correction above it was written, then
+        // validateState dropped it at the next load and the balance quietly
+        // went back. Refuse the figure rather than lose it a reload later.
+        if (!Number.isFinite(target) || Math.abs(target) > MAX_ENTRY_AMOUNT) {
+          toast(`Enter a balance between −${entryCapText()} and ${entryCapText()}.`);
+          balanceInput.focus();
+          return;
+        }
+        const cardName = methodShort(methodId);
+        const delta = Math.round((target - balanceAt(methodId)) * 100) / 100;
+        if (!delta) { mode = null; toast(`${cardName} is already ${fmt(target)}.`); draw(); return; }
+        // One entry cannot hold more than MAX_ENTRY_AMOUNT, and a correction
+        // from −1,000,000 to +1,000,000 is a 2,000,000 movement, so it is
+        // written as the fewest entries that still add up to the figure typed.
+        const chunks = [];
+        for (let left = Math.abs(delta); left > 0;) {
+          const chunk = Math.min(left, MAX_ENTRY_AMOUNT);
+          chunks.push(chunk);
+          left = Math.round((left - chunk) * 100) / 100;
+        }
+        const entries = chunks.map(amount => ({
+          id: uid(), createdAt: nowIso(), date: today(),
+          type: delta > 0 ? 'credit' : 'expense', category: 'misc',
+          details: `${cardName} balance`, amount, method: methodId, note: '',
+        }));
+        const ids = entries.map(e => e.id);
+        state.entries.push(...entries);
+        state.entries.sort((a, b) => a.date.localeCompare(b.date));
+        persist();
+        trackAction(() => {
+          state.entries = state.entries.filter(e => !ids.includes(e.id));
+          tombstoneIds(ids);
+          persist();
+        }, `${cardName} balance ${fmt(target)}`, entries);
+        mode = null;
+        toast(`${cardName} balance set to ${fmt(target)}.`);
+        render();
+      }
+      balanceInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); saveBalance(); } if (ev.key === 'Escape') { mode = null; draw(); } });
+      row.append(
+        $('div', { style: 'flex:1 1 100%;display:flex;flex-direction:column;gap:8px;min-width:0;' },
+          $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;min-width:0;' },
+            $('span', { style: 'font-weight:500;white-space:nowrap;' }, label),
+            $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;' },
+              balanceInput, saveBtn,
+              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:11px;', onClick: () => { mode = null; draw(); } }, 'Cancel'),
+            ),
+          ),
+          $('div', { class: 'muted balance-editor-help', style: 'font-size:10px;line-height:1.35;' }, `Corrects this balance to the figure you type. The difference from ${fmt(current)} is recorded as one entry dated today.`),
+        ),
+      );
+      queueMicrotask(() => { balanceInput.focus(); balanceInput.select(); });
+      return;
+    }
+    if (mode) {
+      // ---- Load / withdraw money (one credit or expense entry) ----
+      let loadDirection = mode === 'out' ? 'out' : 'in'; // 'in' = load/top-up, 'out' = withdraw/spend
       const loadAmount = $('input', { type: 'text', inputmode: 'decimal', value: '', placeholder: '0.00', 'aria-label': `${label} load amount`, autocomplete: 'off', style: `width:${isNarrow() ? '86px' : '104px'};padding:6px 8px;border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:12px;transition:border-color .15s,color .15s;` });
       const loadDate = $('input', { type: 'date', value: today(), max: today(), 'aria-label': `${label} load date`, style: `width:${isNarrow() ? '124px' : '138px'};padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius);font-size:12px;` });
       const dirIn = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'true', 'aria-label': `Load onto ${label}`, style: 'height:24px;padding:0 10px;font-size:10px;border-radius:6px;cursor:pointer;', onClick: () => { loadDirection = 'in'; syncDirection(); } }, 'Load');
@@ -3204,7 +3274,15 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
         const raw = String(loadAmount.value).trim();
         const isDebit = loadDirection === 'out';
         const amt = parseAmount(raw);
-        if (!Number.isFinite(amt) || amt <= 0) { toast('Enter a valid amount.'); loadAmount.focus(); return; }
+        // Above MAX_ENTRY_AMOUNT the entry is dropped by validateState at the
+        // next load, so the money would come off the balance again in silence.
+        if (!Number.isFinite(amt) || amt <= 0 || amt > MAX_ENTRY_AMOUNT) {
+          toast(amt > MAX_ENTRY_AMOUNT
+            ? `That is more than one entry can hold (${entryCapText()}).`
+            : 'Enter a valid amount.');
+          loadAmount.focus();
+          return;
+        }
         if (!isValidCheckpointDate(loadDate.value) || loadDate.value > today()) { toast('Choose today or an earlier date.'); loadDate.focus(); return; }
         const eid = uid();
         const cardName = methodShort(methodId);
@@ -3218,7 +3296,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
         state.entries.sort((a, b) => a.date.localeCompare(b.date));
         persist();
         trackAction(() => { state.entries = state.entries.filter(e => e.id !== eid); tombstoneIds([eid]); persist(); }, `${cardName} ${kind} ${fmt(amt)}`, [loadEntry]);
-        editing = false;
+        mode = null;
         toast(isDebit ? `Removed ${fmt(amt)} from ${cardName}.` : `Loaded ${fmt(amt)} onto ${cardName}.`);
         render();
       }
@@ -3249,8 +3327,8 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
         syncDirection();
       };
       loadAmount.addEventListener('input', syncLoadSign);
-      loadAmount.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadSave(); } if (ev.key === 'Escape') { editing = false; draw(); } });
-      loadDate.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadSave(); } if (ev.key === 'Escape') { editing = false; draw(); } });
+      loadAmount.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadSave(); } if (ev.key === 'Escape') { mode = null; draw(); } });
+      loadDate.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadSave(); } if (ev.key === 'Escape') { mode = null; draw(); } });
       syncDirection();
       row.append(
         $('div', { style: 'flex:1 1 100%;display:flex;flex-direction:column;gap:8px;min-width:0;' },
@@ -3261,7 +3339,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
             ),
             $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;' },
               loadAmount, loadDate, saveBtn,
-              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:11px;', onClick: () => { editing = false; draw(); } }, 'Cancel'),
+              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:11px;', onClick: () => { mode = null; draw(); } }, 'Cancel'),
             ),
           ),
           $('div', { class: 'muted balance-editor-help', style: 'font-size:10px;line-height:1.35;' }, isGiftCard ? 'Tops up this card, or records spend against it.' : 'Adds money to this account, or withdraws from it.'),
@@ -3282,9 +3360,11 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
           $('div', { class: 'display-num', style: `font-size:14px;color:${balance >= 0 ? 'var(--positive)' : 'var(--negative)'};` }, fmt(balance)),
         ),
         editable && (isGiftCard || canLoad) ? $('span', { class: 'balance-row-actions' },
-          $('button', { type: 'button', class: 'btn-link', onClick: () => { editing = true; draw(); }, 'aria-label': `Load ${label}` }, iconSpan('plus', 'sm'), 'Load'),
+          $('button', { type: 'button', class: 'btn-link', onClick: () => { mode = 'balance'; draw(); }, 'aria-label': `Edit ${label} balance` }, iconSpan('pencil', 'sm')),
+          $('button', { type: 'button', class: 'btn-link', onClick: () => { mode = 'load'; draw(); }, 'aria-label': `Load ${label}` }, iconSpan('plus', 'sm'), 'Load'),
+          $('button', { type: 'button', class: 'btn-link', onClick: () => { mode = 'out'; draw(); }, 'aria-label': `${outLabel} ${label}` }, iconSpan('minus', 'sm'), outLabel),
           isGiftCard ? $('button', { type: 'button', class: 'btn-link', onClick: () => openGiftCardHistoryModal(methodId), 'aria-label': `${label} history` }, iconSpan('clipboard', 'sm')) : null,
-        ) : editable ? null : null,
+        ) : null,
       ),
     );
   };
@@ -3423,7 +3503,21 @@ function isBalanceAdjustmentEntry(entry) {
   const short = methodShort(entry.method).toLowerCase();
   return details === `${short} load`
     || details === `${short} withdrawal`
-    || details === `${short} spend`;
+    || details === `${short} spend`
+    // The balance editor's own correction (see renderBalanceEditorRow): the
+    // difference between the running total and the figure the reader typed.
+    || details === `${short} balance`;
+}
+/** The Type filter's ONE answer to "which chip is this row under". A transfer
+ *  leg and a balance correction are both STORED as expense/credit, and the
+ *  month's own sums leave both out - so a chip has to count and open the same
+ *  rows, or "Spending · 3" opens five and the total beside them disagrees with
+ *  both. Every value is a key in History's typeCounts. */
+function historyTypeOf(entry) {
+  if (entry.type === 'note') return 'note';
+  if (entry.type === 'transfer' || entry.transferId) return 'transfer';
+  if (isBalanceAdjustmentEntry(entry)) return 'adjustment';
+  return entry.type === 'credit' ? 'credit' : 'expense';
 }
 function isSpendingEntry(entry) {
   return entry.type === 'expense' && !entry.transferId && !isBalanceAdjustmentEntry(entry);
@@ -3468,6 +3562,20 @@ function parseAmount(raw) {
   const v = Number(text);
   return Number.isFinite(v) ? Math.round(v * 100) / 100 : NaN;
 }
+
+/** parseAmount, but a balance can legitimately be negative (an overdrawn
+ *  account). The money editor has a direction for that and so refuses a minus;
+ *  the balance editor has no direction, so the sign is part of the figure. */
+function parseSignedAmount(raw) {
+  const text = String(raw == null ? '' : raw).trim();
+  const negative = text.startsWith('-') || text.startsWith('\u2212');
+  const value = parseAmount(negative ? text.slice(1) : text);
+  return Number.isFinite(value) ? (negative ? -value : value) : NaN;
+}
+
+/** The document's per-entry ceiling, worded for a message (fmt() prints a
+ *  million as "€1000000.00", which is not how anyone reads it). */
+const entryCapText = () => `€${MAX_ENTRY_AMOUNT.toLocaleString('en-IE')}`;
 
 function thursdaysInMonth(year, month) {
   const dates = [];
@@ -4494,6 +4602,12 @@ function missingJournalData(journal) {
   const entries = Array.isArray(journal.entries) ? journal.entries : [];
   return {
     entries: entries.filter(j => j && !state.entries.some(e => e.id === j.id)),
+    // The journal carries no checkpoints any more (reconciliation is gone and
+    // trackAction writes an empty list), but every reader still asks whether
+    // any are missing - and an absent key made `missing.checkpoints.length`
+    // throw, so a reload with an undo on offer drew the crash boundary instead
+    // of the app. Answer the question with the empty list it actually has.
+    checkpoints: [],
   };
 }
 
@@ -5792,7 +5906,7 @@ function buildMenuLevel(id) {
       // stronger guard than a Confirm that sits under the thumb.
       if (!(await SlideCommit.ask({
         title: 'Reset all data?',
-        text: 'This clears every entry, balance checkpoint, and setting on this device. Continue?',
+        text: 'This clears every entry, balance and setting on this device. Continue?',
         label: 'Slide to reset',
         busy: 'Resetting\u2026',
         done: 'Reset',
@@ -7080,14 +7194,14 @@ function screenDashboard() {
   grid.append(catCard, recentCard);
   screen.appendChild(grid);
 
-  // All tracked balances share one inline reconciliation flow. A checkpoint
-  // records the actual balance on a date without rewriting any transactions.
+  // All tracked balances share one inline editor: money in, money out, and a
+  // correction that writes the difference as an entry dated today.
   const secondaryFor = (id) => accountStatus(id).label;
   const accountsCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px' : '24px'};margin-top:24px;` },
     $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px;' },
       $('div', null,
         $('div', { class: 'eyebrow' }, 'Bank account balances'),
-        $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Current end-of-day balances; transaction history stays unchanged.'),
+        $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Current end-of-day balances - each one the running total of its own entries.'),
       ),
       tabVisible('balances') ? $('a', { href: '#balances', class: 'btn-link', style: 'font-size:12px;' }, 'Manage ', iconSpan('arrow-right', 'sm')) : null,
     ),
@@ -7106,7 +7220,7 @@ function screenDashboard() {
       $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px;' },
         $('div', null,
           $('div', { class: 'eyebrow' }, 'Gift card balances'),
-          $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Current provider balances without adding a fake transaction. Totals show recorded activity, or post-reconciliation adjustments when a checkpoint exists.'),
+          $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'What each card holds, from the loads and spending recorded against it.'),
         ),
         tabVisible('balances') ? $('a', { href: '#balances', class: 'btn-link', style: 'font-size:12px;' }, 'Manage ', iconSpan('arrow-right', 'sm')) : null,
       ),
@@ -7953,6 +8067,14 @@ function openVoucherEditor() {
 // while adding, so its previous values ride along. No journal: undoing an
 // addition is a live-session action, and a reload already has the entries.
 const commitAdded = (entries, label, onDone) => {
+  // Before anything is written: an entry above MAX_ENTRY_AMOUNT passes every
+  // check on this screen and is then DROPPED by validateEntry at the next load
+  // (silently - the figure is simply gone from the ledger), so the one gate
+  // every addition goes through refuses it while the user can still see it.
+  if (entries.some(e => !(Math.abs(Number(e.amount)) <= MAX_ENTRY_AMOUNT))) {
+    toast(`That is more than one entry can hold (${entryCapText()}).`);
+    return;
+  }
   const commit = () => {
     const prevCashBase = state.settings.cashBase;
     const prevCoinsManual = state.settings.coinsManual;
@@ -8201,7 +8323,7 @@ function screenHistory() {
   // and the range is only a range when BOTH ends are real dates  normalised
   // here (from <= to) rather than in the filter, where a reversed pair would
   // silently mean "nothing matches".
-  const TYPE_FILTERS = ['all', 'expense', 'credit', 'transfer', 'note'];
+  const TYPE_FILTERS = ['all', 'expense', 'credit', 'transfer', 'note', 'adjustment'];
   const activeType = TYPE_FILTERS.includes(params.get('type')) ? params.get('type') : 'all';
   const orderAsc = params.get('order') === 'asc';
   const dateKeyOk = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
@@ -8229,8 +8351,14 @@ function screenHistory() {
   // query while sitting on the wrong month used to find nothing. The frame
   // stays the frame (title, calendar, expense sum); only the results widen.
   const searchScope = searchQuery ? state.entries : frameEntries;
-  const filtered = searchEntries(searchScope, searchQuery, { type: activeType, category: activeCat, method: activeMethodGroup ? 'all' : activeMethod })
-    .filter(e => !activeMethodGroup || activeMethodGroup.members.includes(e.method));
+  // The Type row sorts rows into KINDS (see historyTypeOf), and two of those
+  // kinds are not stored types at all, so the raw type goes to the searcher
+  // only when it IS one - the kind is then applied below, where the chips
+  // counted it.
+  const rawType = (activeType === 'transfer' || activeType === 'adjustment') ? 'all' : activeType;
+  const filtered = searchEntries(searchScope, searchQuery, { type: rawType, category: activeCat, method: activeMethodGroup ? 'all' : activeMethod })
+    .filter(e => !activeMethodGroup || activeMethodGroup.members.includes(e.method))
+    .filter(e => activeType === 'all' || historyTypeOf(e) === activeType);
   // Sort a copy so filtering/history presentation never mutates persisted order.
   // A query is read as a ranking and keeps the ranker's order (closest match first,
   // under the field); with the field empty the frame reads newest-first as usual
@@ -8419,8 +8547,8 @@ function screenHistory() {
   // Counts read the frame (month or range) like every other pill row, and the
   // row only offers types that actually occur  a pill with 0 on it reads as
   // a broken filter rather than an empty one.
-  const typeCounts = { all: frameEntries.length, expense: 0, credit: 0, transfer: 0, note: 0 };
-  for (const e of frameEntries) if (typeCounts[e.type] !== undefined) typeCounts[e.type] += 1;
+  const typeCounts = { all: frameEntries.length, expense: 0, credit: 0, transfer: 0, note: 0, adjustment: 0 };
+  for (const e of frameEntries) typeCounts[historyTypeOf(e)] += 1;
   const typeFilterRow = $('div', { class: 'no-print', style: 'display:flex;flex-wrap:wrap;gap:6px;padding:0 0 16px;border-bottom:1px solid var(--line);margin-bottom:8px;' });
   // The type row is the second single-choice group in History, so it takes
   // Rubber Segment: the thumb stretches across the gap before it lands on the
@@ -8439,7 +8567,7 @@ function screenHistory() {
   typeFilterRow.setAttribute('data-rs-stretch', '80');
   typeFilterRow.setAttribute('data-rs-squash', '2');
   typeFilterRow.appendChild($('span', { class: 'eyebrow', style: 'align-self:center;margin-right:4px;font-size:10px;' }, 'Type'));
-  const TYPE_PILLS = [['all', 'All'], ['expense', 'Spending'], ['credit', 'Income'], ['transfer', 'Transfers'], ['note', 'Notes']];
+  const TYPE_PILLS = [['all', 'All'], ['expense', 'Spending'], ['credit', 'Income'], ['transfer', 'Transfers'], ['note', 'Notes'], ['adjustment', 'Adjustments']];
   for (const [value, label] of TYPE_PILLS) {
     const count = typeCounts[value] || 0;
     if (count === 0 && activeType !== value) continue;
@@ -8958,7 +9086,7 @@ function screenBalances() {
 
   c.appendChild($('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
     $('div', { class: 'eyebrow', style: 'margin-bottom:4px;' }, 'Gift card balances'),
-    $('div', { class: 'muted', style: 'font-size:11px;margin-bottom:8px;' }, 'The same reconciliation editor is used for every balance.'),
+    $('div', { class: 'muted', style: 'font-size:11px;margin-bottom:8px;' }, 'Load, spend, or set the card\u2019s balance to what it actually holds.'),
     $('div', { style: 'display:flex;flex-direction:column;gap:2px;' },
       ...GIFT_CARD_IDS.map(id => {
         const method = methodById(id);
@@ -9151,6 +9279,13 @@ function openEdit(id) {
     onCancel: close,
     onSubmit: (entryOrEntries) => {
       const entries = Array.isArray(entryOrEntries) ? entryOrEntries : [entryOrEntries];
+      // This path replaces an entry rather than adding one, so it does not pass
+      // through commitAdded - and an amount above MAX_ENTRY_AMOUNT would be
+      // written here and dropped by validateEntry at the next load, silently.
+      if (entries.some(x => !(Math.abs(Number(x.amount)) <= MAX_ENTRY_AMOUNT))) {
+        toast(`That is more than one entry can hold (${entryCapText()}).`);
+        return;
+      }
       // A submitted transfer pair carries transferId on both legs: remove every
       // leg of the old pair so the pair is replaced as a whole, not just the
       // single leg that was opened for editing. An ordinary entry replaces
