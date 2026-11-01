@@ -10186,24 +10186,67 @@ function openNotifications() {
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
 
-  const rows = notificationLog.slice(0, NOTIF_SHOWN);
+  const sub = $('div', { class: 'muted', style: 'font-size:11px;margin-top:4px;line-height:1.45;' });
+  const list = $('div', { class: 'notif-list' });
+  // Clear all is offered only while there is something to clear - a control
+  // that would do nothing is a control that has to be reasoned about.
+  const clearAll = $('button', {
+    type: 'button', class: 'btn-link notif-clear',
+    onClick: () => { notificationLog = []; draw(); },
+  }, 'Clear all');
+
+  /* Dismissing one row removes that notice, not the list: a notification is a
+     thing that happened, and this is the reader saying they are done with it.
+     Entries are matched by reference, so two notices with identical text are
+     still two rows and only the tapped one goes. */
+  function dismiss(entry) {
+    // Removing the row destroys the button that was just used, so focus is
+    // carried to the row that takes its place (or Clear all when it was the
+    // last one) instead of falling back to the document - otherwise a keyboard
+    // reader is dropped out of the sheet on every dismissal.
+    const before = [...list.querySelectorAll('.notif-dismiss')];
+    const from = before.indexOf(document.activeElement);
+    notificationLog = notificationLog.filter(n => n !== entry);
+    draw();
+    if (from < 0) return;
+    const after = [...list.querySelectorAll('.notif-dismiss')];
+    (after[Math.min(from, after.length - 1)] || clearAll).focus({ preventScroll: true });
+  }
+
+  function draw() {
+    const rows = notificationLog.slice(0, NOTIF_SHOWN);
+    sub.textContent = rows.length
+      ? `The last ${rows.length} of this session, newest first.`
+      : 'Nothing has happened yet this session.';
+    clearAll.hidden = !rows.length;
+    list.replaceChildren(...(rows.length ? rows.map(entry => $('div', { class: 'notif-row' },
+      $('span', { class: 'muted notif-row-age' }, notificationAge(entry.at)),
+      $('span', { class: 'notif-row-text' }, entry.text),
+      $('button', {
+        type: 'button', class: 'notif-dismiss',
+        'aria-label': `Dismiss notification: ${entry.text}`,
+        onClick: () => dismiss(entry),
+      }, iconSpan('close', 'sm')),
+    )) : [$('div', { class: 'muted notif-row notif-row-empty' },
+      'Nothing yet this session. Saves, balance changes, imports and deletions are noted here as they happen.')]));
+    // The badge is a second view of this list, so it is redrawn with it.
+    refreshCornerDock();
+  }
+
   modal.append(
     $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px;' },
       $('div', null,
         $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Notifications'),
-        $('div', { class: 'muted', style: 'font-size:11px;margin-top:4px;line-height:1.45;' },
-          rows.length ? `The last ${rows.length} of this session, newest first.` : 'Nothing has happened yet this session.'),
+        sub,
       ),
-      $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
+      $('div', { style: 'display:flex;gap:12px;flex-shrink:0;' },
+        clearAll,
+        $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
+      ),
     ),
-    $('div', { style: 'margin-top:10px;' },
-      ...(rows.length ? rows.map(n => $('div', { style: 'display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);' },
-        $('span', { class: 'muted', style: 'font-size:10px;flex-shrink:0;min-width:56px;padding-top:2px;text-transform:uppercase;letter-spacing:0.06em;' }, notificationAge(n.at)),
-        $('span', { style: 'font-size:12.5px;line-height:1.45;overflow-wrap:anywhere;' }, n.text),
-      )) : [$('div', { class: 'muted', style: 'font-size:12.5px;line-height:1.5;padding:10px 0;border-top:1px solid var(--line);' },
-        'Nothing yet this session. Saves, balance changes, imports and deletions are noted here as they happen.')]),
-    ),
+    list,
   );
+  draw();
   queueMicrotask(() => modal.focus());
 }
 

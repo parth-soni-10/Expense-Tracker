@@ -901,6 +901,50 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   justify-content: center;
 }
 
+/* The sheet's rows. The dismiss control is a 24px target at the row's end and
+   the text takes the room that is left, so a long notice never wraps a × onto
+   a line of its own. */
+.notif-list { margin-top: 10px; }
+.notif-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.notif-row-age {
+  font-size: 10px;
+  flex-shrink: 0;
+  min-width: 56px;
+  padding-top: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.notif-row-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.notif-row-empty { font-size: 12.5px; line-height: 1.5; }
+.notif-dismiss {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.notif-dismiss:hover { color: var(--ink); border-color: var(--line); }
+.notif-dismiss:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
 /* ── Undo menu - last tasks you can undo to, in the dock ── */
 .undo-menu {
   display: flex;
