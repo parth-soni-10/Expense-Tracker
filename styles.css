@@ -847,12 +847,62 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 }
 .toast .toast-undo:hover { background: rgba(255,255,255,0.16); }
 
-/* ── Undo menu - last tasks you can undo to, bottom right ── */
-.undo-menu {
+/* ── Corner dock - notifications above the undo list, bottom right ──
+   ONE fixed container holds both. The undo menu used to be the only fixed
+   thing in this corner, so a second panel beside it would have floated on top
+   of it; the dock stacks them instead, and `pointer-events` is off on the
+   container so the gap between the two never eats a tap meant for the page. */
+.corner-dock {
   position: fixed;
   right: 16px;
   bottom: 16px;
   z-index: 46;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(300px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.corner-dock > * { pointer-events: auto; }
+
+/* The notifications trigger: a compact pill, always drawn (the undo list is
+   not), with a count of what landed since the sheet was last opened. */
+.notif-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px 7px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow-xl);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .15s, transform .12s;
+}
+.notif-trigger:hover { border-color: var(--muted); }
+.notif-trigger:active { transform: scale(0.97); }
+.notif-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.notif-trigger-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Undo menu - last tasks you can undo to, in the dock ── */
+.undo-menu {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -907,7 +957,11 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 }
 .undo-menu-item:hover .undo-menu-undo { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 @media (max-width: 639px) {
-  .undo-menu { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding: 6px 8px; }
+  /* Clear of the bottom tab bar, which is 65px tall at a 12px inset - measured,
+     not guessed. The dock used to sit at 10px from the bottom edge, so the undo
+     list covered the History/Tesco/Insights tabs while it was up. */
+  .corner-dock { right: 10px; bottom: calc(85px + env(safe-area-inset-bottom, 0px)); }
+  .undo-menu { padding: 6px 8px; }
 }
 @keyframes toastIn {
   from { transform: translateY(16px) scale(0.97); opacity: 0; }

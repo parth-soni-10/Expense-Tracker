@@ -4693,6 +4693,45 @@ function renderUndoMenu() {
   );
 }
 
+/** The corner dock's own trigger: a compact pill above the undo list. It is
+ *  drawn on every screen (the undo list is not), because a notification that
+ *  can only be read on the screen that raised it is not a notification. */
+function notificationTrigger() {
+  const unread = unreadNotificationCount();
+  return $('button', {
+    type: 'button',
+    class: 'notif-trigger',
+    'aria-label': unread ? `Notifications, ${unread} new` : 'Notifications',
+    onClick: openNotifications,
+  }, iconSpan('bell', 'sm'), $('span', null, 'Notifications'),
+    unread ? $('span', { class: 'notif-trigger-count' }, String(unread)) : null);
+}
+
+/** The bottom-right stack: the notifications trigger, then the undo list under
+ *  it. ONE fixed container so the two cannot cover each other - the undo panel
+ *  used to be the only thing in this corner, and a second fixed panel would
+ *  have floated on top of it. */
+function renderCornerDock() {
+  const dock = $('div', { class: 'corner-dock' });
+  dock.appendChild(notificationTrigger());
+  const undoMenu = renderUndoMenu();
+  if (undoMenu) dock.appendChild(undoMenu);
+  return dock;
+}
+
+/** Re-draw the dock in place: the managers that change the undo stack while a
+ *  modal is open must not wait for a full render to update the corner. */
+function refreshCornerDock() {
+  // The host render() uses (`#app`), not the `<main>` element inside it - a
+  // second querySelector('main') here appended a SECOND dock rather than
+  // replacing the one already drawn.
+  const host = document.getElementById('app');
+  if (!host) return;
+  const old = host.querySelector('.corner-dock');
+  const next = renderCornerDock();
+  if (old) old.replaceWith(next); else host.appendChild(next);
+}
+
 // ---------- fuzzy search ----------
 function fuzzyMatch(text, query) {
   if (!query) return true;
@@ -5736,6 +5775,7 @@ const ICONS = {
   undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
   medal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
   alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>',
   mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
@@ -7594,12 +7634,8 @@ function openMethodManager() {
       for (const method of removed) listEl.appendChild(rowFor(method));
     }
     // Keep the page beneath the modal in step: the pickers it just changed are
-    // re-rendered by close(), but the undo chip is drawn now.
-    const fabHost = document.querySelector('main');
-    const oldFab = fabHost ? fabHost.querySelector('.undo-menu') : null;
-    const newFab = renderUndoMenu();
-    if (newFab) { if (oldFab) oldFab.replaceWith(newFab); else if (fabHost) fabHost.appendChild(newFab); }
-    else if (oldFab) oldFab.remove();
+    // re-rendered by close(), but the corner dock is redrawn now.
+    refreshCornerDock();
   };
 
   modal.append(
@@ -7698,13 +7734,9 @@ function openRecurringManager() {
     if (list.length === 0) listEl.appendChild(emptyState());
     else for (const r of list) listEl.appendChild(rowFor(r));
     countEl.textContent = String(list.length);
-    // Keep the persistent undo button in sync on the page beneath the modal
-    // (remove/edit here update the undo slot without a full re-render).
-    const fabHost = document.querySelector('main');
-    const oldFab = fabHost ? fabHost.querySelector('.undo-menu') : null;
-    const newFab = renderUndoMenu();
-    if (newFab) { if (oldFab) oldFab.replaceWith(newFab); else if (fabHost) fabHost.appendChild(newFab); }
-    else if (oldFab) oldFab.remove();
+    // Keep the corner in sync on the page beneath the modal (remove/edit here
+    // update the undo slot without a full re-render).
+    refreshCornerDock();
   };
 
   const countEl = $('span', { class: 'pill', style: 'border-color:transparent;font-size:10px;flex-shrink:0;' });
@@ -10109,6 +10141,72 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
   modal.focus();
 }
 
+// ---------- notifications ----------
+// A toast is a message that leaves the screen, and "did that save?" is a
+// question people ask a minute later. Every toast is therefore also kept in a
+// short log, which the footer's Notifications button opens - newest first, five
+// shown. Session-only on purpose: a notification describes something that just
+// happened, and the ledger already holds the outcome of everything durable, so
+// persisting this list would store a second, drifting account of the same acts.
+const NOTIF_SHOWN = 5;
+const NOTIF_KEPT = 20;
+let notificationLog = [];
+let notificationSeenAt = 0;
+
+function noteNotification(text) {
+  const body = String(text == null ? '' : text).trim();
+  if (!body) return;
+  // One row per notice, even when two in a row read the same: a repeat is two
+  // things that happened, and the time beside each is half of what the list is
+  // for - collapsing them would keep only the newer timestamp.
+  notificationLog.unshift({ text: body, at: Date.now() });
+  if (notificationLog.length > NOTIF_KEPT) notificationLog.length = NOTIF_KEPT;
+}
+
+const unreadNotificationCount = () => notificationLog.filter(n => n.at > notificationSeenAt).length;
+
+function notificationAge(ts) {
+  const secs = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (secs < 45) return 'just now';
+  const mins = Math.round(secs / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  return hours < 24 ? `${hours}h ago` : friendlyDate(new Date(ts).toISOString().slice(0, 10));
+}
+
+function openNotifications() {
+  // Opening it is reading it: the badge clears on the way in, and the list
+  // below is still what just happened (it is timed, not "seen").
+  notificationSeenAt = Date.now();
+  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Notifications', tabindex: '-1', style: 'max-width:440px;' });
+  bg.appendChild(modal);
+  document.body.appendChild(bg);
+  const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); render(); };
+  const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
+  document.addEventListener('keydown', onEsc, true);
+
+  const rows = notificationLog.slice(0, NOTIF_SHOWN);
+  modal.append(
+    $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px;' },
+      $('div', null,
+        $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Notifications'),
+        $('div', { class: 'muted', style: 'font-size:11px;margin-top:4px;line-height:1.45;' },
+          rows.length ? `The last ${rows.length} of this session, newest first.` : 'Nothing has happened yet this session.'),
+      ),
+      $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
+    ),
+    $('div', { style: 'margin-top:10px;' },
+      ...(rows.length ? rows.map(n => $('div', { style: 'display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);' },
+        $('span', { class: 'muted', style: 'font-size:10px;flex-shrink:0;min-width:56px;padding-top:2px;text-transform:uppercase;letter-spacing:0.06em;' }, notificationAge(n.at)),
+        $('span', { style: 'font-size:12.5px;line-height:1.45;overflow-wrap:anywhere;' }, n.text),
+      )) : [$('div', { class: 'muted', style: 'font-size:12.5px;line-height:1.5;padding:10px 0;border-top:1px solid var(--line);' },
+        'Nothing yet this session. Saves, balance changes, imports and deletions are noted here as they happen.')]),
+    ),
+  );
+  queueMicrotask(() => modal.focus());
+}
+
 // ---------- toast ----------
 // Toasts stack instead of replacing each other, so a later action can't wipe
 // out an earlier toast's Undo button. The undo action is snapshotted at
@@ -10119,6 +10217,9 @@ const MAX_TOASTS = 3;
 // glimpsed (see the mirror gap's own toast): everything else keeps the defaults,
 // which is what keeps a toast from becoming a banner nobody dismisses.
 function toast(text, undoFn, undoLabel, durationMs) {
+  // The same message that appears for a moment is kept for the Notifications
+  // sheet (see noteNotification), so this is the one place a notice is raised.
+  noteNotification(text);
   let host = document.querySelector('.toast-host');
   if (!host) { host = $('div', { class: 'toast-host' }); document.body.appendChild(host); }
   // Snapshot the undo at creation: an explicit undoFn wins, otherwise capture
@@ -10514,9 +10615,8 @@ function _render() {
     ),
   ));
 
-  // Undo menu (fixed position; hidden when nothing is reversible).
-  const undoMenu = renderUndoMenu();
-  if (undoMenu) main.appendChild(undoMenu);
+  // The corner dock: notifications above the undo list (see renderCornerDock).
+  main.appendChild(renderCornerDock());
 
   // Route changes should land at the top of the page; only same-route
   // re-renders restore the user's scroll position.
