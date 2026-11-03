@@ -32,8 +32,8 @@ import { fileURLToPath } from 'node:url';
 const GUARDS = [
   'check-worker-config.mjs',   // the config every other guard reads
   'check-sw-shell.mjs',        // every sw.js SHELL entry exists on disk
-  'test-image-hygiene.mjs',    // the image guard still catches what it was written to catch
-  'check-image-hygiene.mjs',   // no image can enter the app: the OCR pipeline stays deleted
+  'test-receipt-photo.mjs',    // the receipt-photo guard still catches what it was written to catch
+  'check-receipt-photo.mjs',   // receipt pixels stay local, and the Tesseract assets stay same-origin
   'check-csp-hashes.mjs',      // every inline boot script is hashed in the CSP
   'check-freshness.mjs',       // a deploy always reaches the device
   'check-icon-refs.mjs',       // every icon name app.js looks up exists
@@ -48,6 +48,8 @@ const GUARDS = [
   'test-motion.mjs',           // a headline figure only counts when it changed
   'test-ui-libs.mjs',          // the vendored UI libraries still behave
   'test-tesco-holiday.mjs',    // holiday hours: 8% a week, posted on the Thursday, and never counted twice
+  'test-giftcard.mjs',         // Tesco gift-card CSV: amount to the cent plus a one-day window
+  'test-receipt.mjs',          // receipt parser: totals, day-first dates and per-card balance blocks
 ];
 
 const root = fileURLToPath(new URL('../', import.meta.url));

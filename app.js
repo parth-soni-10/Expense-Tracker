@@ -3041,11 +3041,16 @@ function everyMethod() {
 function methodById(id) {
   return everyMethod().find(method => method.id === id) || null;
 }
-/** The methods a picker offers: everyMethod() minus the ones the user took out
- *  of the pickers (settings.methodHidden). */
+/** Whether the user took this method out of the app (settings.methodHidden).
+ *  Hidden is a VIEW flag and never an accounting one: the id stays valid so
+ *  history keeps naming it, and money on a hidden account still counts towards
+ *  every total - it is only kept out of the lists that offer or show it. */
+function methodIsHidden(id) {
+  return (state.settings.methodHidden || {})[id] === true;
+}
+/** The methods a picker offers: everyMethod() minus the hidden ones. */
 function allMethods() {
-  const hidden = state.settings.methodHidden || {};
-  return everyMethod().filter(method => hidden[method.id] !== true);
+  return everyMethod().filter(method => !methodIsHidden(method.id));
 }
 /** Ids for a picker whose current value is `selected`. A method removed from
  *  the pickers still has to be OFFERED for the entry that was recorded with it,
@@ -3184,10 +3189,14 @@ function balanceAt(methodId, targetDate = today()) {
   return balanceAtForEntries(state.entries, methodId, targetDate);
 }
 
-function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secondary = '', secondaryHint = '', editable = false, canLoad = false, indent = false, startInLoad = false } = {}) {
+function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secondary = '', secondaryHint = '', editable = false, canLoad = false, indent = false, startInLoad = false, giftCard = undefined } = {}) {
   const row = $('div', { class: 'balance-editor-row', style: `display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;${indent ? `padding-left:${isNarrow() ? '26px' : '32px'};` : ''}border-bottom:1px solid var(--line);font-size:13px;` });
   const isGiftCard = GIFT_CARD_IDS.includes(methodId);
   const outLabel = isGiftCard ? 'Spend' : 'Withdraw';
+  const cardFiltered = giftCard !== undefined;
+  const currentBalance = () => cardFiltered
+    ? computeGiftCardCardBalance(state.entries, methodId, giftCard).balance
+    : balanceAt(methodId);
   // What the row is doing right now: null while it shows its balance, 'load'
   // or 'out' while the money editor is open in that direction, or 'balance'
   // while the balance itself is being typed. The direction used to be a toggle
@@ -3202,7 +3211,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
       // written as ONE adjustment entry for the difference, dated today:
       // there is no checkpoint, no stored override, and the balance stays the
       // sum of the entries after a reload, a sync or a restore.
-      const current = balanceAt(methodId);
+      const current = currentBalance();
       const balanceInput = $('input', { type: 'text', inputmode: 'text', value: String(current.toFixed(2)), 'aria-label': `${label} balance`, autocomplete: 'off', style: `width:${isNarrow() ? '96px' : '116px'};padding:6px 8px;border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:12px;` });
       const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:11px;', onClick: saveBalance }, 'Save');
       function saveBalance() {
@@ -3216,8 +3225,8 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
           balanceInput.focus();
           return;
         }
-        const cardName = methodShort(methodId);
-        const delta = Math.round((target - balanceAt(methodId)) * 100) / 100;
+        const cardName = label || methodShort(methodId);
+        const delta = Math.round((target - currentBalance()) * 100) / 100;
         if (!delta) { mode = null; toast(`${cardName} is already ${fmt(target)}.`); draw(); return; }
         // One entry cannot hold more than MAX_ENTRY_AMOUNT, and a correction
         // from −1,000,000 to +1,000,000 is a 2,000,000 movement, so it is
@@ -3228,10 +3237,12 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
           chunks.push(chunk);
           left = Math.round((left - chunk) * 100) / 100;
         }
+        const cardNote = cardFiltered && giftCard ? `${methodShort(methodId)} gift card •${giftCard}` : '';
         const entries = chunks.map(amount => ({
           id: uid(), createdAt: nowIso(), date: today(),
           type: delta > 0 ? 'credit' : 'expense', category: 'misc',
-          details: `${cardName} balance`, amount, method: methodId, note: '',
+          details: `${methodShort(methodId)} balance`, amount, method: methodId, note: cardNote,
+          ...(cardFiltered && giftCard ? { giftCard } : {}),
         }));
         const ids = entries.map(e => e.id);
         state.entries.push(...entries);
@@ -3285,12 +3296,14 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
         }
         if (!isValidCheckpointDate(loadDate.value) || loadDate.value > today()) { toast('Choose today or an earlier date.'); loadDate.focus(); return; }
         const eid = uid();
-        const cardName = methodShort(methodId);
+        const cardName = label || methodShort(methodId);
         const kind = isDebit ? (isGiftCard ? 'spend' : 'withdrawal') : 'load';
         const loadEntry = {
           id: eid, createdAt: nowIso(), date: loadDate.value,
           type: isDebit ? 'expense' : 'credit', category: 'misc',
-          details: `${cardName} ${kind}`, amount: amt, method: methodId, note: ''
+          details: `${methodShort(methodId)} ${kind}`, amount: amt, method: methodId,
+          note: cardFiltered && giftCard ? `${methodShort(methodId)} gift card •${giftCard}` : '',
+          ...(cardFiltered && giftCard ? { giftCard } : {}),
         };
         state.entries.push(loadEntry);
         state.entries.sort((a, b) => a.date.localeCompare(b.date));
@@ -3348,7 +3361,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
       queueMicrotask(() => loadAmount.focus());
       return;
     }
-    const balance = balanceAt(methodId);
+    const balance = currentBalance();
     row.append(
       $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
         $('span', { style: `display:inline-block;width:8px;height:8px;border-radius:50%;background:${balance >= 0 ? 'var(--positive)' : 'var(--negative)'};flex-shrink:0;` }),
@@ -3363,7 +3376,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
           $('button', { type: 'button', class: 'btn-link', onClick: () => { mode = 'balance'; draw(); }, 'aria-label': `Edit ${label} balance` }, iconSpan('pencil', 'sm')),
           $('button', { type: 'button', class: 'btn-link', onClick: () => { mode = 'load'; draw(); }, 'aria-label': `Load ${label}` }, iconSpan('plus', 'sm'), 'Load'),
           $('button', { type: 'button', class: 'btn-link', onClick: () => { mode = 'out'; draw(); }, 'aria-label': `${outLabel} ${label}` }, iconSpan('minus', 'sm'), outLabel),
-          isGiftCard ? $('button', { type: 'button', class: 'btn-link', onClick: () => openGiftCardHistoryModal(methodId), 'aria-label': `${label} history` }, iconSpan('clipboard', 'sm')) : null,
+          isGiftCard ? $('button', { type: 'button', class: 'btn-link', onClick: () => openGiftCardHistoryModal(methodId, cardFiltered ? giftCard : null), 'aria-label': `${label} history` }, iconSpan('clipboard', 'sm')) : null,
         ) : null,
       ),
     );
@@ -3377,15 +3390,23 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
 function renderAccountBalanceRows({ editable = false, secondaryFor = () => '', secondaryHintFor = null } = {}) {
   const rows = [];
   const groupedIds = new Set(ACCOUNT_GROUPS.flatMap(group => group.members));
+  // A method the user hid in the menu is hidden HERE too: a flag that empties
+  // one list while another keeps showing the same name looks broken. It stays a
+  // view filter - the group total below still counts every member, and net
+  // worth still counts every account, because money taken off screen has not
+  // stopped being money.
+  const shown = (id) => !methodIsHidden(id);
   // The hint has to explain whatever the meta line SAYS: the dashboard uses it
   // for reconciliation status, Balances for the forward projection, and a title
   // that describes the other one is worse than no title at all.
   const hintFor = (id) => (secondaryHintFor ? secondaryHintFor(id) : accountStatus(id).hint);
   for (const id of ACCOUNT_METHOD_IDS) {
-    if (groupedIds.has(id)) continue;
+    if (groupedIds.has(id) || !shown(id)) continue;
     rows.push(renderBalanceEditorRow(id, { label: methodShort(id), secondary: secondaryFor(id), secondaryHint: hintFor(id), editable, canLoad: true }));
   }
   for (const group of ACCOUNT_GROUPS) {
+    const members = group.members.filter(shown);
+    if (!members.length) continue;
     const total = group.members.reduce((sum, id) => sum + balanceAt(id), 0);
     rows.push($('div', { class: 'balance-editor-row account-group-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line);font-size:13px;background:var(--accent-soft);' },
       $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
@@ -3396,11 +3417,35 @@ function renderAccountBalanceRows({ editable = false, secondaryFor = () => '', s
         $('div', { class: 'display-num', style: `font-size:14px;color:${total >= 0 ? 'var(--positive)' : 'var(--negative)'};` }, fmt(total)),
       ),
     ));
-    for (const id of group.members) {
+    for (const id of members) {
       rows.push(renderBalanceEditorRow(id, { label: methodShort(id), secondary: secondaryFor(id), secondaryHint: hintFor(id), editable, canLoad: true, indent: true }));
     }
   }
+  // Every account hidden: say so where the rows were, rather than leaving a
+  // title over nothing - and name the way back, since the control that undoes
+  // it lives in the menu.
+  if (!rows.length) {
+    rows.push($('div', { class: 'muted', style: 'font-size:12px;padding:12px 2px;' },
+      'Every bank account is hidden. Restore one in Payment methods.'));
+  }
   return rows;
+}
+
+/** What the Balances screen's account card says it lists: the same names, in
+ *  the same order, that renderAccountBalanceRows() will actually draw - so the
+ *  line can never name an account the user has hidden. */
+function visibleAccountSummary() {
+  const inGroup = (id) => ACCOUNT_GROUPS.some(group => group.members.includes(id));
+  const parts = ACCOUNT_METHOD_IDS
+    .filter(id => !inGroup(id) && !methodIsHidden(id))
+    .map(id => methodLabel(id));
+  for (const group of ACCOUNT_GROUPS) {
+    const members = group.members
+      .filter(id => !methodIsHidden(id))
+      .map(id => methodLabel(id).replace(`${group.label} `, ''));
+    if (members.length) parts.push(`${group.label} (${members.join(' + ')})`);
+  }
+  return parts.join(' · ');
 }
 
 const fmt = (n) => {
@@ -3507,6 +3552,13 @@ function isBalanceAdjustmentEntry(entry) {
     // The balance editor's own correction (see renderBalanceEditorRow): the
     // difference between the running total and the figure the reader typed.
     || details === `${short} balance`;
+}
+/** A balance correction reconciles the running total to a typed figure; it is
+ *  not a load or a spend. The Load/Spend buttons are movements on the card and
+ *  stay in its own totals - only this correction is kept out of them. */
+function isBalanceCorrectionEntry(entry) {
+  if (!entry || typeof entry.details !== 'string') return false;
+  return entry.details.trim().toLowerCase() === `${methodShort(entry.method).toLowerCase()} balance`;
 }
 /** The Type filter's ONE answer to "which chip is this row under". A transfer
  *  leg and a balance correction are both STORED as expense/credit, and the
@@ -3655,29 +3707,178 @@ function balanceForEntry(entry, entries = state.entries, checkpointsByMethod = n
   return 0;
 }
 
-/** Gift card balance: loading adds, spending subtracts. */
+/** Gift card balance: loading adds, spending subtracts. A manual Load/Spend
+ *  is a movement on the card and counts in the totals; a typed balance
+ *  correction moves the balance but is neither a load nor a spend. Both are
+ *  still left out of monthly spending by isBalanceAdjustmentEntry above. */
 function computeGiftCardBalance(entries, methodId, asOfDate = today()) {
   let loaded = 0;
   let spent = 0;
+  let balance = 0;
   for (const entry of entries) {
-    if (entry.method !== methodId || entry.date > asOfDate || entry.type === 'note' || isBalanceAdjustmentEntry(entry)) continue;
+    if (entry.method !== methodId || entry.date > asOfDate || entry.type === 'note') continue;
+    balance += balanceDelta(entry, methodId);
+    if (isBalanceCorrectionEntry(entry)) continue;
     if (entry.type === 'credit' || entry.category === 'GC') loaded += entry.amount;
     else if (entry.type === 'expense') spent += entry.amount;
   }
-  const balance = loaded - spent;
   return { balance, loaded, spent };
 }
 
+/** The card a movement belongs to: its own field first, then the digits a note
+ *  names (`Tesco gift card •1234`), then - while that brand has an active card
+ *  - the active one. The fallback is what lets entries written before per-card
+ *  tracking, and quick entries that never chose a card, sit under the current
+ *  card without rewriting history; setGiftCard() stamps them explicitly when
+ *  the active card changes. */
+function giftCardDigits(entry) {
+  if (!entry || !GIFT_CARD_IDS.includes(entry.method)) return '';
+  if (/^\d{4}$/.test(entry.giftCard || '')) return entry.giftCard;
+  const named = /[•]{1,4}\s*(\d{4})\b/.exec(String(entry.note || ''));
+  return named ? named[1] : '';
+}
+
+function activeGiftCard(methodId) {
+  const setting = methodId === 'TG' ? state.settings.tescoGiftCard
+    : methodId === 'LG' ? state.settings.lidlGiftCard : null;
+  return setting && /^\d{4}$/.test(setting.last4 || '') ? setting : null;
+}
+
+function giftCardOf(entry) {
+  return giftCardDigits(entry) || activeGiftCard(entry?.method)?.last4 || '';
+}
+
+/** One physical card's totals. The brand total (computeGiftCardBalance) still
+ *  sums every card; this is the row the balance screen shows. A manual
+ *  Load/Spend counts as that card's load/spend; only a typed balance
+ *  correction is left out of the two totals but still moves the balance. */
+function computeGiftCardCardBalance(entries, methodId, last4, asOfDate = today()) {
+  let loaded = 0;
+  let spent = 0;
+  let balance = 0;
+  for (const entry of entries) {
+    if (entry.method !== methodId || entry.date > asOfDate || entry.type === 'note') continue;
+    if (giftCardOf(entry) !== last4) continue;
+    balance += balanceDelta(entry, methodId);
+    if (isBalanceCorrectionEntry(entry)) continue;
+    if (entry.type === 'credit' || entry.category === 'GC') loaded += entry.amount;
+    else if (entry.type === 'expense') spent += entry.amount;
+  }
+  return { balance, loaded, spent };
+}
+
+/** The cards a brand has, active first, then any card history still names.
+ *  `''` is the no-card group, and only exists while the brand has no active
+ *  card - an active card captures unlabelled movements through giftCardOf. */
+function giftCardCardsFor(methodId) {
+  const active = activeGiftCard(methodId);
+  const cards = new Map();
+  const add = (last4) => {
+    if (!cards.has(last4)) cards.set(last4, { last4, active: !!active && active.last4 === last4 });
+  };
+  for (const entry of state.entries) {
+    if (entry.method === methodId) add(giftCardOf(entry));
+  }
+  if (active) add(active.last4);
+  if (!cards.size) add('');
+  return [...cards.values()].sort((a, b) => Number(b.active) - Number(a.active)
+    || (a.last4 || '~~~~').localeCompare(b.last4 || '~~~~'));
+}
+
+/** Make `last4` the active card for a brand. Unlabelled movements from the
+ *  outgoing card's life are stamped with its digits FIRST, so they cannot
+ *  drift onto the new card when the fallback changes. The new card starts at
+ *  zero; an old card's leftover stays exactly where it was. */
+function setGiftCard(methodId, last4) {
+  const key = methodId === 'LG' ? 'lidlGiftCard' : 'tescoGiftCard';
+  const prev = state.settings[key] || { last4: '', since: '' };
+  if (prev.last4 && prev.last4 !== last4) {
+    for (const entry of state.entries) {
+      if (entry.method !== methodId || entry.giftCard || giftCardDigits(entry)) continue;
+      entry.giftCard = prev.last4;
+    }
+  }
+  state.settings[key] = { last4, since: prev.last4 === last4 && prev.since ? prev.since : today() };
+  persist();
+}
+
+/** Set a card for a brand that has none, or start a new one. Both Tesco and
+ *  Lidl reach this from the balance screen; the Tesco importer has its own
+ *  card field and calls setGiftCard. */
+function openGiftCardSetup(methodId) {
+  const brand = methodShort(methodId);
+  const active = activeGiftCard(methodId);
+  const current = computeGiftCardCardBalance(state.entries, methodId, active?.last4 || '').balance;
+  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${brand} gift card`, tabindex: '-1', style: 'max-width:420px;' });
+  const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); };
+  const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
+  document.addEventListener('keydown', onEsc, true);
+  bg.appendChild(modal);
+  document.body.appendChild(bg);
+  const input = $('input', {
+    type: 'text', inputmode: 'numeric', maxlength: '4', autocomplete: 'off', placeholder: '1234',
+    'aria-label': `${brand} gift card last 4 digits`,
+    style: 'width:110px;padding:9px 10px;border:1px solid var(--accent);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;font-size:18px;letter-spacing:.16em;text-align:center;',
+  });
+  input.addEventListener('input', () => {
+    const digits = input.value.replace(/\D/g, '').slice(0, 4);
+    if (input.value !== digits) input.value = digits;
+  });
+  const save = async () => {
+    const digits = input.value.replace(/\D/g, '');
+    if (!/^\d{4}$/.test(digits)) { toast(`Enter the last 4 digits of the ${brand} card.`); input.focus(); return; }
+    if (active && active.last4 !== digits && Math.abs(current) >= 0.005) {
+      const target = computeGiftCardCardBalance(state.entries, methodId, digits).balance;
+      const existing = Math.abs(target) >= 0.005;
+      const ok = await swalConfirm({
+        title: existing ? 'Switch gift card?' : 'Start a new gift card?',
+        text: existing
+          ? `••${active.last4} still holds ${fmt(current)}. It keeps that balance; ••${digits} already holds ${fmt(target)}.`
+          : `••${active.last4} still holds ${fmt(current)}. It keeps that balance; the new card starts at ${fmt(0)}.`,
+        confirmButtonText: existing ? 'Use this card' : 'Use the new card',
+      });
+      if (!ok) return;
+    }
+    setGiftCard(methodId, digits);
+    close();
+    toast(`${brand} gift card •${digits} is now the active card.`);
+    render();
+  };
+  input.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); void save(); } });
+  modal.append(
+    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;' },
+      $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;margin:0;' }, active ? `New ${brand} gift card` : `Set ${brand} gift card`),
+      $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
+    ),
+    $('p', { class: 'muted', style: 'font-size:13px;line-height:1.6;margin:0 0 12px;' },
+      active
+        ? `The card you are using (••${active.last4}) keeps its balance. Enter the last 4 digits on the new card - loads and spends from now on are recorded against it.`
+        : `Enter the last 4 digits on the ${brand} card. Loads and spends from now on are recorded against it.`),
+    $('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;' }, input, $('span', { class: 'muted', style: 'font-size:11px;' }, 'the four digits on the card')),
+    $('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
+      $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Not yet'),
+      $('button', { type: 'button', class: 'btn btn-primary', onClick: () => void save() }, 'Save card'),
+    ),
+  );
+  queueMicrotask(() => input.focus());
+}
+
 /** Gift card transaction history modal - shows every load, spend, and
- * reconciliation checkpoint for a single card with running balances. */
-function openGiftCardHistoryModal(methodId) {
-  const cardName = methodShort(methodId);
-  const totals = computeGiftCardBalance(state.entries, methodId);
+ * reconciliation checkpoint for one physical card (or the whole brand when
+ * `last4` is null) with running balances. */
+function openGiftCardHistoryModal(methodId, last4 = null) {
+  const cardName = last4 === null ? methodShort(methodId)
+    : last4 ? `${methodShort(methodId)} •${last4}` : `${methodShort(methodId)} gift card`;
+  const totals = last4 === null
+    ? computeGiftCardBalance(state.entries, methodId)
+    : computeGiftCardCardBalance(state.entries, methodId, last4);
   const isNarrowView = isNarrow();
 
   // Gather entries, sorted by date then id
   const cardEntries = state.entries
-    .filter(e => e.method === methodId && e.type !== 'note')
+    .filter(e => e.method === methodId && e.type !== 'note'
+      && (last4 === null || giftCardOf(e) === last4))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.id < b.id ? -1 : 1));
 
   // Build timeline: entries only, running balance walks forward
@@ -5926,6 +6127,10 @@ function buildMenuLevel(id) {
     // mapper is one screen that makes a file SHAPE readable, and it lives in
     // its own module so a boot never parses it (the menu is the only door).
     list.append(menuRowEl({ icon: 'download', label: 'Import bank statement', note: 'Date, description and amount  mapped once', onClick: () => { closeAppMenu(); openBankImport(); } }));
+    // The gift-card counterpart. It matches on money and a day either side of
+    // the date rather than on a description, because the card settles a day or
+    // so after the ledger entry and the two systems word a purchase differently.
+    list.append(menuRowEl({ icon: 'download', label: 'Import Tesco gift card', note: 'Cross-checks a gift card export by amount and date', onClick: () => { closeAppMenu(); openGiftCardImport(); } }));
     list.append(menuRowEl({ icon: 'download', label: 'Restore from backup', note: 'Merges a .json export back in', onClick: () => { closeAppMenu(); openRestorePicker(); } }));
     // Only offered when there IS one: a document loadState could not parse is
     // parked under a quarantine key, and until now nothing could reach it.
@@ -6831,7 +7036,7 @@ function screenDashboard() {
   const giftCardUsed = (id) => state.entries.some(e => e.method === id);
   const lowGiftCards = ['TG', 'LG']
     .map(id => ({ id, label: methodShort(id), balance: computeGiftCardBalance(state.entries, id).balance }))
-    .filter(card => giftCardUsed(card.id));
+    .filter(card => giftCardUsed(card.id) && !methodIsHidden(card.id));
   for (const card of lowGiftCards) {
     if (card.balance >= 5) setAlertDismissed(`gift-low:${card.id}`, false);
   }
@@ -7254,7 +7459,7 @@ function screenDashboard() {
   // Only a gift card with a history or a reconciliation earns a row here: three
   // untouched €0.00 cards were the first thing a fresh install showed. The
   // Balances screen keeps every card, editable, so nothing is unreachable.
-  const activeGiftCards = GIFT_CARD_IDS.filter(id => giftCardUsed(id));
+  const activeGiftCards = GIFT_CARD_IDS.filter(id => giftCardUsed(id) && !methodIsHidden(id));
   if (activeGiftCards.length) {
     const gcCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px' : '24px'};margin-top:24px;` },
       $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px;' },
@@ -7526,6 +7731,9 @@ function voucherWidget() {
 //      next time the document loaded  and the list a cloud merge unions by id
 //      would resurrect it anyway. A tombstone keeps the id valid, keeps history
 //      named, and travels both ways (see storage.js / sync-merge.js).
+//   3. Hiding takes the method out of the lists too - the pickers and the
+//      balance rows on the dashboard and Balances - while the account math
+//      keeps counting it. Money is not deleted when a row stops being drawn.
 function openMethodManager() {
   const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Payment methods', tabindex: '-1', style: 'max-width:520px;display:flex;flex-direction:column;max-height:88vh;' });
@@ -7616,9 +7824,9 @@ function openMethodManager() {
         } else {
           trackAction(() => { state.settings.methodHidden = before; persist(); }, `Removed method "${method.label}"`);
           // Say what a delete of a used method actually does, at the moment it
-          // is asked for: the records keep it, only the pickers lose it.
+          // is asked for: the records keep it, the lists lose it.
           toast(n === 0 ? `Deleted "${method.label}".`
-            : `Removed "${method.label}" from the pickers  ${n} record${n === 1 ? '' : 's'} still name it.`);
+            : `Removed "${method.label}"  ${n} record${n === 1 ? '' : 's'} still name${n === 1 ? 's' : ''} it.`);
         }
       } }, verb));
   };
@@ -7630,7 +7838,7 @@ function openMethodManager() {
     const removed = everyMethod().filter(m => isRemoved(m.id));
     for (const method of offered) listEl.appendChild(rowFor(method));
     if (removed.length) {
-      listEl.appendChild($('div', { class: 'eyebrow', style: 'margin-top:10px;' }, 'Removed from the pickers'));
+      listEl.appendChild($('div', { class: 'eyebrow', style: 'margin-top:10px;' }, 'Hidden'));
       for (const method of removed) listEl.appendChild(rowFor(method));
     }
     // Keep the page beneath the modal in step: the pickers it just changed are
@@ -7643,7 +7851,7 @@ function openMethodManager() {
       $('div', null,
         $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Payment methods'),
         $('div', { class: 'muted', style: 'font-size:11px;margin-top:4px;line-height:1.45;' },
-          'What the entry form offers. Removing one only takes it out of the pickers  records you already saved keep it.'),
+          'What the entry form offers and what the Balances screen lists. Removing one hides it from both  records you already saved keep it.'),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ),
@@ -8156,6 +8364,51 @@ async function openBankImport() {
   }
 }
 
+// ---------- the Tesco gift card's own CSV ----------
+// Deferred like the bank's: matching, the preview and the new-card prompt are
+// only ever reached from the Data menu, so a boot never parses them. The card's
+// digits live in settings (validated and merged like every other scalar); an
+// import writes ordinary TG entries, which is what keeps the balance, history
+// and sync on one source of truth.
+async function openGiftCardImport() {
+  try {
+    const mod = await import('./giftcard-import.js');
+    mod.openGiftCardImport({
+      $, iconSpan, toast, fmt, friendlyDate, swalConfirm, isTopModal,
+      uid, nowIso, commitAdded, render,
+      card: () => state.settings.tescoGiftCard,
+      saveCard: (last4) => setGiftCard('TG', last4),
+      balance: (last4) => computeGiftCardCardBalance(state.entries, 'TG', last4).balance,
+      existingEntries: () => state.entries,
+    });
+  } catch (err) {
+    console.warn('Tesco gift card import could not be loaded:', err);
+    toast('The Tesco gift card importer could not be loaded.');
+  }
+}
+
+// ---------- the receipt photo's own reader ----------
+// Deferred like the bank and gift-card mappers: the parser, the OCR engine and
+// the reconciliation form are only fetched when the Add screen asks for a
+// receipt. The photo and its text stay in that modal; nothing is persisted
+// except the entries the person confirms.
+async function openReceiptScan() {
+  try {
+    const mod = await import('./receipt-ocr.js');
+    mod.openReceiptScan({
+      $, iconSpan, toast, fmt, friendlyDate, isTopModal, uid, nowIso,
+      commitAdded, render, loadVendor, today, methodShort,
+      methods: allMethods().map(method => ({ id: method.id, label: method.label })),
+      categories: allCategories().map(category => ({ id: category.id, label: category.label })),
+      balanceFor: (method, last4, date) => computeGiftCardCardBalance(state.entries, method, last4, date).balance,
+      setGiftCard: (method, last4) => setGiftCard(method, last4),
+    });
+  } catch (err) {
+    console.warn('Receipt scanner could not be loaded:', err);
+    toast('The receipt scanner could not be loaded.');
+  }
+}
+
 // ---------- screens: add ----------
 function screenAdd() {
   const c = $('section', { class: 'page-section add-flow', 'aria-label': 'New entry' });
@@ -8173,6 +8426,16 @@ function screenAdd() {
       $('div', { class: 'muted', style: 'font-size:12px;margin-top:4px;' }, 'Every tracker begins with one entry. Add your first one below - the quick field understands plain English.'),
     ));
   }
+
+  // A receipt is the one capture path outside quick entry: the photo is read
+  // locally and every parsed figure is shown for checking before it is saved.
+  c.appendChild($('div', { class: 'card', style: 'max-width:540px;margin:0 auto 20px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;' },
+    $('div', { style: 'min-width:0;' },
+      $('div', { class: 'eyebrow' }, 'From a photo'),
+      $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, 'Read a Tesco, Lidl or Aldi receipt, including the gift-card balances.'),
+    ),
+    $('button', { type: 'button', class: 'btn btn-primary', style: 'font-size:12px;', onClick: () => { void openReceiptScan(); } }, iconSpan('photo', 'sm'), ' Scan receipt'),
+  ));
 
   // Natural-language and structured voice entry. The preview is a live parse:
   // a gentle on-ramp hint when empty, the parser's guidance when it can't find
@@ -9085,6 +9348,9 @@ function screenBalances() {
   const loadParam = new URLSearchParams((location.hash.split('?')[1]) || '').get('load');
   const autoLoadId = GIFT_CARD_IDS.includes(loadParam) ? loadParam : null;
   if (autoLoadId) { try { history.replaceState(null, '', location.pathname + '#balances'); } catch {} }
+  // Whatever the card calls itself below is computed from what is actually
+  // listed, so hiding an account cannot leave its name in the header.
+  const accountSummary = visibleAccountSummary();
 
   c.appendChild($('div', { class: 'page-title-row' },
     $('h1', { class: 'page-title' }, 'Balances'),
@@ -9099,7 +9365,7 @@ function screenBalances() {
         $('div', { class: 'eyebrow' }, 'Account balances'),
         $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Account balances are the running total of all recorded entries.'),
       ),
-      $('span', { class: 'muted', style: 'font-size:11px;' }, 'AIB · Revolut (Main + Savings)'),
+      accountSummary ? $('span', { class: 'muted', style: 'font-size:11px;' }, accountSummary) : null,
     ),
     $('div', { style: 'display:flex;flex-direction:column;gap:2px;' },
       // Each account's own forward projection: the schedule carries the method
@@ -9116,25 +9382,44 @@ function screenBalances() {
     ),
   ));
 
-  c.appendChild($('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
-    $('div', { class: 'eyebrow', style: 'margin-bottom:4px;' }, 'Gift card balances'),
-    $('div', { class: 'muted', style: 'font-size:11px;margin-bottom:8px;' }, 'Load, spend, or set the card\u2019s balance to what it actually holds.'),
-    $('div', { style: 'display:flex;flex-direction:column;gap:2px;' },
-      ...GIFT_CARD_IDS.map(id => {
-        const method = methodById(id);
-        const totals = computeGiftCardBalance(state.entries, id);
-        return renderBalanceEditorRow(id, {
-          label: method?.label?.includes(' · ') ? method.label.split(' · ')[1] : (method?.label || id),
+  // A card the user hid in the menu is not listed, and when every card is
+  // hidden the card goes with them: a heading over no rows is noise, and the
+  // menu is the one place that can bring them back.
+  const visibleGiftCards = GIFT_CARD_IDS.filter(id => !methodIsHidden(id));
+  if (visibleGiftCards.length) {
+    const giftRows = [];
+    for (const id of visibleGiftCards) {
+      const brand = methodShort(id);
+      const active = activeGiftCard(id);
+      giftRows.push($('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px 5px;flex-wrap:wrap;' },
+        $('div', { class: 'eyebrow' }, `${brand} gift cards`),
+        id === 'TG' || id === 'LG'
+          ? $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;padding:0;', 'aria-label': active ? `New ${brand} gift card` : `Set ${brand} gift card`, onClick: () => openGiftCardSetup(id) }, active ? 'New card' : 'Set card')
+          : null,
+      ));
+      for (const card of giftCardCardsFor(id)) {
+        const totals = computeGiftCardCardBalance(state.entries, id, card.last4);
+        giftRows.push(renderBalanceEditorRow(id, {
+          label: card.last4 ? `${brand} •${card.last4}` : `${brand} gift card`,
           secondary: totals.loaded || totals.spent
-            ? `recorded loads ${fmt(totals.loaded)} · spending ${fmt(totals.spent)}`
-            : '',
-          secondaryHint: 'Loads are what went ON the card, spending what came off it.',
+            ? `loads ${fmt(totals.loaded)} · spending ${fmt(totals.spent)}`
+            : Math.abs(totals.balance) >= 0.005
+              ? 'balance set manually'
+              : (card.last4 ? 'no movements yet' : 'no card set'),
+          secondaryHint: 'Loads are what went ON this card, spending what came off it.',
           editable: true,
-          startInLoad: id === autoLoadId,
-        });
-      }),
-    ),
-  ));
+          canLoad: true,
+          giftCard: card.last4,
+          startInLoad: id === autoLoadId && (active ? card.last4 === active.last4 : card.last4 === ''),
+        }));
+      }
+    }
+    c.appendChild($('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
+      $('div', { class: 'eyebrow', style: 'margin-bottom:4px;' }, 'Gift card balances'),
+      $('div', { class: 'muted', style: 'font-size:11px;margin-bottom:8px;' }, 'One row per card. Load, spend, or set each card\u2019s balance to what it actually holds.'),
+      $('div', { style: 'display:flex;flex-direction:column;gap:2px;' }, ...giftRows),
+    ));
+  }
 
   // Paper vouchers. The dashboard's hero carries the one-line pill (and it now
   // shows at €0.00 too); this is the fuller view  what the figure is, and what
@@ -10432,8 +10717,8 @@ function setAlertDismissed(id, dismissed) {
 
 // ---------- the Tesco tab's folded cards ----------
 // tesco.js decides WHAT is folded and asks for nothing else: browser storage is
-// off limits there (check-image-hygiene pins that the roster-photo module
-// never touches localStorage), and this choice is a view preference anyway 
+// off limits there (check-receipt-photo pins that this file never touches
+// localStorage), and this choice is a view preference anyway 
 // device-local, never part of the synced document.
 const TESCO_FOLD_PREFIX = 'cents:tesco-fold:';
 function foldGet(id, fallback) {

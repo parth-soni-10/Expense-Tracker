@@ -122,6 +122,13 @@ function validateEntry(e) {
   const details = typeof e.details === 'string' ? e.details : '';
   const note = typeof e.note === 'string' ? e.note : '';
   if (id.length > 200 || details.length > 5000 || note.length > 10000) return null;
+  // The physical card a gift-card movement belongs to, as the four digits on
+  // its face. Optional: older rows and quick entries have none, and the
+  // balance screen falls back to the active card (giftCardOf in app.js). It is
+  // a string, not a number - a leading zero is part of the tail - and only a
+  // gift-card method may carry one.
+  const giftCard = ['TG', 'LG', 'AG'].includes(e.method) && typeof e.giftCard === 'string'
+    && /^\d{4}$/.test(e.giftCard.trim()) ? e.giftCard.trim() : '';
   const base = {
     id,
     date: e.date,
@@ -131,6 +138,7 @@ function validateEntry(e) {
     amount: +amt.toFixed(2),
     method: e.method,
     note,
+    ...(giftCard ? { giftCard } : {}),
   };
   if (typeof e.createdAt === 'string' && e.createdAt.length <= 100
     && Number.isFinite(Date.parse(e.createdAt)) && Date.parse(e.createdAt) <= Date.now()) {
@@ -412,6 +420,20 @@ function normalizeVoucherAmount(raw) {
   return Number.isFinite(n) && n >= 0 && n <= 1_000_000 ? n : 0;
 }
 
+/** An active gift card (Tesco or Lidl): the four digits on its face and the
+ *  day it took over. Both are strings, both are optional - an empty `last4`
+ *  means no card has been set, and an unrecognised value is dropped rather
+ *  than displayed. The digits are a label on entries, never a key in the
+ *  ledger, so changing the card cannot re-label history. */
+function normalizeGiftCard(raw) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const digits = typeof src.last4 === 'string' ? src.last4.trim() : '';
+  return {
+    last4: /^\d{4}$/.test(digits) ? digits : '',
+    since: isValidCheckpointDate(src.since) ? src.since : '',
+  };
+}
+
 /** Per-category budget targets: {categoryId: amount}. Unknown category ids
  *  (deleted custom categories) are dropped; amounts are clamped like the
  *  monthly budget. */
@@ -653,6 +675,8 @@ export function validateState(s) {
     recurring: normalizeRecurring(safeSettings.recurring, customCategories.map(category => category.id)),
     coins: normalizeCoins(safeSettings.coins),
     tescoVouchers: normalizeVoucherAmount(safeSettings.tescoVouchers),
+    tescoGiftCard: normalizeGiftCard(safeSettings.tescoGiftCard),
+    lidlGiftCard: normalizeGiftCard(safeSettings.lidlGiftCard),
     categoryBudgets: normalizeCategoryBudgets(rawSettings.categoryBudgets, CATEGORIES_OK),
     tescoRates: normalizeTescoRates(safeSettings.tescoRates),
     tescoWeekNos: normalizeWeekNos(safeSettings.tescoWeekNos),

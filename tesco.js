@@ -17,8 +17,8 @@
        per-component lifetime totals.
 
    A roster arrives by Quick entry, the shift form or the workbook
-   import; there is no photo path, and none may come back
-   (scripts/check-image-hygiene.mjs). The word-list parser that read a
+   import; there is no photo path here, and the app's only one is the
+   deferred receipt reader (scripts/check-receipt-photo.mjs). The word-list parser that read a
    photographed grid was deleted with the reader it served: it had no
    caller left, and its rules are recorded in docs/PROGRESS.md batch 34.
    ============================================================ */
@@ -768,7 +768,7 @@ let showAllSlips = false;
 //
 // The reading and writing of that choice are HANDED IN: this module keeps its
 // hands off browser storage entirely (a photo must never be near a persistence
-// path, and scripts/check-image-hygiene.mjs pins that this file writes none),
+// path, and scripts/check-receipt-photo.mjs pins that this file writes none),
 // so app.js owns the little key and this file only says what it wants kept.
 
 /** Fold a card behind its own title. Everything after `.tesco-card-title` moves
@@ -1285,7 +1285,7 @@ export function screenTesco(ctx) {
 
   // The roster scanner card used to sit between the quick field and the pay
   // weeks; it went with the photo reader (`97fb40f`). Nothing here reaches a
-  // camera, and scripts/check-image-hygiene.mjs keeps it that way.
+  // camera, and scripts/check-receipt-photo.mjs keeps it that way.
 
   // ----- add shift -----
   screen.appendChild(fold(buildAddCard(), 'add-shift'));

@@ -15,7 +15,8 @@ A calm, private expense tracker that runs in your browser - no app store, no acc
 - **Undo anything**, even after a reload.
 - **Your data is yours** - JSON and CSV export, a merge-restore that cannot lose entries, and recovery for a document the browser could not parse.
 - **Installable** - a home-screen app with launcher shortcuts, share-into-the-app quick entry, and fingerprint or Face ID unlock.
-- **Tesco Pay** - log shifts by quick entry, roster photo or workbook import, with paid hours, Sunday pay, an Irish PAYE/USC/PRSI estimate and pay tracked per week.
+- **Scan a receipt** - photograph a Tesco, Lidl or Aldi receipt; the total, date and gift-card balances are read locally for checking before anything is saved.
+- **Tesco Pay** - log shifts by quick entry or workbook import, with paid hours, Sunday pay, an Irish PAYE/USC/PRSI estimate and pay tracked per week.
 - **Light or dark** - the app opens light; the choice is remembered on the device.
 - **Optional sync** - off by default, so nothing leaves the browser unless you turn it on.
 - **Profiles** - one deployment, an account per person, each with its own entries, optional PIN and tab access.

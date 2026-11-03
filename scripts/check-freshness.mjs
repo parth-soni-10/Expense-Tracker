@@ -54,7 +54,7 @@ const html = read('index.html');
 const problems = [];
 const fail = msg => problems.push(msg);
 
-// Line-anchored `//` comment strip, the same call check-image-hygiene makes:
+// Line-anchored `//` comment strip, the same call check-receipt-photo makes:
 // sw.js explains its own security and freshness reasoning in comments that
 // quote the very code asserted below (`cache: 'no-store'`, `/.netlify/`), so a
 // check against raw source can be satisfied by prose - a guard that would pass

@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+/**
+ * The Tesco gift-card import's own rules - pure, so a Node run reads exactly
+ * the functions the browser loads.
+ *
+ * The export is two columns: a date and an amount. There is no description and
+ * no type column, so the importer does not interpret either - every row is a
+ * spend, written with the standard description `Groceries`. What is left is
+ * the one rule that makes a re-import safe: a row is already in the ledger
+ * when the AMOUNT matches to the cent and the DATE is within one day. Too
+ * narrow and every re-import duplicates a purchase the card settled late; too
+ * wide and two genuinely different shops collapse into one.
+ *
+ * Run: node scripts/test-giftcard.mjs
+ * Also a step in scripts/run-guards.mjs.
+ */
+import {
+  parseGiftCardCsv, suggestGiftCardMapping, buildGiftCardEntries,
+  giftCardImportSummary,
+} from '../giftcard-import.js';
+
+let checks = 0;
+const failures = [];
+const check = (name, cond, detail = '') => {
+  checks += 1;
+  if (!cond) failures.push(`${name}${detail ? ` - ${detail}` : ''}`);
+};
+
+const entry = (date, amount, type = 'expense') => ({
+  id: `${date}-${amount}-${type}`, createdAt: '', date, type,
+  category: type === 'credit' ? 'GC' : 'misc',
+  details: type === 'credit' ? 'Tesco gift card load' : 'ledger row',
+  amount, method: 'TG', note: '',
+});
+
+const csv = [
+  'Date,Amount',
+  '01/11/2026,12.34',
+  '31/10/2026,25.00',
+  '30/10/2026,-5.00',
+].join('\r\n');
+
+const parsed = parseGiftCardCsv(csv);
+check('the two-column export parses', parsed.ok === true, JSON.stringify(parsed));
+check('three rows under the header', parsed.rows.length === 3);
+
+const mapping = suggestGiftCardMapping(parsed.columns, parsed.rows);
+check('date column found', mapping.date === 0, `got ${mapping.date}`);
+check('amount column found', mapping.amount === 1, `got ${mapping.amount}`);
+check('only date and amount are mapped', Object.keys(mapping).sort().join(',') === 'amount,date',
+  Object.keys(mapping).join(','));
+
+const fresh = buildGiftCardEntries({ rows: parsed.rows, mapping, last4: '1234', decorate: e => ({ ...e, id: 'x' }) });
+check('all three land with no history', fresh.kept === 3 && fresh.entries.length === 3);
+check('every row is a spend', fresh.entries.every(e => e.type === 'expense'));
+check('every row gets the standard description', fresh.entries.every(e => e.details === 'Groceries'));
+check('every row is groceries, never GC', fresh.entries.every(e => e.category === 'gro'));
+check('a negative amount is read unsigned', fresh.entries.find(e => e.amount === 5)?.type === 'expense');
+check('every row is stamped with the card', fresh.entries.every(e => e.note === 'Tesco gift card •1234'));
+check('every row carries the card id for the per-card balance', fresh.entries.every(e => e.giftCard === '1234'));
+
+// ---- the ±1 day window, both sides ---------------------------------------
+const oneRow = [parsed.rows[0]];   // €12.34 on 2026-11-01
+const sameDay = buildGiftCardEntries({ rows: oneRow, mapping, existing: [entry('2026-11-01', 12.34)] });
+check('same day, same amount is already here', sameDay.kept === 0 && sameDay.duplicates === 1);
+const dayAfter = buildGiftCardEntries({ rows: oneRow, mapping, existing: [entry('2026-11-02', 12.34)] });
+check('a day after still matches', dayAfter.kept === 0 && dayAfter.duplicates === 1);
+const dayBefore = buildGiftCardEntries({ rows: oneRow, mapping, existing: [entry('2026-10-31', 12.34)] });
+check('a day before still matches', dayBefore.kept === 0 && dayBefore.duplicates === 1);
+const twoDays = buildGiftCardEntries({ rows: oneRow, mapping, existing: [entry('2026-11-03', 12.34)] });
+check('two days apart is a different movement', twoDays.kept === 1 && twoDays.duplicates === 0);
+
+// ---- amount has to be exact, and a load is never a match ------------------
+const penny = buildGiftCardEntries({ rows: oneRow, mapping, existing: [entry('2026-11-01', 12.35)] });
+check('a cent apart is not the same movement', penny.kept === 1);
+const opposite = buildGiftCardEntries({ rows: oneRow, mapping, existing: [entry('2026-11-01', 12.34, 'credit')] });
+check('a load never absorbs a spend of the same amount', opposite.kept === 1 && opposite.duplicates === 0);
+const adjustment = buildGiftCardEntries({ rows: oneRow, mapping, existing: [entry('2026-11-01', 12.34, 'note')] });
+check('a note is not a movement', adjustment.kept === 1);
+
+// ---- a ledger row absorbs exactly one file row ----------------------------
+const twice = 'Date,Amount\r\n01/11/2026,3.50\r\n01/11/2026,3.50';
+const twiceParsed = parseGiftCardCsv(twice);
+const twiceMap = suggestGiftCardMapping(twiceParsed.columns, twiceParsed.rows);
+const both = buildGiftCardEntries({ rows: twiceParsed.rows, mapping: twiceMap });
+check('two identical rows in the file both land', both.kept === 2);
+const oneOfTwo = buildGiftCardEntries({ rows: twiceParsed.rows, mapping: twiceMap, existing: [entry('2026-11-01', 3.5)] });
+check('one ledger row absorbs one of them', oneOfTwo.kept === 1 && oneOfTwo.duplicates === 1);
+
+// ---- one amount column is all that is read -------------------------------
+const extra = parseGiftCardCsv('Date,Description,Amount\r\n01/11/2026,TESCO,4.00');
+const extraMap = suggestGiftCardMapping(extra.columns, extra.rows);
+check('an extra description column is not part of the mapping', extraMap.date === 0 && extraMap.amount === 2);
+const extraResult = buildGiftCardEntries({ rows: extra.rows, mapping: extraMap });
+check('the file description is replaced by the standard one', extraResult.entries[0]?.details === 'Groceries');
+
+// ---- rows that cannot be money or a day are dropped, with a count ---------
+const badMoney = parseGiftCardCsv('Date,Amount\r\n01/11/2026,12.345');
+const badMoneyResult = buildGiftCardEntries({
+  rows: badMoney.rows,
+  mapping: suggestGiftCardMapping(badMoney.columns, badMoney.rows),
+});
+check('money that is not exact to 2dp is dropped', badMoneyResult.badAmount === 1 && badMoneyResult.kept === 0);
+const badDate = parseGiftCardCsv('Date,Amount\r\nnot a date,3.00');
+// The mapper refuses to call a column a date column when its cells are not
+// dates (the same content check bank-import makes), so this pins the builder's
+// own drop with the header the user would pick by hand.
+const badDateResult = buildGiftCardEntries({
+  rows: badDate.rows,
+  mapping: { date: 0, amount: 1 },
+});
+check('a row with no readable date is dropped', badDateResult.noDate === 1 && badDateResult.kept === 0);
+const zero = parseGiftCardCsv('Date,Amount\r\n01/11/2026,0');
+const zeroResult = buildGiftCardEntries({
+  rows: zero.rows,
+  mapping: suggestGiftCardMapping(zero.columns, zero.rows),
+});
+check('a zero movement is not a transaction', zeroResult.empty === 1);
+
+// ---- the summary says what was skipped -----------------------------------
+const summary = giftCardImportSummary({ noDate: 1, badAmount: 0, empty: 0, duplicates: 2 });
+check('summary counts every skip', summary.includes('3 rows skipped') && summary.includes('2 already in your ledger'));
+check('summary stays empty when nothing was skipped', giftCardImportSummary({ noDate: 0, badAmount: 0, empty: 0, duplicates: 0 }) === '');
+
+if (failures.length) {
+  console.error(`test-giftcard: ${failures.length} of ${checks} check(s) FAILED`);
+  for (const failure of failures) console.error(`  - ${failure}`);
+  process.exit(1);
+}
+console.log(`test-giftcard: OK - ${checks} checks, two columns, amount-to-the-cent and a one-day window.`);

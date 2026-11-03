@@ -289,7 +289,8 @@ async function go(route) {
        mean "this device could not reach it", not "this device never has it". */
 const MODAL_OPENERS = [
   'openAdminPanel', 'openRecurringManager', 'openMethodManager', 'openAvatarPicker',
-  'openPinSettings', 'openSyncSettings', 'openBankImport', 'openExportCsvDialog',
+  'openPinSettings', 'openSyncSettings', 'openBankImport', 'openGiftCardImport',
+  'openExportCsvDialog',
 ];
 
 /* The surfaces: every route, then every place a screen opens something. */
@@ -349,6 +350,14 @@ const STEPS = [
       const clicked = await openByText('Import bank statement', '.menu-row');
       if (!clicked) return false;
       await until(() => doc().querySelector('.modal[aria-label="Import bank statement"]'), { timeout: 4000 });
+      return true;
+    } },
+  { name: 'modal · Tesco gift card import', open: async () => {
+      await openByText('', '.menu-trigger');
+      await openByText('Data', '.menu-row');
+      const clicked = await openByText('Import Tesco gift card', '.menu-row');
+      if (!clicked) return false;
+      await until(() => doc().querySelector('.modal[aria-label="Import Tesco gift card"]'), { timeout: 4000 });
       return true;
     } },
   { name: 'modal · recurring & bills', open: async () => { await openByText('', '.menu-trigger'); return openByText('Recurring', '.menu-row'); } },

@@ -17,9 +17,9 @@
 # stale build.
 #
 # Content-Type is pinned where the platform's default is not something to bet
-# the feature on: the roster OCR's WebAssembly (a mislabelled .wasm is refused
-# by the streaming compiler), the 2.9 MB language model, the install manifest,
-# and the Digital Asset Links file a verified app package needs. The text types
+# the feature on: the receipt reader's WebAssembly (a mislabelled .wasm is
+# refused by the streaming compiler), the 2.9 MB language model, the install
+# manifest, and the Digital Asset Links file a verified app package needs. The text types
 # are left to the asset layer, which labels them utf-8 already — this file used
 # to restate text/javascript and text/css for a Latin-1 fallback that Cloudflare
 # does not have.
@@ -47,6 +47,19 @@ https://:version.:project.pages.dev/*
 # the response an unknown path used to get) because Pages answers `200` with
 # index.html for every unmatched path when the upload carries no 404.html.
 /404.html
+  Cache-Control: no-cache, must-revalidate
+
+# The receipt reader's language model: an explicit type, and no-cache so a
+# model swap is never masked - the 2.9 MB revalidates as a cheap 304 rather
+# than being re-downloaded.
+/vendor/tesseract/*.gz
+  Content-Type: application/gzip
+  Cache-Control: no-cache, must-revalidate
+
+# WebAssembly core for the receipt reader. `Content-Type: application/wasm` is
+# not cosmetic: the browser's streaming compiler refuses a mislabelled response.
+/vendor/tesseract/*.wasm
+  Content-Type: application/wasm
   Cache-Control: no-cache, must-revalidate
 
 # Self-hosted fonts (see @font-face in styles.css). Covered explicitly rather
@@ -101,16 +114,16 @@ https://:version.:project.pages.dev/*
 #     'unsafe-inline' is limited to styles, which the UI sets as attributes.
 #     connect-src allows any https endpoint because the sync proxy can be
 #     self-hosted on a custom domain, plus localhost for local development.
-#     'wasm-unsafe-eval' is required by the Tesco Pay roster OCR: Chrome refuses
+#     'wasm-unsafe-eval' is required by the receipt reader's OCR: Chrome refuses
 #     to instantiate the vendored WebAssembly without it, and it permits WASM
-#     compilation only — no string eval. Nothing else was widened for the move:
-#     img-src/media-src stay 'self' data:, which is what the app has run on.
+#     compilation only — no string eval. img-src gains blob: for the receipt
+#     preview; media-src stays 'self' data:.
 #   * Cross-Origin-Opener-Policy + Cross-Origin-Resource-Policy — this origin
 #     opens nothing and shares nothing.
 #   * Permissions-Policy — every powerful feature the app never uses is denied
-#     outright. camera stays (self) because the roster reader offers live
-#     capture; clipboard stays at its default because the Data menu copies
-#     export links.
+#     outright. camera stays (self) because the receipt picker can take a
+#     photo (no live stream is opened); clipboard stays at its default because
+#     the Data menu copies export links.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
@@ -118,4 +131,4 @@ https://:version.:project.pages.dev/*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   Permissions-Policy: camera=(self), geolocation=(), microphone=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=(), screen-wake-lock=(), browsing-topics=(), attribution-reporting=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-NZqY3OF7v/HOenCxXOxhI5/wXCNgS80J4YvtYEXrIFk=' 'sha256-0fQixJiZ2PRlm3Bidv2C7nNqh5J78XjRPVPVKWNPsiM=' 'sha256-cctx14kqXaAcz9buKo78H7P/X/XCVUXpzTkddvAl0Fg=' 'sha256-yRwnfBx8x3rJwqu8JY9FYkEwlvyW97Jampw47u8as8o=' 'sha256-lJ8fbg7DHZEUCKIbwPbApM1IxyejHam2NGPldk4pjK4='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; font-src 'self'; connect-src 'self' https: http://localhost:*; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-NZqY3OF7v/HOenCxXOxhI5/wXCNgS80J4YvtYEXrIFk=' 'sha256-0fQixJiZ2PRlm3Bidv2C7nNqh5J78XjRPVPVKWNPsiM=' 'sha256-cctx14kqXaAcz9buKo78H7P/X/XCVUXpzTkddvAl0Fg=' 'sha256-yRwnfBx8x3rJwqu8JY9FYkEwlvyW97Jampw47u8as8o=' 'sha256-lJ8fbg7DHZEUCKIbwPbApM1IxyejHam2NGPldk4pjK4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data:; font-src 'self'; connect-src 'self' https: http://localhost:*; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'

@@ -158,6 +158,13 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
     // holiday typed on the laptop are different facts about different fields,
     // and a block replace would silently drop one of them.
     tescoHoliday: { ...(older.tescoHoliday || {}), ...(newer.tescoHoliday || {}) },
+    // An active gift card is two scalars in one object, so it merges key by key
+    // for the same reason: the digits typed on the phone and a `since` written
+    // on the laptop are different facts, and a block replace would silently
+    // drop one. Starting a new card moves both, so they travel whole. Tesco and
+    // Lidl keep separate active cards.
+    tescoGiftCard: { ...(older.tescoGiftCard || {}), ...(newer.tescoGiftCard || {}) },
+    lidlGiftCard: { ...(older.lidlGiftCard || {}), ...(newer.lidlGiftCard || {}) },
     // tescoPayLedger is what the ledger has already been told about Tesco pay,
     // per pay date - the line this app wrote and the figure it wrote it at.
     // Per-key LWW, like methodHidden, and a date only ONE side has survives the

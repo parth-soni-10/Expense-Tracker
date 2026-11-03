@@ -18,7 +18,7 @@ falls back to native behaviour.
 | `focus-trap.umd.min.js` | focus-trap       | 8.2.2     | MIT     | https://github.com/focus-trap/focus-trap                  |
 | `xlsx.mini.min.js`      | SheetJS (workbook import) | 0.18.5 | Apache-2.0 | https://git.sheetjs.com/sheetjs/sheetjs           |
 
-### `tesseract/` - roster OCR (Tesco Pay tab)
+### `tesseract/` - receipt OCR (Add screen)
 
 | File                                | What it is                              | License    |
 | ----------------------------------- | --------------------------------------- | ---------- |
@@ -32,11 +32,11 @@ falls back to native behaviour.
 
 Vendored rather than CDN-loaded so the OCR stays same-origin (the CSP allows
 no third-party scripts) and works offline once used. Nothing here is on the
-boot path: `tesco.js` injects `tesseract.min.js` on the first roster scan,
-and the core/WASM/model are fetched by the worker at that point. The service
-worker's runtime cache picks them up, so later scans (and offline scans) skip
-the download. Sources: npm `tesseract.js@5.1.1`, `tesseract.js-core@5.1.1`,
-`@tesseract.js-data/eng@1.0.0` (`4.0.0_best_int`).
+boot path: `receipt-ocr.js` injects `tesseract.min.js` on the first receipt
+scan, and the core/WASM/model are fetched by the worker at that point. The
+service worker's runtime cache picks them up, so later scans (and offline
+scans) skip the download. Sources: npm `tesseract.js@5.1.1`,
+`tesseract.js-core@5.1.1`, `@tesseract.js-data/eng@1.0.0` (`4.0.0_best_int`).
 
 **The core ships as glue + `.wasm`, not the `-single-file` build.**
 tesseract.js-core publishes both; the `*.wasm.js` files used here are the
@@ -46,7 +46,7 @@ as a base64 `data:` URL the core loads, and a strict `connect-src` blocks it -
 it still scanned, but only by falling back, logging a CSP error per scan.
 
 That split build only resolves its `.wasm` sibling when the worker has a real
-base URL, so `tesco.js` passes `workerBlobURL: false`. tesseract.js otherwise
+base URL, so `receipt-ocr.js` passes `workerBlobURL: false`. tesseract.js otherwise
 wraps the worker in a blob URL, and a relative URL cannot be resolved against
 `blob:` (`Failed to parse URL from tesseract-core-….wasm`). Both settings are
 load-bearing: change one and the scan stops finding its core.

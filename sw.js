@@ -11,7 +11,7 @@
  * Network-first: every request tries the network and only falls back to a
  * cached copy when offline. It never serves stale content while online.
  */
-const CACHE = 'cents-v43';
+const CACHE = 'cents-v45';
 // The build this device was last served on a navigation, so a redeploy can be
 // told apart from a first visit. Its OWN cache, and `activate` deliberately does
 // not sweep it: the shell cache above is versioned and a bump has to delete it,
@@ -84,6 +84,11 @@ const SHELL = [
   // The bank statement mapper, reached only from the Data menu - deferred for
   // the same reason every screen is, and warm so an offline import still works.
   '/bank-import.js',
+  // The Tesco gift-card mapper, the same deferred shape from the same menu.
+  '/giftcard-import.js',
+  // The receipt photo reader, deferred from the Add screen. Its Tesseract
+  // core/model are fetched on the first scan and picked up by the runtime cache.
+  '/receipt-ocr.js',
   // The PWA manifest and icons: not a screen, but the only files the browser
   // asks for by itself, before any line of this code runs.
   '/manifest.json',
@@ -126,7 +131,7 @@ self.addEventListener('fetch', (e) => {
   // using, and anything the app authenticates with a header, is passed straight
   // through and never written to the cache.
   const url = new URL(e.request.url);
-  const STATIC_EXT = ['.js', '.css', '.html', '.png', '.woff2', '.json', '.svg', '.webp', '.ico'];
+  const STATIC_EXT = ['.js', '.css', '.html', '.png', '.woff2', '.json', '.svg', '.webp', '.ico', '.wasm', '.gz'];
   const hasStaticExt = STATIC_EXT.some(ext => url.pathname.toLowerCase().endsWith(ext));
   const cacheable = url.origin === self.location.origin
     && hasStaticExt
