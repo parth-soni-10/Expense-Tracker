@@ -2506,7 +2506,7 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-ledger-caption { font-size: 11px; line-height: 1.5; margin: 0 0 6px; }
 .tesco-ledger { list-style: none; margin: 0; padding: 0; }
 .tesco-ledger-row {
-  display: grid; grid-template-columns: 76px minmax(0, 1fr) auto;
+  display: grid; grid-template-columns: 76px minmax(0, 1fr) auto 22px;
   gap: 2px 10px; align-items: baseline; padding: 4px 0;
   font-size: 12px; line-height: 1.4;
 }
@@ -2524,8 +2524,14 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-ledger-row.is-typed .tesco-ledger-delta { color: var(--negative); }
 .tesco-ledger-balance { font-size: 11px; color: var(--muted); }
 .tesco-ledger-row:last-child .tesco-ledger-balance { color: var(--ink); }
+/* The pencil gets its own 22px track so the figures stay flush right whether or
+   not a row carries one, and it sits muted until pointed at: the figures are the
+   row's content, the control is furniture. */
+.tesco-ledger-edit { align-self: center; padding: 0; width: 22px; height: 22px; opacity: .55; }
+.tesco-ledger-edit:hover, .tesco-ledger-edit:focus-visible { opacity: 1; }
 @media (max-width: 359px) {
-  .tesco-ledger-row { grid-template-columns: 62px minmax(0, 1fr) auto; gap: 2px 8px; }
+  .tesco-ledger-row { grid-template-columns: 62px minmax(0, 1fr) auto 20px; gap: 2px 8px; }
+  .tesco-ledger-edit { width: 20px; height: 20px; }
 }
 
 @media (max-width: 639px) {

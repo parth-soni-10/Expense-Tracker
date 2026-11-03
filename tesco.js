@@ -979,6 +979,17 @@ export function screenTesco(ctx) {
         ? [date]
         : [date, $('span', { class: 'tesco-ledger-year' }, row.date.slice(0, 4))];
     };
+    /* The pencil beside a movement edits the FIGURE that movement is made of,
+       never the movement itself - holidayBalance builds the ledger, and a second
+       copy of a movement would be a second answer to the balance. What that
+       figure is depends on the row: one scalar for the opening and typed
+       figures, one shift row for a week off, and a whole week's timed rows for a
+       credit (8% of the hours they paid, which a single "week hours" box could
+       not place on any one of them). */
+    const ledgerEditLabel = (row) => row.kind === 'opening' ? 'opening balance'
+      : row.kind === 'credit' ? `week of ${prettyDate(row.weekStart)}`
+        : row.kind === 'weekOff' ? `week off ${prettyDate(row.date)}`
+          : 'typed taken';
     const ledgerRow = (row) => {
       const what = row.kind === 'opening' ? 'Opening balance, as Tesco showed it'
         : row.kind === 'credit' ? `${HOLIDAY_ACCRUAL_PCT}% of ${hoursText(row.workedHours)} · week of ${prettyDate(row.weekStart)}`
@@ -994,6 +1005,13 @@ export function screenTesco(ctx) {
           row.kind === 'opening' ? null : $('span', { class: 'tesco-ledger-delta' }, delta),
           $('span', { class: 'tesco-ledger-balance' }, $('span', { class: 'sr-only' }, 'Balance '), hoursText(row.balance)),
         ),
+        // Addressed by the row it edits: an aria-label is how this app finds a
+        // control back, so two pencils on one screen may not share a name.
+        $('button', {
+          type: 'button', class: 'icon-btn tesco-ledger-edit', title: 'Edit hours',
+          'aria-label': `Edit holiday hours: ${ledgerEditLabel(row)}`,
+          onClick: () => openHoursEditor(row),
+        }, iconSpan('pencil', 'sm')),
       );
     };
     function paintLedger(b) {
@@ -1064,6 +1082,132 @@ export function screenTesco(ctx) {
     // Leaving the field commits the same figure again, this time to storage in the
     // same task: a balance typed and then abandoned must survive a reload.
     const write = (patch) => { stopPersistTimer(); put(patch); persist(); };
+
+    // What a pencil opens: the hours behind ONE movement. A sheet rather than an
+    // inline field because a credit can rest on several rows (a week of shifts),
+    // and because these rows are 12px tall - a handful of inputs inside one would
+    // be unreadable on a phone. Every save goes to the figure the row is MADE of:
+    // the two scalars through this card's own write(), a shift through the tab's
+    // one commit path (snapshot -> applyShiftEdit -> commitTesco), so a correction
+    // is one undo step and the same validation as the shift sheet.
+    function openHoursEditor(row) {
+      const targets = [];
+      if (row.kind === 'opening') {
+        targets.push({ key: 'anchorHours', label: 'Hours Tesco showed', note: prettyDateLong(row.date), value: holiday().anchorHours, scalar: true });
+      } else if (row.kind === 'typed') {
+        targets.push({ key: 'taken', label: 'Hours taken (typed)', note: 'One adjustment, with no day of its own.', value: holiday().manualTaken, scalar: true });
+      } else if (row.kind === 'weekOff') {
+        const shift = shifts().find(s => s.date === row.date && !(s.start && s.end) && statedHours(s.hours) != null);
+        if (!shift) return;
+        targets.push({ key: shift.id, shift, label: 'Hours this week off paid', note: prettyDateLong(shift.date), value: statedHours(shift.hours) });
+      } else if (row.kind === 'credit') {
+        // Only a timed row earns holiday: a week off is paid hours but not worked
+        // hours (holidayBalance's own rule), so those rows are their own ledger
+        // lines and are not offered here.
+        for (const shift of shifts().filter(s => s.start && s.end && weekStartOf(s.date) === row.weekStart)) {
+          targets.push({
+            key: shift.id, shift,
+            label: `${weekdayShort(shift.date)} ${prettyDate(shift.date)} · ${shift.start}–${shift.end}`,
+            note: '', value: shiftPay(shift, rates)?.hours ?? 0,
+          });
+        }
+      }
+      if (!targets.length) return;
+
+      const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+      const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit holiday hours', tabindex: '-1', style: 'max-width:440px;' });
+      const title = row.kind === 'opening' ? 'Opening balance'
+        : row.kind === 'typed' ? 'Taken, typed in'
+          : row.kind === 'weekOff' ? `Week off · ${prettyDate(row.date)}`
+            : `Week of ${prettyDate(row.weekStart)}`;
+      const fields = targets.map(target => {
+        const input = $('input', {
+          type: 'number', min: '0', max: '168', step: 'any', inputmode: 'decimal',
+          class: 'tesco-in', value: target.value == null ? '' : String(target.value),
+          'aria-label': `Holiday hours: ${target.label}`,
+        });
+        return { ...target, input, initial: r2(Number(target.value) || 0) };
+      });
+      const errorEl = $('div', { style: 'font-size:12px;line-height:1.5;min-height:17px;margin-top:8px;color:var(--negative);' });
+      const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); };
+      const onKey = ev => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
+
+      const save = () => {
+        errorEl.textContent = '';
+        // A scalar is always written (there is nothing else it could mean). A
+        // shift is written ONLY when its figure changed: an untouched field holds
+        // the hours its clock times derive, and writing that back would freeze
+        // every row to today's arithmetic.
+        const scalars = {};
+        const changed = new Map();
+        for (const f of fields) {
+          const raw = String(f.input.value).trim();
+          const n = raw === '' ? null : r2(Number(raw));
+          if (n != null && !(n >= 0 && n <= 168)) {
+            errorEl.textContent = 'Hours should be a number between 0 and 168.';
+            f.input.focus();
+            return;
+          }
+          if (f.scalar) {
+            if (n == null) { errorEl.textContent = 'Enter the hours.'; f.input.focus(); return; }
+            scalars[f.key] = n;
+          } else if (n == null || n !== f.initial) {
+            // Blank hands the row back to its clock times, the same promise the
+            // shift sheet's "from times" placeholder makes.
+            changed.set(f.key, n);
+          }
+        }
+        if (!changed.size) {
+          if (Object.keys(scalars).length) write(scalars);
+          close();
+          return;
+        }
+        const before = snapshot();
+        const others = before.shifts.filter(s => !changed.has(s.id)).map(s => `${s.date}|${s.start}|${s.end}`);
+        const next = [];
+        for (const shift of before.shifts) {
+          if (!changed.has(shift.id)) { next.push(shift); continue; }
+          const value = changed.get(shift.id);
+          const result = applyShiftEdit(shift, { ...shift, hours: value == null ? '' : value }, others);
+          if (!result.ok) {
+            errorEl.textContent = result.error;
+            const field = fields.find(f => f.key === shift.id);
+            if (field) field.input.focus();
+            return;
+          }
+          next.push(result.shift);
+        }
+        close();
+        commitTesco(before, { ...before, shifts: next }, 'Edit holiday hours', 'Holiday hours updated.');
+      };
+
+      const field = (f) => $('label', { class: 'tesco-edit-field' },
+        $('span', null, f.label),
+        f.note ? $('span', { class: 'muted', style: 'font-size:10px;line-height:1.4;' }, f.note) : null,
+        f.input,
+      );
+      for (const f of fields) f.input.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); save(); } });
+
+      modal.append(
+        $('div', { style: 'display:flex;justify-content:space-between;align-items:center;' },
+          $('h2', { class: 'serif', style: 'font-size:26px;font-weight:400;margin:0;' }, title),
+          $('button', { type: 'button', class: 'btn-link', onClick: close }, 'Close')),
+        $('p', { class: 'muted', style: 'font-size:12px;line-height:1.5;' },
+          row.kind === 'credit'
+            ? `${HOLIDAY_ACCRUAL_PCT}% of these hours is the credit posted on ${prettyDateLong(payDateOf(row.weekStart))}. Blank a row to take its hours from its clock times.`
+            : 'The ledger is arithmetic, so this edits the figure the line is made of - the line follows it.'),
+        $('div', { class: 'tesco-edit-sheet' }, ...fields.map(field)),
+        errorEl,
+        $('div', { class: 'tesco-edit-actions' },
+          $('span', { style: 'margin-left:auto;display:flex;gap:8px;' },
+            $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
+            $('button', { type: 'button', class: 'btn btn-primary', onClick: save }, 'Save'))),
+      );
+      document.addEventListener('keydown', onKey, true);
+      bg.appendChild(modal);
+      stackModal(bg);
+      fields[0].input.focus();
+    }
     // Enter commits, exactly as it does in the week card's bank cell: the change
     // event fires when the field is left, and a figure typed and followed by
     // Enter would otherwise keep the caret - and the pending write - where it is.
