@@ -254,6 +254,15 @@ function offsetDateKey(iso, days) {
   return date.toISOString().slice(0, 10);
 }
 const today = () => localDateKey();
+/** The ISO date of the Monday that starts `iso`'s week. A weekly reminder is
+ *  keyed to this, so dismissing it lasts only until the next Monday. */
+function mondayOfWeekKey(iso = today()) {
+  const [year, month, day] = String(iso).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (Number.isNaN(date.getTime())) return iso;
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+}
 const nowIso = () => new Date().toISOString();
 const MAX_MUTATION_HISTORY = 1000;
 
@@ -3189,7 +3198,7 @@ function balanceAt(methodId, targetDate = today()) {
   return balanceAtForEntries(state.entries, methodId, targetDate);
 }
 
-function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secondary = '', secondaryHint = '', editable = false, canLoad = false, indent = false, startInLoad = false, giftCard = undefined } = {}) {
+function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secondary = '', secondaryHint = '', editable = false, canLoad = false, indent = false, startInLoad = false, giftCard = undefined, onEdit = null } = {}) {
   const row = $('div', { class: 'balance-editor-row', style: `display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;${indent ? `padding-left:${isNarrow() ? '26px' : '32px'};` : ''}border-bottom:1px solid var(--line);font-size:13px;` });
   const isGiftCard = GIFT_CARD_IDS.includes(methodId);
   const outLabel = isGiftCard ? 'Spend' : 'Withdraw';
@@ -3377,6 +3386,8 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
           $('button', { type: 'button', class: 'btn-link', onClick: () => { mode = 'load'; draw(); }, 'aria-label': `Load ${label}` }, iconSpan('plus', 'sm'), 'Load'),
           $('button', { type: 'button', class: 'btn-link', onClick: () => { mode = 'out'; draw(); }, 'aria-label': `${outLabel} ${label}` }, iconSpan('minus', 'sm'), outLabel),
           isGiftCard ? $('button', { type: 'button', class: 'btn-link', onClick: () => openGiftCardHistoryModal(methodId, cardFiltered ? giftCard : null), 'aria-label': `${label} history` }, iconSpan('clipboard', 'sm')) : null,
+        ) : onEdit ? $('span', { class: 'balance-row-actions' },
+          $('button', { type: 'button', class: 'btn-link', onClick: onEdit, 'aria-label': `Edit ${label} balance` }, iconSpan('pencil', 'sm'), 'Edit'),
         ) : null,
       ),
     );
@@ -3862,6 +3873,145 @@ function openGiftCardSetup(methodId) {
     ),
   );
   queueMicrotask(() => input.focus());
+}
+
+/** The dashboard's Edit action for one gift-card brand: name the physical card
+ *  (its last four digits) and set the balance that card actually holds. The row
+ *  above it only knows the brand aggregate, so the correction has to carry
+ *  `giftCard` itself. A brand with no active card adopts the named card first -
+ *  that is what moves the no-card group's balance onto it, rather than writing
+ *  the same money a second time as a correction. Setting a balance is the same
+ *  shape as the Balances pencil: the difference from the typed figure is one
+ *  adjustment entry dated today (chunked to the document ceiling), in one undo.
+ *  Making a *different* card active stays with Set card / New card on Balances. */
+function openGiftCardBalanceEditor(methodId) {
+  const brand = methodShort(methodId);
+  const active = activeGiftCard(methodId);
+  const groups = giftCardCardsFor(methodId);
+  const hasLoose = !active && groups.some(card => card.last4 === '');
+  const loose = !active ? computeGiftCardCardBalance(state.entries, methodId, '').balance : 0;
+  const initialDigits = active?.last4 || (hasLoose ? '' : groups.find(card => card.last4)?.last4 || '');
+  // What the card will hold once Save has done its work: with no active card
+  // the no-card group is about to join it through setGiftCard().
+  const balanceOf = (digits) => {
+    const own = computeGiftCardCardBalance(state.entries, methodId, digits).balance;
+    return active || !digits ? own : own + loose;
+  };
+  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Edit ${brand} gift card balance`, tabindex: '-1', style: 'max-width:440px;' });
+  const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); };
+  const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
+  document.addEventListener('keydown', onEsc, true);
+  bg.appendChild(modal);
+  document.body.appendChild(bg);
+  const cardInput = $('input', {
+    type: 'text', inputmode: 'numeric', maxlength: '4', autocomplete: 'off', placeholder: '1234',
+    'aria-label': `${brand} gift card last 4 digits`,
+    style: 'width:110px;padding:9px 10px;border:1px solid var(--accent);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;font-size:18px;letter-spacing:.16em;text-align:center;',
+  });
+  cardInput.value = initialDigits;
+  const balanceInput = $('input', {
+    type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0.00',
+    'aria-label': `${brand} gift card balance`,
+    style: 'width:130px;padding:9px 10px;border:1px solid var(--accent);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;font-size:18px;text-align:right;',
+  });
+  balanceInput.value = balanceOf(initialDigits).toFixed(2);
+  let balanceTouched = false;
+  balanceInput.addEventListener('input', () => { balanceTouched = true; });
+  const hint = $('div', { class: 'muted', style: 'font-size:11px;line-height:1.5;margin-top:8px;' });
+  const setHint = () => {
+    const digits = cardInput.value;
+    if (!/^\d{4}$/.test(digits)) {
+      hint.textContent = active
+        ? `Enter the last 4 digits on the card. ••${active.last4} stays the active card.`
+        : loose
+          ? `No card is active yet. The ${fmt(loose)} no-card balance moves onto the card you name.`
+          : 'Enter the last 4 digits on the card.';
+      return;
+    }
+    if (!active) {
+      hint.textContent = `No card is active yet. Saving makes ••${digits} the active card${loose ? ` and moves ${fmt(loose)} onto it` : ''}.`;
+    } else if (active.last4 !== digits) {
+      hint.textContent = `••${digits} will hold ${fmt(balanceOf(digits))}. ••${active.last4} stays the active card.`;
+    } else {
+      hint.textContent = `••${digits} holds ${fmt(balanceOf(digits))}.`;
+    }
+  };
+  const save = () => {
+    const digits = cardInput.value.replace(/\D/g, '');
+    if (!/^\d{4}$/.test(digits)) { toast(`Enter the last 4 digits of the ${brand} card.`); cardInput.focus(); return; }
+    const target = parseSignedAmount(balanceInput.value);
+    if (!Number.isFinite(target) || Math.abs(target) > MAX_ENTRY_AMOUNT) {
+      toast(`Enter a balance between −${entryCapText()} and ${entryCapText()}.`);
+      balanceInput.focus();
+      return;
+    }
+    const activated = !active;
+    // Adopt the card BEFORE measuring it: unlabelled movements fall back to the
+    // active card, so this is the step that assigns the existing balance here
+    // rather than leaving it in the no-card group beside a duplicate correction.
+    if (activated) setGiftCard(methodId, digits);
+    const current = computeGiftCardCardBalance(state.entries, methodId, digits).balance;
+    const delta = Math.round((target - current) * 100) / 100;
+    const cardName = `${brand} •${digits}`;
+    if (!delta) {
+      close();
+      toast(activated ? `${cardName} now holds ${fmt(target)}.` : `${cardName} is already ${fmt(target)}.`);
+      render();
+      return;
+    }
+    const chunks = [];
+    for (let left = Math.abs(delta); left > 0;) {
+      const chunk = Math.min(left, MAX_ENTRY_AMOUNT);
+      chunks.push(chunk);
+      left = Math.round((left - chunk) * 100) / 100;
+    }
+    const entries = chunks.map(amount => ({
+      id: uid(), createdAt: nowIso(), date: today(),
+      type: delta > 0 ? 'credit' : 'expense', category: 'misc',
+      details: `${methodShort(methodId)} balance`, amount, method: methodId,
+      note: `${methodShort(methodId)} gift card •${digits}`, giftCard: digits,
+    }));
+    const ids = entries.map(e => e.id);
+    state.entries.push(...entries);
+    state.entries.sort((a, b) => a.date.localeCompare(b.date));
+    persist();
+    trackAction(() => {
+      state.entries = state.entries.filter(e => !ids.includes(e.id));
+      tombstoneIds(ids);
+      persist();
+    }, `${cardName} balance ${fmt(target)}`, entries);
+    close();
+    toast(`${cardName} balance set to ${fmt(target)}.`);
+    render();
+  };
+  cardInput.addEventListener('input', () => {
+    const digits = cardInput.value.replace(/\D/g, '').slice(0, 4);
+    if (cardInput.value !== digits) cardInput.value = digits;
+    if (!balanceTouched) balanceInput.value = balanceOf(digits).toFixed(2);
+    setHint();
+  });
+  cardInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); balanceInput.focus(); balanceInput.select(); } });
+  balanceInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); save(); } });
+  modal.append(
+    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;' },
+      $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;margin:0;' }, `Edit ${brand} gift card`),
+      $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
+    ),
+    $('p', { class: 'muted', style: 'font-size:13px;line-height:1.6;margin:0 0 14px;' },
+      'Name the card and the balance it actually holds. The difference is recorded as one correction dated today, and it can be undone.'),
+    $('div', { style: 'display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;' },
+      $('label', { style: 'display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--muted);' }, 'Last 4 digits', cardInput),
+      $('label', { style: 'display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--muted);' }, 'Balance on this card', balanceInput),
+    ),
+    hint,
+    $('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
+      $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
+      $('button', { type: 'button', class: 'btn btn-primary', onClick: save }, 'Save balance'),
+    ),
+  );
+  setHint();
+  queueMicrotask(() => { cardInput.focus(); cardInput.select(); });
 }
 
 /** Gift card transaction history modal - shows every load, spend, and
@@ -7069,6 +7219,36 @@ function screenDashboard() {
     });
   }
 
+  // Monday's Tesco gift-card check. The gift-card export is the only view of
+  // what the card actually spent, so it is worth a standing weekly prompt. It
+  // appears with the new week and stays dismissible until the next Monday; the
+  // key IS that Monday, so "Not this week" cannot silence the following one.
+  // Only a ledger that already uses the card gets the prompt - a fresh install
+  // has nothing to verify - and hiding TG in Payment methods hides it too.
+  if (giftCardUsed('TG') && !methodIsHidden('TG')) {
+    const weekKey = `tesco-gc-csv:${mondayOfWeekKey()}`;
+    if (!alertDismissed(weekKey)) {
+      const dismiss = () => {
+        setAlertDismissed(weekKey, true);
+        toast('Tesco gift card check dismissed for this week.', () => { setAlertDismissed(weekKey, false); render(); }, 'Undo');
+        render();
+      };
+      const csvReminder = $('div', { class: 'card dashboard-full', role: 'status', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);background:color-mix(in srgb, var(--accent) 8%, transparent);` },
+        iconSpan('download', 'md'),
+        $('div', { style: 'flex:1;min-width:0;' },
+          $('div', { style: 'font-weight:600;font-size:13px;' }, 'Tesco gift card check'),
+          $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, 'Every Monday, upload this week’s Tesco gift card CSV to check it against the ledger.'),
+        ),
+        $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex-shrink:0;' },
+          $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:6px 14px;font-size:12px;', onClick: () => { void openGiftCardImport(); } }, 'Upload CSV'),
+          $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;', onClick: dismiss }, 'Not this week'),
+        ),
+      );
+      screen.appendChild(csvReminder);
+      attachSwipeDismiss(csvReminder, dismiss);
+    }
+  }
+
   // Upcoming recurring bills - any recurring schedule whose next date falls
   // within the next 7 days gets a row here. Dismissible like the gift-card
   // notice; dismissing snoozes it for 24 hours.
@@ -7478,6 +7658,7 @@ function screenDashboard() {
               : '',
            secondaryHint: 'Loads are what went ON the card, spending what came off it.',
            editable: false,
+           onEdit: id === 'TG' || id === 'LG' ? () => openGiftCardBalanceEditor(id) : null,
          });
        }),
       ),
@@ -8380,6 +8561,9 @@ async function openGiftCardImport() {
       saveCard: (last4) => setGiftCard('TG', last4),
       balance: (last4) => computeGiftCardCardBalance(state.entries, 'TG', last4).balance,
       existingEntries: () => state.entries,
+      // An import IS this week's check: mark it done so the dashboard prompt
+      // does not survive the very action it asked for.
+      onImported: () => setAlertDismissed(`tesco-gc-csv:${mondayOfWeekKey()}`, true),
     });
   } catch (err) {
     console.warn('Tesco gift card import could not be loaded:', err);

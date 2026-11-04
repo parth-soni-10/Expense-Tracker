@@ -325,6 +325,7 @@ export function openGiftCardImport(ctx) {
     saveCard(last4);
     close();
     commitAdded(result.entries, `Imported ${n} gift card spend${n === 1 ? '' : 's'}`, () => {
+      ctx.onImported?.();
       toast(`Imported ${n} gift card spend${n === 1 ? '' : 's'}.`);
       render();
       // The moment the card is empty is the only moment a new card starts.
