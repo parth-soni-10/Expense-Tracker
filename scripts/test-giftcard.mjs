@@ -18,6 +18,8 @@ import {
   parseGiftCardCsv, suggestGiftCardMapping, buildGiftCardEntries,
   giftCardImportSummary,
 } from '../giftcard-import.js';
+import { validateState } from '../storage.js';
+import { mergeStates } from '../sync-merge.js';
 
 let checks = 0;
 const failures = [];
@@ -121,6 +123,60 @@ check('a zero movement is not a transaction', zeroResult.empty === 1);
 const summary = giftCardImportSummary({ noDate: 1, badAmount: 0, empty: 0, duplicates: 2 });
 check('summary counts every skip', summary.includes('3 rows skipped') && summary.includes('2 already in your ledger'));
 check('summary stays empty when nothing was skipped', giftCardImportSummary({ noDate: 0, badAmount: 0, empty: 0, duplicates: 0 }) === '');
+
+// ---- per-card settings, checks and reminders ------------------------------
+const validated = validateState({
+  entries: [],
+  settings: {
+    giftCardMeta: {
+      'TG:1234': { threshold: 10, expiresOn: '2026-12-31' },
+      'LG:5678': { threshold: 5, archivedAt: '2026-11-01' },
+      'not-a-card': { threshold: 20 },
+    },
+    giftCardChecks: {
+      'TG:1234': [
+        { at: '2026-11-04T10:00:00.000Z', date: '2026-11-04' },
+        { at: '2026-11-04T10:00:00.000Z', date: '2026-11-04' },
+      ],
+    },
+    reminders: {
+      'reminder-x': { label: 'Backup', cadence: 'monthly', dayOfMonth: 1, action: 'backup' },
+      bad: { label: '' },
+    },
+  },
+});
+check('a card threshold and expiry survive validation',
+  validated.settings.giftCardMeta['TG:1234']?.threshold === 10
+  && validated.settings.giftCardMeta['TG:1234']?.expiresOn === '2026-12-31');
+check('an archived card keeps the default threshold',
+  validated.settings.giftCardMeta['LG:5678']?.threshold === 5
+  && validated.settings.giftCardMeta['LG:5678']?.archivedAt === '2026-11-01');
+check('a key that is not a physical card is dropped', !('not-a-card' in validated.settings.giftCardMeta));
+check('duplicate check timestamps collapse', validated.settings.giftCardChecks['TG:1234']?.length === 1);
+check('a reminder survives validation', validated.settings.reminders['reminder-x']?.action === 'backup');
+check('a reminder without a name is dropped', !('bad' in validated.settings.reminders));
+check('a fresh document has the default Tesco reminder',
+  validateState({ entries: [] }).settings.reminders['tesco-gc-csv']?.action === 'tesco-csv');
+
+const earlier = validateState({
+  entries: [],
+  lastLocalChangeAt: '2026-11-03T10:00:00.000Z',
+  settings: {
+    giftCardChecks: { 'TG:1234': [{ at: '2026-11-01T10:00:00.000Z', date: '2026-11-01' }] },
+    reminders: { x: { label: 'Check', cadence: 'weekly', weekday: 1, action: 'none', enabled: true } },
+  },
+});
+const later = validateState({
+  entries: [],
+  lastLocalChangeAt: '2026-11-04T10:00:00.000Z',
+  settings: {
+    giftCardChecks: { 'TG:1234': [{ at: '2026-11-02T10:00:00.000Z', date: '2026-11-02' }] },
+    reminders: { x: { label: 'Check', cadence: 'weekly', weekday: 1, action: 'none', enabled: true, deletedAt: '2026-11-04T10:00:00.000Z' } },
+  },
+});
+const merged = mergeStates(earlier, later);
+check('a check on either device survives the merge', merged.settings.giftCardChecks['TG:1234']?.length === 2);
+check('a deleted reminder stays deleted after the merge', !!merged.settings.reminders.x?.deletedAt);
 
 if (failures.length) {
   console.error(`test-giftcard: ${failures.length} of ${checks} check(s) FAILED`);

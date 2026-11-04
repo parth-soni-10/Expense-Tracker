@@ -11,6 +11,8 @@ A calm, private expense tracker that runs in your browser - no app store, no acc
 - **Log an expense by typing** - `lidl groceries 4.47 revolut` - and the app works out the amount, category and payment method.
 - **Budget** - a monthly target, what is left, and a safe-to-spend-today figure.
 - **Balances** - bank accounts and gift cards, with transfers, split payments and payment methods you add yourself.
+- **Gift-card details** - per-card low-balance alerts, expiry dates and archive; a CSV check history shows what has been spent since the last import.
+- **Reminders** - weekly or monthly checks for the Tesco card, backups, bank imports and pay, shown on the dashboard when due.
 - **Bills** - recurring rent, subscriptions and paydays, each marked done in one tap.
 - **Undo anything**, even after a reload.
 - **Your data is yours** - JSON and CSV export, a merge-restore that cannot lose entries, and recovery for a document the browser could not parse.

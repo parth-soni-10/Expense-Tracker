@@ -290,7 +290,7 @@ async function go(route) {
 const MODAL_OPENERS = [
   'openAdminPanel', 'openRecurringManager', 'openMethodManager', 'openAvatarPicker',
   'openPinSettings', 'openSyncSettings', 'openBankImport', 'openGiftCardImport',
-  'openExportCsvDialog',
+  'openExportCsvDialog', 'openReminderManager',
 ];
 
 /* The surfaces: every route, then every place a screen opens something. */
@@ -361,6 +361,7 @@ const STEPS = [
       return true;
     } },
   { name: 'modal · recurring & bills', open: async () => { await openByText('', '.menu-trigger'); return openByText('Recurring', '.menu-row'); } },
+  { name: 'modal · reminders', open: async () => { await openByText('', '.menu-trigger'); return openByText('Reminders', '.menu-row'); } },
   { name: 'modal · payment methods', open: async () => { await openByText('', '.menu-trigger'); return openByText('Payment methods', '.menu-row'); } },
   { name: 'modal · profile picture', open: async () => { await openByText('', '.menu-trigger'); return openByText('Profile picture', '.menu-row'); } },
   { name: 'modal · admin panel', needs: 'the admin profile active on this device', open: async () => {

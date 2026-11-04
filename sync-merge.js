@@ -122,6 +122,25 @@ function mergeCoins(a = {}, b = {}) {
   return out;
 }
 
+/** Gift-card check logs: union each card's timestamps. A check performed on one
+ *  device is a fact the other one should see, and re-checking the same import on
+ *  both sides must not double-count the week. */
+function mergeGiftCardChecks(a = {}, b = {}) {
+  const left = a && typeof a === 'object' && !Array.isArray(a) ? a : {};
+  const right = b && typeof b === 'object' && !Array.isArray(b) ? b : {};
+  const out = {};
+  for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
+    const byAt = new Map();
+    for (const source of [left, right]) {
+      for (const check of Array.isArray(source[key]) ? source[key] : []) {
+        if (check && typeof check.at === 'string') byAt.set(check.at, check);
+      }
+    }
+    if (byAt.size) out[key] = [...byAt.values()].sort((x, y) => x.at.localeCompare(y.at)).slice(-26);
+  }
+  return out;
+}
+
 /** Merge settings. Scalars from the newer side; collections unioned. */
 function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
   const older = cloudFresher ? localSettings : cloudSettings;
@@ -165,6 +184,15 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
     // Lidl keep separate active cards.
     tescoGiftCard: { ...(older.tescoGiftCard || {}), ...(newer.tescoGiftCard || {}) },
     lidlGiftCard: { ...(older.lidlGiftCard || {}), ...(newer.lidlGiftCard || {}) },
+    // Per-card settings and the check log. The settings map is per-key LWW (the
+    // fresher side wins a clash); the log is a union of timestamps, because a
+    // check is an event that either happened or did not.
+    giftCardMeta: { ...(older.giftCardMeta || {}), ...(newer.giftCardMeta || {}) },
+    giftCardChecks: mergeGiftCardChecks(older.giftCardChecks, newer.giftCardChecks),
+    // A reminder is per-id LWW, including its `deletedAt` tombstone: a delete on
+    // the fresher side must beat the other device's live copy, and an edit must
+    // travel whole rather than being rebuilt field by field.
+    reminders: { ...(older.reminders || {}), ...(newer.reminders || {}) },
     // tescoPayLedger is what the ledger has already been told about Tesco pay,
     // per pay date - the line this app wrote and the figure it wrote it at.
     // Per-key LWW, like methodHidden, and a date only ONE side has survives the
