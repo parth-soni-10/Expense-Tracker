@@ -12,6 +12,7 @@ import { nsKey } from './profiles.js';
 // The one CSV field rule in the app. tesco.js writes and reads the workbook
 // with the same one, so a note that is guarded here is guarded there too.
 import { csvDocument, csvRows, csvDate, csvUnquote, isRealDate, CSV_BOM } from './csv.js';
+import { weeklyGiftCardChecks } from './giftcard-checks.js';
 
 const KEY = () => nsKey('state');
 // Where an UNREADABLE stored document is parked instead of being lost. Kept
@@ -442,7 +443,6 @@ function normalizeGiftCard(raw) {
 const GIFT_CARD_META_RE = /^(TG|LG|AG):(\d{4})$/;
 const GIFT_CARD_DEFAULT_THRESHOLD = 5;
 const GIFT_CARD_MAX_CARDS = 200;
-const GIFT_CARD_CHECK_LIMIT = 26;
 
 function normalizeGiftCardMeta(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
@@ -457,7 +457,9 @@ function normalizeGiftCardMeta(raw) {
       : GIFT_CARD_DEFAULT_THRESHOLD;
     const expiresOn = isValidCheckpointDate(String(value.expiresOn || '')) ? value.expiresOn : '';
     const archivedAt = isValidCheckpointDate(String(value.archivedAt || '')) ? value.archivedAt : '';
-    if (threshold === GIFT_CARD_DEFAULT_THRESHOLD && !expiresOn && !archivedAt) continue;
+    // Keep the default-valued record. A key that disappears when a threshold
+    // returns to €5 or an expiry is cleared cannot beat the other device's copy
+    // in the per-key merge, so the old setting would silently come back.
     out[key] = { threshold, expiresOn, archivedAt };
     kept += 1;
   }
@@ -474,16 +476,17 @@ function normalizeGiftCardChecks(raw) {
   for (const [key, value] of Object.entries(raw)) {
     if (kept >= GIFT_CARD_MAX_CARDS) break;
     if (!GIFT_CARD_META_RE.test(key) || !Array.isArray(value)) continue;
-    const byAt = new Map();
+    const checks = [];
     for (const item of value) {
       if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
       const at = normalizeTimestamp(item.at);
       const date = isValidCheckpointDate(String(item.date || '')) ? item.date : '';
       if (!at || !date) continue;
-      byAt.set(at, { at, date });
+      checks.push({ at, date, source: item.source === 'manual' ? 'manual' : 'csv' });
     }
-    if (!byAt.size) continue;
-    out[key] = [...byAt.values()].sort((a, b) => a.at.localeCompare(b.at)).slice(-GIFT_CARD_CHECK_LIMIT);
+    const weekly = weeklyGiftCardChecks(checks);
+    if (!weekly.length) continue;
+    out[key] = weekly;
     kept += 1;
   }
   return out;

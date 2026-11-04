@@ -11,7 +11,7 @@
  * Network-first: every request tries the network and only falls back to a
  * cached copy when offline. It never serves stale content while online.
  */
-const CACHE = 'cents-v48';
+const CACHE = 'cents-v49';
 // The build this device was last served on a navigation, so a redeploy can be
 // told apart from a first visit. Its OWN cache, and `activate` deliberately does
 // not sweep it: the shell cache above is versioned and a bump has to delete it,
@@ -71,6 +71,7 @@ const SHELL = [
   '/seed.js',
   '/settings.js',
   '/storage.js',
+  '/giftcard-checks.js',
   '/csv.js',
   '/sync.js',
   '/sync-merge.js',
@@ -86,6 +87,7 @@ const SHELL = [
   '/bank-import.js',
   // The Tesco gift-card mapper, the same deferred shape from the same menu.
   '/giftcard-import.js',
+  '/giftcard-ui.js',
   // The receipt photo reader, deferred from the Add screen. Its Tesseract
   // core/model are fetched on the first scan and picked up by the runtime cache.
   '/receipt-ocr.js',

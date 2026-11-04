@@ -7,6 +7,7 @@ import { CATEGORIES, METHODS, TABS, HIDEABLE_TABS } from './seed.js';
 import { getSyncSettings, patchSyncSettings, clearSyncSettings, getPrivacyPin, setPrivacyPin, clearPrivacyPin, getBiometricCredential, setBiometricCredential, clearBiometricCredential, DEFAULT_SYNC_ENDPOINT, isDefaultSyncEndpoint } from './settings.js';
 import { syncPull, syncPush, syncTestConnection, syncStatus, syncCheckMirror, mirrorStatus, relativeTime, notifySyncChange, subscribeSync, syncIssueSetupToken, syncExchangeSetupToken, syncIssueProfileInvite, syncPushProfilePolicy } from './sync.js';
 import { mergeStates } from './sync-merge.js';
+import { weeklyGiftCardChecks } from './giftcard-checks.js';
 import { listProfiles, activeProfile, createProfile, renameProfile, deleteProfile, setActiveProfileId, getActiveProfileId, hasSessionChoice, nsKey, profileEnvName, isAdminProfile, setProfileIcon } from './profiles.js';
 // The Tesco Pay ENGINE only: what the dashboard's Tesco line needs. The screen,
 // the roster reader, the photo pipeline and the workbook importer live in
@@ -3856,17 +3857,33 @@ function setGiftCardMeta(methodId, last4, patch = {}) {
   const archivedAt = patch.archivedAt === undefined
     ? current.archivedAt
     : (patch.archivedAt ? today() : '');
-  const next = { ...(state.settings.giftCardMeta || {}) };
-  if (threshold === GIFT_CARD_ALERT_DEFAULT && !expiresOn && !archivedAt) delete next[key];
-  else next[key] = { threshold, expiresOn, archivedAt };
-  state.settings.giftCardMeta = next;
+  // Keep the record even at its defaults. A missing key cannot beat the other
+  // device's older copy in the per-key cloud merge, which would silently bring
+  // back a cleared threshold or expiry.
+  state.settings.giftCardMeta = { ...(state.settings.giftCardMeta || {}), [key]: { threshold, expiresOn, archivedAt } };
   persist();
 }
 
 function restoreGiftCard(methodId, last4) {
   setGiftCardMeta(methodId, last4, { archivedAt: '' });
+  if ((methodId === 'TG' || methodId === 'LG') && !activeGiftCard(methodId)) setGiftCard(methodId, last4);
   toast(`${methodShort(methodId)} •${last4} restored.`);
   render();
+}
+
+/** Confirm and archive a card without rendering; callers own the close/toast
+ *  sequence so the dashboard notice and the history modal can share the rule. */
+async function archiveGiftCard(methodId, last4) {
+  const name = `${methodShort(methodId)} •${last4}`;
+  const ok = await swalConfirm({
+    title: 'Archive this gift card?',
+    text: `${name} keeps its balance and history, but it stops showing alerts and leaves the active card list.`,
+    confirmButtonText: 'Archive',
+  });
+  if (!ok) return false;
+  setGiftCardMeta(methodId, last4, { archivedAt: today() });
+  if ((methodId === 'TG' || methodId === 'LG') && activeGiftCard(methodId)?.last4 === last4) setGiftCard(methodId, '');
+  return true;
 }
 
 function giftCardCheckLog(methodId, last4) {
@@ -3877,13 +3894,13 @@ function giftCardCheckLog(methodId, last4) {
 /** A successful CSV import is the check. It is recorded only after commitAdded
  *  has written the rows, so a failed or cancelled import cannot mark the week
  *  done. The timestamp is also the cut-off for "spending since the check". */
-function recordGiftCardCheck(methodId, last4) {
+function recordGiftCardCheck(methodId, last4, source = 'csv') {
   if (!GIFT_CARD_IDS.includes(methodId) || !/^\d{4}$/.test(last4 || '')) return;
   const key = giftCardMetaKey(methodId, last4);
-  const at = nowIso();
-  const log = [...giftCardCheckLog(methodId, last4).filter(check => check.at !== at), { at, date: today() }]
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .slice(-26);
+  const log = weeklyGiftCardChecks([
+    ...giftCardCheckLog(methodId, last4),
+    { at: nowIso(), date: today(), source: source === 'manual' ? 'manual' : 'csv' },
+  ]);
   state.settings.giftCardChecks = { ...(state.settings.giftCardChecks || {}), [key]: log };
   persist();
 }
@@ -3905,13 +3922,14 @@ function giftCardUnverifiedSpendCount(methodId, last4) {
  *  also been checked; that is the honest ratio, not a score. */
 function giftCardCheckLine(methodId, last4) {
   const log = giftCardCheckLog(methodId, last4);
-  if (!log.length) return 'CSV not checked yet';
+  if (!log.length) return 'No check recorded yet';
   const last = log[log.length - 1];
   const checkedWeeks = new Set(log.map(check => mondayOfWeekKey(check.date)));
   const recent = [0, 1, 2, 3].map(offset => mondayOfWeekKey(offsetDateKey(today(), -7 * offset)));
   const checked = recent.filter(week => checkedWeeks.has(week)).length;
   const unverified = giftCardUnverifiedSpendCount(methodId, last4);
-  return `CSV checked ${friendlyDate(last.date)} · ${checked}/4 weeks${unverified ? ` · ${unverified} spend${unverified === 1 ? '' : 's'} since` : ''}`;
+  const checkedLabel = last.source === 'manual' ? 'Checked manually' : 'CSV checked';
+  return `${checkedLabel} ${friendlyDate(last.date)} · ${checked}/4 weeks${unverified ? ` · ${unverified} spend${unverified === 1 ? '' : 's'} since` : ''}`;
 }
 
 /** A rough runway from the last 30 days of spending on this card. It is a
@@ -3983,8 +4001,14 @@ function reminderActionLabel(action) {
   return REMINDER_ACTION_LABELS[action] || REMINDER_ACTION_LABELS.none;
 }
 
+function giftCardHasUnarchivedCard(methodId) {
+  if (methodIsHidden(methodId)) return false;
+  const used = giftCardUsed(methodId);
+  return giftCardCardsFor(methodId).some(card => !card.archived && (card.last4 || used));
+}
+
 function reminderActionAvailable(action) {
-  if (action === 'tesco-csv') return giftCardUsed('TG') && !methodIsHidden('TG');
+  if (action === 'tesco-csv') return giftCardHasUnarchivedCard('TG');
   if (action === 'tesco-pay') return tabVisible('tesco');
   return true;
 }
@@ -4012,7 +4036,7 @@ function reminderPeriod(reminder, iso = today()) {
 function reminderIsDone(reminder, period) {
   if (reminder.action !== 'tesco-csv') return false;
   return Object.entries(state.settings.giftCardChecks || {})
-    .filter(([key]) => key.startsWith('TG:'))
+    .filter(([key]) => key.startsWith('TG:') && !giftCardMetaFor('TG', key.slice(3)).archivedAt)
     .some(([, log]) => Array.isArray(log) && log.some(check => reminder.cadence === 'monthly'
       ? String(check.date).slice(0, 7) === period.period
       : check.date >= period.start));
@@ -4023,18 +4047,59 @@ function dueReminders() {
   for (const reminder of reminderEntries()) {
     if (!reminder.enabled || !reminderActionAvailable(reminder.action)) continue;
     const period = reminderPeriod(reminder);
-    if (!period || reminderIsDone(reminder, period)) continue;
-    // The old weekly Tesco card used a Monday date as its dismissal key. Keep
-    // that already-dismissed week dismissed after the upgrade.
-    const legacyKey = reminder.id === 'tesco-gc-csv' && reminder.cadence === 'weekly' ? `tesco-gc-csv:${period.start}` : '';
-    if (alertDismissed(period.key) || (legacyKey && alertDismissed(legacyKey))) continue;
+    if (!period || reminderIsDone(reminder, period) || alertDismissed(period.key)) continue;
     due.push({ ...reminder, period });
   }
   return due;
 }
 
-function reminderDismissLabel(reminder) {
-  return reminder.cadence === 'monthly' ? 'Not this month' : 'Not this week';
+/** The next scheduled day on or after today, or the next cadence period after
+ *  a completed one. Keeping this in one pure helper means the manager's
+ *  "Next Monday, 9 Nov" and the due logic cannot disagree about a month end. */
+function reminderNextDue(reminder, after = false, iso = today()) {
+  const [year, month, day] = String(iso).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = value => String(value).padStart(2, '0');
+  if (reminder.cadence === 'monthly') {
+    const dayIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const thisMonth = Math.min(Number(reminder.dayOfMonth) || 1, dayIn(year, month));
+    if (!after && day <= thisMonth) return `${year}-${pad(month)}-${pad(thisMonth)}`;
+    const next = new Date(Date.UTC(year, month, 1));
+    const nextYear = next.getUTCFullYear();
+    const nextMonth = next.getUTCMonth() + 1;
+    const nextDay = Math.min(Number(reminder.dayOfMonth) || 1, dayIn(nextYear, nextMonth));
+    return `${nextYear}-${pad(nextMonth)}-${pad(nextDay)}`;
+  }
+  const position = (date.getUTCDay() + 6) % 7;
+  const target = ((Number(reminder.weekday) || 0) + 6) % 7;
+  let offset = (target - position + 7) % 7;
+  if (after && offset === 0) offset = 7;
+  return offsetDateKey(iso, offset);
+}
+
+function reminderNextDueLabel(reminder, after = false) {
+  const next = reminderNextDue(reminder, after);
+  if (!next) return '';
+  if (reminder.cadence === 'monthly') return `Next ${friendlyDate(next)}`;
+  return `Next ${REMINDER_WEEKDAYS[Number(reminder.weekday) || 0]}, ${friendlyDate(next)}`;
+}
+
+function reminderScheduleLine(reminder) {
+  if (!reminder.enabled) return 'Paused';
+  const period = reminderPeriod(reminder);
+  const done = !!period && (reminderIsDone(reminder, period) || alertDismissed(period.key));
+  if (period && !done) return 'Due now';
+  return reminderNextDueLabel(reminder, done);
+}
+
+function completeReminder(reminder, { message = 'Reminder done.', undo = true } = {}) {
+  const key = reminder?.period?.key;
+  if (!key) return;
+  setAlertDismissed(key, true);
+  if (undo) toast(message, () => { setAlertDismissed(key, false); render(); }, 'Undo');
+  else toast(message);
+  render();
 }
 
 function reminderActionButton(reminder) {
@@ -4045,13 +4110,13 @@ function reminderActionButton(reminder) {
   if (reminder.action === 'backup') {
     return $('button', { type: 'button', class: 'btn btn-primary', style, onClick: () => {
       exportJSON(state);
-      setAlertDismissed(reminder.period.key, true);
-      toast('Backup exported.');
-      render();
+      completeReminder(reminder, { message: 'Backup exported.', undo: false });
     } }, 'Export backup');
   }
   if (reminder.action === 'bank-import') {
-    return $('button', { type: 'button', class: 'btn btn-primary', style, onClick: () => { void openBankImport(); } }, 'Import statement');
+    return $('button', { type: 'button', class: 'btn btn-primary', style, onClick: () => {
+      void openBankImport(() => completeReminder(reminder, { message: 'Statement imported. Reminder done.', undo: false }));
+    } }, 'Import statement');
   }
   if (reminder.action === 'tesco-pay') {
     return $('button', { type: 'button', class: 'btn btn-primary', style, onClick: () => { location.hash = '#tesco'; } }, 'Open Tesco');
@@ -4278,288 +4343,41 @@ function openGiftCardBalanceEditor(methodId) {
   queueMicrotask(() => { cardInput.focus(); cardInput.select(); });
 }
 
-/** Gift card transaction history modal - shows every load, spend, and
- * reconciliation checkpoint for one physical card (or the whole brand when
- * `last4` is null) with running balances. */
-function openGiftCardHistoryModal(methodId, last4 = null) {
-  const cardName = last4 === null ? methodShort(methodId)
-    : last4 ? `${methodShort(methodId)} •${last4}` : `${methodShort(methodId)} gift card`;
-  const totals = last4 === null
-    ? computeGiftCardBalance(state.entries, methodId)
-    : computeGiftCardCardBalance(state.entries, methodId, last4);
-  const isNarrowView = isNarrow();
-
-  // Gather entries, sorted by date then id
-  const cardEntries = state.entries
-    .filter(e => e.method === methodId && e.type !== 'note'
-      && (last4 === null || giftCardOf(e) === last4))
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.id < b.id ? -1 : 1));
-
-  // Build timeline: entries only, running balance walks forward
-  const timeline = [];
-  let running = 0;
-  for (const entry of cardEntries) {
-    const isLoad = entry.type === 'credit' || entry.category === 'GC';
-    running += balanceDelta(entry, methodId);
-    timeline.push({
-      kind: 'entry',
-      date: entry.date,
-      id: entry.id,
-      details: entry.details || '',
-      isLoad,
-      amount: isLoad ? entry.amount : -entry.amount,
-      entryAmount: entry.amount,
-      runningBalance: running,
-    });
-  }
-
-  // Build modal
-  const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
-  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${cardName} history`, tabindex: '-1', style: `max-width:${isNarrowView ? '100%' : '540px'};max-height:85vh;overflow-y:auto;` });
-  const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); };
-  const onKey = ev => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
-  document.addEventListener('keydown', onKey, true);
-  bg.appendChild(modal);
-  document.body.appendChild(bg);
-
-  // Header
-  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;' },
-    $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;' }, `${cardName}`),
-    $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
-  ));
-
-  // Summary card
-  const summaryGrid = $('div', { style: `display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding:16px;background:var(--card);border-radius:var(--radius);margin-bottom:20px;` });
-  const summaryStat = (label, value, color) => $('div', { style: 'text-align:center;' },
-    $('div', { class: 'eyebrow' }, label),
-    $('div', { class: 'display-num', style: `font-size:16px;margin-top:4px;color:${color || 'inherit'};` }, value),
-  );
-  summaryGrid.appendChild(summaryStat('Balance', fmt(totals.balance), totals.balance >= 0 ? 'var(--positive)' : 'var(--negative)'));
-  summaryGrid.appendChild(summaryStat('Loaded', fmt(totals.loaded), 'var(--positive)'));
-  summaryGrid.appendChild(summaryStat('Spent', fmt(totals.spent), 'var(--negative)'));
-  modal.appendChild(summaryGrid);
-
-  // Card details: the settings that belong to the physical card rather than
-  // the brand. They are editable here because this modal already opens from
-  // the card's history row, and a threshold only means something beside the
-  // balance it is warning about.
-  if (last4) {
-    const meta = giftCardMetaFor(methodId, last4);
-    const thresholdInput = $('input', {
-      type: 'text', inputmode: 'decimal', autocomplete: 'off', value: String(meta.threshold.toFixed(2)),
-      'aria-label': `${cardName} low balance alert`,
-      style: 'width:110px;padding:7px 9px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;font-size:13px;text-align:right;',
-    });
-    const expiryInput = $('input', {
-      type: 'date', value: meta.expiresOn || '', 'aria-label': `${cardName} expiry date`,
-      style: 'padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;font-size:12px;',
-    });
-    const saveDetails = () => {
-      const raw = String(thresholdInput.value).trim();
-      const threshold = raw === '' ? GIFT_CARD_ALERT_DEFAULT : parseSignedAmount(raw);
-      if (!Number.isFinite(threshold) || threshold < 0 || threshold > MAX_ENTRY_AMOUNT) {
-        toast(`Enter an alert threshold between 0 and ${entryCapText()}.`);
-        thresholdInput.focus();
-        return;
-      }
-      if (expiryInput.value && !isValidCheckpointDate(expiryInput.value)) {
-        toast('Choose a real expiry date.');
-        expiryInput.focus();
-        return;
-      }
-      setGiftCardMeta(methodId, last4, { threshold, expiresOn: expiryInput.value || '' });
-      close();
-      toast('Card details saved.');
-      render();
-    };
-    const archiveButton = meta.archivedAt
-      ? $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:11px;', onClick: () => {
-        setGiftCardMeta(methodId, last4, { archivedAt: '' });
-        close();
-        toast(`${cardName} restored.`);
-        render();
-      } }, 'Restore card')
-      : $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:11px;', onClick: async () => {
-        const ok = await swalConfirm({
-          title: 'Archive this gift card?',
-          text: `${cardName} keeps its balance and history, but it stops showing alerts and leaves the active card list.`,
-          confirmButtonText: 'Archive',
-        });
-        if (!ok) return;
-        setGiftCardMeta(methodId, last4, { archivedAt: today() });
-        if ((methodId === 'TG' || methodId === 'LG') && activeGiftCard(methodId)?.last4 === last4) setGiftCard(methodId, '');
-        close();
-        toast(`${cardName} archived.`);
-        render();
-      } }, 'Archive card');
-    modal.appendChild($('div', { style: 'padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius);margin-bottom:20px;' },
-      $('div', { class: 'eyebrow', style: 'margin-bottom:10px;' }, 'Card details'),
-      $('div', { style: 'display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;' },
-        $('label', { style: 'display:flex;flex-direction:column;gap:4px;font-size:10px;color:var(--muted);' }, 'Alert below', thresholdInput),
-        $('label', { style: 'display:flex;flex-direction:column;gap:4px;font-size:10px;color:var(--muted);' }, 'Expires', expiryInput),
-        $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:6px 12px;font-size:11px;', onClick: saveDetails }, 'Save details'),
-        archiveButton,
-      ),
-      $('div', { class: 'muted', style: 'font-size:11px;line-height:1.5;margin-top:9px;' }, [giftCardCheckLine(methodId, last4), giftCardRunway(methodId, last4)].filter(Boolean).join(' · ')),
-    ));
-  }
-
-  // Timeline header
-  modal.appendChild($('div', { class: 'eyebrow', style: 'margin-bottom:12px;' }, 'Transaction history'));
-
-  if (timeline.length === 0) {
-    modal.appendChild($('p', { class: 'muted', style: 'font-size:13px;text-align:center;padding:24px;' }, 'No transactions yet.'));
-    return;
-  }
-
-  // Timeline rows - newest first
-  const list = $('div', { style: 'display:flex;flex-direction:column;gap:1px;' });
-  const sortedTimeline = [...timeline].reverse();
-
-  for (const item of sortedTimeline) {
-    const sign = item.isLoad ? '+' : '−';
-    const color = item.isLoad ? 'var(--positive)' : 'var(--negative)';
-    list.appendChild($('div', { style: `display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px;` },
-      $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
-        $('span', { style: 'font-size:11px;color:var(--muted);white-space:nowrap;' }, friendlyDate(item.date)),
-        $('div', { style: 'min-width:0;' },
-          $('div', { style: 'font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' }, item.details || '-'),
-          $('div', { class: 'display-num', style: `font-size:11px;color:${color};` }, `${sign}${fmt(item.entryAmount)}`),
-        ),
-      ),
-      $('div', { class: 'display-num', style: `font-size:12px;text-align:right;color:${item.runningBalance >= 0 ? 'inherit' : 'var(--negative)'};` }, fmt(item.runningBalance)),
-    ));
-  }
-  modal.appendChild(list);
-
-  queueMicrotask(() => modal.focus());
+/** Everything the lazy gift-card/reminder UI needs for one open. Built per
+ *  call so a reset or cloud adoption can never leave the module holding an old
+ *  document. */
+function giftCardUiContext() {
+  return {
+    $, state, persist, render, toast, fmt, friendlyDate, methodShort,
+    isNarrow, isTopModal, computeGiftCardCardBalance, computeGiftCardBalance,
+    balanceDelta, giftCardOf, isBalanceCorrectionEntry, giftCardMetaFor,
+    setGiftCardMeta, giftCardCheckLog, giftCardCheckLine, giftCardRunway,
+    giftCardExpiryLabel, recordGiftCardCheck, parseSignedAmount,
+    isValidCheckpointDate, MAX_ENTRY_AMOUNT, GIFT_CARD_ALERT_DEFAULT,
+    entryCapText, archiveGiftCard, restoreGiftCard, reminderEntries,
+    reminderCadenceLabel, reminderActionLabel, reminderScheduleLine,
+    REMINDER_WEEKDAYS, ordinal, uid, nowIso,
+  };
 }
 
-function openReminderManager() {
-  const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
-  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Reminders', tabindex: '-1', style: 'max-width:560px;max-height:85vh;overflow-y:auto;' });
-  const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); };
-  const onKey = ev => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
-  document.addEventListener('keydown', onKey, true);
-  bg.appendChild(modal);
-  document.body.appendChild(bg);
-  let editing = null;
-
-  const saveReminder = (id, fields) => {
-    state.settings.reminders = { ...(state.settings.reminders || {}), [id]: fields };
-    persist();
-    render();
-  };
-
-  function listView() {
-    const rows = reminderEntries();
-    const list = $('div', { style: 'display:flex;flex-direction:column;gap:8px;' });
-    if (!rows.length) list.append($('p', { class: 'muted', style: 'font-size:13px;line-height:1.6;margin:0;' }, 'No reminders yet. Add one for the weekly or monthly checks you keep forgetting.'));
-    for (const reminder of rows) {
-      const { id, ...fields } = reminder;
-      const toggle = $('input', { type: 'checkbox', checked: reminder.enabled ? 'checked' : null, 'aria-label': `Enable ${reminder.label}`, style: 'width:16px;height:16px;accent-color:var(--accent);flex-shrink:0;' });
-      toggle.addEventListener('change', () => { saveReminder(id, { ...fields, enabled: toggle.checked }); draw(); });
-      const meta = `${reminderCadenceLabel(reminder)} · ${reminderActionLabel(reminder.action)}${reminder.enabled ? '' : ' · off'}`;
-      list.append($('div', { style: 'display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);flex-wrap:wrap;' },
-        $('label', { style: 'display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);' }, toggle, 'On'),
-        $('div', { style: 'flex:1;min-width:150px;' },
-          $('div', { style: 'font-size:13px;font-weight:600;' }, reminder.label),
-          $('div', { class: 'muted', style: 'font-size:11px;margin-top:2px;' }, meta),
-          id === 'tesco-gc-csv' ? $('div', { class: 'muted', style: 'font-size:10px;margin-top:2px;' }, 'Only appears while a Tesco gift card is in use.') : null,
-        ),
-        $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;', 'aria-label': `Edit ${reminder.label}`, onClick: () => { editing = id; draw(); } }, 'Edit'),
-        $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;color:var(--negative);', 'aria-label': `Delete ${reminder.label}`, onClick: () => {
-          saveReminder(id, { ...fields, deletedAt: nowIso() });
-          editing = null;
-          draw();
-          toast('Reminder deleted.', () => {
-            const current = state.settings.reminders?.[id];
-            if (!current || !current.deletedAt) return;
-            saveReminder(id, { ...current, deletedAt: '' });
-            editing = null;
-            draw();
-          }, 'Undo');
-        } }, 'Delete'),
-      ));
-    }
-    return $('div', null,
-      list,
-      $('div', { style: 'display:flex;justify-content:flex-end;margin-top:14px;' },
-        $('button', { type: 'button', class: 'btn btn-primary', onClick: () => { editing = 'new'; draw(); } }, 'Add reminder'),
-      ),
-    );
+async function openGiftCardHistoryModal(methodId, last4 = null) {
+  try {
+    const mod = await import('./giftcard-ui.js');
+    mod.openGiftCardHistoryModal(giftCardUiContext(), methodId, last4);
+  } catch (err) {
+    console.warn('Gift card history could not be loaded:', err);
+    toast('The gift card history could not be loaded.');
   }
+}
 
-  function formView() {
-    const existing = editing === 'new' ? null : state.settings.reminders?.[editing];
-    const seed = existing || { label: 'Weekly check', cadence: 'weekly', weekday: 1, dayOfMonth: 1, action: 'none', enabled: true };
-    const inputStyle = 'padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;font-size:13px;';
-    const labelInput = $('input', { type: 'text', maxlength: '80', value: seed.label, 'aria-label': 'Reminder name', style: inputStyle });
-    const pick = (options, value, label) => {
-      const sel = $('select', { 'aria-label': label, style: `${inputStyle}min-width:150px;` });
-      for (const [optionValue, text] of options) sel.append($('option', { value: String(optionValue) }, text));
-      sel.value = String(value);
-      return sel;
-    };
-    const cadence = pick([['weekly', 'Every week'], ['monthly', 'Every month']], seed.cadence, 'Reminder cadence');
-    const weekday = pick([1, 2, 3, 4, 5, 6, 0].map(day => [day, REMINDER_WEEKDAYS[day]]), seed.weekday, 'Reminder weekday');
-    const day = pick(Array.from({ length: 31 }, (_, index) => [index + 1, `${index + 1}${ordinal(index + 1)}`]), seed.dayOfMonth, 'Reminder day of month');
-    const action = pick([
-      ['tesco-csv', 'Tesco gift card CSV'],
-      ['backup', 'Backup export'],
-      ['bank-import', 'Bank statement import'],
-      ['tesco-pay', 'Tesco pay'],
-      ['none', 'Just a note'],
-    ], seed.action, 'Reminder action');
-    const weekdayWrap = $('label', { style: 'display:flex;flex-direction:column;gap:4px;font-size:10px;color:var(--muted);' }, 'Day', weekday);
-    const dayWrap = $('label', { style: 'display:flex;flex-direction:column;gap:4px;font-size:10px;color:var(--muted);' }, 'Day of month', day);
-    const syncCadence = () => { weekdayWrap.style.display = cadence.value === 'weekly' ? 'flex' : 'none'; dayWrap.style.display = cadence.value === 'monthly' ? 'flex' : 'none'; };
-    cadence.addEventListener('change', syncCadence);
-    syncCadence();
-    const enabled = $('input', { type: 'checkbox', checked: seed.enabled !== false ? 'checked' : null, 'aria-label': 'Enable reminder', style: 'width:16px;height:16px;accent-color:var(--accent);' });
-    const save = () => {
-      const label = labelInput.value.trim();
-      if (!label) { toast('Give the reminder a name.'); labelInput.focus(); return; }
-      const id = existing ? editing : `reminder-${uid()}`;
-      saveReminder(id, {
-        label: label.slice(0, 80), cadence: cadence.value,
-        weekday: Number(weekday.value), dayOfMonth: Number(day.value), action: action.value,
-        enabled: enabled.checked, deletedAt: '',
-      });
-      editing = null;
-      draw();
-      toast(existing ? 'Reminder updated.' : 'Reminder added.');
-    };
-    return $('div', null,
-      $('p', { class: 'muted', style: 'font-size:12px;line-height:1.6;margin:0 0 14px;' }, 'A reminder appears on the dashboard once its day arrives and stays until you dismiss it. A successful Tesco CSV import clears that card\u2019s check for the week.'),
-      $('div', { style: 'display:flex;flex-direction:column;gap:12px;' },
-        $('label', { style: 'display:flex;flex-direction:column;gap:5px;font-size:10px;color:var(--muted);' }, 'Name', labelInput),
-        $('div', { style: 'display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;' },
-          $('label', { style: 'display:flex;flex-direction:column;gap:5px;font-size:10px;color:var(--muted);' }, 'Cadence', cadence),
-          weekdayWrap, dayWrap,
-          $('label', { style: 'display:flex;flex-direction:column;gap:5px;font-size:10px;color:var(--muted);' }, 'Action', action),
-        ),
-        $('label', { style: 'display:flex;align-items:center;gap:8px;font-size:12px;' }, enabled, 'Show this reminder on the dashboard'),
-      ),
-      $('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
-        $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { editing = null; draw(); } }, 'Cancel'),
-        $('button', { type: 'button', class: 'btn btn-primary', onClick: save }, existing ? 'Save reminder' : 'Add reminder'),
-      ),
-    );
+async function openReminderManager() {
+  try {
+    const mod = await import('./giftcard-ui.js');
+    mod.openReminderManager(giftCardUiContext());
+  } catch (err) {
+    console.warn('Reminders could not be loaded:', err);
+    toast('The reminders screen could not be loaded.');
   }
-
-  function draw() {
-    const head = $('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;' },
-      $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;margin:0;' }, editing ? 'Reminder' : 'Reminders'),
-      $('button', { type: 'button', class: 'btn-link', onClick: editing ? () => { editing = null; draw(); } : close, 'aria-label': editing ? 'Back to reminders' : 'Close' }, editing ? 'Back' : 'Close'),
-    );
-    modal.replaceChildren(head, ...(editing ? [formView()] : [
-      $('p', { class: 'muted', style: 'font-size:12px;line-height:1.6;margin:0 0 14px;' }, 'Weekly and monthly checks for the things that need doing even when the app is quiet.'),
-      listView(),
-    ]));
-    queueMicrotask(() => { if (!modal.isConnected) return; const focus = modal.querySelector('input, select'); (focus || modal.querySelector('button'))?.focus(); });
-  }
-  draw();
 }
 
 // ---------- cash / coins ----------
@@ -7706,6 +7524,13 @@ function screenDashboard() {
           expiringGiftCards.map(card => `${card.label} ${giftCardExpiryLabel(card.expiresOn)}`).join(' · ')),
       ),
       tabVisible('balances') ? $('a', { href: '#balances', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;' }, 'View balances') : null,
+      ...expiringGiftCards.filter(card => card.days < 0).map(card =>
+        $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:11px;flex-shrink:0;', 'aria-label': `Archive ${card.label}`, onClick: async () => {
+          if (!(await archiveGiftCard(card.id, card.last4))) return;
+          toast(`${card.label} archived.`);
+          render();
+        } }, `Archive •${card.last4}`),
+      ),
       $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;', onClick: () => {
         expiringGiftCards.forEach(card => setAlertDismissed(card.key, true));
         toast('Expiry warning dismissed.', () => { expiringGiftCards.forEach(card => setAlertDismissed(card.key, false)); render(); }, 'Undo');
@@ -7730,11 +7555,7 @@ function screenDashboard() {
         $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;', onClick: openReminderManager }, 'Manage'),
       ),
       ...due.map(reminder => {
-        const dismiss = () => {
-          setAlertDismissed(reminder.period.key, true);
-          toast(`Reminder dismissed until next ${reminder.cadence === 'monthly' ? 'month' : 'week'}.`, () => { setAlertDismissed(reminder.period.key, false); render(); }, 'Undo');
-          render();
-        };
+        const done = () => completeReminder(reminder);
         const icon = reminder.action === 'tesco-pay' ? 'briefcase' : reminder.action === 'backup' || reminder.action === 'tesco-csv' || reminder.action === 'bank-import' ? 'download' : 'bell';
         const action = reminderActionButton(reminder);
         const row = $('div', { style: `display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line);${action ? '' : 'padding-right:2px;'}` },
@@ -7744,9 +7565,9 @@ function screenDashboard() {
             $('div', { class: 'muted', style: 'font-size:11px;margin-top:2px;' }, `${reminderCadenceLabel(reminder)} · ${reminderActionLabel(reminder.action)}`),
           ),
           action,
-          $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;', onClick: dismiss }, reminderDismissLabel(reminder)),
+          $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;', onClick: done }, 'Done'),
         );
-        attachSwipeDismiss(row, dismiss);
+        attachSwipeDismiss(row, done);
         return row;
       }),
     );
@@ -8156,11 +7977,17 @@ function screenDashboard() {
       $('div', { style: 'display:flex;flex-direction:column;gap:2px;' },     ...activeGiftCards.map(id => {
          const m = methodById(id);
          const totals = computeGiftCardBalance(state.entries, id);
+         const archivedCount = giftCardCardsFor(id).filter(card => card.archived).length;
+         const active = activeGiftCard(id);
+         const runway = active ? giftCardRunway(id, active.last4) : '';
+         const secondary = [
+           totals.loaded || totals.spent ? `recorded loads ${fmt(totals.loaded)} · spending ${fmt(totals.spent)}` : '',
+           archivedCount ? `includes ${archivedCount} archived` : '',
+         ].filter(Boolean).join(' · ');
          return renderBalanceEditorRow(id, {
-           label: m?.label?.includes(' · ') ? m.label.split(' · ')[1] : (m?.label || id),            secondary: totals.loaded || totals.spent
-              ? `recorded loads ${fmt(totals.loaded)} · spending ${fmt(totals.spent)}`
-              : '',
-           secondaryHint: 'Loads are what went ON the card, spending what came off it.',
+           label: m?.label?.includes(' · ') ? m.label.split(' · ')[1] : (m?.label || id),            secondary,
+           secondaryHint: 'Loads are what went ON the card, spending what came off it. Archived cards remain in this total.',
+           subline: runway ? `${active.last4 ? `••${active.last4} · ` : ''}${runway}` : '',
            editable: false,
            onEdit: id === 'TG' || id === 'LG' ? () => openGiftCardBalanceEditor(id) : null,
          });
@@ -9033,14 +8860,14 @@ const commitAdded = (entries, label, onDone) => {
 // modal opens first and asks for the file from inside it, because a page can
 // neither see nor dismiss the OS file dialog  which is also what makes this
 // surface auditable (it is declared in a11y-harness.html's MODAL_OPENERS).
-async function openBankImport() {
+async function openBankImport(onImported = null) {
   try {
     const mod = await import('./bank-import.js');
     mod.openBankImport({
       $, iconSpan, toast, fmt, friendlyDate, swalConfirm, isTopModal,
       methods: allMethods().map(m => ({ id: m.id, label: m.label })),
       guessCategory: categoryFromDescription,
-      uid, nowIso, commitAdded, render,
+      uid, nowIso, commitAdded, render, onImported,
       existingEntries: () => state.entries,
     });
   } catch (err) {

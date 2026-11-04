@@ -332,7 +332,7 @@ export function bankImportSummary(result) {
 export function openBankImport(ctx) {
   const {
     $, iconSpan, toast, fmt, friendlyDate, swalConfirm, methods, isTopModal,
-    guessCategory, uid, nowIso, commitAdded, render,
+    guessCategory, uid, nowIso, commitAdded, render, onImported,
   } = ctx;
   const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Import bank statement', tabindex: '-1', style: 'max-width:560px;' });
@@ -469,6 +469,7 @@ export function openBankImport(ctx) {
     commitAdded(result.entries, `Imported ${count} bank transaction${count === 1 ? '' : 's'}`, () => {
       toast(`Imported ${count} transaction${count === 1 ? '' : 's'}.`);
       render();
+      onImported?.();
     });
   }
 

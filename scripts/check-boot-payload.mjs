@@ -35,6 +35,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BOOT_MODULES = [
   '/app.js',
   '/storage.js',
+  '/giftcard-checks.js',
   '/csv.js',
   '/seed.js',
   '/settings.js',
@@ -44,7 +45,7 @@ const BOOT_MODULES = [
   '/tesco-pay.js',
 ];
 // Modules that must NOT be in the boot closure: the ones the lazy paths own.
-const DEFERRED_MODULES = ['/tesco.js', '/insights.js'];
+const DEFERRED_MODULES = ['/tesco.js', '/insights.js', '/giftcard-ui.js'];
 
 // Decoded JS parsed before the first paint. The per-file arithmetic that used to
 // be written out here is what this guard prints on every run, so the figure to

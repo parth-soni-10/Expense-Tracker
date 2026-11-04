@@ -1,8 +1,9 @@
 /* ============================================================
    sync-merge.js - pure cloud-reconciliation merge logic.
 
-   Deliberately has zero dependencies (no DOM, no localStorage) so
-   it can be unit-tested in Node and reasoned about in isolation.
+   Deliberately has no DOM or localStorage dependency, so it can be
+   unit-tested in Node and reasoned about in isolation. The one import is
+   the shared pure gift-card check-log helper.
 
    Model:
      * Entries   - union by id; for a shared id the version with the
@@ -122,21 +123,23 @@ function mergeCoins(a = {}, b = {}) {
   return out;
 }
 
-/** Gift-card check logs: union each card's timestamps. A check performed on one
- *  device is a fact the other one should see, and re-checking the same import on
- *  both sides must not double-count the week. */
+import { weeklyGiftCardChecks } from './giftcard-checks.js';
+
+/** Gift-card check logs: union both sides, then collapse to one check per week
+ *  and retain a year. A check performed on one device is a fact the other one
+ *  should see, and re-checking the same week on both sides must not double-count
+ *  it or consume the history budget. */
 function mergeGiftCardChecks(a = {}, b = {}) {
   const left = a && typeof a === 'object' && !Array.isArray(a) ? a : {};
   const right = b && typeof b === 'object' && !Array.isArray(b) ? b : {};
   const out = {};
   for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
-    const byAt = new Map();
+    const checks = [];
     for (const source of [left, right]) {
-      for (const check of Array.isArray(source[key]) ? source[key] : []) {
-        if (check && typeof check.at === 'string') byAt.set(check.at, check);
-      }
+      for (const check of Array.isArray(source[key]) ? source[key] : []) checks.push(check);
     }
-    if (byAt.size) out[key] = [...byAt.values()].sort((x, y) => x.at.localeCompare(y.at)).slice(-26);
+    const weekly = weeklyGiftCardChecks(checks);
+    if (weekly.length) out[key] = weekly;
   }
   return out;
 }

@@ -131,12 +131,14 @@ const validated = validateState({
     giftCardMeta: {
       'TG:1234': { threshold: 10, expiresOn: '2026-12-31' },
       'LG:5678': { threshold: 5, archivedAt: '2026-11-01' },
+      'AG:9999': { threshold: 5 },
       'not-a-card': { threshold: 20 },
     },
     giftCardChecks: {
       'TG:1234': [
-        { at: '2026-11-04T10:00:00.000Z', date: '2026-11-04' },
-        { at: '2026-11-04T10:00:00.000Z', date: '2026-11-04' },
+        { at: '2026-11-02T10:00:00.000Z', date: '2026-11-02' },
+        { at: '2026-11-04T10:00:00.000Z', date: '2026-11-04', source: 'manual' },
+        { at: '2026-11-04T10:00:00.000Z', date: '2026-11-04', source: 'manual' },
       ],
     },
     reminders: {
@@ -151,8 +153,13 @@ check('a card threshold and expiry survive validation',
 check('an archived card keeps the default threshold',
   validated.settings.giftCardMeta['LG:5678']?.threshold === 5
   && validated.settings.giftCardMeta['LG:5678']?.archivedAt === '2026-11-01');
+check('a default-valued card record survives validation',
+  validated.settings.giftCardMeta['AG:9999']?.threshold === 5
+  && validated.settings.giftCardMeta['AG:9999']?.expiresOn === '');
 check('a key that is not a physical card is dropped', !('not-a-card' in validated.settings.giftCardMeta));
-check('duplicate check timestamps collapse', validated.settings.giftCardChecks['TG:1234']?.length === 1);
+check('one check per week keeps the latest source',
+  validated.settings.giftCardChecks['TG:1234']?.length === 1
+  && validated.settings.giftCardChecks['TG:1234']?.[0]?.source === 'manual');
 check('a reminder survives validation', validated.settings.reminders['reminder-x']?.action === 'backup');
 check('a reminder without a name is dropped', !('bad' in validated.settings.reminders));
 check('a fresh document has the default Tesco reminder',
@@ -162,6 +169,7 @@ const earlier = validateState({
   entries: [],
   lastLocalChangeAt: '2026-11-03T10:00:00.000Z',
   settings: {
+    giftCardMeta: { 'TG:1234': { threshold: 10, expiresOn: '2026-12-31' } },
     giftCardChecks: { 'TG:1234': [{ at: '2026-11-01T10:00:00.000Z', date: '2026-11-01' }] },
     reminders: { x: { label: 'Check', cadence: 'weekly', weekday: 1, action: 'none', enabled: true } },
   },
@@ -170,13 +178,43 @@ const later = validateState({
   entries: [],
   lastLocalChangeAt: '2026-11-04T10:00:00.000Z',
   settings: {
-    giftCardChecks: { 'TG:1234': [{ at: '2026-11-02T10:00:00.000Z', date: '2026-11-02' }] },
+    giftCardMeta: { 'TG:1234': { threshold: 5, expiresOn: '' } },
+    giftCardChecks: { 'TG:1234': [
+      { at: '2026-11-02T10:00:00.000Z', date: '2026-11-02' },
+      { at: '2026-11-04T10:00:00.000Z', date: '2026-11-04', source: 'manual' },
+    ] },
     reminders: { x: { label: 'Check', cadence: 'weekly', weekday: 1, action: 'none', enabled: true, deletedAt: '2026-11-04T10:00:00.000Z' } },
   },
 });
 const merged = mergeStates(earlier, later);
-check('a check on either device survives the merge', merged.settings.giftCardChecks['TG:1234']?.length === 2);
+check('a check in each of two weeks survives the merge', merged.settings.giftCardChecks['TG:1234']?.length === 2);
+check('a same-week re-check keeps the later manual source',
+  merged.settings.giftCardChecks['TG:1234']?.some(check => check.date === '2026-11-04' && check.source === 'manual'));
+check('a cleared card threshold beats the older copy', merged.settings.giftCardMeta['TG:1234']?.threshold === 5);
+check('cleared expiry and archive defaults beat the older copy',
+  merged.settings.giftCardMeta['TG:1234']?.expiresOn === ''
+  && merged.settings.giftCardMeta['TG:1234']?.archivedAt === '');
 check('a deleted reminder stays deleted after the merge', !!merged.settings.reminders.x?.deletedAt);
+
+const weekChecks = Array.from({ length: 60 }, (_, index) => {
+  const monday = new Date(Date.UTC(2026, 0, 5 + index * 7));
+  return {
+    at: new Date(Date.UTC(2026, 0, 5 + index * 7, 10)).toISOString(),
+    date: monday.toISOString().slice(0, 10),
+    source: 'csv',
+  };
+});
+const capped = validateState({ entries: [], settings: { giftCardChecks: { 'TG:1234': weekChecks } } });
+check('check history keeps exactly one year',
+  capped.settings.giftCardChecks['TG:1234']?.length === 52
+  && capped.settings.giftCardChecks['TG:1234']?.[0]?.date === weekChecks[8].date
+  && capped.settings.giftCardChecks['TG:1234']?.[51]?.date === weekChecks[59].date);
+const tied = validateState({ entries: [], settings: { giftCardChecks: { 'TG:1234': [
+  { at: '2026-11-04T12:00:00.000Z', date: '2026-11-04', source: 'manual' },
+  { at: '2026-11-04T12:00:00.000Z', date: '2026-11-04', source: 'csv' },
+] } } });
+check('a CSV re-check wins a same-week timestamp tie',
+  tied.settings.giftCardChecks['TG:1234']?.[0]?.source === 'csv');
 
 if (failures.length) {
   console.error(`test-giftcard: ${failures.length} of ${checks} check(s) FAILED`);

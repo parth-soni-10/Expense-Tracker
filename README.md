@@ -11,7 +11,7 @@ A calm, private expense tracker that runs in your browser - no app store, no acc
 - **Log an expense by typing** - `lidl groceries 4.47 revolut` - and the app works out the amount, category and payment method.
 - **Budget** - a monthly target, what is left, and a safe-to-spend-today figure.
 - **Balances** - bank accounts and gift cards, with transfers, split payments and payment methods you add yourself.
-- **Gift-card details** - per-card low-balance alerts, expiry dates and archive; a CSV check history shows what has been spent since the last import.
+- **Gift-card details** - per-card low-balance alerts, expiry dates and archive; a weekly CSV or manual check history shows what has been spent since the last import.
 - **Reminders** - weekly or monthly checks for the Tesco card, backups, bank imports and pay, shown on the dashboard when due.
 - **Bills** - recurring rent, subscriptions and paydays, each marked done in one tap.
 - **Undo anything**, even after a reload.
@@ -33,4 +33,4 @@ Hand-written HTML, CSS and ES modules - no framework, no build step - in one Clo
 
 ## Notes for developers
 
-The design decisions, the deployment and the guard suite are written down in [`CLAUDE.md`](CLAUDE.md). Two checks stay hand-run rather than in CI: `scripts/pin-screens.browser.mjs`, which drives the lock and every screen under the production CSP, and `a11y-harness.html`, which audits every route and menu surface in a real browser.
+The design decisions, the deployment and the guard suite are written down in [`CLAUDE.md`](CLAUDE.md). Three checks stay hand-run rather than in CI: `scripts/pin-screens.browser.mjs`, which drives the lock and every screen under the production CSP; `a11y-harness.html`, which audits every route and menu surface in a real browser; and `scripts/feature-flows.browser.mjs`, which drives reminder completion, manual/CSV checks and archive/restore.
