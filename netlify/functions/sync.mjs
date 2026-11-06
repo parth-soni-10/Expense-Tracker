@@ -1,7 +1,7 @@
 /* ============================================================
    Function v2 - cloud sync proxy for cents, bundled into the Worker.
 
-   Holds each profile's JSON document in the deployment's durable store
+   Holds the ledger's JSON document in the deployment's durable store
    (a KV namespace on Cloudflare) and mirrors it
    into a configured GitHub repo. Gated by an admin password sent via
    the X-Cents-Password header; the PAT itself lives only in this
@@ -28,15 +28,8 @@
      REPO_BRANCH     default "main"
      REPO_FILE       default "data.json"
 
-   Profiles: the client sends X-Cents-Profile (<profile-id>, a short
-   slug). The password is resolved per profile - APP_PASSWORD for the
-   default "personal" id, APP_PASSWORD_<ID> for any other, with NO
-   fallback between them - and the document is kept under that id,
-   privately in that store and mirrored to data-<id>.json.
-   Two profiles therefore never share a password or a document, so one
-   profile's credential cannot read another's data. A profile whose
-   env var is missing is refused with the name to set, rather than
-   silently sharing the owner's password.
+   One deployment has one ledger document, one password (APP_PASSWORD)
+   and one mirror file (data.json).
 
    Auth hardening:
      * the resolved password is compared in constant time.
@@ -47,7 +40,7 @@
        granting every origin - cross-origin clients still work,
        but the blanket '*' is gone.
 
-   The mirror gap. lib/cloud.mjs owns each profile's document in the durable
+   The mirror gap. lib/cloud.mjs owns the ledger document in the durable
    store and mirrors it to GitHub, and it compares the two after every save -
    the record's version token against the repo blob's own bytes - because a
    mirror that failed is logged rather than returned (a code host must not fail
@@ -70,18 +63,16 @@
 
 import { RECURRING_FREQUENCIES } from '../../seed.js';
 import { safeEqual, createFailureThrottle } from './lib/auth.mjs';
-import { resolveProfileForAuth, profileAuthMessage, cloudFileFor } from './lib/profiles.mjs';
 import { ghConfig, mirrorConfigured } from './lib/gh.mjs';
 import { readCloudDoc, writeCloudDoc, mirrorGap, CloudError } from './lib/cloud.mjs';
 
 function corsHeaders(request) {
   const origin = request.headers.get('origin');
   const cors = {
-    // X-Cents-Profile belongs here: the client sends it on every call, and a
-    // cross-origin endpoint (a self-hosted sync domain) is preflighted, which
-    // same-origin requests never are - so omitting it made sync work only when
-    // the endpoint was on this origin. Same list as setup-token and profiles-admin.
-    'Access-Control-Allow-Headers': 'Content-Type, X-Cents-Password, X-Cents-Setup-Token, X-Cents-Profile',
+    // These headers belong here: a cross-origin endpoint is preflighted, and
+    // omitting one made sync work only when the endpoint was on this origin.
+    // Same list as setup-token.
+    'Access-Control-Allow-Headers': 'Content-Type, X-Cents-Password, X-Cents-Setup-Token',
     'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
     'Access-Control-Max-Age': '86400',
     'Cache-Control': 'no-store',
@@ -309,9 +300,10 @@ export default async (request, context) => {
   const cors = corsHeaders(request);
   if (request.method === 'OPTIONS') return ok({}, 200, cors);
 
-  const profile = resolveProfileForAuth(request);
-  if (!profile.ok) return err(profileAuthMessage(profile), 500, cors);
-  const expected = profile.expected;
+  const expected = process.env.APP_PASSWORD;
+  if (typeof expected !== 'string' || expected.length < 8) {
+    return err('APP_PASSWORD env var is missing or too short (at least 8 characters)', 500, cors);
+  }
 
   const throttle = failureThrottle.check(request);
   if (!throttle.ok) {
@@ -351,12 +343,12 @@ export default async (request, context) => {
     if (request.method === 'GET') {
       // The on-demand gap check. Answered before the document is even read,
       // because the caller wants the comparison and not the ledger: the request
-      // carries a credential and a profile and nothing else.
+      // carries a credential and nothing else.
       if (new URL(request.url).searchParams.get('mirror')) {
-        const gap = await mirrorGap(profile.id, config);
+        const gap = await mirrorGap('personal', config);
         return ok({ mirror: gap, mirrorConfigured: mirrorConfigured() }, 200, cors);
       }
-      const doc = await readCloudDoc(profile.id, config);
+      const doc = await readCloudDoc('personal', config);
       if (!doc.exists) return ok({ content: null, sha: null, branch, mirror: null, mirrorConfigured: mirrorConfigured() }, 200, cors);
       // The same judgement as before: a document that cannot be parsed (its
       // content stays null) or that the client-side validator would refuse is
@@ -379,7 +371,7 @@ export default async (request, context) => {
         // mirror at all. Both are for the app's Data screen.
         mirror: doc.mirror || null,
         mirrorConfigured: mirrorConfigured(),
-        path: cloudFileFor(profile.id, config.file),
+        path: config.file,
       }, 200, cors);
     }
 
@@ -412,7 +404,7 @@ export default async (request, context) => {
       if (typeof branchParam !== 'string' || branchParam.length > 200 || !/^(?!.*\.\.)[A-Za-z0-9._/-]+$/.test(branchParam)) {
         return err('Body.branch is invalid', 400, cors);
       }
-      const result = await writeCloudDoc(profile.id, config, {
+      const result = await writeCloudDoc('personal', config, {
         content: incoming,
         expectedVersion: sha,
         message: msg,

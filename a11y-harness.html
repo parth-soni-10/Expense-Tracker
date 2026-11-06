@@ -283,13 +283,10 @@ async function go(route) {
      · openRestorePicker - it opens the OS file dialog, which this page cannot
        see or dismiss;
      · openCsvPicker - the CSV import's twin of the same picker, same reason;
-     · showProfilePicker - the menu row and the header chip that reach it are
-       both rendered only when the device holds more than one profile, so a
-       step for it would report "skipped" on every ordinary run. A skip has to
-       mean "this device could not reach it", not "this device never has it". */
+*/
 const MODAL_OPENERS = [
-  'openAdminPanel', 'openRecurringManager', 'openMethodManager', 'openAvatarPicker',
-  'openPinSettings', 'openSyncSettings', 'openBankImport',
+  'openRecurringManager', 'openMethodManager', 'openPinSettings',
+  'openSyncSettings', 'openBankImport',
   'openExportCsvDialog',
 ];
 
@@ -354,16 +351,6 @@ const STEPS = [
     } },
   { name: 'modal · recurring & bills', open: async () => { await openByText('', '.menu-trigger'); return openByText('Recurring', '.menu-row'); } },
   { name: 'modal · payment methods', open: async () => { await openByText('', '.menu-trigger'); return openByText('Payment methods', '.menu-row'); } },
-  { name: 'modal · profile picture', open: async () => { await openByText('', '.menu-trigger'); return openByText('Profile picture', '.menu-row'); } },
-  { name: 'modal · admin panel', needs: 'the admin profile active on this device', open: async () => {
-      // The header chip (.admin-trigger) only renders with more than one profile
-      // on the device; the menu row (.admin-row) is the owner's way in and is
-      // there on a single-profile device too, so reach the panel the way every
-      // device that has an owner can - a step aimed at the chip alone never
-      // opened here and read as an unexplained skip.
-      await openByText('', '.menu-trigger');
-      return openByText('Admin', '.menu-row');
-    } },
 ];
 
 // Every surface gets a freshly loaded app. It is slower than closing whatever the

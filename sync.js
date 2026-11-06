@@ -11,19 +11,12 @@
    or the platform's 6 MB request cap - so retrying the same bytes cannot
    succeed and the caller must surface it instead of looping.
 
-   The proxy hides the GitHub PAT; only the profile's password is sent
-   in the X-Cents-Password header.
-
-   Profiles: the active profile's id rides along in the
-   X-Cents-Profile header. The proxy resolves it to a per-profile
-   password (APP_PASSWORD_<ID>; APP_PASSWORD for the default id) and a
-   per-profile cloud file (data-<id>.json), so two profiles on one
-   device never see each other's entries or balances in the cloud
-   either.
+   The proxy hides the GitHub PAT; only the ledger password is sent in
+   the X-Cents-Password header. One ledger has one cloud document
+   (data.json) and one APP_PASSWORD.
    ============================================================ */
 
 import { getSyncSettings, patchSyncSettings, isValidEndpoint, DEFAULT_SYNC_ENDPOINT } from './settings.js';
-import { getActiveProfileId, profileEnvName } from './profiles.js';
 
 const TIMEOUT_MS = 12000;
 
@@ -58,7 +51,7 @@ function oversizeMessage(content) {
 const HINT_BY_STATUS = {
   400: ' - bad request, check endpoint',
   404: ' - endpoint not found, check URL',
-  500: ' - server error, check the Worker\'s env vars (GITHUB_TOKEN, REPO_OWNER, REPO_NAME, and this profile\'s app password)',
+  500: ' - server error, check the Worker\'s env vars (GITHUB_TOKEN, REPO_OWNER, REPO_NAME, and APP_PASSWORD)',
   502: ' - gateway error, the function crashed - check the Worker\'s logs & env vars',
   503: ' - function unavailable, may be cold-starting - retry',
 };
@@ -76,23 +69,14 @@ function endpointHost(endpoint) {
 /**
  * What a 401 from the sync endpoint MEANS, worded once for both callers.
  *
- * It used to be written out twice, and both copies ended in "- check the
- * APP_PASSWORD secret", which sends the owner to the wrong place. The server's
- * own words ("Bad app password") are true and, on their own, useless: the
- * credential it refused is the one saved on THIS device, and the usual reason
- * it is refused is that it was saved before the secret was changed. Read as an
- * instruction, the old wording produced exactly the wrong move - the owner
- * checks and even re-sets the server secret, which is already right, and the
- * device goes on sending the old password. So the message names what was
- * refused, which profile's secret it has to match, which host refused it, and
- * the one action that fixes it.
+ * The credential it refused is the one saved on THIS device, and the usual
+ * reason it is refused is that it was saved before the secret changed. Name
+ * what was refused, which host refused it, and the one action that fixes it.
  */
-function authFailureMessage(profileId, endpoint, serverErr) {
-  const id = profileId || 'personal';
-  const secret = profileEnvName(id);
+function authFailureMessage(endpoint, serverErr) {
   const host = endpointHost(endpoint);
-  const where = host ? `${secret} on ${host}` : secret;
-  return `${serverErr || 'auth failed'} - the password saved on this device was refused for profile "${id}" (${where}). Re-enter it in Cloud sync.`;
+  const where = host ? `APP_PASSWORD on ${host}` : 'APP_PASSWORD';
+  return `${serverErr || 'auth failed'} - the password saved on this device was refused (${where}). Re-enter it in Cloud sync.`;
 }
 
 function withTimeout(p, ms) {
@@ -109,14 +93,13 @@ async function authedFetch(init = {}, endpointOverride = null) {
   }
   const headers = new Headers(init.headers || {});
   headers.set('X-Cents-Password', s.password);
-  headers.set('X-Cents-Profile', getActiveProfileId() || 'personal');
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
 
   let resp;
   try {
     // endpointOverride is the same endpoint with a query on it - the gap
     // check's `?mirror=1`. It goes through this one function so the credential,
-    // the profile header and the timeout are the same ones every other call
+    // the password header and the timeout are the same ones every other call
     // uses; a second fetch here is how one of them quietly stops being sent.
     resp = await withTimeout(fetch(endpointOverride || s.endpoint, { ...init, headers, cache: 'no-store' }), TIMEOUT_MS);
   } catch (e) {
@@ -125,9 +108,7 @@ async function authedFetch(init = {}, endpointOverride = null) {
   if (resp.status === 401) {
     let serverErr = '';
     try { serverErr = (await resp.json()).error || ''; } catch {}
-    // Name the credential this PROFILE uses, not the default one: a second
-    // profile with the default password is refused by design.
-    const message = authFailureMessage(getActiveProfileId(), s.endpoint, serverErr);
+    const message = authFailureMessage(s.endpoint, serverErr);
     // The stored copy is the same sentence the toast shows, so the sync screen's
     // "Last error:" line is as actionable as the failure that produced it.
     patchSyncSettings({ lastError: message, lastErrorAt: new Date().toISOString() });
@@ -136,15 +117,10 @@ async function authedFetch(init = {}, endpointOverride = null) {
   return { ok: true, resp };
 }
 
-/** GET the cloud file. Returns content + sha + lastModifiedAt, or { content: null } if no file yet.
- *
- *  The result names the profile it was fetched for. A response can land after
- *  the user switched profiles, and merging one person's file into another's
- *  document is the worst thing this app could do - so the caller checks. */
+/** GET the cloud file. Returns content + sha + lastModifiedAt, or { content: null } if no file yet. */
 export async function syncPull() {
-  const profile = getActiveProfileId() || 'personal';
   const r = await authedFetch({ method: 'GET' });
-  if (!r.ok) return { ...r, profile };
+  if (!r.ok) return r;
   let body;
   try { body = await r.resp.json(); }
   catch { return { ok: false, reason: 'http', message: 'invalid JSON from proxy' }; }
@@ -152,7 +128,6 @@ export async function syncPull() {
   if (body?.malformed) return { ok: false, reason: 'http', message: 'malformed cloud data' };
   return {
     ok: true,
-    profile,
     content: body.content,
     sha: body.sha,
     branch: body.branch,
@@ -201,22 +176,21 @@ export async function syncPush(content, { sha = null, message = 'cents: update e
  * mirror is fine.
  */
 export async function syncCheckMirror() {
-  const profile = getActiveProfileId() || 'personal';
   const s = getSyncSettings();
-  if (!s.endpoint || !s.password) return { ok: false, reason: 'not_configured', profile };
+  if (!s.endpoint || !s.password) return { ok: false, reason: 'not_configured' };
   const url = s.endpoint + (s.endpoint.includes('?') ? '&' : '?') + 'mirror=1';
   const r = await authedFetch({ method: 'GET' }, url);
-  if (!r.ok) return { ...r, profile };
+  if (!r.ok) return r;
   let body;
   try { body = await r.resp.json(); }
-  catch { return { ok: false, reason: 'http', message: 'invalid JSON from proxy', profile }; }
-  if (body?.error) return { ok: false, reason: 'http', message: body.error, profile };
+  catch { return { ok: false, reason: 'http', message: 'invalid JSON from proxy' }; }
+  if (body?.error) return { ok: false, reason: 'http', message: body.error };
   // A reply without a verdict is not a verdict: reporting it as one would put
   // "in sync" on screen for a proxy that answered something else entirely.
   if (!body?.mirror || typeof body.mirror.state !== 'string') {
-    return { ok: false, reason: 'http', message: 'no mirror verdict from the proxy', profile };
+    return { ok: false, reason: 'http', message: 'no mirror verdict from the proxy' };
   }
-  return { ok: true, profile, mirror: body.mirror, mirrorConfigured: body.mirrorConfigured !== false };
+  return { ok: true, mirror: body.mirror, mirrorConfigured: body.mirrorConfigured !== false };
 }
 
 /** Used by the Settings modal "Test connection" button \u2014 hits GET on a non-existent to validate auth. */
@@ -227,7 +201,7 @@ export async function syncTestConnection(endpoint, password) {
   try {
     resp = await withTimeout(fetch(candidateEndpoint, {
       method: 'GET',
-      headers: { 'X-Cents-Password': password, 'X-Cents-Profile': getActiveProfileId() || 'personal' },
+      headers: { 'X-Cents-Password': password },
       cache: 'no-store',
     }), TIMEOUT_MS);
   } catch (e) {
@@ -236,7 +210,7 @@ export async function syncTestConnection(endpoint, password) {
   if (resp.status === 401) {
     let serverErr = '';
     try { serverErr = (await resp.json()).error || ''; } catch {}
-    return { ok: false, reason: 'auth', status: 401, message: authFailureMessage(getActiveProfileId(), candidateEndpoint, serverErr) };
+    return { ok: false, reason: 'auth', status: 401, message: authFailureMessage(candidateEndpoint, serverErr) };
   }
   if (!resp.ok) {
     let msg = '';
@@ -272,7 +246,7 @@ export async function syncIssueSetupToken() {
   try {
     resp = await withTimeout(fetch(url, {
       method: 'POST',
-      headers: { 'X-Cents-Password': s.password, 'X-Cents-Profile': getActiveProfileId() || 'personal', 'Content-Type': 'application/json' },
+      headers: { 'X-Cents-Password': s.password, 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
       cache: 'no-store',
     }), TIMEOUT_MS);
@@ -333,66 +307,7 @@ export async function syncExchangeSetupToken(token, endpointOverride = null) {
   if (!body || typeof body.password !== 'string' || !body.password) {
     return { ok: false, reason: 'http', message: 'malformed setup token response' };
   }
-  return {
-    ok: true,
-    password: body.password,
-    // Which profile this password belongs to, so the receiving device can
-    // adopt the same id (and therefore the same cloud file) instead of
-    // guessing a slug from a name.
-    profileId: typeof body.profile === 'string' && body.profile ? body.profile : null,
-    // The tab policy the link carried, applied by the adopting device.
-    tabs: Array.isArray(body.tabs) ? body.tabs.filter(t => typeof t === 'string') : null,
-  };
-}
-
-/** Derive the sibling profiles-admin function URL from the sync endpoint. */
-function adminEndpoint(endpoint) {
-  return setupTokenEndpoint(endpoint)?.replace(/\/setup-token$/, '/profiles-admin') || null;
-}
-
-/** Owner-only administration: mint an invite for one account, or write that
- *  account's tab policy into its cloud file. Both are authorised by the
- *  owner's own password - a friend's password is refused server-side, and the
- *  owner's is refused on that account's own data path. */
-async function postAdmin(payload, { expectTabs = false } = {}) {
-  const s = getSyncSettings();
-  if (!s.endpoint || !s.password) return { ok: false, reason: 'not_configured' };
-  const url = adminEndpoint(s.endpoint);
-  if (!url) return { ok: false, reason: 'invalid_endpoint' };
-  let resp;
-  try {
-    resp = await withTimeout(fetch(url, {
-      method: 'POST',
-      headers: { 'X-Cents-Password': s.password, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      cache: 'no-store',
-    }), TIMEOUT_MS);
-  } catch (e) {
-    return { ok: false, reason: 'network', message: e?.message || 'fetch failed' };
-  }
-  let body = null;
-  try { body = await resp.json(); } catch { /* fall through to the status */ }
-  if (!resp.ok) {
-    return { ok: false, reason: resp.status === 401 ? 'auth' : 'http', status: resp.status, message: body?.error || `HTTP ${resp.status}` };
-  }
-  if (!body || body.error) return { ok: false, reason: 'http', message: body?.error || 'malformed admin response' };
-  if (expectTabs && (typeof body.token !== 'string' || body.token.length < 20)) {
-    return { ok: false, reason: 'http', message: 'malformed invite response' };
-  }
-  return { ok: true, ...body };
-}
-
-/** Mint an invite link for one account. `tabs` is the policy the link carries. */
-export function syncIssueProfileInvite(profileId, tabs = null) {
-  return postAdmin({ action: 'invite', profile: profileId, enabledTabs: tabs || undefined }, { expectTabs: true });
-}
-
-/** Write an account's tab policy into its cloud file (for an account that is
- *  not on this device, or whose copy here is not the one that syncs).
- *  Returns { pending: true } when that account has not synced yet - there is
- *  no document to carry the policy, and the next invite does instead. */
-export function syncPushProfilePolicy(profileId, tabs) {
-  return postAdmin({ action: 'policy', profile: profileId, enabledTabs: tabs });
+  return { ok: true, password: body.password };
 }
 
 /** Status string used by the header indicator. Pure function over settings. */

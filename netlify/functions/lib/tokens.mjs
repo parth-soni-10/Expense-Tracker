@@ -22,14 +22,7 @@
    tracking lives in the function.
 
    Format: t2.<iv-b64url>.<ciphertext-b64url>.<tag-b64url>
-   plaintext = JSON { p: <password>, e: <expiry epoch ms>, i: <profile id>,
-                       t: <enabled tabs, optional> }
-
-   `i` is what makes a link usable on a SECOND device holding the same
-   profiles: the receiving device adopts the id (and with it the cloud file
-   data-<id>.json and the APP_PASSWORD_<ID> credential) instead of asking the
-   user to retype a name and hope the slug matches. Tokens minted before this
-   field existed simply redeem as the default profile.
+   plaintext = JSON { p: <password>, e: <expiry epoch ms> }
 
    WHY WEBCRYPTO AND NOT node:crypto (16 Oct 2026)
    ----------------------------------------------
@@ -39,7 +32,7 @@
    fail in a way nothing else could reveal: tapping Copy in Cloud sync
    answered `{"error":"Unexpected server error","code":500}` ("i am unable
    to generate a link") while every other endpoint on the same deployment
-   kept working - sync itself, the profiles admin, and the password compare
+   kept working - sync itself and the password compare
    in this very function, which uses createHash and timingSafeEqual.
 
    What the deployment can be measured to have DONE says most of the way:
@@ -70,15 +63,11 @@
    polyfill preset. The key is still SHA-256(secret) and the bytes are still
    standard AES-256-GCM, so the FORMAT is unchanged: a token minted by the
    old node:crypto build redeems here, and this module's tokens decrypt
-   under the old code. Both directions are pinned in scripts/test-profiles.mjs
-   ("a token minted by the old node:crypto build still redeems") - the second
-   direction is what keeps a link working across the deploy that changes it.
+   under the old code, so a link minted before this change still redeems.
 
    Note the async: WebCrypto's operations return promises, so the two
    exported functions are async and every caller awaits them.
    ============================================================ */
-
-import { DEFAULT_PROFILE, isProfileId } from './profiles.mjs';
 
 export const SETUP_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const TOKEN_PREFIX = 't2.';
@@ -143,29 +132,16 @@ async function aesKey(secret) {
   return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 }
 
-/** Tab routes a policy in a token may name. Bounded and shape-checked here so
- *  a token can never carry anything but tab names (the receiving device
- *  filters them again against its own list). */
-const TAB_RE = /^[a-z]{1,16}$/;
-export function cleanTabs(value) {
-  if (!Array.isArray(value)) return null;
-  const out = [...new Set(value.filter(v => typeof v === 'string' && TAB_RE.test(v)))].slice(0, 12);
-  return out.length ? out : null;
-}
-
 /** Mint an encrypted setup token for the given password.
  *  `tabs` rides along so an account's tab policy reaches the device that
  *  adopts it - the owner sets it before sending the link, and the link carries
  *  it, rather than depending on the cloud file already existing. */
-export async function issueSetupToken(secret, password, profileId = DEFAULT_PROFILE, now = Date.now(), tabs = null) {
+export async function issueSetupToken(secret, password, now = Date.now()) {
   const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
   const key = await aesKey(secret);
-  const policy = cleanTabs(tabs);
   const payload = JSON.stringify({
     p: String(password),
     e: now + SETUP_TOKEN_TTL_MS,
-    i: isProfileId(profileId) ? profileId : DEFAULT_PROFILE,
-    ...(policy ? { t: policy } : {}),
   });
   // WebCrypto appends the GCM tag to the ciphertext; the token's format
   // keeps them in separate segments, so they are split here and rejoined on
@@ -182,7 +158,7 @@ export async function issueSetupToken(secret, password, profileId = DEFAULT_PROF
 }
 
 /** Redeem a setup token.
- *  Returns { ok: true, password, profileId, tabs } when authentic and unexpired,
+ *  Returns { ok: true, password } when authentic and unexpired,
  *  { ok: false, expired: true } when authentic but past its expiry,
  *  { ok: false, expired: false } when invalid (tampered / wrong key /
  *  malformed). The expired/invalid distinction lets the caller tell a
@@ -227,10 +203,5 @@ export async function redeemSetupToken(secret, token, now = Date.now()) {
     return { ok: false, expired: false };
   }
   if (payload.e <= now) return { ok: false, expired: true };
-  return {
-    ok: true,
-    password: payload.p,
-    profileId: isProfileId(payload.i) ? payload.i : DEFAULT_PROFILE,
-    tabs: cleanTabs(payload.t),
-  };
+  return { ok: true, password: payload.p };
 }

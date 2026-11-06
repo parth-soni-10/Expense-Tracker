@@ -77,7 +77,6 @@ const document = validateState({
     tescoVouchers: 15,
     categoryBudgets: { gro: 240 },
     deletedEntryIds: [deletedId],
-    enabledTabs: ['dashboard', 'add', 'history', 'balances', 'tesco', 'insights'],
     tescoRates: { base: 13.85, sunday: 1.3, night: 1.1, bankHoliday: 1.5, sundayPremium: 3 },
     tescoWeekNos: { '2026-10-05': 41 },
     tescoPayLedger: { '2026-10-07': { id: uid(), amount: 312.4, by: 'fill' } },

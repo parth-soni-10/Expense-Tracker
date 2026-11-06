@@ -14,11 +14,10 @@
  * What makes it a fresh context, and why that matters:
  *   · `browser.newContext()` starts with empty storage for this origin, and the
  *     run asserts that before writing anything. No device is read: the browser
- *     is a new profile with no `cents:profiles`, no `cents:p/<id>/*`, no PIN and
- *     no credential. The only things it ever holds are the fixture and the
- *     default profile the app itself creates.
- *   · The document is written under `cents:p/personal/state` - the real key -
- *     and a PIN is seeded under `cents:p/personal/privacy` the way the Privacy
+ *     is a fresh context with no ledger, no PIN and no credential. The only
+ *     things it ever holds are the fixture and its PIN.
+ *   · The document is written under `expense-tracker:v1` - the real key -
+ *     and a PIN is seeded under `cents:privacySettings` the way the Privacy
  *     lock screen stores one: PBKDF2 with the app's own iteration count. There
  *     is no built-in PIN to unlock with any more, so a leg that wants a lock
  *     has to make one - and a run with no seeded credential is asserted to open
@@ -60,8 +59,8 @@ const root = resolve(here, '..');
 /* `CENTS_FIXTURE` exists so a deliberately broken copy can prove the leg fails;
    the frozen document itself is what runs by default. */
 const FIXTURE = resolve(here, process.env.CENTS_FIXTURE || 'fixtures/expense-tracker-v1.schema2.json');
-const KEY = 'cents:p/personal/state';
-const PRIVACY_KEY = 'cents:p/personal/privacy';
+const KEY = 'expense-tracker:v1';
+const PRIVACY_KEY = 'cents:privacySettings';
 /* A PIN this run invents. The app ships no credential of its own, so the lock
    this leg exercises is one it seeds exactly as the Privacy lock screen would;
    `check-pin-screens.mjs` holds the iteration count to app.js's. */
@@ -244,7 +243,7 @@ try {
         fixture goes in. */
   await page.goto(`${base}/404.html`, { waitUntil: 'load' });
   equal('a fresh context starts with empty storage', (await page.evaluate(() => Object.keys(localStorage))).length, 0);
-  equal('no profile registry exists before the fixture is loaded', await page.evaluate(() => localStorage.getItem('cents:profiles')), null);
+  equal('no ledger exists before the fixture is loaded', await page.evaluate(() => localStorage.getItem('expense-tracker:v1')), null);
 
   /* 2. Load the frozen document under the real key, through the app's own
         save path so the document carries the integrity checksum this build
@@ -399,19 +398,12 @@ try {
 
   /* 9. Nothing else was written, and the document was not altered. */
   const keys = (await page.evaluate(() => Object.keys(localStorage))).sort();
-  equal('the context holds only the document, its PIN and the default profile', JSON.stringify(keys), JSON.stringify([KEY, PRIVACY_KEY, 'cents:profiles'].sort()));
+  equal('the context holds only the document and its PIN', JSON.stringify(keys), JSON.stringify([KEY, PRIVACY_KEY].sort()));
   const stored = await page.evaluate(key => localStorage.getItem(key), KEY);
   const storedDocument = JSON.parse(stored);
   delete storedDocument._checksum;
   equal('the stored document still deep-equals the validated fixture',
     canonical(storedDocument), canonical(seededDocument));
-  const profiles = await page.evaluate(() => {
-    try { return JSON.parse(localStorage.getItem('cents:profiles') || 'null'); } catch { return null; }
-  });
-  const profileIds = Array.isArray(profiles?.profiles) ? profiles.profiles.map(p => p.id) : [];
-  check('the registry holds no profile but the default', profileIds.every(id => id === 'personal'), profileIds.join(','));
-  check('the registry carries no PIN or credential', !profiles || (!('pinHash' in profiles) && !('credential' in profiles)));
-  check('no other profile document was created', keys.every(k => k === KEY || k === PRIVACY_KEY || k === 'cents:profiles'), keys.join(','));
 
   equal('no page error', pageErrors.length, 0);
   equal('no CSP refusal', cspRefusals.length, 0);

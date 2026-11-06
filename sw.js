@@ -74,7 +74,6 @@ const SHELL = [
   '/csv.js',
   '/sync.js',
   '/sync-merge.js',
-  '/profiles.js',
   '/tesco-pay.js',
   '/tesco.js',
   // The Insights screen and its Year in review modal - the same shape as the

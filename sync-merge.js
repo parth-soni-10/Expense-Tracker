@@ -173,12 +173,6 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
     // travel together as one value, so neither can be paired with the other
     // side's figure - and a fill recognised on one device stays a fill here.
     tescoPayLedger: { ...(older.tescoPayLedger || {}), ...(newer.tescoPayLedger || {}) },
-    // enabledTabs is a POLICY, not a collection: unioning it would let any
-    // device that still lists a tab re-grant it after the admin hid it. The
-    // fresher side wins outright - with the fallback for a side that predates
-    // the feature and so carries no list at all (that must not read as
-    // "everything visible" and undo a restriction).
-    enabledTabs: Array.isArray(newer.enabledTabs) ? newer.enabledTabs : older.enabledTabs,
     deletedEntryIds,
   };
 }

@@ -1,21 +1,13 @@
 /* ============================================================
    Sync settings - stored separately from app state.
    Lives under its own localStorage key so wiping expenses
-   doesn't wipe sync config (and vice versa).
-
-   Every key is namespaced under the ACTIVE PROFILE (profiles.js),
-   so profiles keep separate PINs, biometric credentials and sync
-   credentials. The per-profile sync password is also that
-   profile's CLOUD password: the sync proxy maps <profile-id> to a
-   dedicated APP_PASSWORD_<ID> env var and a dedicated cloud file
-   (see netlify/functions/lib/profiles.mjs).
+   doesn't wipe sync config (and vice versa). One device has one
+   sync credential, one PIN and one biometric credential.
    ============================================================ */
 
-import { nsKey } from './profiles.js';
-
-const KEY = () => nsKey('sync');
-const PRIVACY_KEY = () => nsKey('privacy');
-const BIOMETRIC_KEY = () => nsKey('bio');
+const KEY = () => 'cents:syncSettings';
+const PRIVACY_KEY = () => 'cents:privacySettings';
+const BIOMETRIC_KEY = () => 'cents:biometric';
 
 /**
  * The endpoint a device uses when it has not been pointed somewhere else.
@@ -26,8 +18,8 @@ const BIOMETRIC_KEY = () => nsKey('bio');
  * to do it. It is named for the host that serves it - Cloudflare - rather than
  * for the host this project migrated off; see LEGACY_SYNC_ENDPOINT below for
  * the old name, which is still recognised and still routed. Everything
- * else the app calls (setup-token, profiles-admin) is DERIVED from this at
- * runtime by replacing the last path segment - sync.js's setupTokenEndpoint -
+ * else the app calls (setup-token) is DERIVED from this at runtime by
+ * replacing the last path segment - sync.js's setupTokenEndpoint -
  * so a device pointed at a custom deployment moves it too.
  */
 export const DEFAULT_SYNC_ENDPOINT = '/api/sync';

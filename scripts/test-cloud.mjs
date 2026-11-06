@@ -2,7 +2,7 @@
 /**
  * Cloud storage contract test - the durable path.
  *
- * `netlify/functions/lib/cloud.mjs` keeps each profile's document in the
+ * `netlify/functions/lib/cloud.mjs` keeps the ledger document in the
  * deployment's durable store (the KV namespace, reached through a module the
  * Worker hands in) and mirrors it into GitHub when a mirror is configured.
  * Nothing is auto-detected from the host, so every other test exercises only
@@ -10,7 +10,7 @@
  * leaves the code that actually runs in production as the one path no test
  * reaches - which is what `useBlobsModule` in lib/store.mjs exists for: this
  * file hands the store a durable, getStore-compatible module and drives the
- * REAL sync and profiles-admin handlers against it, with a stubbed GitHub
+ * REAL sync handler against it, with a stubbed GitHub
  * API, no network and nothing written anywhere.
  *
  * What it pins down, all through the handlers the browser talks to:
@@ -23,7 +23,6 @@
  *   - the version token is the document's hash, so an identical re-push is not
  *     a conflict while a stale or absent one is
  *   - losing the mirror is survivable; losing the primary is reported
- *   - the owner's tab policy lands where the account's device will read it
  *   - THE MIRROR GAP: every save ends by comparing the record's version against
  *     the repo blob's own bytes and recording the verdict with the document, so
  *     a mirror that silently fell behind is a fact the next reader sees - and a
@@ -38,9 +37,8 @@
 const REPO = new URL('..', import.meta.url).href.replace(/\/$/, '');
 
 process.env.APP_PASSWORD = 'test-password-1234';
-process.env.APP_PASSWORD_SAM = 'sam-password-123456';
 process.env.GITHUB_TOKEN = 'stub-token';
-// The root secret the owner's invite links are encrypted with (see
+// The root secret setup links are encrypted with (see
 // lib/secret.mjs). 16+ characters, because shorter is refused as key material.
 process.env.CENTS_SECRET = 'cents-root-secret-for-tests';
 process.env.REPO_OWNER = 'stub-owner';
@@ -137,39 +135,30 @@ globalThis.fetch = async (url, opts = {}) => {
 };
 
 const { default: sync } = await import(REPO + '/netlify/functions/sync.mjs');
-const { default: admin } = await import(REPO + '/netlify/functions/profiles-admin.mjs');
 
-const call = (method, body, password = 'test-password-1234', profile = null, context = {}) => sync(new Request(
+const call = (method, body, password = 'test-password-1234', context = {}) => sync(new Request(
   'https://cents.test/.netlify/functions/sync',
   {
     method,
     headers: {
       'content-type': 'application/json',
       'x-cents-password': password,
-      ...(profile ? { 'x-cents-profile': profile } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
   },
 ), context);
 // The on-demand gap check - the request the app's Data menu makes.
-const mirrorCheck = (password = 'test-password-1234', profile = null) => sync(new Request(
+const mirrorCheck = (password = 'test-password-1234') => sync(new Request(
   'https://cents.test/.netlify/functions/sync?mirror=1',
   {
     method: 'GET',
-    headers: { 'x-cents-password': password, ...(profile ? { 'x-cents-profile': profile } : {}) },
+    headers: { 'x-cents-password': password },
   },
 ), {});
-const policy = payload => admin(new Request('https://cents.test/.netlify/functions/profiles-admin', {
-  method: 'POST',
-  headers: { 'content-type': 'application/json', 'x-cents-password': 'test-password-1234' },
-  body: JSON.stringify(payload),
-}), {});
-
 let pass = 0;
 const fails = [];
 const check = (label, ok, extra = '') => ok ? pass++ : fails.push(`${label}${extra ? ' - ' + extra : ''}`);
 const DOC_KEY = 'doc/personal.json';
-const SAM_KEY = 'doc/sam.json';
 
 // A document in the mirror and nothing in Blobs: a deployment that predates
 // this module, which is the state every existing site upgrades from.
@@ -249,7 +238,7 @@ gh.calls.length = 0;
 const quick = await call(
   'PUT',
   { content: { ...edited, settings: { monthlyBudget: 830 } }, sha: oneCall.sha },
-  'test-password-1234', null, { waitUntil: promise => handedOff.push(promise) },
+  'test-password-1234', { waitUntil: promise => handedOff.push(promise) },
 );
 const quickBody = await quick.json();
 check('a save is not gated on the mirror', !quickBody.conflict && !!quickBody.sha, JSON.stringify(quickBody));
@@ -314,35 +303,11 @@ const recoverPush = await call('PUT', { content: { ...edited, settings: { monthl
 check('and saves work again', recoverPush.status === 200 && storedRecord('cents-cloud', DOC_KEY)?.content?.settings?.monthlyBudget === 950, `got ${recoverPush.status}`);
 
 // The recovery path this module documents: drop the primary record and the next
-// read hands the profile back to the mirror and seeds it again.
+// read hands the ledger back to the mirror and seeds it again.
 backing.get('cents-cloud').delete(DOC_KEY);
 const reseeded = await (await call('GET')).json();
 check('deleting the primary record falls back to the mirror', reseeded.content?.settings?.monthlyBudget === 950, JSON.stringify(reseeded.content?.settings));
 check('and seeds the primary from it again', storedRecord('cents-cloud', DOC_KEY)?.content?.settings?.monthlyBudget === 950);
-
-// ---- profiles stay in separate documents -----------------------------------
-const samPut = await call('PUT', { content: { version: 2, entries: [], settings: { monthlyBudget: 111 } }, sha: null }, 'sam-password-123456', 'sam');
-check('a profile writes its own document', samPut.status === 200 && storedRecord('cents-cloud', SAM_KEY)?.content?.settings?.monthlyBudget === 111);
-check('which leaves the default profile\u2019s record alone', storedRecord('cents-cloud', DOC_KEY)?.content?.settings?.monthlyBudget === 950, JSON.stringify(storedRecord('cents-cloud', DOC_KEY)?.content?.settings));
-check('and a different mirror file', JSON.parse(mirrors.get('data-sam.json')).settings.monthlyBudget === 111);
-check('the default password still cannot reach it', (await call('GET', null, 'test-password-1234', 'sam')).status === 401);
-
-// ---- the owner's tab policy lands where the account reads it ---------------
-const applied = await policy({ action: 'policy', profile: 'sam', enabledTabs: ['dashboard', 'history'] });
-const appliedBody = await applied.json();
-check('the owner can write an account policy', applied.status === 200 && appliedBody.applied === true, `${applied.status} ${JSON.stringify(appliedBody)}`);
-check('and it lands in the primary', JSON.stringify(storedRecord('cents-cloud', SAM_KEY)?.content?.settings?.enabledTabs) === '["dashboard","history"]', JSON.stringify(storedRecord('cents-cloud', SAM_KEY)?.content?.settings));
-check('and in that account mirror too', JSON.stringify(JSON.parse(mirrors.get('data-sam.json')).settings.enabledTabs) === '["dashboard","history"]');
-const samSees = await (await call('GET', null, 'sam-password-123456', 'sam')).json();
-check('and the account device reads it back', JSON.stringify(samSees.content?.settings?.enabledTabs) === '["dashboard","history"]', JSON.stringify(samSees.content?.settings));
-check('the policy write did not disturb the entries', JSON.stringify(samSees.content?.entries) === '[]');
-// An account the owner invites may never have synced: there is no document to
-// carry a policy then, which is not an error - the next invite carries it.
-process.env.APP_PASSWORD_KATE = 'kate-password-12345';
-const pending = await (await policy({ action: 'policy', profile: 'kate', enabledTabs: ['dashboard'] })).json();
-check('a never-synced account reports pending, not failure', pending.pending === true, JSON.stringify(pending));
-check('and no document is invented for it', storedRecord('cents-cloud', 'doc/kate.json') === null);
-delete process.env.APP_PASSWORD_KATE;
 
 // ---- the mirror gap: measured after every save, and written down -----------
 // A save commits to the store and hands the mirror to waitUntil, so the repo can
@@ -477,7 +442,7 @@ check('with no mirror configured the check says so and calls nobody',
 process.env.GITHUB_TOKEN = savedToken;
 
 // ---- no mirror configured is a supported shape, not an outage --------------
-// Last, because it empties one profile's document on purpose. A deployment with
+// Last, because it empties the ledger document on purpose. A deployment with
 // no token has no mirror at all (lib/gh.mjs's mirrorConfigured), which is the
 // same "one durable primary" shape the site ran on with Blobs - so a missing
 // document must read as absent, and a save must still commit. Reporting either

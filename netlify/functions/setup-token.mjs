@@ -29,16 +29,14 @@
    The issue path is protected by the same constant-time compare,
    failure sleep, and per-IP throttle as sync.mjs.
 
-   Required env vars: CENTS_SECRET (or GITHUB_TOKEN), plus the
-   profile's own password: APP_PASSWORD, or APP_PASSWORD_<ID>. The
-   store is the deployment's durable one; it falls back to in-memory
+   Required env vars: CENTS_SECRET (or GITHUB_TOKEN) and APP_PASSWORD.
+   The store is the deployment's durable one; it falls back to in-memory
    where no store is bound.
    ============================================================ */
 
 import { createHash } from 'node:crypto';
 import { issueSetupToken, redeemSetupToken, SETUP_TOKEN_TTL_MS } from './lib/tokens.mjs';
 import { safeEqual, createFailureThrottle } from './lib/auth.mjs';
-import { resolveProfileForAuth, profileAuthMessage } from './lib/profiles.mjs';
 import { getStore } from './lib/store.mjs';
 import { rootSecret } from './lib/secret.mjs';
 
@@ -48,7 +46,7 @@ const failureThrottle = createFailureThrottle({ windowMs: 5 * 60 * 1000, max: 15
 function corsHeaders(request) {
   const origin = request.headers.get('origin');
   const cors = {
-    'Access-Control-Allow-Headers': 'Content-Type, X-Cents-Password, X-Cents-Setup-Token, X-Cents-Profile',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Cents-Password, X-Cents-Setup-Token',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Max-Age': '86400',
     'Cache-Control': 'no-store',
@@ -76,9 +74,10 @@ export default async (request, _context) => {
   if (request.method === 'OPTIONS') return ok({}, 200, cors);
   if (request.method !== 'POST') return err('Method not allowed', 405, cors);
 
-  const profile = resolveProfileForAuth(request);
-  if (!profile.ok) return err(profileAuthMessage(profile), 500, cors);
-  const expected = profile.expected;
+  const expected = process.env.APP_PASSWORD;
+  if (typeof expected !== 'string' || expected.length < 8) {
+    return err('APP_PASSWORD env var is missing or too short (at least 8 characters)', 500, cors);
+  }
   const root = rootSecret();
   if (!root.ok) return err(root.error, 500, cors);
   const secret = root.secret;
@@ -130,15 +129,7 @@ export default async (request, _context) => {
       // has been recorded.
       return err('Could not verify setup token - try again', 503, cors);
     }
-    // The profile id rides back so a second device adopts the same id -
-    // and therefore the same cloud file - instead of guessing a slug. The tab
-    // policy rides with it, so an account invited by the owner arrives already
-    // configured with the tabs they allowed.
-    return ok({
-      password: redeemed.password,
-      profile: redeemed.profileId,
-      ...(redeemed.tabs ? { tabs: redeemed.tabs } : {}),
-    }, 200, cors);
+    return ok({ password: redeemed.password }, 200, cors);
   }
   if (password) {
     const throttle = failureThrottle.check(request);
@@ -159,7 +150,7 @@ export default async (request, _context) => {
       return err('Bad app password', 401, cors);
     }
     return ok({
-      token: await issueSetupToken(secret, expected, profile.id),
+      token: await issueSetupToken(secret, expected),
       expiresInDays: Math.round(SETUP_TOKEN_TTL_MS / (24 * 60 * 60 * 1000)),
     }, 200, cors);
   }

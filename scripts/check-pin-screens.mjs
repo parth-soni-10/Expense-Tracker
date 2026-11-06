@@ -58,13 +58,13 @@ if (!existsSync(join(root, LEG))) {
 
   // 1./2. the document, the key, the PIN the leg seeds, the fresh context.
   require('fixtures/expense-tracker-v1.schema2.json', 'the leg must load the frozen fixture, not a document of its own.');
-  require('cents:p/personal/state', 'the document is written under the key the app actually reads.');
+  require("'expense-tracker:v1'", 'the document is written under the key the app actually reads.');
   require("await import('/storage.js')", 'the fixture must be seeded through the app save path; a raw document predates the integrity checksum and is quarantined on load.');
   require('_checksum', 'the seed and the final comparison must account for the storage integrity checksum, not compare storage metadata to the frozen fixture.');
   // The app ships no credential, so the leg has to make one. What matters is
   // that it makes it the way the app does - its own PIN, stored as PBKDF2 under
   // the device-only key - or the lock it exercises is not the lock users meet.
-  require('cents:p/personal/privacy', 'the seeded PIN must live under the device-only key the app reads, not in the document.');
+  require('cents:privacySettings', 'the seeded PIN must live under the device-only key the app reads, not in the document.');
   require('pbkdf2Sync(', 'the seeded credential must be derived with the KDF the app verifies.');
   require('randomUUID()', 'the salt must be per-run, exactly as the Privacy lock screen writes it.');
   require("kdf: 'pbkdf2'", 'a seeded credential without its kdf marker would be verified as the legacy unsalted shape.');
@@ -75,7 +75,6 @@ if (!existsSync(join(root, LEG))) {
   if (leg.includes('100901')) fail(`${LEG} still knows the old built-in PIN - the app has no default credential to fall back on.`);
   require('browser.newContext(', 'a fresh context is the whole point: no device, no profile, no PIN of a real user.');
   require('a fresh context starts with empty storage', 'the empty-storage assertion is what proves the context is fresh.');
-  require('cents:profiles', 'the leg must assert the profile registry it leaves behind.');
 
   // 3. the frozen clock.
   require('page.clock.setFixedTime(', 'the dashboard is keyed on the wall clock; the fixture is frozen in one month, so the leg must pin it.');

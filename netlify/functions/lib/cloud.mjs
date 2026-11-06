@@ -104,7 +104,6 @@
 import { createHash } from 'node:crypto';
 import { openStore } from './store.mjs';
 import { ghFetch, decodeBase64, encodeBase64, contentsPath, mirrorConfigured } from './gh.mjs';
-import { cloudFileFor } from './profiles.mjs';
 
 // The store name and the key format in one place each: every reader and writer
 // of a profile's document goes through these, so a second copy of either would
@@ -411,7 +410,7 @@ async function readGithubDoc(profileId, config) {
   // an error) is what lets a deployment without a token answer honestly: the
   // profile simply has no cloud copy yet.
   if (!mirrorConfigured()) return { exists: false };
-  const file = cloudFileFor(profileId, config.file);
+  const file = config.file;
   const r = await ghFetch(contentsPath({ ...config, file }));
   if (r.status === 404) return { exists: false };
   if (!r.ok) {
@@ -444,7 +443,7 @@ async function readGithubDoc(profileId, config) {
  */
 async function mirrorToGithub(profileId, config, json, { sha, message, branch }) {
   if (!mirrorConfigured()) return null;
-  const file = cloudFileFor(profileId, config.file);
+  const file = config.file;
   const path = `/repos/${config.owner}/${config.repo}/contents/${encodeURIComponent(file)}`;
   const put = s => ghFetch(path, {
     method: 'PUT',

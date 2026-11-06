@@ -47,7 +47,7 @@ const fails = [];
 const SOURCES = [
   'styles.css', 'index.html', 'app.js', 'insights.js', 'tesco.js',
   'app/lib/tesco-pay.ts', 'app/lib/storage.ts', 'app/lib/settings.ts',
-  'app/lib/profiles.ts', 'app/lib/sync.ts', 'app/lib/sync-merge.ts',
+'app/lib/sync.ts', 'app/lib/sync-merge.ts',
 ].filter(existsSync);
 
 const css = read('styles.css');

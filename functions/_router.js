@@ -4,8 +4,7 @@
  * This file only adapts how the functions under netlify/functions/ are hosted.
  * Pages compiles this directory (see `functions/[[path]].js`, the catch-all
  * route) and it imports those files, so the sync proxy, the cloud document
- * store, the recovery tokens and the profiles admin keep exactly one
- * implementation - the one the site ran on, and the one the guard suite
+ * store and the recovery tokens keep exactly one implementation - the one the site ran on, and the one the guard suite
  * exercises. The `_` prefix keeps this file out of the routing table: the only
  * route is the catch-all beside it.
  *
@@ -16,7 +15,7 @@
  *              (CENTS_KV), handed to lib/store.mjs through the injection point
  *              that file already documented for hosts other than Netlify; see
  *              lib/kv-store.mjs. No caller changed, and the store's answer to
- *              "is this durable?" - which is what decides whether a profile's
+ *              "is this durable?" - which is what decides whether the ledger's
  *              cloud document commits to the primary or falls back to the
  *              GitHub mirror (lib/cloud.mjs) - is still true.
  *
@@ -47,13 +46,12 @@
 
 import syncFunction from '../netlify/functions/sync.mjs';
 import setupTokenFunction from '../netlify/functions/setup-token.mjs';
-import profilesAdminFunction from '../netlify/functions/profiles-admin.mjs';
 import feedbackFunction from '../netlify/functions/feedback.mjs';
 import { useBlobsModule } from '../netlify/functions/lib/store.mjs';
 import { kvBlobsModule } from '../netlify/functions/lib/kv-store.mjs';
 import { useFeedbackKv } from '../netlify/functions/lib/feedback-kv.mjs';
 
-// The four URL-reachable entry points, each served under two spellings. The
+// The three URL-reachable entry points, each served under two spellings. The
 // paths are written out rather than built from a prefix because they are a
 // contract with the browser, not a convention: /api/sync is the endpoint
 // settings.js defaults to, /.netlify/functions/sync is the name a device that
@@ -72,7 +70,6 @@ import { useFeedbackKv } from '../netlify/functions/lib/feedback-kv.mjs';
 const ROUTES = {
   '/api/sync': syncFunction,
   '/api/setup-token': setupTokenFunction,
-  '/api/profiles-admin': profilesAdminFunction,
   // Feedback is the one route no existing device has saved, so the legacy
   // spelling is symmetry rather than a stranded client; check-worker-config
   // requires the pair to stay whole either way.
@@ -80,7 +77,6 @@ const ROUTES = {
   // The pre-rename spelling of the same four, kept for devices that stored it.
   '/.netlify/functions/sync': syncFunction,
   '/.netlify/functions/setup-token': setupTokenFunction,
-  '/.netlify/functions/profiles-admin': profilesAdminFunction,
   '/.netlify/functions/feedback': feedbackFunction,
 };
 

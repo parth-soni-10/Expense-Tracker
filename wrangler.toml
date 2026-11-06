@@ -38,7 +38,7 @@ compatibility_date = "2026-10-01"
 # asserts the module stays free of both.
 compatibility_flags = ["nodejs_compat"]
 
-# The KV namespace every profile's cloud document, its sync state and its push
+# The KV namespace the ledger's cloud document, its sync state and its push
 # subscriptions live in - the only copy.
 [[kv_namespaces]]
 binding = "CENTS_KV"

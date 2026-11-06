@@ -104,10 +104,7 @@ const openers = new Set(menuBlock ? [...menuBlock[1].matchAll(/\b((?:open|show|s
 //   openRestorePicker  - the OS file dialog, which a page cannot see or dismiss;
 //   openCsvPicker      - its twin for the CSV import: also the OS file dialog
 //                        (same picker shape, accept list swapped);
-//   showProfilePicker  - the menu row and the header chip that open it exist only
-//                        when the device holds more than one profile, so a step
-//                        for it would report "skipped" on every ordinary run.
-const UNAUDITABLE = new Set(['openRestorePicker', 'openCsvPicker', 'showProfilePicker']);
+const UNAUDITABLE = new Set(['openRestorePicker', 'openCsvPicker']);
 const declared = new Set([...harness.matchAll(/const MODAL_OPENERS = \[([\s\S]*?)\];/g)]
   .flatMap(m => [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1])));
 if (!declared.size) fail(`${HARNESS}: no MODAL_OPENERS list - this guard reads which menu modals are audited from it.`);

@@ -98,14 +98,6 @@
   "settings": {
     "monthlyBudget": 900,
     "currency": "€",
-    "enabledTabs": [
-      "dashboard",
-      "add",
-      "history",
-      "balances",
-      "tesco",
-      "insights"
-    ],
     "tescoVouchers": 15,
     "cashBase": 0,
     "coinsManual": true,

@@ -3,23 +3,61 @@
    Strict validation: NaN amounts and empty dates are filtered.
    UUID fallback for older browsers / file:// previews.
 
-   Every key here is namespaced per profile by profiles.js, so one
-   profile's document can never be read or overwritten by another.
+   One device has one ledger. These keys are fixed: the old profile
+   namespace is migrated once, below, and never read afterwards.
    ============================================================ */
-import { SEED_SETTINGS, TABS, RECURRING_FREQUENCIES } from './seed.js';
+import { SEED_SETTINGS, RECURRING_FREQUENCIES } from './seed.js';
 import { getPrivacyPin, setPrivacyPin } from './settings.js';
-import { nsKey } from './profiles.js';
 // The one CSV field rule in the app. tesco.js writes and reads the workbook
 // with the same one, so a note that is guarded here is guarded there too.
 import { csvDocument, csvRows, csvDate, csvUnquote, isRealDate, CSV_BOM } from './csv.js';
 
-const KEY = () => nsKey('state');
-// Where an UNREADABLE stored document is parked instead of being lost. Kept
-// per profile: a corrupt document belongs to the profile that wrote it, and
-// one profile's boot must never overwrite the copy another needs.
-const QUARANTINE_KEY = () => nsKey('quarantine');
+const PROFILE_KEYS = Object.freeze({
+  state: 'expense-tracker:v1',
+  quarantine: 'expense-tracker:unreadable',
+  privacy: 'cents:privacySettings',
+  bio: 'cents:biometric',
+  sync: 'cents:syncSettings',
+  undo: 'cents-undo-journal',
+  alerts: 'cents-dismissed-alerts',
+  notifs: 'cents:notifs',
+});
+
+const KEY = () => PROFILE_KEYS.state;
+// Where an UNREADABLE stored document is parked instead of being lost.
+const QUARANTINE_KEY = () => PROFILE_KEYS.quarantine;
 // A one-shot message the UI shows after boot (see takeStorageNotice).
 let storageNotice = null;
+
+/**
+ * Move the owner profile's device-local keys into the single-ledger keys.
+ * Profiles were never synced as a registry, so this runs once on every device
+ * that still has one. Personal is the profile kept; a copy that cannot be
+ * written is left in place rather than dropped, and the registry is only
+ * removed once every key has moved.
+ */
+function migrateProfileStorage() {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    let failed = false;
+    for (const [base, destination] of Object.entries(PROFILE_KEYS)) {
+      const source = `cents:p/personal/${base}`;
+      let raw = null;
+      try { raw = localStorage.getItem(source); } catch { failed = true; }
+      if (raw == null) continue;
+      try {
+        localStorage.setItem(destination, raw);
+        if (localStorage.getItem(destination) === raw) localStorage.removeItem(source);
+      } catch { failed = true; }
+    }
+    if (!failed) {
+      localStorage.removeItem('cents:profiles');
+      try { sessionStorage.removeItem('cents:activeProfile'); } catch { /* session unavailable */ }
+    }
+  } catch { /* storage unavailable: leave the profile keys for a later boot */ }
+}
+
+migrateProfileStorage();
 
 /** Consume the pending storage notice, if any. */
 export function takeStorageNotice() {
@@ -32,11 +70,6 @@ export function takeStorageNotice() {
 export function unreadableBackup() {
   try { return localStorage.getItem(QUARANTINE_KEY()); } catch { return null; }
 }
-
-// The first run after the profiles upgrade moves the legacy global keys into
-// the "personal" profile (profiles.js). The legacy document is authoritative:
-// it is what every device has been reading and syncing since profiles were
-// last absent, so it deliberately overwrites any older cents:p/personal/* copy.
 
 export const uid = () =>
   (globalThis.crypto?.randomUUID?.())
@@ -590,16 +623,6 @@ function normalizeTesco(raw) {
   return out;
 }
 
-/** Which tabs a profile may open. Canonical order, unknown ids dropped, and
- *  the dashboard is always present - it is the landing page, so a document
- *  that hid it (or a typo'd list that removed everything) would strand the
- *  user on a blank screen with no navigation. */
-function normalizeEnabledTabs(raw) {
-  if (!Array.isArray(raw)) return [...TABS];
-  const kept = TABS.filter(id => id === 'dashboard' || raw.includes(id));
-  return kept;
-}
-
 export function validateState(s) {
   if (!s || !Array.isArray(s.entries)) return defaultState();
   const out = { ...s };
@@ -682,7 +705,6 @@ export function validateState(s) {
     tescoWeekNos: normalizeWeekNos(safeSettings.tescoWeekNos),
     tescoHoliday: normalizeTescoHoliday(safeSettings.tescoHoliday),
     tescoPayLedger: normalizeTescoPayLedger(safeSettings.tescoPayLedger),
-    enabledTabs: normalizeEnabledTabs(safeSettings.enabledTabs),
   };
   // `tourSeen` was the walkthrough's flag. The tour is gone, so the key is shed
   // rather than carried as a dead setting that would sync between devices forever
@@ -833,33 +855,9 @@ export function saveState(state) {
   }
 }
 
-/** Read a specific profile's document as this device holds it. */
+/** Read the stored document's exact bytes. */
 export function readStateText() {
   try { return localStorage.getItem(KEY()); } catch { return null; }
-}
-
-/** Read a specific profile's document as this device holds it.
- *  The Admin panel is the only place one profile reads another's. */
-export function loadStateFor(profileId) {
-  try { return validateState(JSON.parse(localStorage.getItem(nsKey('state', profileId)) || 'null')); }
-  catch { return defaultState(); }
-}
-
-/** Apply a settings patch to another profile's document, leaving the rest of
- *  it untouched. Bumps the change stamp so the patched profile (on any device)
- *  keeps the new value through the next merge. Returns false if the write
- *  failed, so the caller can say so instead of pretending it worked. */
-export function patchProfileSettings(profileId, patch) {
-  const next = loadStateFor(profileId);
-  next.settings = { ...next.settings, ...patch };
-  next.lastLocalChangeAt = new Date().toISOString();
-  try {
-    localStorage.setItem(nsKey('state', profileId), JSON.stringify(next));
-    return true;
-  } catch (e) {
-    console.warn('Failed to update another profile\u2019s settings:', e);
-    return false;
-  }
 }
 
 export function resetToBlank() {
@@ -1207,7 +1205,7 @@ export function parseEntriesCsv(text, resolve = {}, existing = []) {
 // app.js offers the newest one that still has something to restore. The journal
 // is intentionally kept out of the synced state: it is a per-device safety net,
 // never part of the cloud payload.
-const UNDO_KEY = () => nsKey('undo');
+const UNDO_KEY = () => PROFILE_KEYS.undo;
 // The undo journal is a STACK of up to UNDO_STACK_MAX records, newest first:
 // the FAB offering "the last action" only ever read the newest one, so an older
 // record was being overwritten rather than outgrown. A single object - the

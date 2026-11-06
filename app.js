@@ -2,12 +2,11 @@
    Expense Tracker - editorial-minimal SPA
    Hash routing: #dashboard (default) | #add | #history | #balances | #insights
    ============================================================ */
-import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, isValidCheckpointDate, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, loadStateFor, patchProfileSettings, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, MAX_BACKUP_BYTES, MAX_ENTRY_AMOUNT, downloadText } from './storage.js';
-import { CATEGORIES, METHODS, TABS, HIDEABLE_TABS } from './seed.js';
+import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, isValidCheckpointDate, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, MAX_BACKUP_BYTES, MAX_ENTRY_AMOUNT, downloadText } from './storage.js';
+import { CATEGORIES, METHODS, TABS } from './seed.js';
 import { getSyncSettings, patchSyncSettings, clearSyncSettings, getPrivacyPin, setPrivacyPin, clearPrivacyPin, getBiometricCredential, setBiometricCredential, clearBiometricCredential, DEFAULT_SYNC_ENDPOINT, isDefaultSyncEndpoint } from './settings.js';
-import { syncPull, syncPush, syncTestConnection, syncStatus, syncCheckMirror, mirrorStatus, relativeTime, notifySyncChange, subscribeSync, syncIssueSetupToken, syncExchangeSetupToken, syncIssueProfileInvite, syncPushProfilePolicy } from './sync.js';
+import { syncPull, syncPush, syncTestConnection, syncStatus, syncCheckMirror, mirrorStatus, relativeTime, notifySyncChange, subscribeSync, syncIssueSetupToken, syncExchangeSetupToken } from './sync.js';
 import { mergeStates } from './sync-merge.js';
-import { listProfiles, activeProfile, createProfile, renameProfile, deleteProfile, setActiveProfileId, getActiveProfileId, hasSessionChoice, nsKey, profileEnvName, isAdminProfile, setProfileIcon } from './profiles.js';
 // The Tesco Pay ENGINE only: what the dashboard's Tesco line needs. The screen,
 // the roster reader, the photo pipeline and the workbook importer live in
 // tesco.js and are fetched on the first visit to #tesco (see tescoScreen()).
@@ -400,9 +399,8 @@ function getPinCredential() {
  *  Cached for the session, because this is read on every render AND on every
  *  interaction  resetIdleLock is bound to pointerdown, keydown, wheel and
  *  touchstart  and each uncached answer is a localStorage read plus a JSON
- *  parse. Only three things can change it: a PIN being set, a PIN being removed,
- *  and a profile switch (the credential is namespaced per profile), and each of
- *  those clears the cache where it happens. */
+ *  parse. Only two things can change it: a PIN being set and a PIN being
+ *  removed, and each of those clears the cache where it happens. */
 let pinLockCache = null;
 function hasPinLock() {
   if (pinLockCache === null) pinLockCache = !!getPinCredential();
@@ -999,525 +997,6 @@ document.addEventListener('visibilitychange', () => {
   resetIdleLock();
 });
 
-// ================= Profiles (Netflix-style) =================
-// Profiles are device-local spaces with separate entries, balances, PINs and
-// cloud files. The gate below decides what the user meets first: a single
-// profile boots straight into the classic flow (lock or onboarding); a tab
-// that has already answered "who's tracking?" lands on that profile's lock;
-// a fresh visit with several profiles meets the picker. "Who are you?" then
-// "PIN?"  in that order, so nobody is ever asked for a PIN before an identity.
-
-/** "sam-p" -> "Sam P"  the display name to offer for an adopted profile. */
-function profileNameFromId(id) {
-  const words = String(id).split('-').filter(Boolean);
-  return words.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || 'Profile';
-}
-
-function initialOf(name) {
-  return String(name || '?').trim().charAt(0).toUpperCase() || '?';
-}
-
-// ---------- profile pictures ----------
-// Inline SVG glyphs on a colour derived from the profile id: no image files, so
-// there is nothing extra to fetch before the picker can paint and nothing for
-// the service worker to cache-bust. Like the name, the choice lives on the
-// device registry (profiles.js)  it is picked before unlock and never syncs.
-const AVATAR_ART = {
-  cat: '<path d="M5.5 9.5V4l3.6 3M18.5 9.5V4l-3.6 3"/><circle cx="12" cy="13" r="6.2"/><path d="M9.6 12.4v.02M14.4 12.4v.02M10.2 16c1.1.7 2.5.7 3.6 0M5.8 13.5H3.2M20.8 13.5h-2.6"/>',
-  dog: '<circle cx="12" cy="12.5" r="6.2"/><path d="M6.2 7.4C4.2 7.6 3 9.2 3 11.2s1.2 3.2 3.2 3.4M17.8 7.4c2 .2 3.2 1.8 3.2 3.8s-1.2 3.2-3.2 3.4"/><circle cx="12" cy="15" r="1.8"/><path d="M12 17v2.2"/>',
-  bear: '<circle cx="7.2" cy="6.8" r="2.6"/><circle cx="16.8" cy="6.8" r="2.6"/><circle cx="12" cy="13.4" r="6.4"/><circle cx="12" cy="15" r="2.4"/><path d="M10.4 11.4v.02M13.6 11.4v.02"/>',
-  fox: '<path d="M4.6 5.2l3.3 4.5M19.4 5.2l-3.3 4.5"/><path d="M12 20.6c3.6 0 6.5-2.9 6.5-6.5S15.6 6.2 12 6.2 5.5 10.2 5.5 14.1 8.4 20.6 12 20.6z"/><path d="M9.7 12.8v.02M14.3 12.8v.02M12 16.6l1.6-1.3H10.4z"/>',
-  robot: '<path d="M12 2.8v3"/><rect x="4.8" y="5.8" width="14.4" height="12.4" rx="3"/><path d="M2.6 10.8v3M21.4 10.8v3M9.5 10.8v.02M14.5 10.8v.02M9.8 14.8h4.4"/>',
-  ghost: '<path d="M6 20.4V11.6a6 6 0 0112 0v8.8l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4z"/><path d="M10 11.2v.02M14 11.2v.02"/>',
-  rocket: '<path d="M12 2.8c2.6 1.9 3.8 5.1 3.8 8.5l2.4 3.2-2.8.4-.9 3.1-2.5-1.7-2.5 1.7-.9-3.1-2.8-.4 2.4-3.2c0-3.4 1.2-6.6 3.8-8.5z"/><circle cx="12" cy="9.6" r="1.7"/>',
-  star: '<path d="M12 3.4l2.7 5.5 6 .9-4.35 4.24L17.4 20l-5.4-2.85L6.6 20l1.05-5.96L3.3 9.8l6-.9z"/>',
-  heart: '<path d="M12 20.4S4.6 15.8 4.6 10.9A4.1 4.1 0 0112 8.2a4.1 4.1 0 017.4 2.7c0 4.9-7.4 9.5-7.4 9.5z"/>',
-  bolt: '<path d="M13.4 2.6L5.4 13.2h5.6L10.6 21.4l8-10.6h-5.6z"/>',
-  moon: '<path d="M20.4 14.6A8.6 8.6 0 019.4 3.6a8.6 8.6 0 1011 11z"/>',
-  football: '<circle cx="12" cy="12" r="8.2"/><path d="M12 8.4l3.2 2.3-1.2 3.7h-4L8.8 10.7z"/>',
-  gamepad: '<rect x="2.4" y="7.6" width="19.2" height="9.4" rx="4.4"/><path d="M7.4 10.4v3.6M5.6 12.2h3.6M15.8 11.6v.02M18 14v.02"/>',
-  music: '<path d="M9.4 17.6V6.4l8.6-2v11.2"/><circle cx="6.8" cy="17.8" r="2.6"/><circle cx="15.4" cy="15.6" r="2.6"/>',
-  pizza: '<path d="M12 20.6L4.4 6.2a16 16 0 0115.2 0z"/><circle cx="12" cy="11" r="1"/><circle cx="9.4" cy="15.4" r="1"/><circle cx="14.6" cy="15.4" r="1"/>',
-  crown: '<path d="M3.6 17.6L2.6 7.4l5 3.4L12 5.4l4.4 5.4 5-3.4-1 10.2z"/><path d="M4.6 20.4h14.8"/>',
-  smile: '<circle cx="12" cy="12" r="8.2"/><path d="M8.6 13.6a4.6 4.6 0 006.8 0M9.6 9.6v.02M14.4 9.6v.02"/>',
-  flower: '<circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="6" r="2.4"/><circle cx="17.2" cy="9.8" r="2.4"/><circle cx="15.2" cy="15.8" r="2.4"/><circle cx="8.8" cy="15.8" r="2.4"/><circle cx="6.8" cy="9.8" r="2.4"/>',
-};
-// Eight background hues, all dark enough to carry a white glyph in either
-// theme. Which one a profile gets is derived from its id, so the colour is
-// stable across devices and changing the picture never changes the colour.
-const AVATAR_COLORS = ['#35B877', '#4C7DF0', '#B8862B', '#C2547A', '#7C5CE0', '#2E8C9E', '#B5543A', '#5E8C3F'];
-function avatarColor(profileId) {
-  let hash = 0;
-  for (const ch of String(profileId)) hash = (hash * 31 + ch.charCodeAt(0)) % 9973;
-  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
-}
-function avatarGlyph(icon) {
-  const art = AVATAR_ART[icon];
-  return art ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${art}</svg>` : null;
-}
-/** One avatar box for a profile, wearing the profile-derived colour so that
- *  picking a picture never changes it. `icon` is explicit because the picker
- *  draws every choice for one profile.
- *
- *  A glyph that is missing for any reason falls back to the initial, because
- *  `$` silently skips a non-string `innerHTML` (it will not write the word
- *  "undefined" into an element) and what a missed lookup leaves behind is a
- *  blank disc. Every avatar in the app is built here so no surface can. */
-function avatarBox(profile, icon, sizeStyle = '') {
-  const art = avatarGlyph(icon);
-  const box = { class: 'profile-avatar', 'aria-hidden': 'true',
-    style: `${sizeStyle}background:${avatarColor(profile?.id)};color:#fff;` };
-  return art ? $('span', { ...box, innerHTML: art }) : $('span', box, initialOf(profile?.name));
-}
-
-/** The avatar for a profile at a fixed size, for the chip, the tiles and the
- *  admin rows. */
-function profileAvatar(profile, px = 34) {
-  return avatarBox(profile, profile?.icon,
-    `width:${px}px;height:${px}px;font-size:${Math.max(9, Math.round(px * 0.38))}px;`);
-}
-
-/** Pick a picture for one profile. The admin can do this for anyone; a user's
- *  own entry point is the picker, which only ever edits the active profile. */
-function openAvatarPicker(profile, onPicked = null) {
-  if (document.querySelector('.avatar-mgr-bg')) return;
-  const bg = $('div', { class: 'modal-bg avatar-mgr-bg', onClick: ev => { if (ev.target === bg) close(); } });
-  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Picture for ${profile.name}`, style: 'max-width:440px;' });
-  const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); };
-  const onKey = ev => { if (ev.key === 'Escape' && isTopModal(bg)) { ev.preventDefault(); close(); } };
-  document.addEventListener('keydown', onKey, true);
-
-  const pick = (icon) => {
-    const r = setProfileIcon(profile.id, icon);
-    if (r.error) { toast(r.error); return; }
-    close();
-    toast(icon ? `Picture updated for ${profile.name}.` : `${profile.name} shows their initial again.`);
-    render();
-    if (onPicked) onPicked();
-  };
-
-  // The initial is the selection whenever no picture is drawn  including an id
-  // this build does not know (it would otherwise show nothing selected).
-  const showing = avatarGlyph(profile.icon) ? profile.icon : null;
-  const grid = $('div', { class: 'avatar-grid', role: 'group', 'aria-label': 'Pictures' });
-  grid.append($('button', {
-    type: 'button', class: 'avatar-choice' + (showing ? '' : ' on'),
-    'aria-label': `Initial for ${profile.name}`, 'aria-pressed': String(!showing),
-    onClick: () => pick(null),
-  }, avatarBox(profile, null)));
-  for (const id of Object.keys(AVATAR_ART)) {
-    const on = showing === id;
-    grid.append($('button', {
-      type: 'button', class: 'avatar-choice' + (on ? ' on' : ''),
-      'aria-label': id, 'aria-pressed': String(on), onClick: () => pick(id),
-    }, avatarBox(profile, id)));
-  }
-
-  modal.append(
-    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;' },
-      $('h2', { class: 'serif', style: 'font-size:24px;font-weight:400;' }, 'Choose a picture'),
-      $('button', { type: 'button', class: 'btn-link', onClick: close }, 'Close')),
-    $('p', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, `Shown next to ${profile.name} on this device.`),
-    grid,
-  );
-  bg.appendChild(modal);
-  stackModal(bg);
-  grid.querySelector('.avatar-choice')?.focus();
-}
-
-/** Toggle one tab for one user. The setting is written into the TARGET's own
- *  document (patching it preserves their entries), so it syncs with their data
- *  rather than living only on this device. The dashboard is not in
- *  HIDEABLE_TABS, so a user can never be left with an empty nav. */
-function setProfileTab(profile, route, visible, isCurrent, redraw) {
-  const current = isCurrent ? enabledTabs() : loadStateFor(profile.id).settings.enabledTabs;
-  const next = TABS.filter(id => (id === route ? visible : current.includes(id)));
-  if (isCurrent) {
-    state.settings.enabledTabs = next;
-    persist();
-    render();
-    redraw();
-    return;
-  }
-  if (!patchProfileSettings(profile.id, { enabledTabs: next })) {
-    toast('Could not save that change on this device.');
-    return;
-  }
-  toast(`${titleFor(route)} ${visible ? 'shown to' : 'hidden from'} ${profile.name}.`);
-  redraw();
-  sendTabPolicy(profile, next);
-}
-
-// ---------- inviting someone to their own account ----------
-/** Why an invite could not be minted, in the terms of the screen the owner
- *  would go and fix it on. The server's own message already names the exact
- *  env var for a missing account credential, so it is passed through. */
-function inviteFailure(r) {
-  if (r.reason === 'not_configured') return 'Turn on Cloud sync first (\u2630 \u2192 Cloud sync) - an invite is minted with the owner\u2019s password.';
-  if (r.reason === 'invalid_endpoint') return 'Cloud sync points somewhere without the invite function - check the URL.';
-  if (r.reason === 'auth') return 'The password in Cloud sync is not the owner\u2019s password - invites need APP_PASSWORD.';
-  if (r.reason === 'network') return 'Could not reach the server - check your connection.';
-  return r.message || 'Could not create that invite.';
-}
-
-/** Mint and show a single-use invite link for one account. The link carries
- *  the account's current tab policy, so what is set here is what that person
- *  gets on their phone the moment they open it. */
-async function openInviteDialog(profile, tabs) {
-  toast(`Creating an invite for ${profile.name}\u2026`);
-  const r = await syncIssueProfileInvite(profile.id, tabs);
-  if (!r.ok) { toast(inviteFailure(r)); return; }
-  const link = `${location.origin}${location.pathname}?centsSync=${encodeURIComponent(r.token)}`;
-  const field = $('input', {
-    type: 'text', readonly: true, value: link, 'aria-label': `Invite link for ${profile.name}`,
-    style: 'width:100%;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:ui-monospace,monospace;padding:10px 12px;font-size:11px;box-sizing:border-box;',
-  });
-  const note = $('p', { class: 'muted', style: 'font-size:12px;min-height:16px;margin:8px 0 0;' });
-  const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
-  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Invite ${profile.name}`, style: 'max-width:460px;' });
-  const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); };
-  const onKey = ev => { if (ev.key === 'Escape' && isTopModal(bg)) { ev.preventDefault(); close(); } };
-  document.addEventListener('keydown', onKey, true);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      note.textContent = 'Link copied. Send it to them directly.';
-    } catch {
-      field.select();
-      note.textContent = 'Press Ctrl/Cmd+C to copy the selected link.';
-    }
-  };
-
-  modal.append(
-    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;' },
-      $('h2', { class: 'serif', style: 'font-size:24px;font-weight:400;' }, `Invite ${profile.name}`),
-      $('button', { type: 'button', class: 'btn-link', onClick: close }, 'Close')),
-    $('p', { class: 'muted', style: 'font-size:12px;line-height:1.5;' },
-      `Opening this on their phone adds the \u201c${profile.id}\u201d account there, with its own password, and switches to it. Their entries stay on their device and in their own cloud copy - this device keeps only the account itself.`),
-    field,
-    $('p', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin:10px 0 0;' },
-      (r.expiresInDays ? `Single use, expires in ${r.expiresInDays} days. ` : 'Single use. ')
-      + (r.tabs?.length ? `Carries these tabs: ${r.tabs.map(titleFor).join(', ')}.` : 'No tab restriction is set for them yet.')),
-    $('div', { style: 'display:flex;gap:8px;margin-top:16px;' },
-      $('button', { type: 'button', class: 'btn btn-primary', style: 'flex:1;', onClick: copy }, 'Copy link'),
-      $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Done')),
-    note,
-  );
-  bg.appendChild(modal);
-  stackModal(bg);
-  field.focus();
-  field.select();
-}
-
-/** Send an account's tab policy to its own cloud file, so the phone that person
- *  actually uses picks it up on its next sync. Reports what happened rather
- *  than claiming success: an account that has never synced has no document to
- *  carry a policy, and its next invite link carries one instead. */
-async function sendTabPolicy(profile, tabs) {
-  const r = await syncPushProfilePolicy(profile.id, tabs);
-  if (r.ok && r.applied) { toast(`Tab settings sent to ${profile.name}'s device.`); return; }
-  if (r.ok && r.pending) { toast(`${profile.name} has not synced yet - the next invite link carries these tabs.`); return; }
-  // No cloud in use at all: there is nothing to send, and the local copy is
-  // the whole story.
-  if (r.reason === 'not_configured' || r.reason === 'invalid_endpoint') return;
-  toast(`Saved here. Not sent to ${profile.name} yet${r.message ? ` - ${r.message}` : '.'}`);
-}
-
-/** Name dialog for create/rename. window.prompt is unreliable inside an
- *  installed mobile web app, so this is the app's own modal (and Enter works). */
-function askProfileName(title, initial = '') {
-  return new Promise(resolve => {
-    let settled = false;
-    const input = $('input', {
-      type: 'text', maxlength: '24', value: initial, autocomplete: 'off',
-      'aria-label': 'Profile name', placeholder: 'Name',
-      style: 'width:100%;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;padding:12px 14px;font-size:15px;outline:none;box-sizing:border-box;',
-    });
-    const finish = (value) => {
-      if (settled) return;
-      settled = true;
-      document.removeEventListener('keydown', onKey, true);
-      bg.remove();
-      resolve(value == null ? null : String(value).trim());
-    };
-    const form = $('form', { onSubmit: (ev) => { ev.preventDefault(); finish(input.value); }, style: 'display:flex;flex-direction:column;gap:14px;' },
-      $('h2', { class: 'serif', style: 'font-size:24px;font-weight:400;margin:0;' }, title),
-      input,
-      $('div', { style: 'display:flex;justify-content:flex-end;gap:8px;' },
-        $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => finish(null) }, 'Cancel'),
-        $('button', { type: 'submit', class: 'btn btn-primary' }, 'Save')),
-    );
-    const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) finish(null); } },
-      $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, style: 'max-width:400px;' }, form));
-    const onKey = (ev) => { if (ev.key === 'Escape' && isTopModal(bg)) { ev.preventDefault(); finish(null); } };
-    document.addEventListener('keydown', onKey, true);
-    stackModal(bg);
-    input.focus();
-    input.select();
-  });
-}
-
-/** Switch to another profile in this same tab  the boot sequence minus the
- *  document reload.
- *
- *  The app resolves exactly ONE profile into module-level state at boot, so a
- *  switch re-resolves the few things that are read once: the document itself,
- *  the allowed-category set derived from it, the PIN session and the sync
- *  boot. Everything else  the undo journal, balances, budgets, the
- *  tab policy  already reads through the active profile's namespace on
- *  demand, so it follows the switch for free. The new profile opens on its own
- *  lock, which is also where its cloud copy is pulled from.
- *
- *  In-flight cloud answers are the one real hazard a reload never had: sync.js
- *  stamps each response with the profile it spoke for, and staleResponse()
- *  drops anything that arrives for the profile we just left. */
-function switchToProfile(id) {
-  if (id === (getActiveProfileId() || 'personal')) return;
-  if (!setActiveProfileId(id)) { toast('That profile could not be opened.'); return; }
-  loadProfileIntoApp();
-}
-
-/** Re-resolve the active profile into the running app  the part of boot that
- *  the persisted registry cannot defer. */
-function loadProfileIntoApp() {
-  // Whatever this was triggered from  the picker, the Admin panel, the menu 
-  // goes away with it, exactly as a reload would have cleared it. Toasts too:
-  // they are mounted on document.body, outside the mount that gets rebuilt, and
-  // an Undo toast captured the live undo closure of the profile being left 
-  // tapping it after a switch would write that profile's entries into this one.
-  closeAppMenu();
-  closePinOverlay();
-  for (const el of document.querySelectorAll('.modal-bg, .swal2-container, .toast-host')) el.remove();
-  cancelScheduledSyncPush();
-  stopSyncPolling();
-  state = loadState();
-  updateAllowedCategories([...CATEGORIES, ...(state.settings.customCategories || [])].map(c => c.id));
-  updateAllowedMethods(everyMethod().map(m => m.id));
-  clearBalanceCaches();
-  // The privacy credential is namespaced by profile, so the next profile's lock
-  // state is a different answer to the same question.
-  forgetPinLock();
-  pinUnlocked = false;
-  // In-memory state that belongs to the profile we are leaving. `_undoStack`
-  // is the important one: it holds live closures over the previous profile's
-  // entries, and lastUndoDescriptor() prefers it over the journal  so leaving
-  // it set would offer to undo one person's entry inside another's document.
-  _undoStack = [];
-  lastRenderedRoute = null;
-  rejectedRevision = null;
-  syncRevision = 0;
-  syncBootStarted = false;   // this profile needs its own boot sync
-  sessionSyncFailed = false;
-  render();
-  showProfileEntry();
-  window.scrollTo({ top: 0 });
-}
-
-/** The surface the active profile opens on: first-run setup, its lock  or,
- *  with no PIN on the device, nothing at all, straight into the session. */
-function showProfileEntry() {
-  if (needsOnboarding()) showOnboarding();
-  else if (hasPinLock()) showPinLock();
-  else completeUnlock();
-}
-
-function showProfilePicker({ cancellable = false } = {}) {
-  if (document.querySelector('.profile-picker-bg')) return;
-  const profiles = listProfiles();
-  const active = getActiveProfileId();
-
-  const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); };
-  const onKey = ev => { if (ev.key === 'Escape' && cancellable) { ev.preventDefault(); close(); } };
-
-  const grid = $('div', { class: 'profile-grid', role: 'list' });
-  for (const p of profiles) {
-    grid.append($('button', {
-      type: 'button', class: 'profile-tile' + (p.id === active ? ' current' : ''), role: 'listitem',
-      'aria-label': `Open ${p.name}`, onClick: () => {
-        if (p.id !== active) { switchToProfile(p.id); return; }
-        // Re-opening the current profile → its lock (data is already loaded).
-        close();
-        showProfileEntry();
-      },
-    },
-      profileAvatar(p, 64),
-      $('span', { class: 'profile-name' }, p.name),
-      p.id === active ? $('span', { class: 'profile-current-tag' }, 'Current') : null,
-    ));
-  }
-
-  const card = $('div', { class: 'modal profile-picker', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Choose a profile', style: 'max-width:420px;text-align:center;' },
-    $('div', { class: 'serif', style: 'font-size:30px;margin-bottom:2px;' }, 'cents.'),
-    $('p', { class: 'eyebrow', style: 'margin:0 0 18px;' }, 'Who\'s tracking?'),
-    grid,
-    // Your own picture. Anyone may change theirs; the admin can change anyone's
-    // from the Admin panel.
-    $('button', { type: 'button', class: 'btn-link', style: 'margin-top:18px;width:100%;text-align:center;', onClick: () => {
-      const current = activeProfile();
-      openAvatarPicker(current, () => {
-        // Redraw the picker in place so the tile shows the new picture.
-        document.querySelector('.profile-picker-bg')?.remove();
-        showProfilePicker({ cancellable });
-      });
-    } }, 'Change picture'),
-    // Managing users is the owner's job: a user opening this picker only picks.
-    isAdminProfile(getActiveProfileId()) ? $('button', { type: 'button', class: 'btn-link', style: 'margin-top:12px;width:100%;text-align:center;', onClick: () => {
-      close();
-      openAdminPanel(() => {
-        // Redraw in place so adds/renames/deletes are reflected without a
-        // reload. Only dropping to a single profile needs a real reboot.
-        document.querySelector('.profile-picker-bg')?.remove();
-        if (listProfiles().length > 1) showProfilePicker({ cancellable });
-        // Down to one profile there is nothing to pick, so this is the lock
-        // again  without the setup-link pass boot would also have done.
-        else { render(); showProfileEntry(); }
-      });
-    } }, 'Manage users') : null,
-  );
-  const bg = $('div', { class: 'modal-bg profile-picker-bg', style: 'z-index:10002;background:rgba(0,0,0,.82);' }, card);
-  // A picker that cannot be cancelled is not something the back gesture may
-  // dismiss: the owner still has to choose. Opting out means it never gets a
-  // history entry, so back keeps its ordinary meaning here.
-  if (!cancellable) bg.dataset.noBack = 'true';
-  if (cancellable) {
-    bg.addEventListener('click', ev => { if (ev.target === bg) close(); });
-    document.addEventListener('keydown', onKey, true);
-  }
-  document.body.appendChild(bg);
-  bg.querySelector('.profile-tile')?.focus();
-}
-
-// Boot gate: stash any setup link first (it configures a profile after
-// unlock), then several profiles meet the picker, one profile goes straight
-// to its lock/onboarding.
-function showProfileGate() {
-  applySetupLinkIfPresent();
-  if (listProfiles().length > 1 && !hasSessionChoice()) { showProfilePicker({ cancellable: false }); return; }
-  // The three states a device can be in, and the third is the one this gate
-  // used to have no branch for: a PIN exists (lock it), no PIN but a first run
-  // (onboard it), or neither  in which case the session opens now, because the
-  // work that waits behind a lock has nothing to wait for.
-  if (needsOnboarding()) { showOnboarding(); return; }
-  if (hasPinLock()) { showPinLock(); return; }
-  completeUnlock();
-}
-
-// ---------- admin panel: the people you share cents. with, and their tabs ----------
-// Only the owner's profile ("personal" - the one whose password is the site's
-// APP_PASSWORD) can open this. Everyone else could otherwise un-hide their own
-// tabs or delete the studio's owner. Two things it decides: who has an account,
-// and which tabs each of them may open. Tabs live in the PERSON's own document,
-// so a restriction travels with their data to their own device instead of
-// existing only here.
-//
-// Honest scope: a UI policy, not a security boundary. Hiding a tab keeps the app
-// tidy for the person using it, it does not keep a determined one out  and
-// anyone holding a device reads everything on it.
-function openAdminPanel(onChanged = null) {
-  if (!isAdminProfile(getActiveProfileId())) { toast('Only the owner can manage users.'); return; }
-  if (document.querySelector('.profile-mgr-bg')) return;
-  const bg = $('div', { class: 'modal-bg profile-mgr-bg', onClick: ev => { if (ev.target === bg) close(); } });
-  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Admin', tabindex: '-1', style: 'max-width:480px;' });
-  const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); if (onChanged) onChanged(); };
-  const onKey = ev => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
-  document.addEventListener('keydown', onKey, true);
-  bg.appendChild(modal); stackModal(bg);
-
-  const draw = () => {
-    const profiles = listProfiles();
-    const active = getActiveProfileId();
-    const rows = $('div', { style: 'display:flex;flex-direction:column;gap:8px;margin:18px 0;' });
-    for (const p of profiles) {
-      const isCurrent = p.id === active;
-      const owner = isAdminProfile(p.id);
-      const tabs = isCurrent ? enabledTabs() : loadStateFor(p.id).settings.enabledTabs;
-      // The cloud credential is named, not implied: a second profile syncs only
-      // once its own env var exists, and this is where the user finds out.
-      const note = [
-        owner ? 'Owner' : null,
-        isCurrent ? 'open now' : null,
-        owner ? null : `Cloud password: ${profileEnvName(p.id)}`,
-      ].filter(Boolean).join(' · ');
-
-      const chips = $('div', { class: 'admin-tabs', role: 'group', 'aria-label': `Tabs ${p.name} can open` });
-      for (const route of HIDEABLE_TABS) {
-        const on = tabs.includes(route);
-        chips.append($('button', {
-          type: 'button', class: 'admin-tab' + (on ? ' on' : ''), 'aria-pressed': String(on),
-          'aria-label': `${titleFor(route)} for ${p.name}: ${on ? 'shown' : 'hidden'}`,
-          onClick: () => setProfileTab(p, route, !on, isCurrent, draw),
-        }, titleFor(route)));
-      }
-
-      rows.append($('div', { class: 'admin-card' },
-        $('div', { class: 'profile-row', style: 'border:none;padding:0;' },
-          profileAvatar(p, 34),
-          $('span', { class: 'profile-row-main' },
-            $('span', { class: 'profile-row-name' }, p.name),
-            note ? $('span', { class: 'profile-row-note' }, note) : null),
-          $('span', { class: 'profile-row-actions' },
-            !isCurrent ? $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => switchToProfile(p.id) }, 'Open') : null,
-            // An invite is how this person gets their account onto their own
-            // phone. The owner profile has no invite: it is this device.
-            !owner ? $('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': `Invite ${p.name}`, onClick: () => openInviteDialog(p, tabs) }, 'Invite') : null,
-            $('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': `Picture for ${p.name}`, onClick: () => openAvatarPicker(p, draw) }, 'Picture'),
-            $('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': `Rename ${p.name}`, onClick: async () => {
-              const name = await askProfileName('Rename profile', p.name);
-              if (name == null) return;
-              const r = renameProfile(p.id, name);
-              if (r.error) { toast(r.error); return; }
-              draw();
-            } }, 'Rename'),
-            // The owner profile is not deletable: it holds the site password
-            // and the base cloud file, and removing it would leave nobody able
-            // to open this panel again.
-            !owner ? $('button', { type: 'button', class: 'btn btn-danger', 'aria-label': `Delete ${p.name}`, onClick: async () => {
-              const confirmed = await swalConfirm({
-                title: `Delete ${p.name}?`,
-                text: 'Every entry, balance, PIN and setting stored on this device for that profile is removed. A copy already synced to the cloud is not touched.',
-                confirmButtonText: 'Delete', danger: true,
-              });
-              if (!confirmed) return;
-              const r = deleteProfile(p.id);
-              if (r.error) { toast(r.error); return; }
-              // Deleting the profile you are using moves the active id to the
-              // owner, so the running app has to be re-resolved for it.
-              if (isCurrent) { loadProfileIntoApp(); return; }
-              draw();
-            } }, 'Delete') : null),
-        ),
-        $('div', { class: 'admin-tabs-label' }, 'Tabs'),
-        chips,
-      ));
-    }
-
-    modal.replaceChildren(
-      $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;' },
-        $('h2', { class: 'serif', style: 'font-size:28px;font-weight:400;' }, 'Admin'),
-        $('button', { type: 'button', class: 'btn-link', onClick: close }, 'Close')),
-      $('p', { class: 'muted', style: 'font-size:12px;line-height:1.5;' },
-        'People you share cents. with. Everyone opens their own account on their own phone and sees only their own entries, balances and PIN. A tab you switch off is hidden for that person everywhere their profile goes, on every device they sync it to.'),
-      $('p', { class: 'muted', style: 'font-size:12px;line-height:1.5;' },
-        'To put an account on someone else\'s phone, tap Invite and send them the link. It is single-use and expires, and whoever holds it can read and write that account\'s data  so send it to them directly.'),
-      rows,
-      $('div', { style: 'display:flex;justify-content:flex-end;gap:8px;' },
-        $('button', { type: 'button', class: 'btn btn-primary', onClick: async () => {
-          const name = await askProfileName('New profile name');
-          if (name == null) return;
-          const r = createProfile(name);
-          if (r.error) { toast(r.error); return; }
-          toast(r.profile.id === 'personal'
-            ? `Profile "${r.profile.name}" created.`
-            : `Profile "${r.profile.name}" created. To sync it, set ${profileEnvName(r.profile.id)} as a secret on the Worker.`);
-          draw();
-        } }, 'Add profile')),
-    );
-  };
-  draw();
-  modal.focus();
-}
-
 // Only the topmost modal may respond to Escape. Stacked modals (e.g. the
 // recurring manager opening the new-recurring editor on top of it) each
 // register a document-level capture listener, so without this guard one
@@ -1529,11 +1008,9 @@ function isTopModal(bg) {
 
 // Append a modal so that it paints above the one it was opened from. Equal
 // z-indexes fall back to DOM order, which works only while every modal shares
-// the same z-index  and three do not on purpose: the lock, onboarding and the
-// profile picker sit above the app (10000-10002). A modal opened from one of
-// those would land underneath it and read as a dead button (the picker's own
-// "Change picture" did exactly that), so each new modal is lifted one step
-// above the topmost open one.
+// the same z-index  and two do not on purpose: the lock and onboarding sit above
+// the app (10000-10001). A modal opened from one of those would land underneath
+// it, so each new modal is lifted one step above the topmost open one.
 function stackModal(bg) {
   const top = [...document.querySelectorAll('.modal-bg')].pop();
   const above = Number.parseInt(top ? getComputedStyle(top).zIndex : '', 10);
@@ -1561,11 +1038,7 @@ function stackModal(bg) {
       lock screen.
    2. Onboarding is exempt too: a stray press mid-setup must not walk the user
       out of a half-filled first run (it has a visible Skip button for that).
-   3. A sheet can opt out with `data-no-back`, and then it pushes no entry at
-      all, so back keeps exactly its old meaning. The profile picker sets it
-      when it is not cancellable  an owner who must choose an account cannot
-      press their way out of it.
-   4. A sheet that closes ITSELF (Save, Cancel, a backdrop tap) gives its entry
+   3. A sheet that closes ITSELF (Save, Cancel, a backdrop tap) gives its entry
       back, and only when that entry is still the top of the stack. The
       deferral to a later task is what makes that check meaningful: the menu's
       own rows close it AND navigate, so by the time the task runs the browser
@@ -2360,7 +1833,7 @@ function reconcileForeignWrite() {
 }
 
 window.addEventListener('storage', (ev) => {
-  if (!ev || ev.key !== nsKey('state')) return;
+  if (!ev || ev.key !== 'expense-tracker:v1') return;
   clearTimeout(foreignWriteTimer);
   foreignWriteTimer = setTimeout(reconcileForeignWrite, 120);
 });
@@ -2438,20 +1911,10 @@ function adoptState(raw) {
   updateAllowedMethods(everyMethod().map(m => m.id));
 }
 
-// A cloud response that arrives after the user switched profiles belongs to
-// the profile we left (sync.js stamps each pull with the one it spoke for).
-// Applying it would copy one person's file into another's document, or write
-// one profile's SHA into another's sync settings, so every apply point checks
-// this first.
-function staleResponse(r) {
-  return !!r && !!r.profile && r.profile !== (getActiveProfileId() || 'personal');
-}
-
 // Fold a pull result into local state. Never discards data. Returns
 // 'adopted' (cloud merged in), 'pushed' (local kept, push queued),
 // 'error' (nothing changed).
 async function applyReconcile(r, { quiet = false, boot = false } = {}) {
-  if (staleResponse(r)) return 'stale';
   if (!r.ok) {
     patchSyncSettings({ lastError: r.message || r.reason || 'error', lastErrorAt: new Date().toISOString() });
     notifySyncChange();
@@ -2602,8 +2065,6 @@ async function confirmPendingSetupLink() {
     ? 'this site'
     : pending.endpoint;
   let secret = pending.secret;
-  let linkProfileId = null;
-  let linkTabs = null;
   if (pending.isToken) {
     const r = await syncExchangeSetupToken(pending.secret, pending.endpoint);
     if (!r.ok) {
@@ -2623,32 +2084,7 @@ async function confirmPendingSetupLink() {
       }
     } else {
       secret = r.password;
-      linkProfileId = r.profileId;
-      linkTabs = r.tabs || null;
     }
-  }
-  // A link minted on another device names the profile it belongs to. If this
-  // device does not have that profile, adopt it  same id, so the same cloud
-  // file  rather than pointing the active profile at someone else's data.
-  if (linkProfileId && linkProfileId !== getActiveProfileId()) {
-    const label = profileNameFromId(linkProfileId);
-    const adopt = await swalConfirm({
-      title: `Add profile "${label}"?`,
-      text: `This link belongs to the "${linkProfileId}" profile. This device will add it, switch to it and sync it - anyone with the link can read and write that profile's data.`,
-      confirmButtonText: 'Add profile',
-      cancelButtonText: 'Cancel',
-    });
-    if (!adopt) { toast('Sync link ignored.'); return; }
-    const created = createProfile(label, { id: linkProfileId });
-    if (created.error) { toast(created.error); return; }
-    if (!setActiveProfileId(linkProfileId)) { toast('That profile could not be opened.'); return; }
-    // Written AFTER the switch, so the password lands on the adopted profile.
-    // The link carries the tab policy the owner set for this account, applied
-    // here so the account arrives configured rather than wide open.
-    if (linkTabs?.length) patchProfileSettings(linkProfileId, { enabledTabs: linkTabs });
-    patchSyncSettings({ endpoint: pending.endpoint, password: secret, enabled: true, lastError: null, lastErrorAt: null });
-    loadProfileIntoApp(); // resolves the adopted profile and pulls its cloud copy on unlock
-    return;
   }
   const ok = await swalConfirm({
     title: 'Enable cloud sync?',
@@ -2721,13 +2157,8 @@ async function doPushNow(message) {
     // serialization/UI failure cannot leave automatic sync permanently locked.
     const payload = cloudPayload();
     const s = getSyncSettings();
-    const profile = getActiveProfileId() || 'personal';
     setSyncPulsing(true);
     let r = await syncPush(payload, { sha: s.lastSha, message });
-    // Those bytes went to the profile we spoken for above; if a switch happened
-    // while the request was in flight, none of the bookkeeping below describes
-    // the profile that is active now.
-    if (profile !== (getActiveProfileId() || 'personal')) return;
     if (r.ok) {
       // Only a deployment that could compare the two before answering hands a
       // verdict back here (see lib/cloud.mjs); on the real one it arrives with
@@ -2803,7 +2234,6 @@ async function resolveConflictAndPush() {
   syncExclusive = true;
   try {
     const r = await syncPull();
-    if (staleResponse(r)) return;
     if (!r.ok) {
       patchSyncSettings({ lastError: r.message || r.reason || 'error', lastErrorAt: new Date().toISOString() });
       if (!sessionSyncFailed) {
@@ -5742,27 +5172,9 @@ window.addEventListener('resize', () => {
   render();
 }, { passive: true });
 const isTiny = () => typeof window !== 'undefined' && window.innerWidth < 480;
-// Which tabs THIS profile may open. The admin (see openAdminPanel) sets it per
-// user in that user's own document, so the setting travels with their data.
-function enabledTabs() {
-  const list = state?.settings?.enabledTabs;
-  return Array.isArray(list) ? list : ROUTES;
-}
-function tabVisible(route) {
-  // The dashboard is never hidden (storage forces it back in): it is where the
-  // app lands and the only screen that reaches every other one.
-  return route === 'dashboard' || enabledTabs().includes(route);
-}
 function currentRoute() {
   const r = (location.hash || '#dashboard').slice(1).split('?')[0];
-  if (ROUTES.includes(r) && tabVisible(r)) return r;
-  // A hidden tab is unreachable by URL too: a bookmark or a stale link must not
-  // be a way around the admin's setting. Landing on the dashboard keeps the app
-  // coherent instead of rendering a screen with no nav entry back to it.
-  if (ROUTES.includes(r)) {
-    try { history.replaceState(null, '', location.pathname + '#dashboard'); } catch { /* history unavailable */ }
-  }
-  return 'dashboard';
+  return ROUTES.includes(r) ? r : 'dashboard';
 }
 window.addEventListener('hashchange', renderRoute);
 
@@ -5806,6 +5218,13 @@ function toggleDarkMode() {
   try { localStorage.setItem('cents-theme', wasDark ? 'light' : 'dark'); } catch (e) {}
 }
 
+function showEntry() {
+  applySetupLinkIfPresent();
+  if (needsOnboarding()) { showOnboarding(); return; }
+  if (hasPinLock()) { showPinLock(); return; }
+  completeUnlock();
+}
+
 function renderHeader() {
   const route = currentRoute();
   const locked = hasPinLock() && !pinUnlocked;
@@ -5815,31 +5234,12 @@ function renderHeader() {
       $('a', { href: '#dashboard', class: 'logo-wordmark', style: 'font-family:"Space Grotesk",sans-serif;font-size:30px;letter-spacing:-0.03em;' }, 'cents.'),
     ),
     $('nav', { class: 'nav', 'aria-label': 'Primary', 'data-gooey-nav': '', style: locked ? 'display:none;' : '' },
-      ...ROUTES.filter(tabVisible).map(r => $('a', { href: `#${r}`, class: 'nav-link', 'aria-current': r === route ? 'page' : null },
+      ...ROUTES.map(r => $('a', { href: `#${r}`, class: 'nav-link', 'aria-current': r === route ? 'page' : null },
         $('span', { class: 'nav-link-icon', 'aria-hidden': 'true', innerHTML: MENU_ICONS[{ dashboard: 'home', add: 'plus', history: 'clock', balances: 'wallet', tesco: 'briefcase', insights: 'chart' }[r]] || MENU_ICONS.home }),
         titleFor(r))),
     ),
     $('div', { class: 'header-actions', style: locked ? 'display:none;' : '' },
-      // Profile chip: quick "who am I" + tap to switch. Hidden with a single
-      // profile to keep the header clean for solo users.
-      listProfiles().length > 1 ? $('button', { type: 'button', class: 'profile-chip', title: 'Switch profile', 'aria-label': `Switch profile (current: ${activeProfile().name})`, onClick: () => showProfilePicker({ cancellable: true }) },
-        profileAvatar(activeProfile(), 22),
-        $('span', { class: 'profile-chip-name' }, activeProfile().name)) : null,
       $('span', { id: 'sync-indicator', style: 'display:inline-flex;align-items:center;gap:7px;font-family:"Space Grotesk",sans-serif;font-size:14px;color:var(--muted);' }),
-      // The owner's way in to the people they share with. It sits in the header
-      // rather than only in the menu, because it is the thing an owner reaches
-      // for after signing in  and the menu row below stays for discoverability.
-      isAdminProfile(getActiveProfileId()) && listProfiles().length > 1 ? $('button', {
-        type: 'button', class: 'admin-trigger', title: 'Admin - people and tabs', 'aria-label': 'Admin - people and tabs',
-        onClick: () => openAdminPanel(),
-      },
-        // ICONS, not MENU_ICONS: the person glyph is one of the extras ICONS
-        // adds, and `$` skips a non-string `innerHTML`  so reading the smaller
-        // map left this circle with no icon inside it at all.
-        $('span', { 'aria-hidden': 'true', innerHTML: ICONS.user }),
-        // Wide enough screens get the word, so the button doesn't read as a
-        // second profile chip sitting next to the real one.
-        $('span', { class: 'admin-trigger-label', 'aria-hidden': 'true' }, 'Admin')) : null,
       $('button', { class: 'dark-switch', type: 'button', role: 'switch', title: 'Dark mode', 'aria-label': 'Dark mode', 'aria-checked': document.documentElement.dataset.theme === 'dark' ? 'true' : 'false', 'data-squish-switch': '', 'data-ss-bare': '', 'data-ss-size': 'sm', onClick: (event) => {
          toggleDarkMode();
          const dark = document.documentElement.dataset.theme === 'dark';
@@ -5962,15 +5362,7 @@ function buildMenuLevel(id) {
   const list = $('div', { class: 'menu-list' });
   if (id === 'root') {
     const route = currentRoute();
-    // The owner's way in to the people they share with sits at the very top of
-    // the sidebar: it is the one thing an owner reaches for after signing in,
-    // and as a row further down the list it was easy to miss.
-    const owner = isAdminProfile(getActiveProfileId());
-    if (owner) {
-      list.append(menuRowEl({ icon: 'user', cls: 'admin-row', label: 'Admin', note: 'People & tab access', chevron: true, onClick: () => { closeAppMenu(); openAdminPanel(); } }));
-      list.append($('div', { class: 'menu-sep' }));
-    }
-    ROUTES.filter(tabVisible).forEach(r => list.append($('a', { href: `#${r}`, class: 'menu-row' + (r === route ? ' active' : ''), 'aria-current': r === route ? 'page' : null, onClick: closeAppMenu },
+    ROUTES.forEach(r => list.append($('a', { href: `#${r}`, class: 'menu-row' + (r === route ? ' active' : ''), 'aria-current': r === route ? 'page' : null, onClick: closeAppMenu },
       $('span', { class: 'menu-row-icon', 'aria-hidden': 'true', innerHTML: MENU_ICONS[{ dashboard: 'home', add: 'plus', history: 'clock', balances: 'wallet', tesco: 'briefcase', insights: 'chart' }[r]] || MENU_ICONS.home }),
       $('span', { class: 'menu-row-label' }, titleFor(r)),
     )));
@@ -5982,13 +5374,6 @@ function buildMenuLevel(id) {
     if (canInstallApp()) {
       list.append(menuRowEl({ icon: 'download', label: 'Install app', onClick: () => { closeAppMenu(); promptInstall(); } }));
     }
-    // For everyone else the picker is only a way to switch accounts.
-    if (!owner) {
-      list.append(menuRowEl({ icon: 'user', label: 'Switch profile', chevron: true, onClick: () => { closeAppMenu(); showProfilePicker({ cancellable: true }); } }));
-    }
-    // Your own picture, wherever you are  the lock-screen picker is the only
-    // other way in, and it is behind the lock.
-    list.append(menuRowEl({ icon: 'photo', label: 'Profile picture', onClick: () => { closeAppMenu(); openAvatarPicker(activeProfile()); } }));
     list.append(menuRowEl({ icon: 'appearance', label: 'Appearance', chevron: true, onClick: () => menuDrill('appearance') }));
     list.append(menuRowEl({ icon: 'lock', label: 'Privacy & security', chevron: true, onClick: () => menuDrill('privacy') }));
     list.append(menuRowEl({ icon: 'cloud', label: 'Cloud sync', chevron: true, onClick: () => menuDrill('sync') }));
@@ -6750,11 +6135,8 @@ function monthNumbersCard(key, now) {
   return $('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
     $('div', { class: 'row between', style: 'margin-bottom:16px;' },
       $('span', { class: 'eyebrow' }, 'Month in numbers'),
-      // The one link this card carries goes where the rest of the numbers live,
-      // and stays out of the way on a profile whose admin hid the Insights tab.
-      tabVisible('insights')
-        ? $('a', { href: '#insights', class: 'muted', style: 'font-size:11px;text-decoration:none;' }, 'Full picture in Insights →')
-        : null,
+      // The one link this card carries goes where the rest of the numbers live.
+      $('a', { href: '#insights', class: 'muted', style: 'font-size:11px;text-decoration:none;' }, 'Full picture in Insights →'),
     ),
     // auto-fit, not a fixed count: the card is a half-width column when the row
     // it lands in has a partner and a full-width strip when it closes one, and
@@ -6936,10 +6318,10 @@ function screenDashboard() {
         e.target.style.borderColor = 'var(--line)';
         if (!commitBudget(e.target.value)) { e.target.value = String(budget || ''); toast('Enter a non-negative number.'); }
       }, onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } }),
-      tabVisible('add') ? $('a', { href: '#add', class: 'btn btn-primary' },
+      $('a', { href: '#add', class: 'btn btn-primary' },
         $('span', { class: 'btn-new-icon', style: 'margin-right:6px;', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line class="icon-plus-h" x1="5" y1="12" x2="19" y2="12"/><line class="icon-plus-v" x1="12" y1="5" x2="12" y2="19"/></svg>' }),
         'New entry',
-      ) : null,
+      ),
       resyncBtn,
     ),
   ));
@@ -6975,9 +6357,8 @@ function screenDashboard() {
       ),
       // One tap per card lands straight in that card's pre-focused load
       // editor on Balances - the whole top-up flow is two taps from home.
-      // The top-up flow lives on the Balances tab, so the buttons go with it.
-      ...(tabVisible('balances') ? lowGiftVisible.map(card =>
-        $('a', { href: `#balances?load=${card.id}`, class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;' }, `Top up ${card.label}`)) : []),
+      ...lowGiftVisible.map(card =>
+        $('a', { href: `#balances?load=${card.id}`, class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;' }, `Top up ${card.label}`)),
     );
     screen.appendChild(giftCard);
     attachSwipeDismiss(giftCard, () => {
@@ -7075,7 +6456,7 @@ function screenDashboard() {
   // Only rendered once there are shifts, so it never clutters the dashboard
   // for anyone who isn't on a Tesco rota.
   const tescoShifts = (state.tesco && state.tesco.shifts) || [];
-  if (tescoShifts.length && tabVisible('tesco')) {
+  if (tescoShifts.length) {
     const tescoRates = { ...TESCO_RATE_DEFAULTS, ...(state.settings.tescoRates || {}) };
     // Both figures are nets (see monthSummary): what the month's hours should pay
     // after tax, and what the bank has paid in so far. The words match the tab's
@@ -7319,7 +6700,7 @@ function screenDashboard() {
   const recentCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px' : '24px'};` },
     $('div', { class: 'row between', style: 'margin-bottom:16px;' },
       $('span', { class: 'eyebrow' }, 'Recent'),
-      tabVisible('history') ? $('a', { href: '#history', class: 'btn-link' }, 'See all ', iconSpan('arrow-right', 'sm')) : null,
+      $('a', { href: '#history', class: 'btn-link' }, 'See all ', iconSpan('arrow-right', 'sm')),
     ),
     recent.length === 0
       ? $('div', { class: 'empty' }, emptyIcon('chart'), ' No entries yet.')
@@ -7366,7 +6747,7 @@ function screenDashboard() {
         $('div', { class: 'eyebrow' }, 'Bank account balances'),
         $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Current end-of-day balances - each one the running total of its own entries.'),
       ),
-      tabVisible('balances') ? $('a', { href: '#balances', class: 'btn-link', style: 'font-size:12px;' }, 'Manage ', iconSpan('arrow-right', 'sm')) : null,
+      $('a', { href: '#balances', class: 'btn-link', style: 'font-size:12px;' }, 'Manage ', iconSpan('arrow-right', 'sm')),
     ),
     $('div', { style: 'display:flex;flex-direction:column;gap:2px;' },
       ...renderAccountBalanceRows({ secondaryFor }),
@@ -7385,7 +6766,7 @@ function screenDashboard() {
           $('div', { class: 'eyebrow' }, 'Gift card balances'),
           $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'What each card holds, from the loads and spending recorded against it.'),
         ),
-        tabVisible('balances') ? $('a', { href: '#balances', class: 'btn-link', style: 'font-size:12px;' }, 'Manage ', iconSpan('arrow-right', 'sm')) : null,
+        $('a', { href: '#balances', class: 'btn-link', style: 'font-size:12px;' }, 'Manage ', iconSpan('arrow-right', 'sm')),
       ),
       $('div', { style: 'display:flex;flex-direction:column;gap:2px;' },     ...activeGiftCards.map(id => {
          const m = methodById(id);
@@ -7488,7 +6869,7 @@ function screenDashboard() {
           }),
         ),
   );
-  if (payTracker.shown && tabVisible('tesco')) screen.appendChild(payCard);
+  if (payTracker.shown) screen.appendChild(payCard);
 
   // The four numbers, LAST on purpose: they are the card that closes the final
   // row, so the pairings above resolve first and this one fills what is left 
@@ -9251,7 +8632,7 @@ function screenBalances() {
   c.appendChild($('div', { class: 'page-title-row' },
     $('h1', { class: 'page-title' }, 'Balances'),
     $('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;justify-content:flex-end;' },
-      tabVisible('history') ? $('a', { href: '#history', class: 'btn btn-ghost', style: 'padding:8px 14px;font-size:12px;' }, 'Transaction history') : null,
+      $('a', { href: '#history', class: 'btn btn-ghost', style: 'padding:8px 14px;font-size:12px;' }, 'Transaction history'),
     ),
   ));
 
@@ -10032,9 +9413,9 @@ function getStartedCard() {
       $('span', { class: 'pulse-status', style: 'color:var(--muted);border-color:var(--muted);' }, 'New'),
     ),
     step(1, 'Add your first entry', 'Quick entry takes an amount and a note.',
-      tabVisible('add') ? $('a', { href: '#add', class: 'btn btn-primary', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, 'Add entry') : null),
+      $('a', { href: '#add', class: 'btn btn-primary', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, 'Add entry')),
     step(2, 'Set your main balance', 'What is actually in the account today.',
-      tabVisible('balances') ? $('a', { href: '#balances', class: 'btn btn-ghost', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, 'Set balance') : null),
+      $('a', { href: '#balances', class: 'btn btn-ghost', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, 'Set balance')),
     step(3, 'Add a recurring bill', hasRecurring ? 'Rent and subscriptions are on the list.' : 'Rent, subscriptions - the charges that arrive on schedule.',
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;', onClick: () => openRecurringManager() }, hasRecurring ? 'Edit' : 'Add a bill')),
   );
@@ -10147,7 +9528,7 @@ function dashboardPulse(key, expenseSum, runningBalance) {
     comparison.proratedPrevious > 0 ? $('div', { class: 'pulse-footnote muted' },
       `${comparison.difference <= 0 ? 'Down' : 'Up'} ${fmt(Math.abs(comparison.difference))} vs ${monthLabel(comparison.previousKey)} to date.`,
     ) : null,
-    tabVisible('insights') ? $('a', { href: '#insights', class: 'btn-link', style: 'margin-top:10px;font-size:13px;' }, 'See details ', iconSpan('arrow-right', 'sm')) : null,
+    $('a', { href: '#insights', class: 'btn-link', style: 'margin-top:10px;font-size:13px;' }, 'See details ', iconSpan('arrow-right', 'sm')),
   );
 }
 
@@ -10326,7 +9707,7 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
 // shown.
 //
 // The list is DEVICE state, not part of the ledger: it is kept in this
-// profile's own storage (so a reload, or a phone that was closed mid-action,
+// device's storage (so a reload, or a phone that was closed mid-action,
 // still shows what happened), it is never synced, and it is not a second
 // account of the data - the ledger holds the durable outcome, this holds the
 // notice that pointed at it. A week is as long as a notice can still explain
@@ -10339,12 +9720,11 @@ const NOTIF_KEPT = 20;
 // reader with a fortnight of history.
 const NOTIF_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const NOTIF_TEXT_MAX = 400;
-const NOTIF_KEY = () => nsKey('notifs');
+const NOTIF_KEY = () => 'cents:notifs';
 
 /** The list as this DEVICE last saw it - like a phone's notification shade, not
- *  part of the ledger. It lives under the profile namespace so two profiles
- *  cannot read each other's notices, and nothing here is ever synced: a
- *  notification describes something that just happened on THIS device. */
+ *  part of the ledger. Nothing here is ever synced: a notification describes
+ *  something that just happened on THIS device. */
 function readStoredNotifications() {
   try {
     const raw = JSON.parse(localStorage.getItem(NOTIF_KEY()));
@@ -10595,7 +9975,7 @@ function attachSwipeDismiss(el, onDismiss) {
 // and never sync. An alert
 // stays dismissed while its condition holds and re-arms automatically once the
 // condition clears, so a genuinely new event notifies again.
-const ALERT_DISMISS_KEY = () => nsKey('alerts');
+const ALERT_DISMISS_KEY = () => 'cents-dismissed-alerts';
 function readAlertDismissals() {
   try { return JSON.parse(localStorage.getItem(ALERT_DISMISS_KEY())) || {}; } catch { return {}; }
 }
@@ -10865,7 +10245,7 @@ function _render() {
     { id: 'balances', label: 'Balances' },
     { id: 'tesco', label: 'Tesco' },
     { id: 'insights', label: 'Insights' },
-  ].filter(t => tabVisible(t.id));
+  ];
   main.appendChild($('nav', { class: 'bottom-tab-bar', 'aria-label': 'Mobile navigation' },
     ...tabItems.map(t => $('a', { href: `#${t.id}`, class: 'bottom-tab', 'aria-current': t.id === route2 ? 'page' : null },
       tabIconSVG(t.id),
@@ -11072,7 +10452,7 @@ window.addEventListener('DOMContentLoaded', () => {
       target.scrollIntoView({ block: 'start' });
     });
   }
-  showProfileGate();
+  showEntry();
   render();
   // Anything the storage layer could not do (an unreadable document) is
   // reported once the UI is up; raiseNotice defers it behind any overlay.
