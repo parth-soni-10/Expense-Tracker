@@ -235,6 +235,13 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
   okTrue('the ledger is a fold, remembered per device',
     /foldGet\('holiday-ledger', null\)/.test(tesco) && /foldSet\('holiday-ledger', open\)/.test(tesco));
   okTrue('and its toggle names how much is behind it', /Show the holiday ledger · \$\{n\} movement/.test(tesco));
+  const hoursEditorStart = tesco.indexOf('function openHoursEditor(row)');
+  const hoursEditorEnd = tesco.indexOf('    // Enter commits', hoursEditorStart);
+  const hoursEditor = hoursEditorStart >= 0 && hoursEditorEnd > hoursEditorStart ? tesco.slice(hoursEditorStart, hoursEditorEnd) : '';
+  okTrue('the ledger pencils only edit the two holiday figures, never a shift',
+    /row\.kind === 'opening' \|\| row\.kind === 'typed'/.test(tesco)
+    && /if \(row\.kind !== 'opening' && row\.kind !== 'typed'\) return;/.test(hoursEditor)
+    && !/applyShiftEdit|commitTesco/.test(hoursEditor));
 }
 
 // ============================================================

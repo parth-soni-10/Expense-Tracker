@@ -48,7 +48,6 @@ const GUARDS = [
   'test-motion.mjs',           // a headline figure only counts when it changed
   'test-ui-libs.mjs',          // the vendored UI libraries still behave
   'test-tesco-holiday.mjs',    // holiday hours: 8% a week, posted on the Thursday, and never counted twice
-  'test-giftcard.mjs',         // Tesco gift-card CSV: amount to the cent plus a one-day window
   'test-receipt.mjs',          // receipt parser: totals, day-first dates and per-card balance blocks
 ];
 

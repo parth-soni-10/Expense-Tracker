@@ -1,9 +1,8 @@
 /* ============================================================
    sync-merge.js - pure cloud-reconciliation merge logic.
 
-   Deliberately has no DOM or localStorage dependency, so it can be
-   unit-tested in Node and reasoned about in isolation. The one import is
-   the shared pure gift-card check-log helper.
+   Deliberately has zero dependencies (no DOM, no localStorage) so
+   it can be unit-tested in Node and reasoned about in isolation.
 
    Model:
      * Entries   - union by id; for a shared id the version with the
@@ -123,27 +122,6 @@ function mergeCoins(a = {}, b = {}) {
   return out;
 }
 
-import { weeklyGiftCardChecks } from './giftcard-checks.js';
-
-/** Gift-card check logs: union both sides, then collapse to one check per week
- *  and retain a year. A check performed on one device is a fact the other one
- *  should see, and re-checking the same week on both sides must not double-count
- *  it or consume the history budget. */
-function mergeGiftCardChecks(a = {}, b = {}) {
-  const left = a && typeof a === 'object' && !Array.isArray(a) ? a : {};
-  const right = b && typeof b === 'object' && !Array.isArray(b) ? b : {};
-  const out = {};
-  for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
-    const checks = [];
-    for (const source of [left, right]) {
-      for (const check of Array.isArray(source[key]) ? source[key] : []) checks.push(check);
-    }
-    const weekly = weeklyGiftCardChecks(checks);
-    if (weekly.length) out[key] = weekly;
-  }
-  return out;
-}
-
 /** Merge settings. Scalars from the newer side; collections unioned. */
 function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
   const older = cloudFresher ? localSettings : cloudSettings;
@@ -187,15 +165,6 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
     // Lidl keep separate active cards.
     tescoGiftCard: { ...(older.tescoGiftCard || {}), ...(newer.tescoGiftCard || {}) },
     lidlGiftCard: { ...(older.lidlGiftCard || {}), ...(newer.lidlGiftCard || {}) },
-    // Per-card settings and the check log. The settings map is per-key LWW (the
-    // fresher side wins a clash); the log is a union of timestamps, because a
-    // check is an event that either happened or did not.
-    giftCardMeta: { ...(older.giftCardMeta || {}), ...(newer.giftCardMeta || {}) },
-    giftCardChecks: mergeGiftCardChecks(older.giftCardChecks, newer.giftCardChecks),
-    // A reminder is per-id LWW, including its `deletedAt` tombstone: a delete on
-    // the fresher side must beat the other device's live copy, and an edit must
-    // travel whole rather than being rebuilt field by field.
-    reminders: { ...(older.reminders || {}), ...(newer.reminders || {}) },
     // tescoPayLedger is what the ledger has already been told about Tesco pay,
     // per pay date - the line this app wrote and the figure it wrote it at.
     // Per-key LWW, like methodHidden, and a date only ONE side has survives the

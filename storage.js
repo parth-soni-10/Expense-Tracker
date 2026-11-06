@@ -12,7 +12,6 @@ import { nsKey } from './profiles.js';
 // The one CSV field rule in the app. tesco.js writes and reads the workbook
 // with the same one, so a note that is guarded here is guarded there too.
 import { csvDocument, csvRows, csvDate, csvUnquote, isRealDate, CSV_BOM } from './csv.js';
-import { weeklyGiftCardChecks } from './giftcard-checks.js';
 
 const KEY = () => nsKey('state');
 // Where an UNREADABLE stored document is parked instead of being lost. Kept
@@ -435,110 +434,6 @@ function normalizeGiftCard(raw) {
   };
 }
 
-// Per-card facts that are not money: when to warn, when the card expires, and
-// whether it has been retired. Keyed by brand + last four (`TG:1234`) because
-// the digits are only meaningful inside their brand. A threshold of 5 is the
-// old brand-wide alert's figure and is represented by an ABSENT key, so a card
-// with no settings stays out of the document.
-const GIFT_CARD_META_RE = /^(TG|LG|AG):(\d{4})$/;
-const GIFT_CARD_DEFAULT_THRESHOLD = 5;
-const GIFT_CARD_MAX_CARDS = 200;
-
-function normalizeGiftCardMeta(raw) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const out = {};
-  let kept = 0;
-  for (const [key, value] of Object.entries(raw)) {
-    if (kept >= GIFT_CARD_MAX_CARDS) break;
-    if (!GIFT_CARD_META_RE.test(key) || !value || typeof value !== 'object' || Array.isArray(value)) continue;
-    const n = Number(value.threshold);
-    const threshold = Number.isFinite(n) && n >= 0 && n <= 1_000_000
-      ? Math.round(n * 100) / 100
-      : GIFT_CARD_DEFAULT_THRESHOLD;
-    const expiresOn = isValidCheckpointDate(String(value.expiresOn || '')) ? value.expiresOn : '';
-    const archivedAt = isValidCheckpointDate(String(value.archivedAt || '')) ? value.archivedAt : '';
-    // Keep the default-valued record. A key that disappears when a threshold
-    // returns to €5 or an expiry is cleared cannot beat the other device's copy
-    // in the per-key merge, so the old setting would silently come back.
-    out[key] = { threshold, expiresOn, archivedAt };
-    kept += 1;
-  }
-  return out;
-}
-
-// Successful gift-card CSV checks, per physical card. `at` is the instant the
-// import committed (what "spends since the last check" compares against) and
-// `date` is the local day it happened (what the four-week history counts).
-function normalizeGiftCardChecks(raw) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const out = {};
-  let kept = 0;
-  for (const [key, value] of Object.entries(raw)) {
-    if (kept >= GIFT_CARD_MAX_CARDS) break;
-    if (!GIFT_CARD_META_RE.test(key) || !Array.isArray(value)) continue;
-    const checks = [];
-    for (const item of value) {
-      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-      const at = normalizeTimestamp(item.at);
-      const date = isValidCheckpointDate(String(item.date || '')) ? item.date : '';
-      if (!at || !date) continue;
-      checks.push({ at, date, source: item.source === 'manual' ? 'manual' : 'csv' });
-    }
-    const weekly = weeklyGiftCardChecks(checks);
-    if (!weekly.length) continue;
-    out[key] = weekly;
-    kept += 1;
-  }
-  return out;
-}
-
-// The reminder centre's records. A map rather than an array so deleting one is
-// a tombstone that can beat the other device's copy in the per-key merge; an
-// array union would resurrect a deleted reminder forever. The default Tesco
-// check exists only when this key has never been written, so a user who deletes
-// it does not have it reappear on the next load.
-const REMINDER_ACTIONS = new Set(['tesco-csv', 'backup', 'bank-import', 'tesco-pay', 'none']);
-const REMINDER_CADENCES = new Set(['weekly', 'monthly']);
-function defaultReminders() {
-  return {
-    'tesco-gc-csv': {
-      label: 'Tesco gift card check',
-      cadence: 'weekly',
-      weekday: 1,
-      dayOfMonth: 1,
-      action: 'tesco-csv',
-      enabled: true,
-      deletedAt: '',
-    },
-  };
-}
-
-function normalizeReminders(raw) {
-  if (raw === undefined) return defaultReminders();
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const out = {};
-  let kept = 0;
-  for (const [id, value] of Object.entries(raw)) {
-    if (kept >= 50) break;
-    if (!/^[A-Za-z0-9:_-]{1,80}$/.test(id) || !value || typeof value !== 'object' || Array.isArray(value)) continue;
-    const label = typeof value.label === 'string' ? value.label.trim().slice(0, 80) : '';
-    if (!label) continue;
-    out[id] = {
-      label,
-      cadence: REMINDER_CADENCES.has(value.cadence) ? value.cadence : 'weekly',
-      weekday: Number.isInteger(Number(value.weekday)) && Number(value.weekday) >= 0 && Number(value.weekday) <= 6
-        ? Number(value.weekday) : 1,
-      dayOfMonth: Number.isInteger(Number(value.dayOfMonth)) && Number(value.dayOfMonth) >= 1 && Number(value.dayOfMonth) <= 31
-        ? Number(value.dayOfMonth) : 1,
-      action: REMINDER_ACTIONS.has(value.action) ? value.action : 'none',
-      enabled: value.enabled !== false,
-      deletedAt: normalizePastTimestamp(value.deletedAt) || '',
-    };
-    kept += 1;
-  }
-  return out;
-}
-
 /** Per-category budget targets: {categoryId: amount}. Unknown category ids
  *  (deleted custom categories) are dropped; amounts are clamped like the
  *  monthly budget. */
@@ -782,9 +677,6 @@ export function validateState(s) {
     tescoVouchers: normalizeVoucherAmount(safeSettings.tescoVouchers),
     tescoGiftCard: normalizeGiftCard(safeSettings.tescoGiftCard),
     lidlGiftCard: normalizeGiftCard(safeSettings.lidlGiftCard),
-    giftCardMeta: normalizeGiftCardMeta(safeSettings.giftCardMeta),
-    giftCardChecks: normalizeGiftCardChecks(safeSettings.giftCardChecks),
-    reminders: normalizeReminders(safeSettings.reminders),
     categoryBudgets: normalizeCategoryBudgets(rawSettings.categoryBudgets, CATEGORIES_OK),
     tescoRates: normalizeTescoRates(safeSettings.tescoRates),
     tescoWeekNos: normalizeWeekNos(safeSettings.tescoWeekNos),
