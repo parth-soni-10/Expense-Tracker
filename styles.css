@@ -1582,6 +1582,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   gap: 16px; padding-top: 16px; border-top: 1px solid var(--line);
 }
 @media (min-width: 640px) { .pulse-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.stat-note { margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--muted); }
 .pulse-footnote { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; }
 
 /* ── Consistent history actions and day groups ── */

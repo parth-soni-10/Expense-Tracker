@@ -59,6 +59,8 @@ if (!existsSync(join(root, LEG))) {
   // 1./2. the document, the key, the PIN the leg seeds, the fresh context.
   require('fixtures/expense-tracker-v1.schema2.json', 'the leg must load the frozen fixture, not a document of its own.');
   require('cents:p/personal/state', 'the document is written under the key the app actually reads.');
+  require("await import('/storage.js')", 'the fixture must be seeded through the app save path; a raw document predates the integrity checksum and is quarantined on load.');
+  require('_checksum', 'the seed and the final comparison must account for the storage integrity checksum, not compare storage metadata to the frozen fixture.');
   // The app ships no credential, so the leg has to make one. What matters is
   // that it makes it the way the app does - its own PIN, stored as PBKDF2 under
   // the device-only key - or the lock it exercises is not the lock users meet.

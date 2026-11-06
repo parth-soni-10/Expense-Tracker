@@ -246,11 +246,26 @@ try {
   equal('a fresh context starts with empty storage', (await page.evaluate(() => Object.keys(localStorage))).length, 0);
   equal('no profile registry exists before the fixture is loaded', await page.evaluate(() => localStorage.getItem('cents:profiles')), null);
 
-  /* 2. Load the frozen document under the real key, and seed a PIN of this
-        run's own - the app has no credential to fall back on. */
+  /* 2. Load the frozen document under the real key, through the app's own
+        save path so the document carries the integrity checksum this build
+        verifies on load - a raw fixture predates that field and is quarantined
+        as corrupt. Then seed a PIN of this run's own; the app has no
+        credential to fall back on. */
   const salt = randomUUID();
   const hash = pbkdf2Sync(PIN, salt, PBKDF2_ITERATIONS, 32, 'sha256').toString('hex');
-  await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [KEY, JSON.stringify(fixture)]);
+  const seededDocument = await page.evaluate(async raw => {
+    const { saveState, validateState } = await import('/storage.js');
+    const document = validateState(JSON.parse(raw));
+    // Storage is JSON: an undefined property is absent, so compare the same
+    // shape the app will read back rather than a live object that still carries
+    // validator-created `undefined` fields.
+    return saveState(document) ? JSON.parse(JSON.stringify(document)) : null;
+  }, JSON.stringify(fixture));
+  check('the fixture is written through the app save path', !!seededDocument);
+  check('the seeded document carries an integrity checksum', await page.evaluate(key => {
+    const document = JSON.parse(localStorage.getItem(key) || 'null');
+    return !!document && Number.isInteger(document._checksum);
+  }, KEY));
   await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [PRIVACY_KEY, JSON.stringify({ hash, salt, kdf: 'pbkdf2' })]);
   await page.goto(`${base}/`, { waitUntil: 'networkidle' });
   await page.locator('input[aria-label="PIN"]').waitFor({ timeout: 15000 });
@@ -386,7 +401,10 @@ try {
   const keys = (await page.evaluate(() => Object.keys(localStorage))).sort();
   equal('the context holds only the document, its PIN and the default profile', JSON.stringify(keys), JSON.stringify([KEY, PRIVACY_KEY, 'cents:profiles'].sort()));
   const stored = await page.evaluate(key => localStorage.getItem(key), KEY);
-  equal('the stored document still deep-equals the fixture', canonical(JSON.parse(stored)), canonical(fixture));
+  const storedDocument = JSON.parse(stored);
+  delete storedDocument._checksum;
+  equal('the stored document still deep-equals the validated fixture',
+    canonical(storedDocument), canonical(seededDocument));
   const profiles = await page.evaluate(() => {
     try { return JSON.parse(localStorage.getItem('cents:profiles') || 'null'); } catch { return null; }
   });

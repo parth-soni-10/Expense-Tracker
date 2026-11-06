@@ -5531,7 +5531,8 @@ function spendingForecast(key = monthKey(today())) {
   const variable = keys ? expenses.filter(e => !isFixedCostEntry(e, keys)) : expenses;
   const variableSpent = variable.reduce((sum, e) => sum + e.amount, 0);
   const dailyAverage = elapsed > 0 ? variableSpent / elapsed : 0;
-  const ready = elapsed >= PROJECTION_MIN_DAYS && variable.length >= PROJECTION_MIN_ENTRIES;
+  const variableCount = variable.length;
+  const ready = elapsed >= PROJECTION_MIN_DAYS && variableCount >= PROJECTION_MIN_ENTRIES;
   const projected = ready ? spent + dailyAverage * Math.max(0, totalDays - elapsed) : null;
   const budget = +state.settings.monthlyBudget || 0;
   const previous = entriesForMonth(previousMonthKey(key)).filter(isBudgetSpendingEntry);
@@ -5539,8 +5540,20 @@ function spendingForecast(key = monthKey(today())) {
   return {
     spent, projected, projectedReady: ready, budget,
     remaining: projected === null ? null : budget - projected,
-    dailyAverage, previousDaily, elapsed, totalDays,
+    dailyAverage, previousDaily, elapsed, totalDays, variableCount,
   };
+}
+
+// What the Projected card is still waiting for. The two gates are independent:
+// a week can pass with only two variable entries, or three entries can arrive
+// before the week does.
+function projectionNeeds(forecast) {
+  const days = Math.max(0, PROJECTION_MIN_DAYS - forecast.elapsed);
+  const entries = Math.max(0, PROJECTION_MIN_ENTRIES - (forecast.variableCount || 0));
+  const parts = [];
+  if (days) parts.push(`${days} day${days === 1 ? '' : 's'}`);
+  if (entries) parts.push(`${entries} variable entr${entries === 1 ? 'y' : 'ies'}`);
+  return parts.join(' and ');
 }
 
 function accountStatus(methodId) {
@@ -7524,7 +7537,7 @@ function emptyStateCard({ icon = 'receipt', title, blurb, actionLabel = null, ac
   );
 }
 
-function stat(label, value, color, hint) {
+function stat(label, value, color, hint, note) {
   return $('div', null,
     $('div', { class: 'eyebrow', title: hint || null, style: hint ? 'cursor:help;' : null },
       label,
@@ -7533,6 +7546,7 @@ function stat(label, value, color, hint) {
       hint ? $('span', { 'aria-hidden': 'true', style: 'margin-left:4px;opacity:.65;' }, '\u24d8') : null,
     ),
     $('div', { class: 'display-num', style: `font-size:${isNarrow() ? '18px' : '22px'};margin-top:4px;${color ? `color:${color};` : ''}` }, value),
+    note ? $('div', { class: 'stat-note' }, note) : null,
   );
 }
 
@@ -10045,6 +10059,7 @@ function dashboardPulse(key, expenseSum, runningBalance) {
 
   const runway = computeRunway(runningBalance);
   const forecast = spendingForecast(key);
+  const projectionNeed = forecast.projectedReady ? '' : projectionNeeds(forecast);
   const comparison = monthComparison(key);
   // Safe to spend today: what's left of the budget divided by the days left
   // in the month. The one number that changes daily behaviour.
@@ -10074,7 +10089,9 @@ function dashboardPulse(key, expenseSum, runningBalance) {
     tone = 'var(--positive)'; status = 'On track';
   } else {
     headline = fmt(runningBalance); caption = 'balance';
-    message = forecast.budget ? 'Projection starts after a week of entries.' : 'Set a monthly budget to see your pace.';
+    message = forecast.budget
+      ? `Projection needs ${projectionNeed || 'more entries'}.`
+      : 'Set a monthly budget to see your pace.';
     tone = 'var(--muted)'; status = 'Tracking';
   }
 
@@ -10110,7 +10127,10 @@ function dashboardPulse(key, expenseSum, runningBalance) {
     $('div', { class: 'pulse-grid' },
       stat('Runway', runway.dailyAvg > 0 && runway.daysToZero !== null ? `${runway.daysToZero} days` : '-', null, 'Days until today\u2019s balance runs out at your current daily pace. Fixed charges like rent are spent, not repeated.'),
       stat('Spent', fmt(forecast.spent), 'var(--negative)', 'Everything this month that counts against your budget.'),
-      stat('Projected', forecast.projected === null ? '\u00b7' : fmt(forecast.projected), 'var(--negative)', 'Where the month lands at your current pace. Shown once there is a week of entries to read.'),
+      stat('Projected', forecast.projectedReady ? fmt(forecast.projected) : 'Not yet',
+        forecast.projectedReady ? 'var(--negative)' : null,
+        'Where the month lands at your current pace. Needs 7 days and 3 variable spending entries.',
+        projectionNeed ? `${projectionNeed} to go` : null),
       forecast.budget && forecast.projectedReady ? stat('Remaining', fmt(forecast.remaining)) : stat('Balance', fmt(runningBalance)),
       monthBudget ? stat('Safe today', fmt(safeToday), remainingBudget <= 0 ? 'var(--negative)' : '', 'What is left of this month\u2019s budget, shared over the days left in it.') : null,
       stat('Avg / day', fmt(forecast.dailyAverage), 'var(--negative)', 'This month\u2019s variable spending divided by the days elapsed \u2014 fixed bills left out.'),
@@ -10193,6 +10213,7 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
   const usedPct = Math.min(100, (spent / budget) * 100);
   const elapsedPct = Math.min(100, (now.getDate() / totalDays) * 100);
   const forecast = spendingForecast(key);
+  const projectionNeed = forecast.projectedReady ? '' : projectionNeeds(forecast);
   const catTargets = state.settings.categoryBudgets || {};
   const counts = {};
   for (const e of entriesForMonth(key).filter(isBudgetSpendingEntry)) {
@@ -10220,9 +10241,10 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
   };
   document.addEventListener('keydown', onEsc, true);
 
-  const detailStat = (label, value, tone) => $('div', { class: 'budget-detail-stat' },
+  const detailStat = (label, value, tone, note) => $('div', { class: 'budget-detail-stat' },
     $('div', { class: 'eyebrow' }, label),
     $('div', { class: 'display-num', style: `font-size:16px;margin-top:4px;${tone ? `color:${tone};` : ''}` }, value),
+    note ? $('div', { class: 'stat-note' }, note) : null,
   );
 
   const catRows = cats.map(([cat, val]) => {
@@ -10266,7 +10288,9 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
       $('span', null, `${daysLeft} day${daysLeft === 1 ? '' : 's'} left · ${Math.round(elapsedPct)}% of the month`),
     ),
     $('div', { class: 'budget-detail-stats' },
-      detailStat('Projected', forecast.projectedReady ? fmt(forecast.projected) : '·', forecast.projectedReady && forecast.projected > budget ? 'var(--negative)' : null),
+      detailStat('Projected', forecast.projectedReady ? fmt(forecast.projected) : 'Not yet',
+        forecast.projectedReady && forecast.projected > budget ? 'var(--negative)' : null,
+        projectionNeed ? `${projectionNeed} to go` : null),
       detailStat('Safe today', fmt(Math.max(0, remaining) / daysLeft), remaining <= 0 ? 'var(--negative)' : null),
       detailStat('Avg / day', fmt(forecast.dailyAverage), 'var(--negative)'),
     ),
