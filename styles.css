@@ -1226,19 +1226,35 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 @media (min-width: 1024px) {
   body[data-wide] { --shell-max: 1780px; }
   body[data-wide] main.shell { max-width: 1780px; }
+}
+/* Between a tablet and a wide desktop the shell has already widened but the
+   seven columns still asked for 1,304px, so the card scrolled sideways on
+   every row (925px of card at a 1,024px window). The same columns get tighter
+   floors here: the method keeps its 228px because a split slice edits amount
+   and method in the row, and the room comes from the checkbox, actions and
+   gaps. Floors + gaps + padding come to 902px, inside the card at 1,024px;
+   the two fr columns take whatever the window adds. */
+@media (min-width: 1024px) and (max-width: 1439.98px) {
+  body[data-wide] .history-row,
+  body[data-wide] .history-head-row {
+    grid-template-columns: 28px 78px minmax(164px, 1.5fr) 104px 100px minmax(228px, 1fr) 100px;
+    gap: 12px;
+    padding: 15px 14px;
+    min-width: 0;
+  }
+}
+/* From 1440px the card is wide enough for the original columns: their floors
+   + gaps + padding come to 1,304px, and the shell's 80px of side padding and
+   the scrollbar leave 1,341px at this window. fr columns stretch beyond this,
+   so the table fills a 1,780px shell. */
+@media (min-width: 1440px) {
   body[data-wide] .history-row,
   body[data-wide] .history-head-row {
     grid-template-columns: 48px minmax(110px, 130px) minmax(280px, 1.4fr) minmax(120px, 0.8fr) minmax(130px, 0.9fr) minmax(228px, 1fr) minmax(200px, 0.9fr);
     gap: 22px;
-    /* Floors of the columns above + gaps + row padding; fr columns stretch
-       beyond this, so the table fills a 1780px shell yet still fits a ~1310px
-       window without horizontal scrolling. The method floor is 228px because a
-       split slice edits amount and method in the row. */
+    padding: 15px 28px;
     min-width: 1304px;
   }
-  /* Same horizontal padding for header and data rows so the columns align. */
-  body[data-wide] .history-row,
-  body[data-wide] .history-head-row { padding: 15px 28px; }
 }
 
 /* ── Heatmap tooltip popup ── */
