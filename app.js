@@ -6163,14 +6163,14 @@ function monthNumbersCard(key, now) {
 }
 
 /**
- * Above 1080px the dashboard is a two-column grid and DOM order IS reading
+ * Above 960px the dashboard is a two-column grid and DOM order IS reading
  * order, so a run of column cards with an ODD count ends with one card alone
  * and a whole column beside it  measured at 1440px, 462px of empty page next
  * to the Upcoming card, and again beside Bank account balances on a fresh
  * ledger. A card that spans both columns ends a run (the hero, the pulse, any
  * alert, the category/recent grid); every run left odd hands its LAST card the
  * full row, which is what the layout already does with a lone hero. Class-only,
- * so it is a no-op below 1080px where there is one column to fill.
+ * so it is a no-op below 960px where there is one column to fill.
  */
 function closeOddDashboardRows(screen) {
   const spans = el => el.classList.contains('dashboard-hero')

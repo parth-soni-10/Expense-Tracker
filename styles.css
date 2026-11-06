@@ -644,13 +644,13 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    ============================================================
    The dashboard was one 980px column of thirteen cards: measured at 3072px
    tall on a 900px viewport, which is three and a half screens of scrolling for
-   a glance. Above 1080px it becomes two columns; the cards that ARE the top of
+   a glance. Above 960px it becomes two columns; the cards that ARE the top of
    the page (the hero, the pulse, and any alert) and the ones whose contents
    are a grid of their own span both, and the rest pair up. Reading order is
    row-major - DOM order and the order the eye follows stay the same.
    The column gap is the page gap, and each card keeps its own bottom margin,
    so the vertical rhythm is identical to the single-column layout. */
-@media (min-width: 1080px) {
+@media (min-width: 960px) {
   .dashboard-section {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -678,7 +678,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
      that mixed them put its two cards 24px out of alignment - measured on the
      balances/month-numbers pair: one top at 1212, the other at 1188 - and
      stacked the two margins into a 48px gap where the single-column layout
-     below 1080px collapses them to 24px. So the row's rhythm is row-gap and
+     below 960px collapses them to 24px. So the row's rhythm is row-gap and
      nothing else: every child's vertical margin off (an author !important also
      beats an inline style), which makes a row exactly as tall as its tallest
      card and lets stretch land both cards on the same top and the same bottom. */
@@ -1464,12 +1464,16 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 
 @media (max-width: 999px) {
   .app-header { flex-wrap: wrap; gap: 12px; padding-bottom: 18px; margin-bottom: 28px; }
+  /* Six destinations at 14px/16px padding came to 749px inside a 671px row at
+     768px, so the last links sat behind a horizontal scroll with no visible
+     affordance on a touch tablet. Tighter type and padding let all six fit
+     from 768px up; below that the row wraps to a second centred line instead
+     of hiding a destination off the right edge. */
   .app-header .nav {
-    order: 3; flex-basis: 100%; justify-content: flex-start;
-    overflow-x: auto; gap: 6px; padding: 4px;
-    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    order: 3; flex-basis: 100%; justify-content: center;
+    flex-wrap: wrap; overflow: visible; gap: 4px; padding: 4px;
   }
-  .app-header .nav::-webkit-scrollbar { display: none; }
+  .nav-link { font-size: 13px; padding: 8px 11px; }
   .app-header .header-actions { margin-left: auto; gap: 8px; }
   .app-header .logo .mark { width: 38px; height: 38px; font-size: 20px; border-radius: 12px; }
   .app-header .logo a { font-size: 24px !important; }
@@ -1641,6 +1645,16 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   margin-bottom: 32px;
 }
 .stat-card { padding: 20px 16px; min-width: 0; }
+/* Five figures do not divide by four: `auto-fit` gave 3 + 2 on a tablet and
+   4 + 1 on a desktop, leaving one card alone against an empty row. A 6-track
+   grid holds a deliberate 3 + 2 at every width above a phone, with the lower
+   pair wider - the same cards, balanced rather than ragged. */
+@media (min-width: 640px) {
+  .insight-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .insight-stats > .stat-card { grid-column: span 2; }
+  .insight-stats > .stat-card:nth-child(4),
+  .insight-stats > .stat-card:nth-child(5) { grid-column: span 3; }
+}
 /* The value is set at a size statValueSize() chooses. A pixel font-size rides
    the .display-num line-height of 24px, which was written for 30px type: a long
    value at 18px floated in that band, and a wrapped one put its second line
