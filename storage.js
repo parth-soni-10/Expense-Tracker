@@ -761,21 +761,37 @@ function normalizeWeekNos(raw) {
   return out;
 }
 // The holiday balance (settings.tescoHoliday): the hours Tesco showed on one
-// day, and any holiday used that the tab's own weeks off do not account for.
-// Three scalars, each bounded - the balance is a figure the user read off a
-// payslip, so "unreadable" reads as "not set up" (anchorDate empty) rather than
-// as 0 hours accrued from the beginning of time. See holidayBalance in
-// tesco-pay.js for what is derived from it.
+// day, any holiday used that the tab's own weeks off do not account for, and
+// optional per-row corrections for a credit or a week off. The three scalars
+// are bounded - the balance is a figure the user read off a payslip, so
+// "unreadable" reads as "not set up" (anchorDate empty) rather than as 0 hours
+// accrued from the beginning of time. `rowHours` is keyed by
+// `credit:<weekStart>` or `weekOff:<shift id>`; a bad key or value is dropped
+// rather than becoming a correction. See holidayBalance in tesco-pay.js for
+// what is derived from it.
+function normalizeHolidayRowHours(raw) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const out = {};
+  for (const [key, value] of Object.entries(src)) {
+    if (typeof key !== 'string' || key.length > 200 || !/^(credit|weekOff):/.test(key)) continue;
+    const n = Number(value);
+    if (Number.isFinite(n) && n >= 0 && n <= 1000) out[key] = Math.round(n * 100) / 100;
+  }
+  return out;
+}
 function normalizeTescoHoliday(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const hours = (v) => {
     const n = Number(v);
     return Number.isFinite(n) && n >= 0 && n <= 1000 ? Math.round(n * 100) / 100 : 0;
   };
+  const rowHours = normalizeHolidayRowHours(src.rowHours);
   return {
     anchorDate: isValidCheckpointDate(String(src.anchorDate || '')) ? src.anchorDate : '',
     anchorHours: hours(src.anchorHours),
     taken: hours(src.taken),
+    // An untouched document keeps its original three-key shape.
+    ...(Object.keys(rowHours).length ? { rowHours } : {}),
   };
 }
 

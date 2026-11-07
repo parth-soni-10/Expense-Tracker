@@ -681,7 +681,10 @@ function nextThursdayAfter(iso) {
  * and not in the card for the reason this module exists: a card that assembles
  * its own rows is a second set of rules. Its last row's `balance` IS
  * `outstanding` (pinned in the harness), and the typed figure has no date -
- * it is one adjustment, not a movement on a day.
+ * it is one adjustment, not a movement on a day. A credit or a week off can
+ * carry a per-row correction from `rowHours`; the row is then marked `edited`,
+ * and the correction takes the place of the derived figure without touching a
+ * shift. A zero correction is kept so the row remains addressable.
  *
  * Nothing here writes, and nothing throws: a document with junk in the holiday
  * slot reads as "not set up" rather than as a balance of NaN.
@@ -691,6 +694,15 @@ export function holidayBalance(shifts, holiday, rates, today = todayIso()) {
   const hoursOf = (v) => {
     const n = Number(v);
     return Number.isFinite(n) && n >= 0 && n <= 1000 ? r2(n) : 0;
+  };
+  // Per-row corrections, keyed by the ledger row they replace. A credit is
+  // keyed by its pay week and a week off by its shift id, so the correction
+  // survives a rebuild and never edits the shift's own clock times.
+  const rowHours = src.rowHours && typeof src.rowHours === 'object' && !Array.isArray(src.rowHours) ? src.rowHours : {};
+  const editedHours = (key) => {
+    if (!Object.prototype.hasOwnProperty.call(rowHours, key)) return null;
+    const n = Number(rowHours[key]);
+    return Number.isFinite(n) && n >= 0 && n <= 1000 ? r2(n) : null;
   };
   const anchorDate = dateOk(src.anchorDate) ? src.anchorDate : '';
   const anchorHours = hoursOf(src.anchorHours);
@@ -720,19 +732,45 @@ export function holidayBalance(shifts, holiday, rates, today = todayIso()) {
     worked.set(ws, r2((worked.get(ws) || 0) + pay.hours));
   }
   const weeks = [...worked.entries()]
-    .map(([weekStart, hours]) => ({ weekStart, payDate: payDateOf(weekStart), hours, credit: creditOf(hours) }))
+    .map(([weekStart, hours]) => {
+      const key = `credit:${weekStart}`;
+      const edited = editedHours(key);
+      return {
+        weekStart,
+        payDate: payDateOf(weekStart),
+        hours,
+        credit: edited == null ? creditOf(hours) : edited,
+        edited: edited != null,
+        key,
+      };
+    })
     .sort((a, b) => a.payDate.localeCompare(b.payDate) || a.weekStart.localeCompare(b.weekStart));
 
-  const posted = !anchorDate || !day ? [] : weeks.filter(w => w.payDate > anchorDate && w.payDate <= day);
+  const posted = !anchorDate || !day
+    ? []
+    : weeks.filter(w => w.payDate > anchorDate && w.payDate <= day && (w.credit > 0 || w.edited));
   const accrued = r2(posted.reduce((sum, w) => sum + w.credit, 0));
 
-  const weekOff = rows.filter(s => s && typeof s === 'object' && dateOk(s.date)
-    && !(s.start && s.end) && statedHours(s.hours) != null);
+  const weekOff = rows
+    .filter(s => s && typeof s === 'object' && dateOk(s.date)
+      && !(s.start && s.end) && statedHours(s.hours) != null)
+    .map(s => {
+      const base = statedHours(s.hours);
+      const key = s.id ? `weekOff:${s.id}` : `weekOff:${s.date}:${base}`;
+      const edited = editedHours(key);
+      return {
+        date: s.date,
+        key,
+        hours: edited == null ? base : edited,
+        edited: edited != null,
+        ...(s.id ? { id: s.id } : {}),
+      };
+    });
   // Taken means taken: a week off dated in the future is booked, not used, so it
   // comes off when its week arrives rather than when it was typed in.
   const takenAutomatic = !anchorDate || !day
     ? 0
-    : r2(weekOff.filter(s => s.date > anchorDate && s.date <= day).reduce((sum, s) => sum + statedHours(s.hours), 0));
+    : r2(weekOff.filter(s => s.date > anchorDate && s.date <= day).reduce((sum, s) => sum + s.hours, 0));
   const taken = r2(takenAutomatic + manualTaken);
 
   // The working, oldest first. One list of dated movements, sorted by date (a
@@ -742,12 +780,16 @@ export function holidayBalance(shifts, holiday, rates, today = todayIso()) {
   if (anchorDate) {
     let running = anchorHours;
     const dated = [
-      ...posted.filter(w => w.credit > 0).map(w => ({
+      ...posted.map(w => ({
         date: w.payDate, order: 0, kind: 'credit', weekStart: w.weekStart, workedHours: w.hours, hours: w.credit,
+        key: w.key, ...(w.edited ? { edited: true } : {}),
       })),
       ...weekOff
-        .filter(s => s.date > anchorDate && s.date <= day && statedHours(s.hours) > 0)
-        .map(s => ({ date: s.date, order: 1, kind: 'weekOff', hours: r2(-statedHours(s.hours)) })),
+        .filter(s => s.date > anchorDate && s.date <= day && (s.hours > 0 || s.edited))
+        .map(s => ({
+          date: s.date, order: 1, kind: 'weekOff', ...(s.id ? { id: s.id } : {}), hours: r2(-s.hours),
+          key: s.key, ...(s.edited ? { edited: true } : {}),
+        })),
     ].sort((a, b) => a.date.localeCompare(b.date)
       || a.order - b.order
       || String(a.weekStart || '').localeCompare(String(b.weekStart || '')))
@@ -785,8 +827,9 @@ export function holidayBalance(shifts, holiday, rates, today = todayIso()) {
     // A negative is a real state (holiday taken ahead of what has been earned).
     outstanding: anchorDate ? r2(anchorHours + accrued - taken) : 0,
     ledger,
-    // Newest first, for a card that wants to show its working.
-    credits: posted.slice().reverse(),
+    // Newest first, for a card that wants to show its working. A correction
+    // changes the credit itself; the map keeps the shape a card already reads.
+    credits: posted.slice().reverse().map(({ weekStart, payDate, hours, credit }) => ({ weekStart, payDate, hours, credit })),
     next,
   };
 }

@@ -179,6 +179,12 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
   const junkBlock = validateState({ entries: [], settings: { tescoHoliday: { anchorDate: '2026-02-31', anchorHours: -5, taken: 'lots' } } });
   ok('a day that does not exist reads as not set up', junkBlock.settings.tescoHoliday, { anchorDate: '', anchorHours: 0, taken: 0 });
   ok('validation is idempotent on it', validateState(kept).settings.tescoHoliday, kept.settings.tescoHoliday);
+  const rowsKept = validateState({ entries: [], settings: { tescoHoliday: {
+    anchorDate: '2026-10-08', anchorHours: 35.1, taken: 0,
+    rowHours: { 'credit:2026-10-04': 1.25, 'weekOff:off-1': 3, junk: 9, 'credit:2026-10-05': 'x' },
+  } } });
+  ok('per-row corrections survive validation', rowsKept.settings.tescoHoliday.rowHours,
+    { 'credit:2026-10-04': 1.25, 'weekOff:off-1': 3 });
 
   // Field-wise, both ways: a balance re-set on one device and holiday typed on
   // the other are different facts about different fields.
@@ -188,6 +194,10 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
     { anchorHours: 20, anchorDate: '2026-10-01', taken: 2 });
   ok('and the same when the local copy is the fresher one', mergeStates(cloud, local).settings.tescoHoliday,
     { anchorHours: 20, anchorDate: '2026-10-01', taken: 2 });
+  const localRows = { entries: [], settings: { tescoHoliday: { rowHours: { 'credit:2026-10-04': 1, 'weekOff:a': 2 } } }, tesco: {}, lastLocalChangeAt: '2026-10-20T10:00:00.000Z' };
+  const cloudRows = { entries: [], settings: { tescoHoliday: { rowHours: { 'credit:2026-10-04': 1.5, 'weekOff:b': 3 } } }, tesco: {}, lastLocalChangeAt: '2026-10-21T10:00:00.000Z' };
+  ok('per-row corrections merge key by key', mergeStates(localRows, cloudRows).settings.tescoHoliday.rowHours,
+    { 'credit:2026-10-04': 1.5, 'weekOff:a': 2, 'weekOff:b': 3 });
 }
 
 // ============================================================
@@ -203,9 +213,9 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
   ok('the ledger opens with the figure Tesco showed', b.ledger[0],
     { kind: 'opening', date: '2026-10-08', hours: 35.1, balance: 35.1 });
   ok("then each Thursday's credit, on the day that week is paid", b.ledger[1],
-    { date: '2026-10-15', kind: 'credit', weekStart: '2026-10-04', workedHours: 7, hours: 0.56, balance: 35.66 });
+    { date: '2026-10-15', kind: 'credit', weekStart: '2026-10-04', workedHours: 7, hours: 0.56, key: 'credit:2026-10-04', balance: 35.66 });
   ok('then a week off that has come round, on its own day', b.ledger[2],
-    { date: '2026-10-19', kind: 'weekOff', hours: -7, balance: 28.66 });
+    { date: '2026-10-19', kind: 'weekOff', hours: -7, key: 'weekOff:2026-10-19:7', balance: 28.66 });
   ok('then the typed figure - undated, and last', b.ledger[3],
     { kind: 'typed', date: '', hours: -2, balance: 26.66 });
   ok('the last balance is the outstanding figure', b.ledger.at(-1).balance, b.outstanding);
@@ -238,10 +248,58 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
   const hoursEditorStart = tesco.indexOf('function openHoursEditor(row)');
   const hoursEditorEnd = tesco.indexOf('    // Enter commits', hoursEditorStart);
   const hoursEditor = hoursEditorStart >= 0 && hoursEditorEnd > hoursEditorStart ? tesco.slice(hoursEditorStart, hoursEditorEnd) : '';
-  okTrue('the ledger pencils only edit the two holiday figures, never a shift',
-    /row\.kind === 'opening' \|\| row\.kind === 'typed'/.test(tesco)
-    && /if \(row\.kind !== 'opening' && row\.kind !== 'typed'\) return;/.test(hoursEditor)
+  okTrue('every ledger row carries a pencil, and a correction is saved per row',
+    /const ledgerRow = \(row\) => \{[\s\S]{0,1800}openHoursEditor\(row\)/.test(tesco)
+    && !/row\.kind === 'opening' \|\| row\.kind === 'typed'/.test(tesco)
+    && /if \(row\.kind !== 'opening'/.test(hoursEditor) === false
+    && /row\.kind === 'credit'/.test(hoursEditor)
+    && /label: 'Hours off'/.test(hoursEditor)
+    && hoursEditor.includes("write({ rowHours: { ...(holiday().rowHours || {}), [target.key]: scalars[target.key] } });")
     && !/applyShiftEdit|commitTesco/.test(hoursEditor));
+  okTrue('and an edited row says so in the ledger text',
+    /row\.edited \? ' · edited' : ''/.test(tesco)
+    && /\$\{edited\}`/.test(tesco));
+}
+
+// ============================================================
+// 9c. A row's own hours can be corrected without touching a shift
+// ============================================================
+{
+  const shifts = [worked('2026-10-07'), { id: 'off-1', date: '2026-10-19', hours: 7 }];
+  const corrected = holidayBalance(shifts, hol({
+    anchorDate: '2026-10-08',
+    rowHours: { 'credit:2026-10-04': 1.25, 'weekOff:off-1': 3 },
+  }), {}, '2026-10-22');
+  ok('a credit correction replaces that posting', corrected.accrued, 1.25);
+  ok('a week-off correction replaces its hours', corrected.takenAutomatic, 3);
+  ok('and the running balance uses both', corrected.outstanding, r2(35.1 + 1.25 - 3));
+  ok('the corrected credit keeps its row, marked edited', corrected.ledger[1],
+    { date: '2026-10-15', kind: 'credit', weekStart: '2026-10-04', workedHours: 7, hours: 1.25, key: 'credit:2026-10-04', edited: true, balance: 36.35 });
+  ok('the corrected week off keeps its row too', corrected.ledger[2],
+    { date: '2026-10-19', kind: 'weekOff', id: 'off-1', hours: -3, key: 'weekOff:off-1', edited: true, balance: 33.35 });
+  ok('the credits list carries the corrected figure', corrected.credits,
+    [{ weekStart: '2026-10-04', payDate: '2026-10-15', hours: 7, credit: 1.25 }]);
+
+  // Zero is a correction too: the row stays addressable so it can be put back.
+  const zero = holidayBalance([worked('2026-10-07')], hol({
+    anchorDate: '2026-10-08', rowHours: { 'credit:2026-10-04': 0 },
+  }), {}, '2026-10-22');
+  ok('a zero credit posts nothing', zero.accrued, 0);
+  ok('but keeps its row for a later correction', zero.ledger.map(row => row.kind), ['opening', 'credit']);
+  ok('with zero hours beside the balance', [zero.ledger[1].hours, zero.ledger[1].edited], [0, true]);
+
+  const junk = holidayBalance(shifts, hol({
+    anchorDate: '2026-10-08',
+    rowHours: { 'credit:2026-10-04': -2, 'weekOff:off-1': 'x' },
+  }), {}, '2026-10-22');
+  ok('a junk correction falls back to the derived figure',
+    [junk.accrued, junk.takenAutomatic], [0.56, 7]);
+
+  const ahead = holidayBalance([worked('2026-10-19')], hol({
+    anchorDate: '2026-10-08', rowHours: { 'credit:2026-10-18': 1.4 },
+  }), {}, '2026-10-22');
+  ok('the next posting reads its correction too', ahead.next,
+    { payDate: '2026-10-29', weekStart: '2026-10-18', hours: 7, credit: 1.4 });
 }
 
 // ============================================================
@@ -314,4 +372,4 @@ if (fails.length) {
   for (const failure of fails) console.error(`  ✗ ${failure}`);
   process.exit(1);
 }
-console.log(`test-tesco-holiday: OK - ${total} assertions (8% a week on the Thursday, the opening figure never counted twice, taken is weeks off that have come round, and the card + refresh are wired)`);
+console.log(`test-tesco-holiday: OK - ${total} assertions (8% a week on the Thursday, the opening figure never counted twice, taken is weeks off that have come round, every row's hours can be corrected, and the card + refresh are wired)`);

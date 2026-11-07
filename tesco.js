@@ -979,13 +979,16 @@ export function screenTesco(ctx) {
         ? [date]
         : [date, $('span', { class: 'tesco-ledger-year' }, row.date.slice(0, 4))];
     };
-    /* Only the two manual holiday figures carry a pencil. A credit and a week
-       off are derived from a shift's own hours and clock times; editing those
-       belongs to the week card, not here. */
+    /* Every row carries its own pencil. The opening figure and the typed taken
+       figure are scalars; a credit and a week off are derived, so editing one
+       writes a per-row correction (settings.tescoHoliday.rowHours) instead of
+       touching the shift that produced it. The label marks the row as edited so
+       the arithmetic above it cannot be mistaken for the original 8% credit. */
     const ledgerRow = (row) => {
+      const edited = row.edited ? ' · edited' : '';
       const what = row.kind === 'opening' ? 'Opening balance, as Tesco showed it'
-        : row.kind === 'credit' ? `${HOLIDAY_ACCRUAL_PCT}% of ${hoursText(row.workedHours)} · week of ${prettyDate(row.weekStart)}`
-          : row.kind === 'weekOff' ? 'Week off'
+        : row.kind === 'credit' ? `${HOLIDAY_ACCRUAL_PCT}% of ${hoursText(row.workedHours)} · week of ${prettyDate(row.weekStart)}${edited}`
+          : row.kind === 'weekOff' ? `Week off${edited}`
             : 'Taken, typed in';
       const delta = `${row.hours < 0 ? '\u2212' : '+'}${hoursText(Math.abs(row.hours))}`;
       return $('li', { class: `tesco-ledger-row is-${row.kind}` },
@@ -997,15 +1000,14 @@ export function screenTesco(ctx) {
           row.kind === 'opening' ? null : $('span', { class: 'tesco-ledger-delta' }, delta),
           $('span', { class: 'tesco-ledger-balance' }, $('span', { class: 'sr-only' }, 'Balance '), hoursText(row.balance)),
         ),
-        // Only the two manual figures are editable here. A credit or a week off
-        // is shift data; the week card owns those rows.
-        row.kind === 'opening' || row.kind === 'typed'
-          ? $('button', {
-            type: 'button', class: 'icon-btn tesco-ledger-edit', title: 'Edit holiday hours',
-            'aria-label': `Edit holiday hours: ${row.kind === 'opening' ? 'opening balance' : 'typed taken'}`,
-            onClick: () => openHoursEditor(row),
-          }, iconSpan('pencil', 'sm'))
-          : null,
+        $('button', {
+          type: 'button', class: 'icon-btn tesco-ledger-edit', title: 'Edit holiday hours',
+          'aria-label': `Edit holiday hours: ${row.kind === 'opening' ? 'opening balance'
+            : row.kind === 'credit' ? `credit for the week of ${prettyDate(row.weekStart)}`
+              : row.kind === 'weekOff' ? `week off ${prettyDate(row.date)}`
+                : 'typed taken'}`,
+          onClick: () => openHoursEditor(row),
+        }, iconSpan('pencil', 'sm')),
       );
     };
     function paintLedger(b) {
@@ -1077,21 +1079,27 @@ export function screenTesco(ctx) {
     // same task: a balance typed and then abandoned must survive a reload.
     const write = (patch) => { stopPersistTimer(); put(patch); persist(); };
 
-    // What a pencil opens: the holiday figure behind a manual movement. The
-    // opening figure and the typed taken figure are the card's own scalar
-    // settings, so they can be corrected here. A credit or a week off is derived
-    // from a shift's clock times and hours; that belongs to the week card, and
-    // this ledger never edits it.
+    // What a pencil opens: the hours behind one ledger row. The opening figure
+    // and the typed taken figure are the card's own scalar settings. A credit
+    // or a week off is derived from shifts, so a correction is stored against
+    // that row's own key and leaves the shift's clock times alone.
     function openHoursEditor(row) {
-      if (row.kind !== 'opening' && row.kind !== 'typed') return;
+      const current = holiday();
       const target = row.kind === 'opening'
-        ? { key: 'anchorHours', label: 'Hours Tesco showed', note: prettyDateLong(row.date), value: holiday().anchorHours }
-        : { key: 'taken', label: 'Hours taken (typed)', note: 'One adjustment, with no day of its own.', value: holiday().manualTaken };
+        ? { key: 'anchorHours', label: 'Hours Tesco showed', note: prettyDateLong(row.date), value: current.anchorHours }
+        : row.kind === 'typed'
+          ? { key: 'taken', label: 'Hours taken (typed)', note: 'One adjustment, with no day of its own.', value: current.manualTaken }
+          : row.kind === 'credit'
+            ? { key: row.key, label: 'Hours credited', note: `${HOLIDAY_ACCRUAL_PCT}% of ${hoursText(row.workedHours)} for the week of ${prettyDate(row.weekStart)}`, value: row.hours, rowHours: true }
+            : { key: row.key, label: 'Hours off', note: prettyDateLong(row.date), value: Math.abs(row.hours), rowHours: true };
       const targets = [target];
 
       const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
       const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit holiday hours', tabindex: '-1', style: 'max-width:440px;' });
-      const title = row.kind === 'opening' ? 'Opening balance' : 'Taken, typed in';
+      const title = row.kind === 'opening' ? 'Opening balance'
+        : row.kind === 'typed' ? 'Taken, typed in'
+          : row.kind === 'credit' ? 'Holiday credit'
+            : 'Week off';
       const fields = targets.map(target => {
         const input = $('input', {
           type: 'number', min: '0', max: '168', step: 'any', inputmode: 'decimal',
@@ -1122,7 +1130,11 @@ export function screenTesco(ctx) {
           }
           scalars[f.key] = n;
         }
-        write(scalars);
+        if (target.rowHours) {
+          write({ rowHours: { ...(holiday().rowHours || {}), [target.key]: scalars[target.key] } });
+        } else {
+          write(scalars);
+        }
         close();
       };
 

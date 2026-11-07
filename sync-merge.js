@@ -127,6 +127,17 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
   const older = cloudFresher ? localSettings : cloudSettings;
   const newer = cloudFresher ? cloudSettings : localSettings;
   const deletedEntryIds = unionIds(localSettings.deletedEntryIds, cloudSettings.deletedEntryIds);
+  // The holiday balance is three scalars plus optional per-row corrections.
+  // Scalars merge key by key, and so does the correction map: a credit fixed on
+  // one device and a week off fixed on the other are different facts, and a
+  // block replace would silently drop one of them.
+  const tescoHoliday = { ...(older.tescoHoliday || {}), ...(newer.tescoHoliday || {}) };
+  const holidayRowHours = {
+    ...((older.tescoHoliday && older.tescoHoliday.rowHours) || {}),
+    ...((newer.tescoHoliday && newer.tescoHoliday.rowHours) || {}),
+  };
+  if (Object.keys(holidayRowHours).length) tescoHoliday.rowHours = holidayRowHours;
+  else delete tescoHoliday.rowHours;
   return {
     ...newer,
     customCategories: unionById(older.customCategories, newer.customCategories),
@@ -153,11 +164,11 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
     // tescoWeekNos is per-week too: a week number typed on either device
     // survives, and the fresher side wins a clash for the same week.
     tescoWeekNos: { ...(older.tescoWeekNos || {}), ...(newer.tescoWeekNos || {}) },
-    // The holiday balance is three scalars in one object, so it merges key by
-    // key rather than as a block: a balance re-set on the phone and a week's
-    // holiday typed on the laptop are different facts about different fields,
-    // and a block replace would silently drop one of them.
-    tescoHoliday: { ...(older.tescoHoliday || {}), ...(newer.tescoHoliday || {}) },
+    // The holiday balance is three scalars plus per-row corrections, all
+    // merged key by key above rather than as a block: a balance re-set on the
+    // phone and a week's holiday typed on the laptop are different facts about
+    // different fields, and a block replace would silently drop one of them.
+    tescoHoliday,
     // An active gift card is two scalars in one object, so it merges key by key
     // for the same reason: the digits typed on the phone and a `since` written
     // on the laptop are different facts, and a block replace would silently
