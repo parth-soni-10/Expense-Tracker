@@ -882,40 +882,69 @@ export function screenTesco(ctx) {
 
   const screen = $('section', { class: 'page-section tesco-section', 'aria-label': 'Tesco Pay' });
 
-  // ----- header stats -----
+  // ----- header stats (with month navigator KPI) -----
   // Built as live nodes and re-filled by paintStats(): a payslip figure typed
-  // further down moves this month's received total, and that must not require a
-  // repaint of the card being typed into.
+  // further down moves the selected month's received total.
   const statHours = $('div', { class: 'tesco-stat-value' });
   const statAnticipated = $('div', { class: 'tesco-stat-value' });
-  const statReceived = $('div', { class: 'tesco-stat-value' });
+  const statReceived = $('div', { class: 'tesco-stat-value tesco-stat-kpi' });
   const lifetimeLine = $('div', { class: 'muted', style: 'font-size:12px;margin-top:10px;' });
+
+  // Month navigator state - defaults to current month
+  let selectedMonth = { year: now.getFullYear(), monthIdx: now.getMonth() };
+  const monthLabelEl = $('span', { class: 'tesco-month-label', style: 'font-weight:600;font-size:13px;' });
+  const navLeft = $('button', { type: 'button', class: 'btn btn-ghost tesco-month-nav', 'aria-label': 'Previous month', style: 'padding:2px 8px;font-size:14px;', onClick: () => changeMonth(-1) }, '←');
+  const navRight = $('button', { type: 'button', class: 'btn btn-ghost tesco-month-nav', 'aria-label': 'Next month', style: 'padding:2px 8px;font-size:14px;', onClick: () => changeMonth(1) }, '→');
+  // Mode indicator (Current/History) - updated by paintStats
+  const statsModeEl = $('span', { class: 'muted', style: 'font-size:11px;' });
+
+  function monthKeyStr(y, m) { return `${y}-${String(m + 1).padStart(2, '0')}`; }
+  function monthLabelStr(y, m) { return new Date(Date.UTC(y, m, 1)).toLocaleString('en-IE', { month: 'long', year: 'numeric' }); }
+
+  function changeMonth(delta) {
+    const d = new Date(Date.UTC(selectedMonth.year, selectedMonth.monthIdx + delta, 1));
+    selectedMonth = { year: d.getUTCFullYear(), monthIdx: d.getUTCMonth() };
+    paintStats();
+    // Also refresh the week cards if they show month-specific data
+    if (typeof refreshWeekCards === 'function') refreshWeekCards();
+  }
+
   function paintStats() {
-    // The same day the month above is read from, handed to the summary so the two
-    // agree about which of the month's weeks the bank has paid yet (see
-    // receivedTotal) - a wall clock could disagree with `now` in a long-lived tab.
     const today = isoLocal(now);
-    const month = monthSummary(shifts(), payslips(), rates, now.getFullYear(), now.getMonth(), today);
+    const month = monthSummary(shifts(), payslips(), rates, selectedMonth.year, selectedMonth.monthIdx, today);
     const life = lifetimeTotals(shifts(), payslips(), rates, today);
     statHours.textContent = `${month.hours}h`;
     statAnticipated.textContent = fmt(month.anticipated);
     statReceived.textContent = fmt(month.received);
+    monthLabelEl.textContent = monthLabelStr(selectedMonth.year, selectedMonth.monthIdx);
+    // Disable next button if we're at current month or future
+    const currentKey = monthKeyStr(now.getFullYear(), now.getMonth());
+    const selectedKey = monthKeyStr(selectedMonth.year, selectedMonth.monthIdx);
+    navRight.disabled = selectedKey >= currentKey;
+    navLeft.disabled = false; // can always go back
+    statsModeEl.textContent = selectedKey >= currentKey ? 'Current' : 'History';
     lifetimeLine.textContent = `Lifetime: ${life.hours}h · ${fmt(life.anticipated)} anticipated · ${fmt(life.received)} received`;
   }
   paintStats();
   derivedRefreshers.push(paintStats);
-  screen.appendChild($('div', { class: 'card tesco-stats' },
+
+  const statsCard = $('div', { class: 'card tesco-stats' },
+    $('div', { class: 'tesco-stats-header', style: 'display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;' },
+      $('div', { style: 'display:flex;align-items:center;gap:12px;' },
+        navLeft,
+        monthLabelEl,
+        navRight,
+      ),
+      statsModeEl,
+    ),
     $('div', { class: 'tesco-stats-grid' },
-      statCell('Hours this month', statHours),
-      // Both money figures are nets, so they compare directly: what the month's
-      // hours should pay after tax, and what the bank has actually paid in. The
-      // labels carry the difference - anticipated is simulated (hence "est."),
-      // while received is money that landed, dated by its pay date.
+      statCell('Hours', statHours),
       statCell('Anticipated (est. net)', statAnticipated),
-      statCell('Received this month', statReceived),
+      statCell('Received', statReceived),
     ),
     lifetimeLine,
-  ));
+  );
+  screen.appendChild(statsCard);
   function statCell(label, value) {
     return $('div', { class: 'tesco-stat' },
       $('div', { style: 'font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;' }, label),

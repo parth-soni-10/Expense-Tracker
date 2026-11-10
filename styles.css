@@ -2361,6 +2361,11 @@ p, li, .muted { text-wrap: pretty; }
 }
 .tesco-fold-btn[aria-expanded='false']::after { transform: rotate(-90deg); }
 .tesco-fold-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.tesco-stats-header { margin-bottom: 8px; }
+.tesco-month-label { min-width: 140px; text-align: center; }
+.tesco-month-nav { min-width: 36px; }
+.tesco-month-nav:disabled { opacity: 0.4; cursor: not-allowed; }
+
 .tesco-stats-grid {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
 }
@@ -2375,6 +2380,20 @@ p, li, .muted { text-wrap: pretty; }
   font-variant-numeric: tabular-nums; margin-top: 2px;
 }
 .tesco-stat > .tesco-stat-value { margin-top: auto; padding-top: 2px; }
+
+/* KPI highlight for Received */
+.tesco-stat-kpi {
+  font-size: 28px;
+  color: var(--positive);
+}
+.tesco-stat-kpi::before { content: '+ '; }
+
+@media (max-width: 480px) {
+  .tesco-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .tesco-stat-value { font-size: 16px; }
+  .tesco-stat-kpi { font-size: 22px; }
+  .tesco-month-label { min-width: 120px; font-size: 12px; }
+}
 .tesco-form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .tesco-in {
   padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius);
