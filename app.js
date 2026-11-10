@@ -4591,6 +4591,12 @@ function parseNaturalLanguage(text) {
   // in expense phrasing ("pay the rent", "got petrol") to imply income.
   const isCredit = /\b(income|received|salary|paid into|got paid|paycheck|payday|wage|refund|dividend)\b/.test(lower);
 
+  // "exclude" is an instruction, not part of the description: the entry keeps
+  // its place in History and moves the balance, but is left out of the budget
+  // and forecast sums - the same flag the edit sheet's "Exclude budget"
+  // checkbox writes (budgetExcluded).
+  const isBudgetExcluded = /\bexclud(?:e|ed|es|ing)\b/.test(lower);
+
   // ---- Description: strip values, then classify the leftover words ----
   // Phase 1 removes everything that is provably not descriptive (amount,
   // currency, dates, numbers, payment channels, verbs, articles). Phase 2
@@ -4603,8 +4609,11 @@ function parseNaturalLanguage(text) {
   // An explicit transfer between two tracked methods - "transfer 50 from AIB
   // to Revolut". Requiring both ends (and a transfer verb) keeps shopping
   // phrasing out: "rent 850 from AIB" has no destination and stays an expense.
-  if (/\b(?:transfer(?:red|ring|s)?|moved?|sent)\b/.test(lower)) {
-    const toPart = lower.match(/\b(?:to|into|onto)\s+([^,;]+)$/);
+  // The budget instruction is stripped first: it may sit after the destination
+  // ("...to Revolut exclude"), and the destination is matched at the end.
+  const transferText = lower.replace(/\bexclud(?:e|ed|es|ing)\b/g, ' ');
+  if (/\b(?:transfer(?:red|ring|s)?|moved?|sent)\b/.test(transferText)) {
+    const toPart = transferText.match(/\b(?:to|into|onto)\s+([^,;]+)$/);
     const from = detectSource();
     const to = toPart ? detectMethodIn(toPart[1]) : null;
     if (from && to && from !== to) {
@@ -4637,9 +4646,14 @@ function parseNaturalLanguage(text) {
     return {
       date, type: isCredit ? 'credit' : 'expense', amount: splitTotal, details: splitDetails,
       category: isCredit ? 'misc' : guessed.category, method: splices[0].method, split: splices,
+      ...(isBudgetExcluded ? { budgetExcluded: true } : {}),
     };
   }
-  return { date, type: isCredit ? 'credit' : 'expense', amount, details, category: isCredit ? 'misc' : guessed.category, method };
+  return {
+    date, type: isCredit ? 'credit' : 'expense', amount, details,
+    category: isCredit ? 'misc' : guessed.category, method,
+    ...(isBudgetExcluded ? { budgetExcluded: true } : {}),
+  };
 }
 
 // ── Quick-entry description cleaner ──
@@ -4686,6 +4700,7 @@ function cleanQuickDescription(raw, amountText) {
     .replace(/\b(?:x|×|@)\s*\d+(?:[.,]\d{1,2})?\b/ig, ' ')                    // "x2"
     .replace(/\b\d+(?:[.,]\d{1,2})?\s*[x×@]\b/ig, ' ')                        // "2x"
     .replace(/\b(aib|revolut(?: savings)?|\brs\b|bank|current account|cash|notes|wallet|pocket)\b/ig, ' ') // payment channels
+    .replace(/\bexclud(?:e|ed|es|ing)\b/ig, ' ')                             // budget instruction, not a description
     .replace(/[()[]"']+/g, ' ');                                             // brackets/quotes
 
   const tokens = s.split(/\s+/).filter(Boolean);
@@ -4860,9 +4875,15 @@ function quickEntryLegs(parsed) {
       id: uid(), createdAt, date: parsed.date, type: parsed.type,
       category: parsed.category, details: parsed.details, amount: s.amount,
       method: s.method, note, splitId,
+      ...(parsed.budgetExcluded ? { budgetExcluded: true } : {}),
     }));
   }
-  return [{ id: uid(), createdAt: nowIso(), date: parsed.date, type: parsed.type, category: parsed.category, details: parsed.details, amount: parsed.amount, method: parsed.method, note }];
+  return [{
+    id: uid(), createdAt: nowIso(), date: parsed.date, type: parsed.type,
+    category: parsed.category, details: parsed.details, amount: parsed.amount,
+    method: parsed.method, note,
+    ...(parsed.budgetExcluded ? { budgetExcluded: true } : {}),
+  }];
 }
 
 function duplicateGroups(entries = state.entries) {
@@ -7758,12 +7779,15 @@ function screenAdd() {
     }
     quickPreview.style.color = '';
     syncDetectChips(parsed);
+    // A transfer never touches the budget, so the note only makes sense on a
+    // spending/income entry.
+    const budgetNote = parsed?.budgetExcluded && parsed.type !== 'transfer' ? ' · excluded from budget' : '';
     quickPreview.textContent = parsed
       ? (parsed.type === 'transfer'
         ? `Transfer · ${methodShort(parsed.transfer.from)} → ${methodShort(parsed.transfer.to)} · ${fmt(parsed.amount)} · ${parsed.details} · ${friendlyDate(parsed.date)}`
         : (parsed.split && parsed.split.length >= 2
-          ? `${parsed.type === 'credit' ? 'Income' : 'Expense'} · ${fmt(parsed.amount)} · ${parsed.details} · ${categoryLabel(parsed.category)} · split ${parsed.split.map(s => `${fmt(s.amount)} ${methodShort(s.method)}`).join(' + ')} · ${friendlyDate(parsed.date)}`
-          : `${parsed.type === 'credit' ? 'Income' : 'Expense'} · ${fmt(parsed.amount)} · ${parsed.details} · ${categoryLabel(parsed.category)} · ${methodShort(parsed.method)} · ${friendlyDate(parsed.date)}`))
+          ? `${parsed.type === 'credit' ? 'Income' : 'Expense'} · ${fmt(parsed.amount)} · ${parsed.details} · ${categoryLabel(parsed.category)} · split ${parsed.split.map(s => `${fmt(s.amount)} ${methodShort(s.method)}`).join(' + ')} · ${friendlyDate(parsed.date)}${budgetNote}`
+          : `${parsed.type === 'credit' ? 'Income' : 'Expense'} · ${fmt(parsed.amount)} · ${parsed.details} · ${categoryLabel(parsed.category)} · ${methodShort(parsed.method)} · ${friendlyDate(parsed.date)}${budgetNote}`))
       : '';
   };
   const quickInput = $('textarea', { id: 'f-quick', placeholder: 'Try: Spent €18.50 at Tesco from Revolut yesterday', 'aria-label': 'Natural-language entry', rows: '2', style: 'width:100%;font-size:13px;margin-bottom:8px;', onInput: (e) => renderQuickPreview(e.target.value) });
@@ -7773,6 +7797,7 @@ function screenAdd() {
     { label: 'tesco shop 6: 2 aldi, 4 revolut', hint: 'split across a gift card and an account' },
     { label: 'tesco load 20 from revolut', hint: 'top up a gift card' },
     { label: 'rent 850 from AIB', hint: 'a bill from an account' },
+    { label: 'car repair 240 exclude', hint: 'leave it out of the budget' },
   ];
 
   const quickChips = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;' },
