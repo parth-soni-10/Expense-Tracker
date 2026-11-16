@@ -17,8 +17,6 @@ name: guards
 # needed for any of it, which keeps this job dependency-free like the rest of the
 # repo.
 
-name: guards
-
 on:
   push:
     branches: [main]
