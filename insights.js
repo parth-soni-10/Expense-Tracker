@@ -26,8 +26,7 @@ import {
   entriesForMonth, catTotalsForEntries, emptyIcon, emptyStateCard,
   heatColor, heatDigitInk, accountBalanceHistory, computeDataHealth,
   duplicateGroups, removeDuplicateEntry, reviewForMonth, wireChartTips,
-  wireFlatpickr, isSpendingEntry, isIncomeEntry, isBudgetSpendingEntry,
-  isBudgetIncomeEntry,
+  wireFlatpickr, isBudgetSpendingEntry, isBudgetIncomeEntry,
 } from './app.js';
 
 export function screenInsights() {
@@ -102,7 +101,7 @@ export function screenInsights() {
   c.appendChild(presetRow);
 
   const months = {};
-  for (const e of recent.filter(isSpendingEntry)) {
+  for (const e of recent.filter(isBudgetSpendingEntry)) {
     const k = monthKey(e.date);
     months[k] = (months[k] || 0) + e.amount;
   }
@@ -110,10 +109,10 @@ export function screenInsights() {
   const avg = monthList.length ? monthList.reduce((s, [,v]) => s+v, 0) / monthList.length : 0;
 
   const methodTotals = {};
-  for (const e of recent.filter(isSpendingEntry)) methodTotals[e.method] = (methodTotals[e.method] || 0) + e.amount;
+  for (const e of recent.filter(isBudgetSpendingEntry)) methodTotals[e.method] = (methodTotals[e.method] || 0) + e.amount;
   const topMethodEntry = Object.entries(methodTotals).sort((a,b) => b[1]-a[1])[0];
   const topCategoryEntry = Object.entries(catTotalsForEntries(recent)).sort((a, b) => b[1] - a[1])[0];
-  const insightTotal = recent.filter(isSpendingEntry).reduce((sum, entry) => sum + entry.amount, 0);
+  const insightTotal = recent.filter(isBudgetSpendingEntry).reduce((sum, entry) => sum + entry.amount, 0);
   // Savings rate for THIS range, judged the way the month comparison judges
   // income: through the budget helpers, so transfers and fixed-cost
   // bookkeeping are not counted as take-home. No income in the range reads
@@ -129,14 +128,14 @@ export function screenInsights() {
   const previousFrom = rangeLength ? offsetDateKey(fromDate, -rangeLength) : '';
   const previousTo = rangeLength ? offsetDateKey(fromDate, -1) : '';
   const insightPrevious = rangeLength
-    ? state.entries.filter(entry => entry.date >= previousFrom && entry.date <= previousTo && isSpendingEntry(entry))
+    ? state.entries.filter(entry => entry.date >= previousFrom && entry.date <= previousTo && isBudgetSpendingEntry(entry))
       .reduce((sum, entry) => sum + entry.amount, 0)
     : 0;
   const insightDelta = insightTotal - insightPrevious;
 
   c.appendChild($('div', { class: 'insight-narrative card', style: 'padding:24px 16px;margin-bottom:24px;' },
     $('div', { class: 'eyebrow' }, 'The short version'),
-    $('p', { class: 'serif insight-narrative-text' }, recent.some(isSpendingEntry)
+    $('p', { class: 'serif insight-narrative-text' }, recent.some(isBudgetSpendingEntry)
       ? `You spent ${fmt(insightTotal)} in this range${topCategoryEntry ? `, led by ${categoryLabel(topCategoryEntry[0])} at ${fmt(topCategoryEntry[1])}` : ''}.`
       : 'Log a few expenses and your spending story will appear here.'),
     insightPrevious > 0 ? $('div', { class: 'insight-narrative-note muted' },
@@ -151,15 +150,15 @@ export function screenInsights() {
   c.appendChild($('div', { class: 'insight-stats' },
     statCard('Average / month', fmt(avg)),
     statCard('Top method', topMethodEntry ? `${(methodShort(topMethodEntry[0]))} · ${fmt(topMethodEntry[1])}` : '-'),
-    statCard('Spending entries', String(recent.filter(isSpendingEntry).length)),
-    statCard('Categories active', String(new Set(recent.filter(isSpendingEntry).map(e => e.category)).size)),
+    statCard('Spending entries', String(recent.filter(isBudgetSpendingEntry).length)),
+    statCard('Categories active', String(new Set(recent.filter(isBudgetSpendingEntry).map(e => e.category)).size)),
     statCard('Savings rate', savingsRate === null ? '-' : `${savingsRate}%`),
   ));
 
   // Calendar heatmap - follows the selected range's end month, so it never
   // contradicts the date range the rest of the screen honours.
   const heatKey = monthKey(toDate);
-  const heatEntries = entriesForMonth(heatKey).filter(isSpendingEntry);
+  const heatEntries = entriesForMonth(heatKey).filter(isBudgetSpendingEntry);
   const heatByDay = {};
   for (const e of heatEntries) heatByDay[e.date] = (heatByDay[e.date] || 0) + e.amount;
   const maxDay = Math.max(1, ...Object.values(heatByDay));
@@ -386,7 +385,7 @@ function categorySparkData(catId, months = 12) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
   }
-  return keys.map(key => entriesForMonth(key).filter(e => isSpendingEntry(e) && e.category === catId).reduce((s, e) => s + e.amount, 0));
+  return keys.map(key => entriesForMonth(key).filter(e => isBudgetSpendingEntry(e) && e.category === catId).reduce((s, e) => s + e.amount, 0));
 }
 
 function sparklinePath(values, w = 60, h = 20) {
@@ -501,8 +500,8 @@ function monthOverMonthChart() {
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     let exp = 0, inc = 0;
     for (const e of entriesForMonth(key)) {
-      if (isSpendingEntry(e)) exp += e.amount;
-      else if (isIncomeEntry(e)) inc += e.amount;
+      if (isBudgetSpendingEntry(e)) exp += e.amount;
+      else if (isBudgetIncomeEntry(e)) inc += e.amount;
     }
     months.push({ key, exp, inc });
   }
@@ -559,11 +558,11 @@ function stackedAreaChart() {
   }
   const totals = {};
   for (const key of months) {
-    for (const e of entriesForMonth(key)) if (isSpendingEntry(e)) totals[e.category] = (totals[e.category] || 0) + e.amount;
+    for (const e of entriesForMonth(key)) if (isBudgetSpendingEntry(e)) totals[e.category] = (totals[e.category] || 0) + e.amount;
   }
   const topCats = Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([c]) => c);
   if (!topCats.length) return null;
-  const series = topCats.map(cat => months.map(key => entriesForMonth(key).filter(e => isSpendingEntry(e) && e.category === cat).reduce((s, e) => s + e.amount, 0)));
+  const series = topCats.map(cat => months.map(key => entriesForMonth(key).filter(e => isBudgetSpendingEntry(e) && e.category === cat).reduce((s, e) => s + e.amount, 0)));
   const W = 640, H = 170, padL = 8, padR = 8, padB = 24, padT = 10;
   const maxTotal = Math.max(1, ...months.map((_, i) => topCats.reduce((s, __, ci) => s + series[ci][i], 0)));
   const xAt = i => padL + (months.length === 1 ? 0 : i * ((W - padL - padR) / (months.length - 1)));
@@ -591,8 +590,8 @@ export function openYearInReview() {
   const now = new Date();
   const year = now.getFullYear();
   const yearEntries = state.entries.filter(e => e.date >= `${year}-01-01` && e.date <= `${year}-12-31`);
-  const expOnly = yearEntries.filter(isSpendingEntry);
-  const incOnly = yearEntries.filter(isIncomeEntry);
+  const expOnly = yearEntries.filter(isBudgetSpendingEntry);
+  const incOnly = yearEntries.filter(isBudgetIncomeEntry);
   const totalSpent = expOnly.reduce((s,e) => s + e.amount, 0);
   const totalEarned = incOnly.reduce((s,e) => s + e.amount, 0);
   const topCat = Object.entries(expOnly.reduce((a,e) => { a[e.category] = (a[e.category]||0) + e.amount; return a; }, {})).sort((a,b) => b[1]-a[1])[0];

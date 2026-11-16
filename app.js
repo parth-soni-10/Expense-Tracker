@@ -2949,11 +2949,11 @@ const friendlyDate = (iso) => {
 function entriesForMonth(key) {
   return state.entries.filter(e => monthKey(e.date) === key);
 }
-/** Aggregate spending-entry amounts by category. */
+/** Aggregate budget-counted spending by category - the same rows the monthly totals read. */
 function catTotalsForEntries(entries) {
   const totals = {};
   for (const e of entries) {
-    if (!isSpendingEntry(e)) continue;
+    if (!isBudgetSpendingEntry(e)) continue;
     totals[e.category] = (totals[e.category] || 0) + e.amount;
   }
   return totals;
@@ -2995,6 +2995,9 @@ function historyTypeOf(entry) {
   if (isBalanceAdjustmentEntry(entry)) return 'adjustment';
   return entry.type === 'credit' ? 'credit' : 'expense';
 }
+/* Raw spending: every expense row except transfers and balance adjustments.
+   Metrics must use isBudgetSpendingEntry below - this predicate still counts a
+   row the user excluded from the budget. */
 function isSpendingEntry(entry) {
   return entry.type === 'expense' && !entry.transferId && !isBalanceAdjustmentEntry(entry);
 }
@@ -3006,6 +3009,8 @@ function isBudgetExcluded(entry) {
 function isBudgetSpendingEntry(entry) {
   return isSpendingEntry(entry) && !isBudgetExcluded(entry) && !BUDGET_EXCLUDED_METHOD_IDS.includes(entry.method);
 }
+/* Raw income, on the same terms as isSpendingEntry: metrics read
+   isBudgetIncomeEntry below. */
 function isIncomeEntry(entry) {
   return entry.type === 'credit' && !entry.transferId && !isBalanceAdjustmentEntry(entry);
 }
@@ -5115,8 +5120,8 @@ function reviewForMonth(key) {
   };
   const current = uniqueByKey(entriesForMonth(key));
   const previous = uniqueByKey(entriesForMonth(previousMonthKey(key)));
-  const expenses = current.filter(isSpendingEntry);
-  const previousExpenses = previous.filter(isSpendingEntry);
+  const expenses = current.filter(isBudgetSpendingEntry);
+  const previousExpenses = previous.filter(isBudgetSpendingEntry);
   const total = expenses.reduce((s, e) => s + e.amount, 0);
   const previousTotal = previousExpenses.reduce((s, e) => s + e.amount, 0);
   const byCategory = list => list.reduce((out, e) => { out[e.category] = (out[e.category] || 0) + e.amount; return out; }, {});
@@ -6114,18 +6119,19 @@ function tescoThursdayIncome(thursdays, payDateAmounts) {
    and the three questions a home screen actually gets asked (biggest buy, what
    did I keep, did I spend nothing today) were answered nowhere at all.
    Every value arrives already formatted: a raw float at 22px is how a figure
-   outgrows its own cell. */
+   outgrows its own cell. Every figure reads the same budget-counted rows as the
+   budget bar, so excluding a transaction removes it from all four. */
 function monthNumbersCard(key, now) {
   const monthRows = entriesForMonth(key);
-  const spends = monthRows.filter(isSpendingEntry);
-  const income = monthRows.filter(isIncomeEntry).reduce((sum, e) => sum + e.amount, 0);
+  const spends = monthRows.filter(isBudgetSpendingEntry);
+  const income = monthRows.filter(isBudgetIncomeEntry).reduce((sum, e) => sum + e.amount, 0);
   const spent = spends.reduce((sum, e) => sum + e.amount, 0);
 
   // The last seven days against the seven before them  a month's average
   // cannot show this, and it is the pace the budget bar is really reacting to.
   const day = today();
   const sumBetween = (from, to) => state.entries
-    .filter(e => isSpendingEntry(e) && e.date >= from && e.date <= to)
+    .filter(e => isBudgetSpendingEntry(e) && e.date >= from && e.date <= to)
     .reduce((sum, e) => sum + e.amount, 0);
   const weekNow = sumBetween(offsetDateKey(day, -6), day);
   const weekBefore = sumBetween(offsetDateKey(day, -13), offsetDateKey(day, -7));
@@ -7968,7 +7974,7 @@ function screenHistory() {
     || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   let visible = searchQuery ? [...filtered] : [...filtered].sort(orderAsc ? oldestFirst : newestFirst);
   if (activeDay && !inRange) visible = visible.filter(e => e.date === activeDay);
-  const expenseSum = frameEntries.filter(isSpendingEntry).reduce((s, e) => s + e.amount, 0);
+  const expenseSum = frameEntries.filter(isBudgetSpendingEntry).reduce((s, e) => s + e.amount, 0);
   const update = (next = {}) => {
     if (next.month !== undefined) { params.set('month', next.month); params.delete('day'); }
     if (next.day !== undefined) {
@@ -8589,7 +8595,7 @@ function calendarCard(activeMonth, activeDay, onDayChange) {
   const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const monAdjusted = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
   const byDay = {};
-  for (const e of entriesForMonth(activeMonth)) if (isSpendingEntry(e)) byDay[e.date] = (byDay[e.date] || 0) + e.amount;
+  for (const e of entriesForMonth(activeMonth)) if (isBudgetSpendingEntry(e)) byDay[e.date] = (byDay[e.date] || 0) + e.amount;
   const maxDay = Math.max(1, ...Object.values(byDay));
   const cells = [];
   for (let i = 0; i < monAdjusted; i++) cells.push($('div', { class: 'cal-cell cal-empty' }));

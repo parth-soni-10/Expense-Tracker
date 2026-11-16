@@ -773,14 +773,20 @@ let showAllSlips = false;
 
 /** Fold a card behind its own title. Everything after `.tesco-card-title` moves
  *  into a body the button controls; the card's own layout is untouched, so a
- *  folded card is just its heading. Returns the card for chaining. */
+ *  folded card is just its heading. When the title sits in a header row with an
+ *  action beside it (the payslip card's Add button), everything after the ROW is
+ *  folded instead - reparenting the title's siblings would hide the action and
+ *  leave the content it belongs to outside the disclosure. Returns the card for
+ *  chaining. */
 function foldCard(card, id, defaultOpen = false, foldGet = null, foldSet = null) {
   const title = card.querySelector('.tesco-card-title');
   if (!title) return card;
+  const titleRow = title.parentElement;
+  const headerRow = titleRow && titleRow !== card && titleRow.parentElement === card ? titleRow : null;
   const body = document.createElement('div');
   body.className = 'tesco-card-body';
   body.id = `tesco-fold-${id}`;
-  let node = title.nextSibling;
+  let node = (headerRow || title).nextSibling;
   while (node) {
     const next = node.nextSibling;
     body.appendChild(node);          // reparent, never re-render: the card's
@@ -1958,9 +1964,11 @@ export function screenTesco(ctx) {
     if (slips.length > 6) list.appendChild($('button', { type: 'button', class: 'btn btn-ghost', style: 'margin-top:10px;', onClick: () => { showAllSlips = !showAllSlips; render(); } },
       showAllSlips ? 'Show fewer' : `Show all ${slips.length} payslips`));
 
-    // Add a week at the top, beside the header - the first thing you reach for
-    // when the table is empty or starting a new payslip.
+    // Add a week in the header - the first thing you reach for when the table
+    // is empty or starting a new payslip. Adding opens the fold, so the new row
+    // is visible even when the table was collapsed.
     const addBtn = $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => {
+      try { ctx.foldSet?.('payslips', true); } catch { /* storage unavailable */ }
       const ws = slips.length ? nextWeekStart(slips[0].weekStart) : weekStartOf(todayIso());
       addPayslip({ id: uid(), weekStart: ws, paye: 0, usc: 0, prsi: 0, futureFund: 0, createdAt: new Date().toISOString() });
     } }, '+ Add payslip week');
