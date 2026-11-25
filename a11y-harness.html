@@ -351,6 +351,7 @@ const STEPS = [
     } },
   { name: 'modal · recurring & bills', open: async () => { await openByText('', '.menu-trigger'); return openByText('Recurring', '.menu-row'); } },
   { name: 'modal · payment methods', open: async () => { await openByText('', '.menu-trigger'); return openByText('Payment methods', '.menu-row'); } },
+  { name: 'modal · fun income', open: async () => { await openByText('', '.menu-trigger'); await openByText('Payment methods', '.menu-row'); return openByText('Fun income', 'button'); } },
 ];
 
 // Every surface gets a freshly loaded app. It is slower than closing whatever the

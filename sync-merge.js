@@ -122,6 +122,15 @@ function mergeCoins(a = {}, b = {}) {
   return out;
 }
 
+/** Fun income rate steps, unioned by date; a date on both sides keeps `newer`. */
+function mergeFunIncomeRates(older, newer) {
+  const byDate = new Map();
+  for (const step of [...(Array.isArray(older) ? older : []), ...(Array.isArray(newer) ? newer : [])]) {
+    if (step && typeof step.from === 'string') byDate.set(step.from, step);
+  }
+  return [...byDate.values()].sort((a, b) => a.from.localeCompare(b.from));
+}
+
 /** Merge settings. Scalars from the newer side; collections unioned. */
 function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
   const older = cloudFresher ? localSettings : cloudSettings;
@@ -141,6 +150,9 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
   return {
     ...newer,
     customCategories: unionById(older.customCategories, newer.customCategories),
+    // Fun income rate steps are dated history: a step set on either device
+    // survives. The same date on both sides keeps the newer side's rate.
+    funIncomeRates: mergeFunIncomeRates(older.funIncomeRates, newer.funIncomeRates),
     // customMethods is additive for the same reason customCategories is - a
     // method added on either device survives. Note what is NOT here: removing a
     // method must not delete it from this list, because the union would pull it

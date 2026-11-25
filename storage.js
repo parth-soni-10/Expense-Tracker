@@ -249,6 +249,8 @@ function validateEntry(e) {
   // Preserve transfer metadata if present
   if (typeof e.transferId === 'string' && e.transferId.length <= 200) base.transferId = e.transferId;
   if (typeof e.budgetExcluded === 'boolean') base.budgetExcluded = e.budgetExcluded;
+  // Marks the two legs of a Fun income move to Revolut Savings (app.js funIncome).
+  if (e.funIncome === true) base.funIncome = true;
   // Split-payment group marker - several single-method legs rendered as one row.
   if (typeof e.splitId === 'string' && e.splitId.length <= 200) base.splitId = e.splitId;
   return base;
@@ -401,6 +403,19 @@ function normalizeTransferGroups(entries) {
     const { transferId, ...ordinary } = entry;
     return entry.type === 'transfer' ? { ...ordinary, type: 'expense' } : ordinary;
   });
+}
+
+/** Fun income rate steps: one per date, sorted, each pct 0-100 to 2dp. */
+function normalizeFunIncomeRates(raw) {
+  if (!Array.isArray(raw)) return [];
+  const byDate = new Map();
+  for (const step of raw) {
+    if (!step || typeof step !== 'object') continue;
+    const pct = Number(step.pct);
+    if (!isValidCheckpointDate(step.from) || !Number.isFinite(pct) || pct < 0 || pct > 100) continue;
+    byDate.set(step.from, Math.round(pct * 100) / 100);
+  }
+  return [...byDate].map(([from, pct]) => ({ from, pct })).sort((a, b) => a.from.localeCompare(b.from));
 }
 
 function normalizeRecurring(raw, customCategoryIds) {
@@ -698,6 +713,7 @@ export function validateState(s) {
     tescoRates: normalizeTescoRates(safeSettings.tescoRates),
     tescoWeekNos: normalizeWeekNos(safeSettings.tescoWeekNos),
     tescoHoliday: normalizeTescoHoliday(safeSettings.tescoHoliday),
+    funIncomeRates: normalizeFunIncomeRates(safeSettings.funIncomeRates),
     tescoPayLedger: normalizeTescoPayLedger(safeSettings.tescoPayLedger),
   };
   // `tourSeen` was the walkthrough's flag. The tour is gone, so the key is shed

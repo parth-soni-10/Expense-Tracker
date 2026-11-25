@@ -3005,6 +3005,154 @@ function isIncomeEntry(entry) {
 function isBudgetIncomeEntry(entry) {
   return isIncomeEntry(entry) && !isBudgetExcluded(entry) && !BUDGET_EXCLUDED_METHOD_IDS.includes(entry.method);
 }
+
+// ---------- fun income ----------
+// A share of every income entry (1% unless changed) is set aside for Revolut
+// Savings. The pot is never stored: it is the income set aside since the
+// feature shipped, less the fun income already moved. The ledger already syncs
+// between devices, so the pot does too. A move is one two-leg transfer from AIB
+// to Revolut Savings, tagged `funIncome`, for exactly the pot. The reminder is a
+// banner that shows from the 1st of each month until the pot has been moved.
+const FUN_INCOME_START = '2026-11-25'; // income dated before this never accrues
+const FUN_INCOME_DEFAULT_PCT = 1;
+const FUN_INCOME_FROM = 'AIB';
+const FUN_INCOME_TO = 'RS';
+
+/** The percentage in force on a date: the latest rate step on or before it. */
+function funIncomeRateOn(date) {
+  let pct = FUN_INCOME_DEFAULT_PCT;
+  for (const step of state.settings.funIncomeRates || []) {
+    if (step.from <= date) pct = step.pct;
+  }
+  return pct;
+}
+
+/** Cents set aside, cents already moved, and the pot (set aside less moved).
+ *  Each row's share is rounded to the cent once, on that row. Income dated after
+ *  today is not set aside yet. A pot below zero (income deleted after a move)
+ *  shows as nothing. */
+function funIncomeTotals() {
+  const now = today();
+  let accrued = 0, moved = 0;
+  for (const e of state.entries) {
+    if (e.funIncome && e.type === 'expense') { moved += Math.round(e.amount * 100); continue; }
+    if (!isIncomeEntry(e) || e.date < FUN_INCOME_START || e.date > now) continue;
+    accrued += Math.round(Math.round(e.amount * 100) * funIncomeRateOn(e.date) / 100);
+  }
+  return { accrued, moved, pot: Math.max(0, accrued - moved) };
+}
+
+/** Whether the reminder shows: a 1st has come since the last move, and the pot is not empty.
+ *  Nothing shows before the first 1st after the feature shipped. */
+function funIncomeReminderDue(totals = funIncomeTotals()) {
+  const first = today().slice(0, 8) + '01';
+  if (first < FUN_INCOME_START || totals.pot <= 0) return false;
+  return !state.entries.some(e => e.funIncome && e.type === 'expense' && e.date >= first);
+}
+
+/** True when the AIB balance cannot cover a move of `pot` cents. */
+function funIncomeShort(pot) {
+  return pot > 0 && Math.round(balanceAt(FUN_INCOME_FROM) * 100) < pot;
+}
+
+/** Moves the whole pot from AIB to Revolut Savings. Blocked when AIB cannot cover it. */
+function transferFunIncome() {
+  const { pot } = funIncomeTotals();
+  if (pot <= 0) { toast('Nothing set aside to move yet.'); return; }
+  if (funIncomeShort(pot)) {
+    toast(`AIB has ${fmt(balanceAt(FUN_INCOME_FROM))}, not enough to move ${fmt(pot / 100)}. Nothing was moved.`);
+    return;
+  }
+  const transferId = uid();
+  const base = { createdAt: nowIso(), date: today(), category: 'misc', details: 'Fun income to Revolut Savings', amount: pot / 100, note: '', transferId, funIncome: true };
+  const legs = [
+    { ...base, id: uid(), type: 'expense', method: FUN_INCOME_FROM },
+    { ...base, id: uid(), type: 'credit', method: FUN_INCOME_TO },
+  ];
+  commitAdded(legs, `Fun income ${fmt(pot / 100)}`, () => {
+    toast(`Moved ${fmt(pot / 100)} to Revolut Savings.`);
+    render();
+  });
+}
+
+/** Sets the percentage from today on. Income already dated keeps the rate it had. */
+function setFunIncomePct(pct) {
+  const now = today();
+  const steps = (state.settings.funIncomeRates || []).filter(s => s.from !== now);
+  steps.push({ from: now, pct });
+  state.settings.funIncomeRates = steps.sort((a, b) => a.from.localeCompare(b.from));
+  persist();
+}
+
+/** The Balances row beside Revolut Savings: the pot, and the move to Revolut Savings. */
+function funIncomeRow() {
+  const { pot } = funIncomeTotals();
+  const short = funIncomeShort(pot);
+  const blocked = pot <= 0 || short;
+  return $('div', { class: 'balance-editor-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 14px;border-bottom:1px solid var(--line);font-size:13px;' },
+    $('div', { style: 'min-width:0;' },
+      $('div', { style: 'font-weight:600;' }, 'Fun income'),
+      $('div', { class: 'muted', style: 'font-size:11px;margin-top:2px;' },
+        short ? `AIB has ${fmt(balanceAt(FUN_INCOME_FROM))}, not enough to move this yet`
+          : `${funIncomeRateOn(today())}% of income since ${friendlyDate(FUN_INCOME_START)}`),
+    ),
+    $('div', { style: 'display:flex;align-items:center;gap:10px;' },
+      $('span', { style: 'font-variant-numeric:tabular-nums;font-weight:600;' }, fmt(pot / 100)),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 12px;font-size:12px;', ...(blocked ? { disabled: true } : {}), 'aria-label': `Move ${fmt(pot / 100)} fun income to Revolut Savings`, onClick: transferFunIncome }, 'Transfer'),
+    ),
+  );
+}
+
+/** The dashboard reminder, from the 1st until the pot is moved. Not dismissible: it goes when the money does. */
+function funIncomeBanner() {
+  const totals = funIncomeTotals();
+  if (!funIncomeReminderDue(totals)) return null;
+  const short = funIncomeShort(totals.pot);
+  return $('div', { class: 'card', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);background:color-mix(in srgb, var(--accent) 8%, transparent);` },
+    iconSpan('wallet', 'md'),
+    $('div', { style: 'flex:1;min-width:0;' },
+      $('div', { style: 'font-weight:600;font-size:14px;' }, `Move ${fmt(totals.pot / 100)} to Revolut Savings`),
+      $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' },
+        short ? `Your fun income for this month. AIB has ${fmt(balanceAt(FUN_INCOME_FROM))}, so it cannot be moved yet.`
+          : 'Your fun income for this month. It stays here until you move it.'),
+    ),
+    $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;', ...(short ? { disabled: true } : {}), onClick: transferFunIncome }, 'Transfer'),
+  );
+}
+
+/** Settings dialog: the percentage set aside from each income entry. */
+function openFunIncomeSettings(onDone) {
+  const current = funIncomeRateOn(today());
+  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Fun income', tabindex: '-1', style: 'max-width:420px;' });
+  bg.appendChild(modal);
+  document.body.appendChild(bg);
+
+  const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); render(); if (onDone) onDone(); };
+  const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
+  document.addEventListener('keydown', onEsc, true);
+
+  const input = $('input', { type: 'text', inputmode: 'decimal', value: String(current), 'aria-label': 'Fun income percentage', autocomplete: 'off', style: 'width:90px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:center;padding:8px;' });
+  modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-bottom:12px;' },
+    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'The share of each income entry set aside for Revolut Savings. A change applies from today; income already recorded keeps the rate it had.'),
+    $('div', { style: 'display:flex;align-items:center;justify-content:center;gap:8px;padding:16px 0;' }, input, $('span', { class: 'muted' }, '%')),
+  ));
+  modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
+    $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
+    $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
+      const raw = input.value.trim();
+      const pct = Math.round(Number(raw) * 100) / 100;
+      if (!/^\d{1,3}(\.\d{1,2})?$/.test(raw) || pct > 100) { toast('Enter a percentage from 0 to 100, to two decimal places.'); input.focus(); return; }
+      if (pct !== current) {
+        setFunIncomePct(pct);
+        toast(`Fun income is ${pct}% of income from today.`);
+      }
+      close();
+    } }, 'Save'),
+  ));
+
+  queueMicrotask(() => { input.focus(); input.select(); });
+}
 function totalForMonth(key) {
   return entriesForMonth(key).reduce((s, e) => s + (isBudgetSpendingEntry(e) ? e.amount : isBudgetIncomeEntry(e) ? -e.amount : 0), 0);
 }
@@ -6444,6 +6592,12 @@ function screenDashboard() {
     });
   }
 
+  // Fun income - the reminder for the pot, shown from the 1st until it is moved.
+  if (!methodIsHidden('RS')) {
+    const funBanner = funIncomeBanner();
+    if (funBanner) screen.appendChild(funBanner);
+  }
+
   // Milestone chips - personality that rewards consistency.
   const ms = computeMilestones();
   const chips = [];
@@ -7145,6 +7299,19 @@ function openMethodManager() {
       } }, verb));
   };
 
+  // Fun income lives here, beside the other ways money moves between accounts.
+  const funSlot = $('div', { style: 'margin-bottom:12px;' });
+  const drawFunSlot = () => {
+    const pct = funIncomeRateOn(today());
+    funSlot.textContent = '';
+    funSlot.appendChild($('button', { type: 'button', class: 'btn btn-ghost', style: 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;', onClick: () => openFunIncomeSettings(drawFunSlot) },
+      $('span', { style: 'display:flex;flex-direction:column;min-width:0;' },
+        $('span', { style: 'font-weight:600;' }, 'Fun income'),
+        $('span', { class: 'muted', style: 'font-size:11px;margin-top:2px;' }, `${pct}% of income set aside for Revolut Savings`)),
+      $('span', { class: 'muted', style: 'font-size:12px;flex-shrink:0;' }, 'Change'),
+    ));
+  };
+  drawFunSlot();
   const listEl = $('div', { style: 'overflow-y:auto;flex:1;min-height:0;margin:0 -4px;padding:0 4px;display:flex;flex-direction:column;gap:8px;' });
   const refresh = () => {
     listEl.textContent = '';
@@ -7172,6 +7339,7 @@ function openMethodManager() {
     $('div', { style: 'display:flex;gap:8px;align-items:center;' }, nameInput,
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'flex-shrink:0;', onClick: addMethod }, 'Add')),
     addError,
+    funSlot,
     listEl,
   );
   refresh();
@@ -8674,6 +8842,7 @@ function screenBalances() {
         secondaryFor: (id) => accountProjectionText(id),
         secondaryHintFor: () => 'Where this account lands in 30 days: its balance on that date  entries already recorded for a future day included  plus every recurring item scheduled on it in between, if each one lands. Ordinary spending is not projected here.',
       }),
+      ...(methodIsHidden('RS') ? [] : [funIncomeRow()]),
     ),
   ));
 

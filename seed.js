@@ -46,4 +46,7 @@ export const SEED_SETTINGS = {
   // without a target is simply not constrained. Spending over a target turns
   // the category's bar and callout red.
   categoryBudgets: {},
+  // Fun income: dated rate steps ({ from, pct }). The rate on a date is the
+  // latest step on or before it, 1% when there is none. See app.js (funIncome).
+  funIncomeRates: [],
 };
