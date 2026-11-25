@@ -25,7 +25,7 @@
 /** The shops worth naming. The method is the gift-card brand the receipt's
  *  balance line belongs to; an unknown shop still parses, but its balance is
  *  shown for information until a known store is chosen. */
-export const RECEIPT_STORES = [
+const RECEIPT_STORES = [
   { label: 'Lidl', method: 'LG', re: /\bLIDL\b/i },
   { label: 'Tesco', method: 'TG', re: /\bTESCO\b/i },
   { label: 'Aldi', method: 'AG', re: /\bALDI\b/i },
@@ -261,7 +261,7 @@ export function parseReceiptText(text, { today = todayKey() } = {}) {
 
 /** A known shop name -> its gift-card method. Used when the store field is
  *  corrected by hand after the read. */
-export function storeMethodFor(name) {
+function storeMethodFor(name) {
   const wanted = String(name || '').trim().toLowerCase();
   return RECEIPT_STORES.find(entry => entry.label.toLowerCase() === wanted)?.method || '';
 }

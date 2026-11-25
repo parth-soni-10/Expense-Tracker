@@ -256,19 +256,6 @@ const today = () => localDateKey();
 const nowIso = () => new Date().toISOString();
 const MAX_MUTATION_HISTORY = 1000;
 
-// Escape HTML for defense-in-depth when rendering user-entered text.
-// The $() helper renders text nodes by default, but this is a belt-and-suspenders
-// guard for any code path that uses innerHTML or innerText with user content.
-function escHtml(text) {
-  if (typeof text !== 'string') return text;
-  return String(text)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 // Error reporting: capture uncaught errors and unhandled rejections so they
 // can be surfaced to the user via the Data menu. Stored in localStorage so
 // they survive a reload and are visible even if the console is not open.
@@ -10498,11 +10485,11 @@ window.addEventListener('DOMContentLoaded', () => {
 // time and every binding  `state` especially  stays live.
 export {
   $, state, today, fmt, friendlyDate, monthKey, monthLabel, offsetDateKey,
-  persist, toast, iconSpan, isTopModal, methodLabel, methodShort, categoryLabel,
+  toast, iconSpan, isTopModal, methodLabel, methodShort, categoryLabel,
   entriesForMonth, catTotalsForEntries, emptyIcon, emptyStateCard,
-  heatColor, heatDigitInk, stat, accountBalanceHistory, computeDataHealth,
+  heatColor, heatDigitInk, accountBalanceHistory, computeDataHealth,
   duplicateGroups, removeDuplicateEntry, reviewForMonth, wireChartTips,
-  wireFlatpickr, isSpendingEntry, isIncomeEntry, isBudgetSpendingEntry,
+  wireFlatpickr, isBudgetSpendingEntry,
   isBudgetIncomeEntry,
 };
 

@@ -109,8 +109,8 @@ import { ghFetch, decodeBase64, encodeBase64, contentsPath, mirrorConfigured } f
 // of a profile's document goes through these, so a second copy of either would
 // be the thing two halves stop agreeing about (an empty store looks exactly
 // like "nothing here").
-export const CLOUD_STORE = 'cents-cloud';
-export const keyFor = profileId => `doc/${profileId}.json`;
+const CLOUD_STORE = 'cents-cloud';
+const keyFor = profileId => `doc/${profileId}.json`;
 
 /** Infrastructure failure a caller should report rather than swallow. */
 export class CloudError extends Error {
@@ -190,7 +190,7 @@ export function classifyMirror({ recordExists, blobExists, recordVersion, mirror
  * `unverifiable` state, which the caller reports as "not checked" rather than as
  * a mirror that is fine.
  */
-export async function checkMirror(profileId, config, recordVersion, { wrote = null } = {}) {
+async function checkMirror(profileId, config, recordVersion, { wrote = null } = {}) {
   const checkedAt = new Date().toISOString();
   const base = { checkedAt, recordVersion: recordVersion || null, mirrorVersion: null, commit: null, wrote };
   // No token, no coordinates, nothing to compare with - and asking a code host

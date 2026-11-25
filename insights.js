@@ -586,7 +586,7 @@ function stackedAreaChart() {
 }
 
 // ---------- modal: year in review ----------
-export function openYearInReview() {
+function openYearInReview() {
   const now = new Date();
   const year = now.getFullYear();
   const yearEntries = state.entries.filter(e => e.date >= `${year}-01-01` && e.date <= `${year}-12-31`);

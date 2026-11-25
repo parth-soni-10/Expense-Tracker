@@ -38,7 +38,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 
-export const RECEIPT_FILE = 'receipt-ocr.js';
+const RECEIPT_FILE = 'receipt-ocr.js';
 
 /** The vendored engine, exactly as `vendor/README.md` documents it. */
 export const TESSErACT_FILES = [
@@ -97,12 +97,12 @@ export const NO_STORAGE = {
   ],
 };
 
-export const SRC_EXTENSIONS = ['.js', '.mjs', '.html'];
-export const SKIP_DIRECTORIES = new Set([
+const SRC_EXTENSIONS = ['.js', '.mjs', '.html'];
+const SKIP_DIRECTORIES = new Set([
   '.git', '.github', 'node_modules', 'scripts', 'vendor', '.pages-dist', '.wrangler', 'docs', 'tests',
 ]);
 
-export function shippedFiles(directory, skipDirectories = SKIP_DIRECTORIES) {
+function shippedFiles(directory, skipDirectories = SKIP_DIRECTORIES) {
   const found = [];
   for (const entry of readdirSync(directory).sort()) {
     const path = join(directory, entry);
@@ -117,15 +117,6 @@ export function shippedFiles(directory, skipDirectories = SKIP_DIRECTORIES) {
 
 const stripComments = src => src.replace(/^[ \t]*\/\/.*$/gm, '');
 const has = (src, needle) => src.toLowerCase().includes(needle.toLowerCase());
-
-/** A `_headers` rule's indented body, from its pattern line to the next rule. */
-function headerBlock(headers, pattern) {
-  const at = headers.indexOf(pattern);
-  if (at < 0) return '';
-  const rest = headers.slice(at + pattern.length);
-  const end = rest.search(/\n(?=\S)/);
-  return end < 0 ? rest : rest.slice(0, end);
-}
 
 /** The non-source half: the engine files and the deploy's asset rules. */
 export function checkAssets(treeRoot = root) {

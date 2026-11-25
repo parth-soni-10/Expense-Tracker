@@ -49,7 +49,7 @@ export const PAY_LAG_DAYS = 11;   // the sheet's pay-date formula: week start + 
 // Sunday. Anchoring on Saturday instead shifted whole weeks by a day, which
 // moved a week's gross - and therefore its tax, pension and net - into the
 // neighbouring week.
-export const WEEK_START_DOW = 0;
+const WEEK_START_DOW = 0;
 
 // ---------- small helpers ----------
 // Currency rounding, half away from zero - matches Excel's ROUND(). The
@@ -92,7 +92,7 @@ export function dateOk(s) { return isRealDate(s); }
 // ---------- engine: hours ----------
 // Break deduction ladder, exactly the spreadsheet's IFS:
 //   starts before 12:00 AND ≥7h → −60m; >7h → −45m; >6h → −30m; >5h → −15m.
-export function paidHours(startMin, endMin) {
+function paidHours(startMin, endMin) {
   let raw = endMin - startMin;
   if (raw <= 0) raw += 1440; // overnight shift
   const startH = startMin / 60, rawH = raw / 60;
@@ -106,7 +106,7 @@ export function paidHours(startMin, endMin) {
 export function isOvernight(startMin, endMin) { return endMin <= startMin; }
 
 // ---------- engine: pay & tax ----------
-export function isSunday(dateStr) { return isoToUtcMidnight(dateStr).getUTCDay() === 0; }
+function isSunday(dateStr) { return isoToUtcMidnight(dateStr).getUTCDay() === 0; }
 
 /** Is this a number a row could state as its own hours? Empty, a non-number,
  *  a negative or an absurd figure all mean "not stated". */
@@ -240,7 +240,7 @@ export function payslipWeekNumberOf(p, weekNos) {
   return start ? weekNumberOf(start, weekNos) : null;
 }
 
-export function isoWeekNumber(dateStr) {
+function isoWeekNumber(dateStr) {
   const d = isoToUtcMidnight(dateStr);
   const target = new Date(d);
   target.setUTCDate(target.getUTCDate() + 4 - (target.getUTCDay() || 7));

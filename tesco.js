@@ -35,32 +35,23 @@ import { csvCell, csvUnquote, csvDocument, csvRows, csvDate } from './csv.js';
 // roll-ups are one module, and the app shell imports IT rather than this file -
 // which is what lets #tesco (this file: the workbook importer, quick entry and
 // the screen) be fetched on first visit instead of on
-// boot. Every name is re-exported below so the harnesses and the screen, which
-// have always imported them from here, keep resolving them.
+// boot.
 import {
   TESCO_RATE_DEFAULTS, PAY_LAG_DAYS,
   r2, pad2, isoLocal, todayIso, parseHM, fmtHM, isoToUtcMidnight, dateOk,
-  paidHours, isOvernight, isSunday, statedHours, shiftPay, simulateTax,
-  weekStartOf, payDateOf, weekNumberOf, payslipWeekNumberOf, isoWeekNumber,
+  isOvernight, statedHours, shiftPay, simulateTax,
+  weekStartOf, payDateOf, weekNumberOf, payslipWeekNumberOf,
   nextWeekStart, buildPayWeeks, weekBankWrite, monthSummary, lifetimeTotals, payslipTotal,
-  weekVsEstimate, receivedByPayDate, tescoPayLedgerWrites, tescoPayWriteWindow, TESCO_PAY_METHOD,
+  weekVsEstimate,
   HOLIDAY_ACCRUAL_PCT, HOLIDAY_DEFAULT, holidayBalance,
 } from './tesco-pay.js';
-export {
-  TESCO_RATE_DEFAULTS, r2, pad2, isoLocal, todayIso, parseHM, fmtHM, isoToUtcMidnight, dateOk,
-  paidHours, isOvernight, isSunday, statedHours, shiftPay, simulateTax,
-  weekStartOf, payDateOf, weekNumberOf, payslipWeekNumberOf, isoWeekNumber,
-  nextWeekStart, buildPayWeeks, weekBankWrite, monthSummary, lifetimeTotals, payslipTotal,
-  weekVsEstimate, receivedByPayDate, tescoPayLedgerWrites, tescoPayWriteWindow, TESCO_PAY_METHOD,
-  HOLIDAY_ACCRUAL_PCT, HOLIDAY_DEFAULT, holidayBalance,
-};
 
 
 // ---------- CSV: the workbook's own table, round-trippable ----------
 // Column for column the reference document's Data sheet (B..Q): one row per
 // shift, newest first, and each week's figures on that week's first row - the
 // Sunday row in the sheet, because the sheet's weeks run Sun → Sat.
-export const TESCO_CSV_HEADER = Object.freeze([
+const TESCO_CSV_HEADER = Object.freeze([
   'Date', 'Effective Date', 'Week', 'Day', 'Start Time', 'End Time', 'Hours',
   'Normal or Special', 'Total', 'Received?', 'Gross Income', 'Potential Tax',
   'Pension', 'Calculated Income', 'Final Bank Pay', 'Description',
@@ -74,7 +65,7 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 // Final Bank Pay is not one of them: the sheet carries the week's net on that
 // week's own shift row (column 15 above). A file that keeps a bank column here
 // anyway (this app exported one for a while) still imports: read by name.
-export const TESCO_CSV_PAYSLIP_HEADER = Object.freeze(['Week Start Date', 'Pay Date', 'Week', 'PAYE', 'USC', 'PRSI', 'Future Fund', 'Total']);
+const TESCO_CSV_PAYSLIP_HEADER = Object.freeze(['Week Start Date', 'Pay Date', 'Week', 'PAYE', 'USC', 'PRSI', 'Future Fund', 'Total']);
 
 // csvCell()/csvUnquote()/csvDocument() - the field rule and the document
 // assembler - live in csv.js, shared with storage.js's entries export.
@@ -164,7 +155,7 @@ function csvTime(raw) {
 // but Final Bank Pay is: the sheet types it off a bank statement, and holiday
 // pay, a refund or a correction are all reasons it disagrees with gross − tax,
 // so it is carried through rather than recomputed away.
-export function parseTescoCsv(text) {
+function parseTescoCsv(text) {
   const rows = csvRows(String(text || ''));
   const norm = r => r.map(h => String(h).trim().toLowerCase());
   // Each table's header is found by name rather than assumed to be a given line,
@@ -301,7 +292,7 @@ export function parseTescoCsv(text) {
 // time cell needs no handling either - it is a fraction of a day, which `csvTime`
 // already reads.
 /** One sheet's rows - arrays of cells, as SheetJS hands them over - as CSV text. */
-export function sheetRowsToCsv(rows) {
+function sheetRowsToCsv(rows) {
   const list = Array.isArray(rows) ? rows : [];
   return list.map(row => {
     const cells = Array.isArray(row) ? row : [row];
@@ -326,7 +317,7 @@ function sheetHasShiftHeader(rows) {
  * shift behind it. Putting the shift sheet first is done here rather than by asking
  * the user to reorder their sheets.
  */
-export function workbookToCsv(sheets) {
+function workbookToCsv(sheets) {
   const list = (Array.isArray(sheets) ? sheets : [])
     .filter(s => s && Array.isArray(s.rows) && s.rows.length);
   if (!list.length) return '';
@@ -340,7 +331,7 @@ export function workbookToCsv(sheets) {
 // drift and the rules are testable. Both keep a row's own hours and pay (see
 // shiftPay), and neither drops a row that has no clock times - the sheet books
 // a week off that way, and dropping it also lost the week's bank pay.
-export function storedShift(s, id, at) {
+function storedShift(s, id, at) {
   if (!dateOk(s.date)) return null;
   const start = parseHM(s.start), end = parseHM(s.end);
   const hours = statedHours(s.hours);
@@ -379,7 +370,7 @@ export function storedShift(s, id, at) {
  * can name the field it is complaining about and the harness can pin every rule
  * without a DOM.
  */
-export function weekOffShift(date, hours) {
+function weekOffShift(date, hours) {
   const raw = String(date == null ? '' : date).trim();
   if (!dateOk(raw)) return { ok: false, field: 'date', error: 'Pick a date in the week you were off.' };
   const n = statedHours(String(hours == null ? '' : hours).trim());
@@ -464,7 +455,7 @@ export function applyShiftEdit(shift, fields, others = []) {
 // table holds two rows for a week that had two pay runs, and keying by the week
 // merged them. buildPayWeeks snaps the date for grouping, so the week still adds
 // up - while the export writes back the date the sheet actually holds.
-export function storedPayslip(p, id, at) {
+function storedPayslip(p, id, at) {
   const no = Math.trunc(Number(p.weekNo));
   const bank = p.bankPay == null || !Number.isFinite(Number(p.bankPay)) ? null : r2(p.bankPay);
   return {
@@ -729,7 +720,7 @@ export function parseShiftText(text, today) {
  * all, which sent a stated-hours row (a booked week off) down the clock-times
  * branch and printed an empty range: "Thu 24 Sep · – +1 · 7h".
  */
-export function shiftPreviewLine(shift, pay, money) {
+function shiftPreviewLine(shift, pay, money) {
   const bits = [`${weekdayShort(shift.date)} ${prettyDate(shift.date)}`];
   if (shift.start && shift.end) {
     const over = isOvernight(parseHM(shift.start), parseHM(shift.end)) ? ' +1' : '';

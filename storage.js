@@ -667,17 +667,11 @@ export function validateState(s) {
   // once it has been successfully migrated to device-only storage.
   const {
     pinHash: _legacyPinHash,
-    accountOpenings: legacyAccountOpenings,
-    giftCardOpenings: legacyGiftCardOpenings,
-    openingBalance: legacyOpeningValue,
+    accountOpenings: _accountOpenings,
+    giftCardOpenings: _giftCardOpenings,
+    openingBalance: _openingBalance,
     ...safeSettings
   } = rawSettings;
-  const legacySettings = {
-    ...safeSettings,
-    accountOpenings: legacyAccountOpenings,
-    giftCardOpenings: legacyGiftCardOpenings,
-    openingBalance: legacyOpeningValue,
-  };
   // If PIN migration to device storage failed (private browsing, storage full),
   // preserve the legacy hash in state so the lock is not silently removed.
   if (pinFailed) {
@@ -915,7 +909,7 @@ export function downloadText(filename, text, mime = 'text/plain') {
 export const MAX_BACKUP_BYTES = 32 * 1024 * 1024;
 /** Entries a single restore may adopt. Far above any real ledger (the app's own
  *  tombstone ceiling is 4000) and far below "parse until the tab dies". */
-export const MAX_BACKUP_ENTRIES = 100000;
+const MAX_BACKUP_ENTRIES = 100000;
 
 /**
  * Read the text of a file the user picked as a backup and say what it is.
@@ -1041,7 +1035,7 @@ export function exportJSON(state) {
 // categoryLabel/methodLabel and the custom-category table behind them, and a
 // second copy of those rules in this file would be a second answer to "what is
 // category 'gro' called" - one free to drift from the one on screen.
-export const ENTRIES_CSV_HEADER = Object.freeze(['Date', 'Type', 'Category', 'Details', 'Amount', 'Method', 'Note']);
+const ENTRIES_CSV_HEADER = Object.freeze(['Date', 'Type', 'Category', 'Details', 'Amount', 'Method', 'Note']);
 
 export function entriesCsv(state, labels = {}, ordered = null) {
   // `labels` is held to the same rule as `state` below: a caller that has no

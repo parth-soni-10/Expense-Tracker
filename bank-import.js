@@ -29,7 +29,7 @@
 import { csvRows, csvDate } from './csv.js';
 
 /** Refusals, worded for a person the way parseBackup's and CSV_REFUSAL's are. */
-export const BANK_REFUSAL = {
+const BANK_REFUSAL = {
   empty: 'That file has no rows in it.',
   'too-large': 'That file is too large to read.',
   unreadable: 'That file could not be read as a CSV.',
@@ -45,7 +45,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 /** A statement's amount cell: `€1,234.56`, `-12.40`, `(12.40)`, `12.40 DR`,
  *  `1 234,56`. Returns a number (sign included) or null when it is not a
  *  number at all - a balance column full of prose must not become money. */
-export function bankAmount(raw) {
+function bankAmount(raw) {
   const s = String(raw == null ? '' : raw).trim();
   if (!s) return null;
   const negative = /^\(.*\)$/.test(s) || /\b(dr|debit)\b/i.test(s) || /^-/.test(s) || /[€$£]\s*-/.test(s);
@@ -80,7 +80,7 @@ const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8,
  *  serial, day-first `12/09/2026` - Irish banks are day-first) first, then the
  *  two shapes a spreadsheet turns a date into on the way out: `12 Sep 2026`
  *  and `Sep 12, 2026`. Answers an ISO day or null; it never guesses. */
-export function bankDate(raw) {
+function bankDate(raw) {
   const iso = csvDate(raw);
   if (iso) return iso;
   const s = String(raw == null ? '' : raw).trim();
@@ -119,7 +119,7 @@ function normalizeDelimiters(text) {
  * The first row is treated as a header UNLESS it already holds a date, which
  * is how a headerless export is told apart from a one-row file.
  */
-export function parseBankCsv(text) {
+function parseBankCsv(text) {
   const src = String(text == null ? '' : text);
   if (!src.trim()) return { ok: false, reason: 'empty' };
   let rows;
@@ -171,7 +171,7 @@ const cellAt = (row, i) => (row && typeof row === 'object' ? String(row[i] ?? ''
  * state the screen already knows how to render (every field starts blank and
  * the user picks), where a throw is a screen that never appears.
  */
-export function suggestBankMapping(columns, rows) {
+function suggestBankMapping(columns, rows) {
   const cols = Array.isArray(columns) ? columns : [];
   const sample = (Array.isArray(rows) ? rows : []).slice(0, 40);
   const find = (name) => {
@@ -256,7 +256,7 @@ const normDetails = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, 
  * "imported 118 of 140" is a sentence the user can act on and "imported 118"
  * is not.
  */
-export function buildBankEntries({ rows, mapping, method, guessCategory = () => 'misc', decorate = (e) => e, existing = [] }) {
+function buildBankEntries({ rows, mapping, method, guessCategory = () => 'misc', decorate = (e) => e, existing = [] }) {
   const have = new Map();
   const bump = (key) => have.set(key, (have.get(key) || 0) + 1);
   const take = (key) => {
@@ -310,7 +310,7 @@ export function buildBankEntries({ rows, mapping, method, guessCategory = () => 
 
 /** "118 ready, 22 skipped - 20 had no date we could read, 2 are already here."
  *  Returns '' when nothing was skipped, so the preview stays clean. */
-export function bankImportSummary(result) {
+function bankImportSummary(result) {
   const skip = result.noDate + result.badAmount + result.empty + result.duplicates;
   if (!skip) return '';
   const parts = [];
