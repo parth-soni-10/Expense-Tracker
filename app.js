@@ -5486,7 +5486,7 @@ function iconSpan(name, cls = '', style) {
 }
 
 function menuRowEl({ icon, label, note = null, cls = '', onClick = null, chevron = false, active = false, danger = false, check = false }) {
-  return $('button', { type: 'button', class: 'menu-row' + (active ? ' active' : '') + (danger ? ' danger' : '') + (cls ? ' ' + cls : ''), onClick },
+  return $('button', { type: 'button', class: 'menu-row' + (active ? ' active' : '') + (danger ? ' danger' : '') + (cls ? ' ' + cls : ''), 'aria-label': note ? `${label}. ${note}` : null, onClick },
     // ICONS is the full set (`{ ...MENU_ICONS, …extras }`); looking a name up in
     // the smaller map silently swapped in the home glyph for the extras.
     $('span', { class: 'menu-row-icon', 'aria-hidden': 'true', innerHTML: ICONS[icon] || ICONS.home }),

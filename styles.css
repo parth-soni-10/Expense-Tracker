@@ -1995,7 +1995,7 @@ html.modal-open { overflow: hidden; }
 
 .menu-backdrop {
   position: fixed; inset: 0; z-index: 55;
-  display: flex; justify-content: flex-end;
+  display: flex; align-items: center; justify-content: flex-end;
   background: transparent;
   /* No backdrop-filter: the dim scrim (::before) provides the focus. Hovering
      a row repaints inside the panel, and re-sampling a full-screen blur on
@@ -2130,6 +2130,19 @@ html.modal-open { overflow: hidden; }
 .menu-row.active .menu-row-icon { background: transparent; color: var(--accent); }
 
 .menu-row-label { flex: 1; min-width: 0; }
+
+/* A row that carries an explanation puts the note under its label. Without
+   this the two spans stay inline and read as one run-on string
+   ("Payment methodsAdd or remove how you pay"). */
+.menu-row-main {
+  flex: 1; min-width: 0;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+}
+.menu-row-main .menu-row-label { flex: 0 0 auto; }
+.menu-row-note {
+  font-size: 11.5px; font-weight: 400; line-height: 1.4;
+  color: var(--muted);
+}
 
 .menu-row-check { color: var(--accent); display: grid; place-items: center; }
 .menu-row-check svg { width: 15px; height: 15px; }
