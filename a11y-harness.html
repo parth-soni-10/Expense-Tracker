@@ -324,7 +324,6 @@ const STEPS = [
     } },
   { name: '#insights', open: () => go('insights') },
   { name: 'menu · root', open: openMenuRoot },
-  { name: 'menu · appearance', open: async () => { await openByText('', '.menu-trigger'); return openByText('Appearance', '.menu-row'); } },
   { name: 'menu · privacy', open: async () => { await openByText('', '.menu-trigger'); return openByText('Privacy', '.menu-row'); } },
   { name: 'modal · privacy PIN', open: async () => {
       await openByText('', '.menu-trigger');

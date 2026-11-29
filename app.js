@@ -957,8 +957,8 @@ function showPrivacyCover() {
   privacyCover = $('div', {
     id: 'privacy-cover',
     'aria-hidden': 'true',
-    style: 'position:fixed;inset:0;z-index:100000;background:var(--bg, #101210);display:flex;align-items:center;justify-content:center;pointer-events:none;',
-  }, $('span', { style: 'font-family:"Space Grotesk",sans-serif;font-size:20px;letter-spacing:-0.02em;color:var(--muted, #8C928A);' }, 'cents.'));
+    style: 'position:fixed;inset:0;z-index:100000;background:var(--bg, #F5F5F2);display:flex;align-items:center;justify-content:center;pointer-events:none;',
+  }, $('span', { style: 'font-family:"Space Grotesk",sans-serif;font-size:20px;letter-spacing:-0.02em;color:var(--muted, #6E6E67);' }, 'cents.'));
   document.body.appendChild(privacyCover);
 }
 function hidePrivacyCover() {
@@ -5390,13 +5390,6 @@ function $(tag, attrs = {}, ...children) {
   return el;
 }
 
-function toggleDarkMode() {
-  const html = document.documentElement;
-  const wasDark = html.dataset.theme === 'dark';
-  html.dataset.theme = wasDark ? '' : 'dark';
-  try { localStorage.setItem('cents-theme', wasDark ? 'light' : 'dark'); } catch (e) {}
-}
-
 function showEntry() {
   applySetupLinkIfPresent();
   if (needsOnboarding()) { showOnboarding(); return; }
@@ -5419,12 +5412,6 @@ function renderHeader() {
     ),
     $('div', { class: 'header-actions', style: locked ? 'display:none;' : '' },
       $('span', { id: 'sync-indicator', style: 'display:inline-flex;align-items:center;gap:7px;font-family:"Space Grotesk",sans-serif;font-size:14px;color:var(--muted);' }),
-      $('button', { class: 'dark-switch', type: 'button', role: 'switch', title: 'Dark mode', 'aria-label': 'Dark mode', 'aria-checked': document.documentElement.dataset.theme === 'dark' ? 'true' : 'false', 'data-squish-switch': '', 'data-ss-bare': '', 'data-ss-size': 'sm', onClick: (event) => {
-         toggleDarkMode();
-         const dark = document.documentElement.dataset.theme === 'dark';
-         event.currentTarget.setAttribute('aria-checked', String(dark));
-         event.currentTarget.setAttribute('title', dark ? 'Switch to light mode' : 'Switch to dark mode');
-       } }),
       $('button', { type: 'button', class: 'menu-trigger', title: 'Menu', 'aria-label': 'Open menu', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onClick: toggleAppMenu },
         $('span', { class: 'menu-trigger-icon icon-burger', 'aria-hidden': 'true', innerHTML: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>' }),
         $('span', { class: 'menu-trigger-icon icon-close', 'aria-hidden': 'true', innerHTML: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>' }),
@@ -5449,7 +5436,6 @@ const MENU_ICONS = {
   clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14.5"/></svg>',
   chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-6M22 20H2"/></svg>',
   wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h12"/><path d="M20 7v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7"/><rect x="16" y="11" width="4" height="5" rx="1"/></svg>',
-  appearance: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>',
   briefcase: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12.5" rx="2"/><path d="M8.5 7.5V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.5"/><path d="M3 12.5h18"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>',
   cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>',
@@ -5525,7 +5511,7 @@ function menuInfoRow(label, value) {
 
 function buildMenuLevel(id) {
   const level = $('div', { class: 'menu-level', 'data-level': id });
-  const title = { root: 'Menu', appearance: 'Appearance', privacy: 'Privacy & security', sync: 'Cloud sync', data: 'Data' }[id] || 'Menu';
+  const title = { root: 'Menu', privacy: 'Privacy & security', sync: 'Cloud sync', data: 'Data' }[id] || 'Menu';
   const head = $('div', { class: 'menu-head' });
   if (id !== 'root') {
     head.append($('button', { type: 'button', class: 'menu-back', 'aria-label': 'Back', onClick: menuBack, innerHTML: MENU_ICONS.back }));
@@ -5553,18 +5539,9 @@ function buildMenuLevel(id) {
     if (canInstallApp()) {
       list.append(menuRowEl({ icon: 'download', label: 'Install app', onClick: () => { closeAppMenu(); promptInstall(); } }));
     }
-    list.append(menuRowEl({ icon: 'appearance', label: 'Appearance', chevron: true, onClick: () => menuDrill('appearance') }));
     list.append(menuRowEl({ icon: 'lock', label: 'Privacy & security', chevron: true, onClick: () => menuDrill('privacy') }));
     list.append(menuRowEl({ icon: 'cloud', label: 'Cloud sync', chevron: true, onClick: () => menuDrill('sync') }));
     list.append(menuRowEl({ icon: 'data', label: 'Data', chevron: true, onClick: () => menuDrill('data') }));
-  } else if (id === 'appearance') {
-    const dark = document.documentElement.dataset.theme === 'dark';
-    const setTheme = (wantDark) => {
-      if (dark !== wantDark) { toggleDarkMode(); }
-      menuRefreshLevel('appearance');
-    };
-    list.append(menuRowEl({ icon: 'appearance', label: 'Dark', active: dark, check: dark, onClick: () => setTheme(true) }));
-    list.append(menuRowEl({ icon: 'appearance', label: 'Light', active: !dark, check: !dark, onClick: () => setTheme(false) }));
   } else if (id === 'privacy') {
     list.append(menuInfoRow('Privacy lock', hasPinLock() ? 'On' : 'Off'));
     list.append(menuRowEl({ icon: 'lock', label: hasPinLock() ? 'Change PIN' : 'Set PIN', onClick: () => { closeAppMenu(); openPinSettings(); } }));
@@ -8911,13 +8888,12 @@ function screenBalances() {
 }
 
 // ---------- screens: insights ----------
-// Day digits sit on the tinted cell, which is darkest at the top bucket in
-// light mode but brightest in dark mode, so the ink has to follow the theme:
-// page ink reads as dark-on-dark up there in one theme and white-on-bright in
-// the other. Every other bucket is a mid-tint where --ink always works.
+// Day digits sit on the tinted cell, which is darkest at the top bucket, so the
+// ink has to be white there: page ink would read as dark-on-dark. Every other
+// bucket is a mid-tint where --ink always works.
 function heatDigitInk(pct) {
   if (pct < 0.75) return 'var(--ink)';
-  return document.documentElement.dataset.theme === 'dark' ? 'var(--bg)' : '#FFFFFF';
+  return '#FFFFFF';
 }
 
 // Heatmap cells tint --accent into --bg. Browsers without color-mix() support
@@ -10285,17 +10261,16 @@ function render() {
     if (!mount) return;
     // Escape error text for safe HTML injection.
     var errText = String(e.stack || e.message || e).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    var isDark = document.documentElement.dataset.theme === 'dark';
     var c = {
-      bg: isDark ? '#101210' : '#F5F5F2',
-      card: isDark ? '#171A17' : '#FFFFFF',
-      line: isDark ? '#272B26' : '#E3E3DC',
-      ink: isDark ? '#E8EBE5' : '#161712',
-      muted: isDark ? '#8C928A' : '#6E6E67',
-      soft: isDark ? '#1C2A20' : '#E9F2EC',
-      softBorder: isDark ? '#2E3D33' : '#BFD6C9',
-      kbdBg: isDark ? '#161916' : '#ECECE7',
-      shadow: isDark ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.08)',
+      bg: '#F5F5F2',
+      card: '#FFFFFF',
+      line: '#E3E3DC',
+      ink: '#161712',
+      muted: '#6E6E67',
+      soft: '#E9F2EC',
+      softBorder: '#BFD6C9',
+      kbdBg: '#ECECE7',
+      shadow: 'rgba(0,0,0,0.08)',
     };
     mount.innerHTML =
       '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:32px;background:' + c.bg + ';font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;z-index:9999;">' +
@@ -10348,14 +10323,6 @@ function _render() {
   const main = document.getElementById('app');
   if (!main) return;
   const focusedField = captureFocusedField();
-    // Init the theme on first render - light is the default
-  if (!document.documentElement.dataset.themeInit) {
-    document.documentElement.dataset.themeInit = '1';
-    try {
-      const saved = localStorage.getItem('cents-theme');
-      document.documentElement.dataset.theme = saved === 'dark' ? 'dark' : '';
-    } catch(e) {}
-  }
   // Keep the app mount completely empty while locked. The PIN overlay is
   // deliberately mounted before the first render, so a refresh never paints
   // financial UI behind it or briefly exposes the header/navigation.

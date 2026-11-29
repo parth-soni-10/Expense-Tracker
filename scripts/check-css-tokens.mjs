@@ -54,9 +54,9 @@ const css = read('styles.css');
 
 /* Other first-party stylesheets that deliberately read this file's tokens.
    The kit sheets are standalone (their rules cannot live in styles.css) but a
-   --sc-* hook declared in the theme blocks below is consumed by
-   slide-commit.css, so it is live, not a rename that missed its last reader. */
-const THEME_CONSUMERS = ['slide-commit.css', 'inline-menu.css', 'inline-table.css', 'glide-select.css', 'squish-switch.css', 'jelly-radio.css', 'rubber-segment.css', 'stepper.css', 'number-input.css', 'fluid-tabs.css', 'gooey-nav.css', 'swipe-row.css', 'timeline-calendar.css', 'transaction-list.css', 'filter-disclosure.css', 'analytics-chart.css', '404.css'].filter(existsSync);
+   --sc-* hook declared in :root below is consumed by slide-commit.css, so it is
+   live, not a rename that missed its last reader. */
+const THEME_CONSUMERS = ['slide-commit.css', 'inline-menu.css', 'inline-table.css', 'glide-select.css', 'jelly-radio.css', 'rubber-segment.css', 'stepper.css', 'number-input.css', 'fluid-tabs.css', 'gooey-nav.css', 'swipe-row.css', 'timeline-calendar.css', 'transaction-list.css', 'filter-disclosure.css', 'analytics-chart.css', '404.css'].filter(existsSync);
 const consumerText = THEME_CONSUMERS.map(read).join('\n');
 
 /* ── 1. custom properties ──────────────────────────────────────────────────── */
@@ -83,10 +83,10 @@ if (undefinedTokens.length) {
 fails.push(['every custom property the app reads is defined somewhere', undefinedTokens, []]);
 
 /* A token defined in :root that nothing reads is the other half of a rename.
-   Only the two theme blocks are checked - a definition inside a rule is local
-   and may legitimately be set for one consumer. */
-const tokenBlocks = [...css.matchAll(/:root\s*\{([\s\S]*?)\}|\[data-theme="dark"\]\s*\{([\s\S]*?)\n\}/g)]
-  .map((m) => m[1] || m[2]);
+   Only the :root block is checked - a definition inside a rule is local and
+   may legitimately be set for one consumer. */
+const tokenBlocks = [...css.matchAll(/:root\s*\{([\s\S]*?)\}/g)]
+  .map((m) => m[1]);
 const declaredInThemes = new Set();
 for (const block of tokenBlocks) {
   for (const m of block.matchAll(/(--[a-z0-9-]+)\s*:/gi)) declaredInThemes.add(m[1]);

@@ -1,13 +1,6 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <script>
-    // Prevent flash of the wrong theme - light is the default
-    (function(){
-      var t = localStorage.getItem('cents-theme');
-      if (t === 'dark') document.documentElement.dataset.theme = 'dark';
-    })();
-  </script>
   <meta charset="utf-8" />
   <!-- Zoom is deliberately left enabled: pinching to read a small balance beats
        a fixed layout, and WCAG 1.4.4 requires it. `viewport-fit=cover` keeps the
@@ -19,23 +12,8 @@
   <meta name="robots" content="noindex,follow" />
   <link rel="canonical" href="https://cents-app.pages.dev/" />
   <meta name="theme-color" content="#F5F5F2" />
-  <script>
-    // Keep browser chrome (scrollbars, address bar, status bar) in sync with
-    // the app theme - light mode should not leave dark chrome behind.
-    (function () {
-      var schemeMeta = document.querySelector('meta[name="color-scheme"]');
-      var themeMeta = document.querySelector('meta[name="theme-color"]');
-      function syncChrome() {
-        var dark = document.documentElement.dataset.theme === 'dark';
-        if (schemeMeta) schemeMeta.content = dark ? 'dark' : 'light';
-        if (themeMeta) themeMeta.content = dark ? '#101210' : '#F5F5F2';
-      }
-      syncChrome();
-      new MutationObserver(syncChrome).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    })();
-  </script>
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="cents." />
   <meta name="mobile-web-app-capable" content="yes" />
   <!-- The page title STARTS WITH the manifest's name byte for byte, and that is
@@ -74,7 +52,6 @@
   <link rel="stylesheet" href="glide-select.css">
   <link rel="stylesheet" href="jelly-radio.css" />
   <link rel="stylesheet" href="rubber-segment.css" />
-  <link rel="stylesheet" href="squish-switch.css" />
   <link rel="stylesheet" href="slide-commit.css" />
   <link rel="stylesheet" href="swipe-row.css" />
   <link rel="stylesheet" href="gooey-nav.css" />
@@ -222,15 +199,6 @@
     #boot-fail .bf-err { margin: 14px 0 18px; padding: 12px 14px; background: #E9F2EC; border: 1px solid #BFD6C9; border-radius: 8px; font-size: 12px; }
     #boot-fail .bf-err span { color: #6E6E67; font-family: "Space Grotesk", system-ui, sans-serif; font-weight: 600; }
     #boot-fail .bf-err code { display: block; margin-top: 6px; font-size: 11px; word-break: break-word; white-space: pre-wrap; line-height: 1.4; background: transparent; padding: 0; }
-    /* Dark mode overrides */
-    [data-theme="dark"] #boot-fail { background: #101210; color: #E8EBE5; }
-    [data-theme="dark"] #boot-fail .bf-card { background: #171A17; border-color: #272B26; box-shadow: 0 8px 26px rgba(0,0,0,0.5); }
-    [data-theme="dark"] #boot-fail .bf-mark { color: #E8EBE5; }
-    [data-theme="dark"] #boot-fail .bf-mark::after { background: #35B877; }
-    [data-theme="dark"] #boot-fail kbd { background: #161916; border-color: #272B26; }
-    [data-theme="dark"] #boot-fail code { background: #161916; color: #8C928A; }
-    [data-theme="dark"] #boot-fail .bf-err { background: #1C2A20; border-color: #2E3D33; }
-    [data-theme="dark"] #boot-fail .bf-err span { color: #8C928A; }
   </style>
 </head>
 <body>
@@ -262,20 +230,20 @@
       /* z-index above every overlay: the lock screen mounts at 10000 and
          onboarding at 10001, so the splash must sit above both to keep the
          auth box from painting over the logo while it is still drawing in. */
-      #splash { --splash-line: #E8EBE5; position: fixed; inset: 0; z-index: 100000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #101210; color: #35B877; }
+      #splash { --splash-line: #161712; position: fixed; inset: 0; z-index: 100000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #F5F5F2; color: #157A4A; }
       #splash .splash-mark { width: 52px; height: 52px; }
       #splash .splash-mark svg { width: 100%; height: 100%; display: block; }
       #splash .splash-mark path { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
       #splash .splash-mark .c   { animation: splash-draw-c  .7s cubic-bezier(0.3, 0.7, 0.4, 1) .04s forwards; }
       #splash .splash-mark .l1  { animation: splash-draw-l1 .28s cubic-bezier(0.3, 0.7, 0.4, 1) .74s forwards; }
       #splash .splash-mark .l2  { animation: splash-draw-l2 .28s cubic-bezier(0.3, 0.7, 0.4, 1) .88s forwards; }
-      #splash .splash-name { font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 15px; letter-spacing: 0.02em; color: #E8EBE5; opacity: 1; animation: splash-name-in .45s ease 1.02s forwards; }
-      #splash .splash-dot { color: #35B877; }
+      #splash .splash-name { font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 15px; letter-spacing: 0.02em; color: #161712; opacity: 1; animation: splash-name-in .45s ease 1.02s forwards; }
+      #splash .splash-dot { color: #157A4A; }
       /* Settle pulse: once the mark has drawn and the wordmark has landed
          (~1.5s), the logo breathes once - a gentle scale bump with a soft
          emerald glow that fades back out before the splash hands off. Uses
-         currentColor so the glow follows the dark/light accent. Purely
-         cosmetic; the finished mark stays the default state either way. */
+         currentColor so the glow follows the accent. Purely cosmetic; the
+         finished mark stays the default state either way. */
       #splash .splash-mark { animation: splash-settle .8s cubic-bezier(0.22, 1, 0.36, 1) 1.45s both; }
       #splash .splash-mark svg { animation: splash-glow .8s cubic-bezier(0.22, 1, 0.36, 1) 1.45s both; }
       /* The finished mark is the DEFAULT state so the logo is always visible,
@@ -297,9 +265,6 @@
         45%  { filter: drop-shadow(0 0 14px currentColor); }
         100% { filter: drop-shadow(0 0 0 transparent); }
       }
-      [data-theme="light"] #splash { --splash-line: #161712; background: #F5F5F2; color: #157A4A; }
-      [data-theme="light"] #splash .splash-name { color: #161712; }
-      [data-theme="light"] #splash .splash-dot { color: #157A4A; }
       @media (prefers-reduced-motion: no-preference) {
         #splash .splash-mark path { stroke-dashoffset: 1; }
         #splash .splash-name { opacity: 0; animation-delay: 1.02s; }
@@ -437,7 +402,6 @@
   <script src="glide-select.js"></script>
   <script src="jelly-radio.js" defer></script>
   <script src="rubber-segment.js" defer></script>
-  <script src="squish-switch.js" defer></script>
   <script src="slide-commit.js" defer></script>
   <script src="swipe-row.js" defer></script>
   <script src="gooey-nav.js" defer></script>

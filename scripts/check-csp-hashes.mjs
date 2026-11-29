@@ -3,10 +3,10 @@
  * Keeps the Content-Security-Policy's inline-script hashes in step with
  * index.html.
  *
- * index.html boots from five inline scripts (theme init, chrome sync, SW
- * register, boot-fail diagnostic, splash removal) and _headers pins each
- * one by SHA-256. Edit any of them without re-hashing and the browser silently
- * refuses to run it: the app still loads, but boot behaviour goes missing -
+ * index.html boots from three inline scripts (SW register, boot-fail diagnostic,
+ * splash removal) and _headers pins each one by SHA-256. Edit any of them
+ * without re-hashing and the browser silently refuses to run it: the app still
+ * loads, but boot behaviour goes missing -
  * and it looks fine locally, because a static dev server sends no CSP at all.
  *
  * Run: node scripts/check-csp-hashes.mjs

@@ -100,47 +100,6 @@
   --comp-radius-card: var(--radius-card);
   --comp-focus-outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
 
-/* ── Dark mode - warm espresso night ── */
-[data-theme="dark"] {
-  /* Tells the browser the page is dark, so scrollbars, form controls and the
-     native date picker stop being painted light against it. */
-  color-scheme: dark;
-  --sc-sheet-rail: rgba(232, 235, 229, 0.06);
-  --sc-sheet-on-accent: #101210;
-  --bg: #101210;
-  --bg-deep: #161916;
-  --card: #171A17;
-  --ink: #E8EBE5;
-  --muted: #8C928A;
-  --line: #272B26;
-  --accent: #35B877;
-  --accent-soft: #1C2A20;
-  --accent-fade: rgba(53, 184, 119, 0.14);
-  --positive: #3EC98A;
-  --negative: #F06A5B;
-
-  --chart-line: #35B877;
-  --chart-bar: #35B877;
-
-  --hairline-a: rgba(53, 184, 119, 0.34);
-
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.40);
-  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 8px 26px rgba(0, 0, 0, 0.50);
-  --shadow-xl: 0 16px 44px rgba(0, 0, 0, 0.55);
-  --ring: 0 0 0 1px var(--hairline-a);
-  --comp-focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
-  --comp-focus-ring-dark: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
-  --comp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.40);
-  --comp-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
-  --comp-shadow-lg: 0 8px 26px rgba(0, 0, 0, 0.50);
-}
-
-[data-theme="dark"] .modal-bg { background: rgba(0, 0, 0, 0.74); }
-[data-theme="dark"] select { background: var(--card); }
-[data-theme="dark"] select option { background: var(--card); color: var(--ink); }
-[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.85); }
-
 /* ── Seasonal palette shifts (accent + gradient drift together) ── */
 
 /* Seasonal paper tint - the background takes a barely-there cast so the
@@ -552,19 +511,6 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 }
 .menu-trigger:hover { background: var(--bg-deep); box-shadow: var(--shadow-sm); }
 .menu-trigger:active { transform: scale(0.9); }
-
-/* Dark mode is a switch now. 8px of padding keeps the tap target at 40px tall
-   beside the 40px menu circle. */
-.dark-switch {
-  display: inline-flex;
-  align-items: center;
-  padding: 8px 2px;
-  flex: none;
-  --ss-track: #d5d8d1;
-  --ss-track-on: #157a4a;
-  --ss-thumb-color: #ffffff;
-}
-[data-theme="dark"] .dark-switch { --ss-track: #2b2e29; --ss-track-on: #35b877; --ss-thumb-color: #f2f4ee; }
 
 .nav {
   display: flex; align-items: center; gap: 6px; flex: 1; justify-content: center;
@@ -1118,7 +1064,6 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    second child (the pane is the first), so `nth-child(even)` would match every
    one of them - and a transparent surface is what lets the pane show through. */
 .history-row:nth-child(even):not(.sr-surface) { background: rgba(16,18,16,0.02); }
-[data-theme="dark"] .history-row:nth-child(even):not(.sr-surface) { background: rgba(255,255,255,0.02); }
 .history-row:hover {
   background: var(--accent-soft) !important;
   box-shadow: inset 0 0 0 1px var(--hairline-a), var(--shadow-sm);
@@ -1145,7 +1090,6 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    on .history-row would win over .sr-surface and leave the row translucent,
    which is exactly how the pane behind it would show through. */
 .history-table .sr-row:nth-child(even) { --sr-surface-bg: color-mix(in srgb, var(--ink) 2%, var(--card)); }
-[data-theme="dark"] .history-table .sr-row:nth-child(even) { --sr-surface-bg: color-mix(in srgb, #fff 2%, var(--card)); }
 /* The pinned day bar (timeline-calendar.js). The site header is sticky on
    desktop and hides itself on the way down, so the bar pins to the window top
    underneath it: visible while you scroll a long history, covered again when
@@ -2288,19 +2232,6 @@ p, li, .muted { text-wrap: pretty; }
 /* Selected calendar day + date picker + dialogs: solid emerald, white text */
 .cal-day[data-selected] { color: #ffffff; }
 .flatpickr-day.selected, .flatpickr-day.selected:hover, .flatpickr-day.selected:focus { color: #ffffff; }
-
-/* Filled buttons and chips take white text in light mode, where the accent is
-   deep (#157A4A, 5.4:1) and the danger fill is #C0392B (5.4:1). Dark mode
-   brightens both so they stay legible AS TEXT on the dark page (#35B877,
-   #F06A5B) - but that leaves white on the fill at 2.5:1 and 3.0:1. So ink
-   those fills dark instead. One rule, so no surface can be missed. */
-[data-theme="dark"] .btn-primary,
-[data-theme="dark"] .app-header .logo .mark,
-[data-theme="dark"] .cal-day[data-selected],
-[data-theme="dark"] .flatpickr-day.selected,
-[data-theme="dark"] .pill-cat[data-active="true"],
-[data-theme="dark"] .swal-confirm,
-[data-theme="dark"] .swal-confirm.swal-danger { color: #101210; }
 
 /* Rows and cells: flat on hover, no emerald ring wash */
 .history-row:hover { box-shadow: inset 0 0 0 1px var(--line); }
