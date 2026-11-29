@@ -1807,6 +1807,22 @@ export function screenTesco(ctx) {
       // number overwrote the first. Committing on change (Enter, or leaving the
       // field) is what actually lets a number be typed.
     });
+    // The week's final bank pay belongs to the week, not to any one shift. Keep
+    // its one input in the header above the shift list; weekBankWrite still uses
+    // the first row as the storage carrier so the CSV and workbook keep their
+    // existing shape, but no shift row presents the figure as its own.
+    const bankCarrier = w.shifts[0] || null;
+    const bankIn = bankCarrier ? $('input', {
+      type: 'number', step: '0.01', inputmode: 'decimal',
+      class: 'tesco-in tesco-week-bank-in', placeholder: '-',
+      value: w.bankPaid == null ? '' : w.bankPaid,
+      'aria-label': `Final bank pay ${prettyDateLong(payDateOf(w.weekStart))}`,
+      title: 'Final bank pay - what actually reached the bank. Leave it blank if you have not been paid yet.',
+      // Commit on change (Enter, or leaving the field): render() rebuilds the
+      // whole screen and a rebuilt number field cannot preserve the caret.
+      onChange: e => writeWeekBank(bankCarrier.id, e.target.value),
+      onKeydown: e => { if (e.key === 'Enter') e.target.blur(); },
+    }) : null;
     const head = $('div', { class: 'tesco-week-head' },
       $('div', {},
         $('div', { style: 'font-weight:600;font-size:13px;' }, `Week of ${prettyDate(w.weekStart)}`),
@@ -1818,16 +1834,17 @@ export function screenTesco(ctx) {
       $('div', { style: 'text-align:right;' },
         $('div', { class: 'tesco-week-gross' }, w.gross > 0 ? fmt(w.gross) : '-'),
         $('div', { class: 'muted', style: 'font-size:11px;' }, `${w.hours}h`),
+        bankIn ? $('label', { class: 'tesco-week-bank' },
+          $('span', { class: 'tesco-week-bank-label' }, 'Bank'),
+          bankIn,
+        ) : null,
       ),
     );
     box.appendChild(head);
 
     if (w.shifts.length) {
       const list = $('div', { class: 'tesco-shiftlist' });
-      // The week is passed down so the row that carries the week's bank figure
-      // knows it is that row (see weekBankWrite), rather than every row growing
-      // a cell that would sum with its neighbours'.
-      for (const s of w.shifts) list.appendChild(shiftRow(s, w));
+      for (const s of w.shifts) list.appendChild(shiftRow(s));
       box.appendChild(list);
     }
     if (sim) {
@@ -1835,9 +1852,9 @@ export function screenTesco(ctx) {
         `Est. PAYE ${fmt(sim.paye)} · USC ${fmt(sim.usc)} · PRSI ${fmt(sim.prsi)} · FF ${fmt(sim.pension)} → net ${fmt(sim.net)}`));
     }
     // Shown whenever the week recorded anything - its payslips' tax, a net typed
-    // on its row, or both. A net typed on the row used to be invisible here (the
-    // line was built only for a week with a payslip) even though receivedTotal has
-    // always counted it, so the month's Received said more than the week did.
+    // in its header, or both. A net typed without a payslip used to be invisible
+    // here even though receivedTotal counted it, so the month's Received said
+    // more than the week did.
     const figures = actualFigures(w);
     if (figures.length) {
       const actualEl = $('div', { class: 'tesco-actual' }, ...figures);
@@ -1866,9 +1883,9 @@ export function screenTesco(ctx) {
   // all removed in the meantime returns no figures at all, so the line hides.
   function actualFigures(w) {
     const actual = w.payslips.length ? w.paid : null;
-    // A week's net is a week's figure whether a payslip or a shift row of that
-    // week states it, so it is shown either way - and its own line, since a week
-    // with a net but no payslip has no tax withheld to report.
+    // A week's net is a week's figure whether a payslip or the week header states
+    // it, so it is shown either way - and its own line, since a week with a net
+    // but no payslip has no tax withheld to report.
     const received = w.bankPaid;
     if (actual == null && received == null) return [];
     const vs = weekVsEstimate(w, rates);
@@ -1881,34 +1898,14 @@ export function screenTesco(ctx) {
     ];
   }
 
-  function shiftRow(s, w) {
+  function shiftRow(s) {
     const p = shiftPay(s, rates);
     // A booked week off has hours and no clock times; show that rather than a
     // mangled "–" range.
     const times = s.start && s.end
       ? `${s.start}–${s.end}${isOvernight(parseHM(s.start), parseHM(s.end)) ? '+1' : ''}`
       : 'week off';
-    // The week's final bank pay is typed on the week's carrier row - its first
-    // row by date, which is the row the sheet and the CSV put a week's figures on
-    // (see weekBankWrite). One cell for the week, not one per row: buildPayWeeks
-    // adds a week's figures up, so two typed boxes in one week would pay twice.
-    const isCarrier = !!w && w.shifts[0] === s;
-    const bankIn = isCarrier ? $('input', {
-      type: 'number', step: '0.01', inputmode: 'decimal',
-      class: 'tesco-in tesco-shift-bank-in', placeholder: '-',
-      value: w.bankPaid == null ? '' : w.bankPaid,
-      // The label names the row's own date, so it is unique in the document -
-      // and it is the pivot the scan card's "pay date" is counted from.
-      'aria-label': `Final bank pay ${prettyDateLong(s.date)}`,
-      title: 'Final bank pay - what actually reached the bank. Leave it blank if you have not been paid yet.',
-      // No onInput here on purpose (the same reason the week number above waits
-      // for change): render() rebuilds the whole screen, and a rebuilt number
-      // field has no caret to keep - the next digit would land in the wrong
-      // place. Leaving the field, or Enter, which blurs it, is the commit.
-      onChange: e => writeWeekBank(s.id, e.target.value),
-      onKeydown: e => { if (e.key === 'Enter') e.target.blur(); },
-    }) : null;
-  
+
     const row = $('div', { class: 'tesco-shiftrow' },
       $('span', { class: 'tesco-shift-day' }, weekdayShort(s.date)),
       $('span', { class: 'tesco-shift-time' }, times),
@@ -1916,18 +1913,11 @@ export function screenTesco(ctx) {
       // stored flag was never set by hand.
       p && p.special ? $('span', { class: 'tesco-chip' }, 'special') : null,
       $('span', { class: 'muted', style: 'font-size:11px;' }, `${p ? p.hours : '?'}h`),
-      // The row's tail: the week's gross, the bank cell and the two buttons, as
-      // ONE group. The group wraps whole to its own line when the row runs out of
-      // room, which is what keeps the buttons on screen at a phone width (split,
-      // the delete button was the piece that fell off the card) - and on a wide
-      // screen the group's auto margin keeps the amount flush right, exactly where
-      // it was before the bank cell existed.
+      // The row's tail: the shift's gross and its two buttons, as ONE group.
+      // The group wraps whole to its own line when the row runs out of room,
+      // which keeps the buttons on screen at a phone width.
       $('span', { class: 'tesco-shift-tail' },
         $('span', { class: 'tesco-shift-amt' }, p ? fmt(p.gross) : '-'),
-        bankIn ? $('label', { class: 'tesco-shift-bank' },
-          $('span', { class: 'tesco-shift-bank-label' }, 'Bank'),
-          bankIn,
-        ) : null,
         $('span', { class: 'tesco-shift-actions' },
           $('button', { type: 'button', class: 'icon-btn tesco-edit', title: 'Edit shift', 'aria-label': `Edit shift ${prettyDate(s.date)} ${times}`, onClick: () => openShiftEditor(s.id) }, iconSpan('pencil', 'md')),
           // Addressed like the pencil beside it: a `aria-label` is how a control is

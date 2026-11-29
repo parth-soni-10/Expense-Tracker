@@ -19,6 +19,7 @@ export const METHODS = [
   { id: 'LG',      label: 'LG · Lidl' },
   { id: 'AG',      label: 'AG · Aldi' },
   { id: 'Cash',    label: 'Cash on hand' },
+  { id: 'FunIncome', label: 'Fun income' },
 ];
 
 /* The app's tabs, in canonical order. One source of truth: app.js routes the

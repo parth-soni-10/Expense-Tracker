@@ -2452,12 +2452,10 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-shiftrow:last-child { border-bottom: none; }
 .tesco-shift-day { width: 30px; color: var(--muted); }
 .tesco-shift-time { font-variant-numeric: tabular-nums; min-width: 92px; }
-/* The row's tail - the week's gross, the bank cell and the two buttons - as one
-   group: day + times + badge + hours on the left, this at the right edge, and on
-   a phone the group is wider than what is left of the line so it wraps whole to
-   its own line rather than splitting. Wrapping the group is what keeps both
-   buttons on screen at 320px; wrapped columns used to leave the delete button
-   hanging off the card. */
+/* The row's tail - the shift's gross and its two buttons - as one group: day +
+   times + badge + hours on the left, this at the right edge. On a phone the
+   group wraps whole to its own line rather than splitting, which keeps both
+   buttons on screen at 320px. */
 .tesco-shift-tail { display: inline-flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
 .tesco-shift-amt {
   margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600;
@@ -2467,17 +2465,12 @@ p, li, .muted { text-wrap: pretty; }
   padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius);
 }
 .tesco-shift-actions { display: inline-flex; align-items: center; gap: 5px; flex: none; }
-/* The week's final bank pay: one cell per week, on the row the sheet keeps that
-   figure on. Sized like the row's other figures rather than a full-width field -
-   it sits inside a 12px row, beside the week's gross and its two buttons, and on
-   a phone it wraps to its own line with them (see the 359px breakpoint below). */
-.tesco-shift-bank { display: inline-flex; align-items: center; gap: 5px; flex: none; }
-.tesco-shift-bank-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.tesco-shift-bank-in {
-  /* Sized to the row rather than to a form field: the 8px padding `.tesco-in`
-     gives every input made this one 39px tall beside 30px neighbours, so the
-     week's first row stood out taller than the rest of its own list. */
-  width: 88px; height: 22px; padding: 0 6px; font-size: 12px;
+/* The week's final bank pay is a week-level field, above the shift rows in the
+   header. One compact input per week, not a bank cell on every shift. */
+.tesco-week-bank { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin-top: 6px; }
+.tesco-week-bank-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.tesco-week-bank-in {
+  width: 88px; height: 24px; padding: 0 6px; font-size: 12px;
   text-align: right; font-variant-numeric: tabular-nums;
 }
 .tesco-del { font-size: 16px; }
@@ -2586,17 +2579,16 @@ p, li, .muted { text-wrap: pretty; }
   .tesco-in-date { width: 132px; }
   .tesco-numfield { flex: 1 1 40%; }
   .tesco-in-num { width: 100%; }
-  /* Shift rows hold day + times + badge + hours + amount + the week's bank cell
-     + edit + delete; tighten the fixed columns so the row never overflows its
-     card on a narrow phone. The gap is 5px, not 6: a badge row needs the extra
-     pixel of headroom at 320px for the delete button to stay fully inside the
-     card. */
+  /* Shift rows hold day + times + badge + hours + amount + edit + delete;
+     tighten the fixed columns so the row never overflows its card on a narrow
+     phone. The gap is 5px, not 6: a badge row needs the extra pixel of headroom
+     at 320px for the delete button to stay fully inside the card. */
   .tesco-shiftrow { gap: 5px; font-size: 11.5px; }
   .tesco-shift-day { width: 26px; }
   .tesco-shift-time { min-width: 68px; }
   .tesco-shift-tail { gap: 5px; }
   .tesco-shift-amt { font-size: 12px; }
-  .tesco-shift-bank-in { width: 78px; }
+  .tesco-week-bank-in { width: 78px; }
 }
 
 /* History: the Delete a swipe reveals. It is hidden because the pane mirrors

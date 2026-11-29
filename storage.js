@@ -92,11 +92,12 @@ const BASE_CATEGORIES = ['gro', 'travel', 'misc', 'rent', 'GC'];
 const CATEGORIES_OK = new Set(BASE_CATEGORIES);
 // Built-in payment methods. They are structural: the Balances screen keys a
 // row, a checkpoint series and the account math to 'AIB'/'Revolut'/'RS', the
-// gift-card totals to 'TG'/'LG'/'AG', and the budget filters to 'RS'. None of
-// them can be REMOVED - but a user who does not use one can hide it from the
+// gift-card totals to 'TG'/'LG'/'AG', and the budget filters to 'RS'. 'Cash'
+// and 'FunIncome' are classification-only methods with no bank-balance row.
+// None of them can be REMOVED - but a user who does not use one can hide it from the
 // pickers (settings.methodHidden), and it keeps validating and keeps naming the
 // history that used it. See updateAllowedMethods().
-const BASE_METHODS = ['AIB','Revolut','RS','TG','LG','AG','Cash'];
+const BASE_METHODS = ['AIB','Revolut','RS','TG','LG','AG','Cash','FunIncome'];
 const METHODS_OK   = new Set(BASE_METHODS);
 const TYPES_OK      = new Set(['expense', 'credit', 'transfer', 'note']);
 // Recurring transfers need two linked legs and are not represented by the

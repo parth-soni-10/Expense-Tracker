@@ -3017,6 +3017,7 @@ const FUN_INCOME_START = '2026-11-25'; // income dated before this never accrues
 const FUN_INCOME_DEFAULT_PCT = 1;
 const FUN_INCOME_FROM = 'AIB';
 const FUN_INCOME_TO = 'RS';
+const FUN_INCOME_METHOD = 'FunIncome';
 
 /** The percentage in force on a date: the latest rate step on or before it. */
 function funIncomeRateOn(date) {
@@ -3027,19 +3028,29 @@ function funIncomeRateOn(date) {
   return pct;
 }
 
-/** Cents set aside, cents already moved, and the pot (set aside less moved).
- *  Each row's share is rounded to the cent once, on that row. Income dated after
- *  today is not set aside yet. A pot below zero (income deleted after a move)
- *  shows as nothing. */
+/** Fun income is an actual running balance: the share set aside, less every
+ *  expense paid with the Fun income method and less money already moved to
+ *  Revolut Savings. A transfer is therefore a debit in the same sense as
+ *  spending - it leaves the envelope - and `balance` can go negative if income
+ *  is later removed or spending outruns what was set aside. `pot` is the same
+ *  balance clamped at zero for the Transfer control (there is nothing to move
+ *  from an empty or overdrawn envelope). Each row's share is rounded to the
+ *  cent once, on that row. Income and spending dated after today do not count
+ *  yet. */
 function funIncomeTotals() {
   const now = today();
-  let accrued = 0, moved = 0;
+  let accrued = 0, moved = 0, spent = 0;
   for (const e of state.entries) {
     if (e.funIncome && e.type === 'expense') { moved += Math.round(e.amount * 100); continue; }
-    if (!isIncomeEntry(e) || e.date < FUN_INCOME_START || e.date > now) continue;
+    if (e.method === FUN_INCOME_METHOD && isSpendingEntry(e) && e.date <= now) {
+      spent += Math.round(e.amount * 100);
+      continue;
+    }
+    if (!isIncomeEntry(e) || e.method === FUN_INCOME_METHOD || e.date < FUN_INCOME_START || e.date > now) continue;
     accrued += Math.round(Math.round(e.amount * 100) * funIncomeRateOn(e.date) / 100);
   }
-  return { accrued, moved, pot: Math.max(0, accrued - moved) };
+  const balance = accrued - moved - spent;
+  return { accrued, moved, spent, balance, pot: Math.max(0, balance) };
 }
 
 /** Whether the reminder shows: a 1st has come since the last move, and the pot is not empty.
@@ -3086,7 +3097,7 @@ function setFunIncomePct(pct) {
 
 /** The Balances row beside Revolut Savings: the pot, and the move to Revolut Savings. */
 function funIncomeRow() {
-  const { pot } = funIncomeTotals();
+  const { balance, pot } = funIncomeTotals();
   const short = funIncomeShort(pot);
   const blocked = pot <= 0 || short;
   return $('div', { class: 'balance-editor-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 14px;border-bottom:1px solid var(--line);font-size:13px;' },
@@ -3094,11 +3105,11 @@ function funIncomeRow() {
       $('div', { style: 'font-weight:600;' }, 'Fun income'),
       $('div', { class: 'muted', style: 'font-size:11px;margin-top:2px;' },
         short ? `AIB has ${fmt(balanceAt(FUN_INCOME_FROM))}, not enough to move this yet`
-          : `${funIncomeRateOn(today())}% of income since ${friendlyDate(FUN_INCOME_START)}`),
+          : `${fmt(pot / 100)} waiting to transfer · ${funIncomeRateOn(today())}% of income since ${friendlyDate(FUN_INCOME_START)}`),
     ),
     $('div', { style: 'display:flex;align-items:center;gap:10px;' },
-      $('span', { style: 'font-variant-numeric:tabular-nums;font-weight:600;' }, fmt(pot / 100)),
-      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 12px;font-size:12px;', ...(blocked ? { disabled: true } : {}), 'aria-label': `Move ${fmt(pot / 100)} fun income to Revolut Savings`, onClick: transferFunIncome }, 'Transfer'),
+      $('span', { style: `font-variant-numeric:tabular-nums;font-weight:600;${balance < 0 ? 'color:var(--negative);' : ''}` }, fmt(balance / 100)),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 12px;font-size:12px;', ...(blocked ? { disabled: true } : {}), 'aria-label': `Move ${fmt(pot / 100)} fun income to Revolut Savings`, onClick: transferFunIncome }, `Transfer ${fmt(pot / 100)}`),
     ),
   );
 }
@@ -4683,6 +4694,7 @@ function parseNaturalLanguage(text) {
     if (/\brevolut\s+savings\b|\brs(?:\s+account)?\b|\bsavings\s+(?:account|pot|fund)\b|\bfrom\s+savings\b/.test(fragment)) return 'RS';
     if (/\brevolut\b/.test(fragment)) return 'Revolut';
     if (/\baib\b|\bbank\b|current account/.test(fragment)) return 'AIB';
+    if (/\bfun\s+(?:income|money)\b/.test(fragment)) return 'FunIncome';
     if (/\bcash\b|notes|wallet|pocket/.test(fragment)) return 'Cash';
     if (/\b(?:tesco|tesco'?s)\b/.test(fragment)) return 'TG';
     if (/\b(?:lidl|lidl'?s)\b/.test(fragment)) return 'LG';
@@ -4696,6 +4708,7 @@ function parseNaturalLanguage(text) {
     if (/\brevolut\s+savings\b|\brs(?:\s+account)?\b|\bsavings\s+(?:account|pot|fund)\b|\bfrom\s+savings\b/.test(lower)) return 'RS';
     if (/\brevolut\b/.test(lower)) return 'Revolut';
     if (/\baib\b|\bbank\b|current account/.test(lower)) return 'AIB';
+    if (/\bfun\s+(?:income|money)\b/.test(lower)) return 'FunIncome';
     if (/\bcash\b|notes|wallet|pocket/.test(lower)) return 'Cash';
     return null;
   };
@@ -4728,8 +4741,11 @@ function parseNaturalLanguage(text) {
   let method = source || brand || 'AIB';
 
   // Only unambiguous income signals - bare "pay" or "got" is far too common
-  // in expense phrasing ("pay the rent", "got petrol") to imply income.
-  const isCredit = /\b(income|received|salary|paid into|got paid|paycheck|payday|wage|refund|dividend)\b/.test(lower);
+  // in expense phrasing ("pay the rent", "got petrol") to imply income. The
+  // Fun income payment method is stripped first: its second word is not an
+  // income signal, and reading it as one turned "cinema 12.50 fun income" into
+  // an Income entry paid with Fun income.
+  const isCredit = /\b(income|received|salary|paid into|got paid|paycheck|payday|wage|refund|dividend)\b/.test(lower.replace(/\bfun\s+(?:income|money)\b/g, ' '));
 
   // "exclude" is an instruction, not part of the description: the entry keeps
   // its place in History and moves the balance, but is left out of the budget
@@ -4778,6 +4794,7 @@ function parseNaturalLanguage(text) {
     const methodWords = {
       Cash: /\b(?:cash|notes|wallet)\b/gi, RS: /\b(?:revolut\s+savings|\brs\b|savings\s+account)\b/gi,
       Revolut: /\brevolut\b/gi, AIB: /\b(?:aib|bank|current\s+account)\b/gi,
+      FunIncome: /\bfun\s+(?:income|money)\b/gi,
       AG: /\b(?:aldi|aldi'?s)\b/gi, LG: /\b(?:lidl|lidl'?s)\b/gi, TG: /\b(?:tesco|tesco'?s)\b/gi,
     };
     let cleanRaw = raw;
@@ -4839,7 +4856,7 @@ function cleanQuickDescription(raw, amountText) {
     .replace(/\b\d+(?:[.,]\d{1,2})?\b/g, ' ')                                  // remaining numbers
     .replace(/\b(?:x|×|@)\s*\d+(?:[.,]\d{1,2})?\b/ig, ' ')                    // "x2"
     .replace(/\b\d+(?:[.,]\d{1,2})?\s*[x×@]\b/ig, ' ')                        // "2x"
-    .replace(/\b(aib|revolut(?: savings)?|\brs\b|bank|current account|cash|notes|wallet|pocket)\b/ig, ' ') // payment channels
+    .replace(/\b(aib|revolut(?: savings)?|\brs\b|bank|current account|fun\s+(?:income|money)|cash|notes|wallet|pocket)\b/ig, ' ') // payment channels
     .replace(/\bexclud(?:e|ed|es|ing)\b/ig, ' ')                             // budget instruction, not a description
     .replace(/[()[]"']+/g, ' ');                                             // brackets/quotes
 
@@ -4913,6 +4930,7 @@ function cleanQuickDescription(raw, amountText) {
  *  line is a mixed payment rather than a single-method entry. */
 function tryParseSplitSlices(lower) {
   const rules = [
+    { re: /\bfun\s+(?:income|money)\b/g, method: 'FunIncome' },
     { re: /\b(?:cash|notes|wallet)\b/g, method: 'Cash' },
     { re: /\brevolut\s+savings\b|\brs(?:\s+account)?\b|\bsavings\s+account\b|\bfrom\s+savings\b/g, method: 'RS' },
     { re: /\brevolut\b/g, method: 'Revolut' },
