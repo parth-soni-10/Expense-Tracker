@@ -30,6 +30,12 @@
   src: url('fonts/ibm-plex-mono-500-latin.woff2') format('woff2');
 }
 :root {
+  /* One palette, and the browser is told so. Without this a visitor whose OS is
+     in dark mode gets dark native scrollbars, a dark date picker and dark
+     autofill inside a paper-white app - the theme switch gone, its ghost left
+     behind. index.html's `color-scheme` meta says the same thing to the canvas
+     before this sheet loads; this is the declaration computed style can read. */
+  color-scheme: light;
   --bg: #F5F5F2;
   --bg-deep: #ECECE7;
   --card: #FFFFFF;
