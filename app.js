@@ -4694,7 +4694,7 @@ function parseNaturalLanguage(text) {
     if (/\brevolut\s+savings\b|\brs(?:\s+account)?\b|\bsavings\s+(?:account|pot|fund)\b|\bfrom\s+savings\b/.test(fragment)) return 'RS';
     if (/\brevolut\b/.test(fragment)) return 'Revolut';
     if (/\baib\b|\bbank\b|current account/.test(fragment)) return 'AIB';
-    if (/\bfun\s+(?:income|money)\b/.test(fragment)) return 'FunIncome';
+    if (/\bfun\s+income\b/.test(fragment)) return 'FunIncome';
     if (/\bcash\b|notes|wallet|pocket/.test(fragment)) return 'Cash';
     if (/\b(?:tesco|tesco'?s)\b/.test(fragment)) return 'TG';
     if (/\b(?:lidl|lidl'?s)\b/.test(fragment)) return 'LG';
@@ -4708,7 +4708,7 @@ function parseNaturalLanguage(text) {
     if (/\brevolut\s+savings\b|\brs(?:\s+account)?\b|\bsavings\s+(?:account|pot|fund)\b|\bfrom\s+savings\b/.test(lower)) return 'RS';
     if (/\brevolut\b/.test(lower)) return 'Revolut';
     if (/\baib\b|\bbank\b|current account/.test(lower)) return 'AIB';
-    if (/\bfun\s+(?:income|money)\b/.test(lower)) return 'FunIncome';
+    if (/\bfun\s+income\b/.test(lower)) return 'FunIncome';
     if (/\bcash\b|notes|wallet|pocket/.test(lower)) return 'Cash';
     return null;
   };
@@ -4794,7 +4794,7 @@ function parseNaturalLanguage(text) {
     const methodWords = {
       Cash: /\b(?:cash|notes|wallet)\b/gi, RS: /\b(?:revolut\s+savings|\brs\b|savings\s+account)\b/gi,
       Revolut: /\brevolut\b/gi, AIB: /\b(?:aib|bank|current\s+account)\b/gi,
-      FunIncome: /\bfun\s+(?:income|money)\b/gi,
+      FunIncome: /\bfun\s+income\b/gi,
       AG: /\b(?:aldi|aldi'?s)\b/gi, LG: /\b(?:lidl|lidl'?s)\b/gi, TG: /\b(?:tesco|tesco'?s)\b/gi,
     };
     let cleanRaw = raw;
@@ -4930,7 +4930,7 @@ function cleanQuickDescription(raw, amountText) {
  *  line is a mixed payment rather than a single-method entry. */
 function tryParseSplitSlices(lower) {
   const rules = [
-    { re: /\bfun\s+(?:income|money)\b/g, method: 'FunIncome' },
+    { re: /\bfun\s+income\b/g, method: 'FunIncome' },
     { re: /\b(?:cash|notes|wallet)\b/g, method: 'Cash' },
     { re: /\brevolut\s+savings\b|\brs(?:\s+account)?\b|\bsavings\s+account\b|\bfrom\s+savings\b/g, method: 'RS' },
     { re: /\brevolut\b/g, method: 'Revolut' },
