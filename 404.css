@@ -9,30 +9,25 @@
  *
  * Why the palette is local instead of the site's own variables: this page cannot
  * assume the app's stylesheet has loaded, and it must not depend on the app's
- * markup classes to look like anything. It states what it needs, in
- * `prefers-color-scheme`, with a system font stack and no web font to fetch -
- * a 404 that waits on a font or a bundle before it can say "nothing here" is a
- * worse 404. Identical bytes in every repository that carries one, so the
- * fleet's dead ends look the same.
+ * markup classes to look like anything. It states what it needs, with a system
+ * font stack and no web font to fetch - a 404 that waits on a font or a bundle
+ * before it can say "nothing here" is a worse 404.
+ *
+ * Light only, like the app. This sheet used to carry a `prefers-color-scheme`
+ * pair so the fleet's dead ends looked the same in either scheme; the app has
+ * one palette now, so a visitor on a dark desktop who mistyped a URL was the
+ * only person still shown a dark cents. - which reads as the theme switch
+ * having survived. `color-scheme: light` also keeps the browser from painting
+ * its own dark canvas and form chrome behind a page that is light.
  */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --ink: #16171a;
   --muted: #5d626b;
   --bg: #f6f7f9;
   --card: #ffffff;
   --line: #e2e5ea;
   --accent: #1f6b47;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #e9ecf1;
-    --muted: #9aa2ae;
-    --bg: #0d0f13;
-    --card: #151a20;
-    --line: #252b33;
-    --accent: #6cc79a;
-  }
 }
 * { box-sizing: border-box; }
 body {
