@@ -3050,7 +3050,7 @@ function funIncomeTotals() {
     accrued += Math.round(Math.round(e.amount * 100) * funIncomeRateOn(e.date) / 100);
   }
   const balance = accrued - moved - spent;
-  return { accrued, moved, spent, balance, pot: Math.max(0, balance) };
+  return { accrued, moved, spent, balance, pot: balance };
 }
 
 /** Whether the reminder shows: a 1st has come since the last move, and the pot is not empty.
@@ -7796,17 +7796,6 @@ const commitAdded = (entries, label, onDone) => {
   if (entries.some(e => !(Math.abs(Number(e.amount)) <= MAX_ENTRY_AMOUNT))) {
     toast(`That is more than one entry can hold (${entryCapText()}).`);
     return;
-  }
-  // Prevent overspending the fun income pot: manual FunIncome expenses cannot
-  // exceed what has accrued minus what was already moved/spent.
-  const funOut = entries.filter(e => e.method === FUN_INCOME_METHOD && e.type === 'expense' && !e.funIncome);
-  if (funOut.length) {
-    const { pot } = funIncomeTotals();
-    const extra = funOut.reduce((sum, e) => sum + Math.round(e.amount * 100), 0);
-    if (extra > pot) {
-      toast(`Only ${fmt(pot / 100)} fun income left. You tried to spend ${fmt(extra / 100)}.`);
-      return;
-    }
   }
   const commit = () => {
     const prevCashBase = state.settings.cashBase;
