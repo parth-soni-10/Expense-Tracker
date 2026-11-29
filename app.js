@@ -3058,7 +3058,12 @@ function funIncomeTotals() {
 function funIncomeReminderDue(totals = funIncomeTotals()) {
   const first = today().slice(0, 8) + '01';
   if (first < FUN_INCOME_START || totals.pot <= 0) return false;
-  return !state.entries.some(e => e.funIncome && e.type === 'expense' && e.date >= first);
+  // Any fun-income outflow this month (transfer or manual spend) satisfies the reminder
+  return !state.entries.some(e =>
+    e.type === 'expense' &&
+    e.date >= first &&
+    (e.funIncome || e.method === FUN_INCOME_METHOD)
+  );
 }
 
 /** True when the AIB balance cannot cover a move of `pot` cents. */
@@ -7791,6 +7796,17 @@ const commitAdded = (entries, label, onDone) => {
   if (entries.some(e => !(Math.abs(Number(e.amount)) <= MAX_ENTRY_AMOUNT))) {
     toast(`That is more than one entry can hold (${entryCapText()}).`);
     return;
+  }
+  // Prevent overspending the fun income pot: manual FunIncome expenses cannot
+  // exceed what has accrued minus what was already moved/spent.
+  const funOut = entries.filter(e => e.method === FUN_INCOME_METHOD && e.type === 'expense' && !e.funIncome);
+  if (funOut.length) {
+    const { pot } = funIncomeTotals();
+    const extra = funOut.reduce((sum, e) => sum + Math.round(e.amount * 100), 0);
+    if (extra > pot) {
+      toast(`Only ${fmt(pot / 100)} fun income left. You tried to spend ${fmt(extra / 100)}.`);
+      return;
+    }
   }
   const commit = () => {
     const prevCashBase = state.settings.cashBase;
