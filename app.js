@@ -4803,7 +4803,8 @@ function parseNaturalLanguage(text) {
     }
     // Pattern 3: "transfer amount X Y" - two methods after amount (no "from"/"to")
     if (!from || !to) {
-      const amountMethods = transferText.match(/\b(?:transfer(?:red|ring|s)?|moved?|sent)\b\s+.*?(?:^|\s)(\d+(?:[.,]\d{1,2})?)\s+(\w+)\s+(\w+)/);
+      // Simpler regex that works: transfer verb, then amount, then two method words
+      const amountMethods = transferText.match(/\b(?:transfer(?:red|ring|s)?|moved?|sent)\b\s+(\d+(?:[.,]\d{1,2})?)\s+(\w+)\s+(\w+)/);
       if (amountMethods) {
         const m1 = detectMethodIn(amountMethods[2]);
         const m2 = detectMethodIn(amountMethods[3]);
