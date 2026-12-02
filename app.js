@@ -5897,7 +5897,24 @@ function formView({ initial = null, onSubmit, onCancel }) {
       sel.value = r.method;
       sel.onchange = () => { r.method = sel.value; };
       const amt = $('input', { type: 'text', inputmode: 'decimal', value: r.amount, 'aria-label': `Slice amount ${i + 1}`, placeholder: 'slice €', autocomplete: 'off', style: 'width:106px;text-align:right;' });
-      amt.oninput = () => { r.amount = amt.value; };
+      amt.oninput = () => {
+        r.amount = amt.value;
+        // Auto-fill other slices when there are exactly 2 and total amount is known
+        if (splitRows.length === 2) {
+          const total = parseAmount(data.amount);
+          if (total > 0) {
+            const otherIdx = i === 0 ? 1 : 0;
+            const thisVal = parseAmount(r.amount) || 0;
+            const otherVal = total - thisVal;
+            if (otherVal > 0 && otherVal !== parseAmount(splitRows[otherIdx].amount)) {
+              splitRows[otherIdx].amount = String(otherVal.toFixed(2));
+              // Update the other input if it exists
+              const otherInput = splitWrap.querySelectorAll('input[aria-label^="Slice amount"]')[otherIdx];
+              if (otherInput) otherInput.value = splitRows[otherIdx].amount;
+            }
+          }
+        }
+      };
       const rm = $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;', 'aria-label': `Remove slice ${i + 1}`, onClick: () => { if (splitRows.length > 1) { splitRows.splice(i, 1); redrawSplit(); } } }, '×');
       splitWrap.appendChild($('div', { class: 'split-leg', style: 'display:flex;align-items:center;gap:6px;margin-bottom:8px;' }, sel, amt, splitRows.length > 1 ? rm : $('span', {})));
     });
