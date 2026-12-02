@@ -4774,9 +4774,46 @@ function parseNaturalLanguage(text) {
   // ("...to Revolut exclude"), and the destination is matched at the end.
   const transferText = lower.replace(/\bexclud(?:e|ed|es|ing)\b/g, ' ');
   if (/\b(?:transfer(?:red|ring|s)?|moved?|sent)\b/.test(transferText)) {
+    // Try multiple patterns for the destination
+    let from = detectSource();
+    let to = null;
+    // Pattern 1: "to/into/onto X" at end
     const toPart = transferText.match(/\b(?:to|into|onto)\s+([^,;]+)$/);
-    const from = detectSource();
-    const to = toPart ? detectMethodIn(toPart[1]) : null;
+    if (toPart) {
+      to = detectMethodIn(toPart[1]);
+    }
+    // Pattern 2: "from X to Y" or "from X Y" (two methods after transfer verb)
+    if (!to) {
+      const fromToMatch = transferText.match(/\b(?:transfer(?:red|ring|s)?|moved?|sent)\b\s+.*?\bfrom\b\s+([^,;]+?)(?:\bto\b\s+([^,;]+))?$/);
+      if (fromToMatch) {
+        from = detectMethodIn(fromToMatch[1]) || from;
+        to = fromToMatch[2] ? detectMethodIn(fromToMatch[2]) : null;
+        // If no "to" but two methods found after "from", try to split them
+        if (!to && fromToMatch[1]) {
+          const methods = fromToMatch[1].trim().split(/\s+/).filter(Boolean);
+          if (methods.length >= 2) {
+            const m1 = detectMethodIn(methods[0]);
+            const m2 = detectMethodIn(methods[1]);
+            if (m1 && m2 && m1 !== m2) {
+              from = m1;
+              to = m2;
+            }
+          }
+        }
+      }
+    }
+    // Pattern 3: "transfer amount X Y" - two methods after amount (no "from"/"to")
+    if (!to) {
+      const amountMethods = transferText.match(/\b(?:transfer(?:red|ring|s)?|moved?|sent)\b\s+.*?(?:^|\s)(\d+(?:[.,]\d{1,2})?)\s+(\w+)\s+(\w+)/);
+      if (amountMethods) {
+        const m1 = detectMethodIn(amountMethods[2]);
+        const m2 = detectMethodIn(amountMethods[3]);
+        if (m1 && m2 && m1 !== m2) {
+          from = m1;
+          to = m2;
+        }
+      }
+    }
     if (from && to && from !== to) {
       return { date, type: 'transfer', transfer: { from, to }, amount, details, category: 'misc', method: to };
     }
@@ -7976,6 +8013,7 @@ function screenAdd() {
     { label: 'tesco load 20 from revolut', hint: 'top up a gift card' },
     { label: 'rent 850 from AIB', hint: 'a bill from an account' },
     { label: 'car repair 240 exclude', hint: 'leave it out of the budget' },
+    { label: 'transfer 50 AIB Revolut', hint: 'move money between accounts' },
   ];
 
   const quickChips = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;' },
