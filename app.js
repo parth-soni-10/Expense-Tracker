@@ -4774,8 +4774,7 @@ function parseNaturalLanguage(text) {
   // ("...to Revolut exclude"), and the destination is matched at the end.
   const transferText = lower.replace(/\bexclud(?:e|ed|es|ing)\b/g, ' ');
   if (/\b(?:transfer(?:red|ring|s)?|moved?|sent)\b/.test(transferText)) {
-    // Try multiple patterns for the destination
-    let from = detectSource();
+    let from = null;
     let to = null;
     // Pattern 1: "to/into/onto X" at end
     const toPart = transferText.match(/\b(?:to|into|onto)\s+([^,;]+)$/);
@@ -4783,31 +4782,43 @@ function parseNaturalLanguage(text) {
       to = detectMethodIn(toPart[1]);
     }
     // Pattern 2: "from X to Y" or "from X Y" (two methods after transfer verb)
-    if (!to) {
-      const fromToMatch = transferText.match(/\b(?:transfer(?:red|ring|s)?|moved?|sent)\b\s+.*?\bfrom\b\s+([^,;]+?)(?:\bto\b\s+([^,;]+))?$/);
-      if (fromToMatch) {
-        from = detectMethodIn(fromToMatch[1]) || from;
-        to = fromToMatch[2] ? detectMethodIn(fromToMatch[2]) : null;
-        // If no "to" but two methods found after "from", try to split them
-        if (!to && fromToMatch[1]) {
-          const methods = fromToMatch[1].trim().split(/\s+/).filter(Boolean);
-          if (methods.length >= 2) {
-            const m1 = detectMethodIn(methods[0]);
-            const m2 = detectMethodIn(methods[1]);
-            if (m1 && m2 && m1 !== m2) {
-              from = m1;
-              to = m2;
-            }
+    const fromToMatch = transferText.match(/\b(?:transfer(?:red|ring|s)?|moved?|sent)\b\s+.*?\bfrom\b\s+([^,;]+?)(?:\bto\b\s+([^,;]+))?$/);
+    if (fromToMatch) {
+      const fromStr = fromToMatch[1].trim();
+      const toStr = fromToMatch[2] ? fromToMatch[2].trim() : '';
+      from = detectMethodIn(fromStr) || from;
+      to = toStr ? detectMethodIn(toStr) : to;
+      // If no "to" but two methods found after "from", try to split them
+      if (!to && fromStr) {
+        const methods = fromStr.split(/\s+/).filter(Boolean);
+        if (methods.length >= 2) {
+          const m1 = detectMethodIn(methods[0]);
+          const m2 = detectMethodIn(methods[1]);
+          if (m1 && m2 && m1 !== m2) {
+            from = m1;
+            to = m2;
           }
         }
       }
     }
     // Pattern 3: "transfer amount X Y" - two methods after amount (no "from"/"to")
-    if (!to) {
+    if (!from || !to) {
       const amountMethods = transferText.match(/\b(?:transfer(?:red|ring|s)?|moved?|sent)\b\s+.*?(?:^|\s)(\d+(?:[.,]\d{1,2})?)\s+(\w+)\s+(\w+)/);
       if (amountMethods) {
         const m1 = detectMethodIn(amountMethods[2]);
         const m2 = detectMethodIn(amountMethods[3]);
+        if (m1 && m2 && m1 !== m2) {
+          from = m1;
+          to = m2;
+        }
+      }
+    }
+    // Pattern 4: "transfer X from AIB to Revolut" - amount between transfer and from
+    if (!from || !to) {
+      const transferFromTo = transferText.match(/\b(?:transfer(?:red|ring|s)?|moved?|sent)\b\s+(\d+(?:[.,]\d{1,2})?)\s+from\s+(\w+)\s+to\s+(\w+)/);
+      if (transferFromTo) {
+        const m1 = detectMethodIn(transferFromTo[2]);
+        const m2 = detectMethodIn(transferFromTo[3]);
         if (m1 && m2 && m1 !== m2) {
           from = m1;
           to = m2;
