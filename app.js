@@ -2503,10 +2503,12 @@ const GIFT_CARD_IDS = ['TG', 'LG', 'AG'];
 // account counts toward the month's spent/income/net figures.
 const BUDGET_EXCLUDED_METHOD_IDS = ['RS'];
 // Account groups: a parent "account" that aggregates several sub-accounts.
-// The parent holds no entries of its own; its balance is the sum of its members.
-const ACCOUNT_GROUPS = [
-  { id: 'revolut', label: 'Revolut', members: ['Revolut', 'RS'] },
-];
+// Revolut and Revolut Savings are deliberately NOT grouped: each is its own
+// balance row and its own pickable account, with no combined "Revolut (Main +
+// Savings)" total. Keeping the list empty (rather than deleting the group code)
+// leaves both accounts standalone in the balance rows, the method pickers and
+// the History filter, while the loops below simply have no group to draw.
+const ACCOUNT_GROUPS = [];
 /** Resolve a History "Account" filter value that refers to a whole group. */
 function accountGroupForKey(key) {
   return ACCOUNT_GROUPS.find(group => `group:${group.id}` === key) || null;
