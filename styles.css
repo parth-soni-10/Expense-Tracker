@@ -90,7 +90,6 @@
   --sc-sheet-rail: rgba(22, 23, 18, 0.045);
   --sc-sheet-accent: var(--negative);
   --sc-sheet-on-accent: #FFFFFF;
-}
 
   /* ── Shared component tokens ──
      Common patterns extracted from per-component CSS files so focus rings,
@@ -99,12 +98,11 @@
      these are the shared look defaults. */
   --comp-focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
   --comp-focus-ring-dark: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
-  --comp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --comp-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.07);
   --comp-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.09);
-  --comp-radius-pill: 9999px;
   --comp-radius-card: var(--radius-card);
   --comp-focus-outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
+}
 
 /* ── Seasonal palette shifts (accent + gradient drift together) ── */
 

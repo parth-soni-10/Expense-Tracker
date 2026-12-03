@@ -1114,7 +1114,10 @@ export function screenTesco(ctx) {
       const target = row.kind === 'opening'
         ? { key: 'anchorHours', label: 'Hours Tesco showed', note: prettyDateLong(row.date), value: current.anchorHours }
         : row.kind === 'typed'
-          ? { key: 'taken', label: 'Hours taken (typed)', note: 'One adjustment, with no day of its own.', value: current.manualTaken }
+          // `manualTaken` is holidayBalance's answer, not a key on the settings
+          // object - reading it off `current` gave undefined, so this editor
+          // opened blank and Save refused the figure the row already held.
+          ? { key: 'taken', label: 'Hours taken (typed)', note: 'One adjustment, with no day of its own.', value: Math.abs(row.hours) }
           : row.kind === 'credit'
             ? { key: row.key, label: 'Hours credited', note: `${HOLIDAY_ACCRUAL_PCT}% of ${hoursText(row.workedHours)} for the week of ${prettyDate(row.weekStart)}`, value: row.hours, rowHours: true }
             : { key: row.key, label: 'Hours off', note: prettyDateLong(row.date), value: Math.abs(row.hours), rowHours: true };

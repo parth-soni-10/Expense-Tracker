@@ -338,6 +338,15 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
     /if \(raw === ''\) return commit \? 0 : null;/.test(tesco)
     && /if \(n !== null\) writeLive\(/.test(tesco));
 
+  // Every row's pencil opens with the figure the row already carries. The typed
+  // row used to open BLANK: `manualTaken` is part of holidayBalance's return, not
+  // a key on settings.tescoHoliday, so reading it off `current` produced
+  // undefined - and Save then refused ("Enter the hours.") the number the row
+  // was displaying. The row's own hours are the one answer that cannot drift.
+  okTrue('a typed-taken row opens its editor with the figure it holds',
+    /value: Math\.abs\(row\.hours\)/.test(tesco)
+    && !/current\.manualTaken/.test(tesco));
+
   // A paid Thursday used to print its figure with no way to touch it, so a wrong
   // amount could only be fixed by finding the row in History. The card offers the
   // edit now - but only for the line it is counting, identified by being Tesco

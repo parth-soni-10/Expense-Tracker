@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Verifies the stylesheet is a closed system: every custom property that is
- * read is somewhere defined, every `@keyframes` is animated by something, and
- * the file's braces balance.
+ * read is somewhere defined, every `@keyframes` is animated by something, the
+ * file's braces balance, and no declaration sits outside a rule.
  *
  * Why each of the three is a guard rather than a style rule:
  *
@@ -136,6 +136,37 @@ if (open !== close) {
 }
 fails.push(['styles.css braces balance', open === close ? [] : ['unbalanced'], []]);
 
+/* ── 4. no declaration sits outside a rule ───────────────────────────────────
+   Braces balancing is not enough, and the failure this catches is the reason:
+   a run of declarations with no selector (a token block pasted after the `}`
+   that closed :root) leaves the counts even, so check 3 passes - but the
+   browser, looking for a `{` to close the "selector" it is reading, takes the
+   NEXT rule's block as that selector's body and discards the whole rule. In
+   `d1a4f59` that rule was `* { box-sizing: border-box; }`, so the app silently
+   lost the border-box reset: every `width: 100%` field then computed as
+   100% + its own padding + border, and the Holiday hours card's three fields
+   overlapped each other and spilled out of the card. Nothing logs a discarded
+   rule, so this is the only place the mistake can be caught cheaply.
+   Comments are blanked to spaces (newlines kept, so line numbers stay true),
+   strings likewise so a `content: "}"` cannot shift the depth. */
+const stripped = css
+  .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ''))
+  .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""');
+const strays = [];
+let depth = 0;
+stripped.split('\n').forEach((line, i) => {
+  const atTop = depth === 0;
+  // A property line, not a selector: it ends in `;`, has no block, and starts
+  // with a property name (`--token` or `prop-name`). `a:hover` ends in `,`/`{`
+  // or is followed by a declaration, so it cannot match.
+  if (atTop && /^\s*(?:--[a-z0-9-]+|[a-z-]+)\s*:\s*[^{}]*;\s*$/i.test(line)) strays.push(`line ${i + 1}: ${line.trim()}`);
+  depth += (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length;
+});
+if (strays.length) {
+  problems.push(`declarations outside any rule - the browser reads them as a selector and discards the next rule with them:\n    ${strays.join('\n    ')}`);
+}
+fails.push(['no declaration sits outside a rule', strays, []]);
+
 /* ── report ────────────────────────────────────────────────────────────────── */
 
 let pass = 0;
@@ -149,5 +180,5 @@ if (problems.length) {
   console.error(`\ncheck-css-tokens: ${problems.length} problem(s)\n  ${problems.join('\n  ')}\n`);
   process.exitCode = 1;
 } else {
-  console.log(`check-css-tokens: OK - ${pass} assertions passed (${defined.size} custom properties read and defined, ${keyframes.size} keyframes all in use, braces balanced)`);
+  console.log(`check-css-tokens: OK - ${pass} assertions passed (${defined.size} custom properties read and defined, ${keyframes.size} keyframes all in use, braces balanced, nothing declared outside a rule)`);
 }
