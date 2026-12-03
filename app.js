@@ -3121,11 +3121,13 @@ function funIncomeRow() {
   );
 }
 
-/** The dashboard reminder, from the 1st until the pot is moved. Not dismissible: it goes when the money does. */
+/** The dashboard reminder, from the 1st until the pot is moved. Can be snoozed until the next 1st. */
 function funIncomeBanner() {
   const totals = funIncomeTotals();
   if (!funIncomeReminderDue(totals)) return null;
   const short = funIncomeShort(totals.pot);
+  const monthKey = `fun-income-snooze:${today().slice(0, 7)}`; // e.g. 2026-12
+  if (alertDismissed(monthKey)) return null;
   return $('div', { class: 'card', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);background:color-mix(in srgb, var(--accent) 8%, transparent);` },
     iconSpan('wallet', 'md'),
     $('div', { style: 'flex:1;min-width:0;' },
@@ -3134,7 +3136,10 @@ function funIncomeBanner() {
         short ? `Your fun income for this month. AIB has ${fmt(balanceAt(FUN_INCOME_FROM))}, so it cannot be moved yet.`
           : 'Your fun income for this month. It stays here until you move it.'),
     ),
-    $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;', ...(short ? { disabled: true } : {}), onClick: transferFunIncome }, 'Transfer'),
+    $('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex-shrink:0;' },
+      short ? null : $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:6px 14px;font-size:12px;', onClick: transferFunIncome }, 'Transfer'),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;', onClick: () => { setAlertDismissed(monthKey, true); render(); } }, 'Snooze until next 1st'),
+    ),
   );
 }
 
