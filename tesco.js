@@ -42,7 +42,7 @@ import {
   isOvernight, statedHours, shiftPay, simulateTax,
   weekStartOf, payDateOf, weekNumberOf, payslipWeekNumberOf,
   nextWeekStart, buildPayWeeks, weekBankWrite, monthSummary, lifetimeTotals, payslipTotal,
-  weekVsEstimate,
+  weekVsEstimate, rawHours,
   HOLIDAY_ACCRUAL_PCT, HOLIDAY_DEFAULT, holidayBalance,
 } from './tesco-pay.js';
 
@@ -1836,7 +1836,7 @@ export function screenTesco(ctx) {
       ),
       $('div', { style: 'text-align:right;' },
         $('div', { class: 'tesco-week-gross' }, w.gross > 0 ? fmt(w.gross) : '-'),
-        $('div', { class: 'muted', style: 'font-size:11px;' }, `${w.hours}h`),
+        $('div', { class: 'muted', style: 'font-size:11px;' }, w.rawHours && w.rawHours !== w.hours ? `${w.hours}h (${w.rawHours}h worked)` : `${w.hours}h`),
         bankIn ? $('label', { class: 'tesco-week-bank' },
           $('span', { class: 'tesco-week-bank-label' }, 'Bank'),
           bankIn,

@@ -74,6 +74,15 @@ export function fmtHM(mins) {
   mins = ((mins % 1440) + 1440) % 1440;
   return `${pad2(Math.floor(mins / 60))}:${pad2(mins % 60)}`;
 }
+// Raw clock hours for a shift (duration without break deduction).
+// Returns null if the shift has no clock times.
+export function rawHours(shift) {
+  const start = parseHM(shift.start), end = parseHM(shift.end);
+  if (start == null || end == null) return null;
+  let raw = end - start;
+  if (raw <= 0) raw += 1440; // overnight shift
+  return r2(raw / 60);
+}
 
 export function isoToUtcMidnight(dateStr) {
   const [y, m, d] = String(dateStr).split('-').map(Number);
@@ -287,6 +296,13 @@ export function buildPayWeeks(shifts, payslips, rates) {
     const pays = w.shifts.map(s => shiftPay(s, rates)).filter(Boolean);
     w.gross = r2(pays.reduce((sum, p) => sum + p.gross, 0));
     w.hours = r2(pays.reduce((sum, p) => sum + p.hours, 0));
+    // Raw hours = clock duration without break deduction.
+    // For shifts with start/end times, use rawHours; for stated-hours shifts (week off etc.),
+    // the stated hours are already the raw value (no break to deduct).
+    w.rawHours = r2(w.shifts.reduce((sum, s) => {
+      const rh = rawHours(s);
+      return sum + (rh != null ? rh : (statedHours(s.hours) || 0));
+    }, 0));
   }
   return [...weeks.values()].sort((a, b) => b.weekStart.localeCompare(a.weekStart));
 }
