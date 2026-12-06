@@ -547,10 +547,22 @@ function readShiftDate(text, today) {
     const yy = +dashed[3];
     return { matched: dashed[0], iso: isoFromParts(yy < 100 ? 2000 + yy : yy, month, day), token: dashed[0] };
   }
+
+  // If a short or spelled date parses to a day more than a week in the past,
+  // the user almost certainly meant next year (e.g. "01/01" typed in December).
+  const todayDate = isoToUtcMidnight(today);
+  const adjustYear = (y, month, day) => {
+    const candidate = new Date(Date.UTC(y, month - 1, day));
+    const diffDays = Math.floor((todayDate - candidate) / 86400000);
+    if (diffDays > 7) return y + 1; // more than a week ago → next year
+    return y;
+  };
+
   const slash = SHORT_DATE_RE.exec(text);
   if (slash) {
     const { day, month } = dayMonth(+slash[1], +slash[2]);
-    const y = year ? +year[1] : new Date(`${today}T00:00:00Z`).getUTCFullYear();
+    const baseYear = year ? +year[1] : todayDate.getUTCFullYear();
+    const y = adjustYear(baseYear, month, day);
     return { matched: slash[0], iso: isoFromParts(y, month, day), token: slash[0] };
   }
   const named = NAMED_DAY_RE.exec(text);
@@ -564,13 +576,14 @@ function readShiftDate(text, today) {
     const month = MONTH_INDEX[m[monthAt].slice(0, 3).toLowerCase()];
     if (!month) continue;
     const day = +(monthAt === 2 ? m[1] : m[2]);
-    const y = year ? +year[1] : new Date(`${today}T00:00:00Z`).getUTCFullYear();
+    const baseYear = year ? +year[1] : todayDate.getUTCFullYear();
+    const y = adjustYear(baseYear, month, day);
     return { matched: m[0], iso: isoFromParts(y, month, day), token: m[0] };
   }
   const weekday = WEEKDAY_RE.exec(text);
   if (weekday) {
     const target = WEEKDAY_INDEX[weekday[2].slice(0, 3).toLowerCase()];
-    const from = isoToUtcMidnight(today).getUTCDay();
+    const from = todayDate.getUTCDay();
     const relative = (weekday[1] || '').toLowerCase();
     // A weekday on its own is the one just gone (or today); "last" skips today,
     // "next" reaches forwards.
