@@ -10515,6 +10515,12 @@ function _render() {
   main.appendChild($('footer', { style: 'max-width:var(--shell-max,980px);margin:0 auto;padding:32px 28px 64px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;border-top:1px solid var(--line);' },
     $('span', null, String(state.entries.length), ` entr${state.entries.length === 1 ? 'y' : 'ies'} \u00b7 `, getSyncSettings().enabled ? 'cloud-synced' : 'stored locally'),
     $('span', { style: 'display:flex;justify-content:flex-end;flex-wrap:wrap;gap:0 8px;align-items:center;' },
+      $('a', {
+        class: 'footer-action',
+        href: 'https://parth-portfolio-wb.pages.dev/',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      }, 'Parth Soni · Portfolio'),
       $('button', { type: 'button', class: 'footer-action', onClick: () => {
         const startY = window.scrollY;
         window.scrollTo({ top: 0, behavior: 'smooth' });
