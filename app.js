@@ -6332,8 +6332,10 @@ function tescoThursdayIncome(thursdays, payDateAmounts) {
 function monthNumbersCard(key, now) {
   const monthRows = entriesForMonth(key);
   const spends = monthRows.filter(isBudgetSpendingEntry);
+  const allSpends = monthRows.filter(isSpendingEntry); // includes excluded & savings methods
   const income = monthRows.filter(isBudgetIncomeEntry).reduce((sum, e) => sum + e.amount, 0);
   const spent = spends.reduce((sum, e) => sum + e.amount, 0);
+  const allSpent = allSpends.reduce((sum, e) => sum + e.amount, 0);
 
   // The last seven days against the seven before them  a month's average
   // cannot show this, and it is the pace the budget bar is really reacting to.
@@ -6393,6 +6395,10 @@ function monthNumbersCard(key, now) {
         monthRows.length ? 'days this month with nothing spent' : 'nothing logged yet',
         null,
         'Days this month on which nothing at all was spent.'),
+      cell('Total spent', fmt(allSpent),
+        allSpends.length ? `${fmt(spent)} budget + ${fmt(allSpent - spent)} excluded` : 'nothing spent',
+        'var(--ink)',
+        'Everything spent this month, including excluded transactions and savings.'),
     ),
   );
 }
