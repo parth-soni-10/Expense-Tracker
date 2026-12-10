@@ -91,3 +91,4 @@ app/
 # repository root, so anything not listed here would be uploaded and served.
 .pages-dist/
 tools/
+tmp-dash-fixture-escaped.txt
