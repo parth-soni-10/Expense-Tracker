@@ -3609,7 +3609,7 @@ function adoptBackupCash(backup) {
 // ---------- Tesco paper vouchers ----------
 // The euro amount of Tesco paper vouchers on hand. Deliberately kept out of
 // every balance  it is a reminder of value held as paper, not money.
-const VOUCHER_NOTICE_AT = 5;
+const VOUCHER_NOTICE_AT = 7.5;
 function voucherAmount() {
   const n = Number(state.settings.tescoVouchers);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
