@@ -233,6 +233,14 @@ function validIncomingSettings(settings) {
     if (!Number.isFinite(vouchers) || vouchers < 0 || vouchers > MAX_AMOUNT
       || Math.round(vouchers * 100) / 100 !== vouchers) return false;
   }
+  // The alert threshold beside the tally. Checked here as well as on the device
+  // because it is the one setting a bad merge could set to nonsense, and the
+  // screen compares a euro figure against it on every dashboard paint.
+  if (settings.tescoVoucherLimit != null) {
+    const limit = Number(settings.tescoVoucherLimit);
+    if (!Number.isFinite(limit) || limit < 1 || limit > 1000
+      || Math.round(limit * 100) / 100 !== limit) return false;
+  }
   if (settings.categoryBudgets != null) {
     if (typeof settings.categoryBudgets !== 'object' || Array.isArray(settings.categoryBudgets)) return false;
     for (const [categoryId, value] of Object.entries(settings.categoryBudgets)) {

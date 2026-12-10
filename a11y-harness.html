@@ -287,7 +287,7 @@ async function go(route) {
 const MODAL_OPENERS = [
   'openRecurringManager', 'openMethodManager', 'openPinSettings',
   'openSyncSettings', 'openBankImport',
-  'openExportCsvDialog',
+  'openExportCsvDialog', 'openVoucherEditor',
 ];
 
 /* The surfaces: every route, then every place a screen opens something. */
@@ -350,6 +350,7 @@ const STEPS = [
     } },
   { name: 'modal · recurring & bills', open: async () => { await openByText('', '.menu-trigger'); return openByText('Recurring', '.menu-row'); } },
   { name: 'modal · payment methods', open: async () => { await openByText('', '.menu-trigger'); return openByText('Payment methods', '.menu-row'); } },
+  { name: 'modal · tesco vouchers', open: async () => { await openByText('', '.menu-trigger'); return openByText('Tesco vouchers', '.menu-row'); } },
   { name: 'modal · fun income', open: async () => { await openByText('', '.menu-trigger'); await openByText('Payment methods', '.menu-row'); return openByText('Fun income', 'button'); } },
 ];
 

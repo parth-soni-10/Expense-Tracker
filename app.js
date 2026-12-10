@@ -3,7 +3,7 @@
    Hash routing: #dashboard (default) | #add | #history | #balances | #insights
    ============================================================ */
 import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, isValidCheckpointDate, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, MAX_BACKUP_BYTES, MAX_ENTRY_AMOUNT, downloadText } from './storage.js';
-import { CATEGORIES, METHODS, TABS } from './seed.js';
+import { CATEGORIES, METHODS, TABS, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX } from './seed.js';
 import { getSyncSettings, patchSyncSettings, clearSyncSettings, getPrivacyPin, setPrivacyPin, clearPrivacyPin, getBiometricCredential, setBiometricCredential, clearBiometricCredential, DEFAULT_SYNC_ENDPOINT, isDefaultSyncEndpoint } from './settings.js';
 import { syncPull, syncPush, syncTestConnection, syncStatus, syncCheckMirror, mirrorStatus, relativeTime, notifySyncChange, subscribeSync, syncIssueSetupToken, syncExchangeSetupToken } from './sync.js';
 import { mergeStates } from './sync-merge.js';
@@ -3609,7 +3609,19 @@ function adoptBackupCash(backup) {
 // ---------- Tesco paper vouchers ----------
 // The euro amount of Tesco paper vouchers on hand. Deliberately kept out of
 // every balance  it is a reminder of value held as paper, not money.
-const VOUCHER_NOTICE_AT = 7.5;
+//
+// The alert threshold used to be the constant `7.5` right here. It is the
+// user's now (`settings.tescoVoucherLimit`, edited in the vouchers settings),
+// and this reader is the single place that decides what a missing, empty or
+// out-of-range value means: the seed, which is that old constant. Every caller
+// below asks this instead of comparing against a literal, so the notice, the
+// pill's colour, the editor's warning and its cross-toast cannot disagree.
+function voucherLimit() {
+  const n = Number(state.settings.tescoVoucherLimit);
+  return Number.isFinite(n) && n >= VOUCHER_LIMIT_MIN && n <= VOUCHER_LIMIT_MAX
+    ? n
+    : VOUCHER_LIMIT_DEFAULT;
+}
 function voucherAmount() {
   const n = Number(state.settings.tescoVouchers);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
@@ -5597,6 +5609,11 @@ function buildMenuLevel(id) {
     // Beside "Recurring & bills" because it is the same kind of thing: a list the
     // user owns and keeps, rather than a setting.
     list.append(menuRowEl({ icon: 'wallet', label: 'Payment methods', note: 'Add or remove how you pay', onClick: () => { closeAppMenu(); openMethodManager(); } }));
+    // The voucher amount and the threshold it is measured against, in the same
+    // modal the dashboard pill and the Balances card open: settings is where a
+    // threshold is looked for, and the modal already owns the figure it
+    // qualifies, so the two can never be edited apart.
+    list.append(menuRowEl({ icon: 'wallet', label: 'Tesco vouchers', note: 'Amount on hand and alert threshold', onClick: () => { closeAppMenu(); openVoucherEditor(); } }));
     if (canInstallApp()) {
       list.append(menuRowEl({ icon: 'download', label: 'Install app', onClick: () => { closeAppMenu(); promptInstall(); } }));
     }
@@ -6654,13 +6671,13 @@ function screenDashboard() {
   // in the editor). Purely informational: vouchers never touch the balance.
   // Swipeable like the gift-card notice; re-arms once the tally drops.
   const voucherTally = voucherAmount();
-  if (voucherTally <= VOUCHER_NOTICE_AT) setAlertDismissed('voucher-notice', false);
-  if (voucherTally > VOUCHER_NOTICE_AT && !alertDismissed('voucher-notice')) {
+  if (voucherTally <= voucherLimit()) setAlertDismissed('voucher-notice', false);
+  if (voucherTally > voucherLimit() && !alertDismissed('voucher-notice')) {
     const voucherCard = $('div', { class: 'card', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);background:color-mix(in srgb, var(--accent) 8%, transparent);` },
       iconSpan('alert', 'md'),
       $('div', { style: 'flex:1;min-width:0;' },
         $('div', { style: 'font-weight:600;font-size:13px;' }, 'Tesco paper vouchers piling up'),
-        $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, `You have ${fmt(voucherTally)} of vouchers - that's above the ${fmt(VOUCHER_NOTICE_AT)} limit.`),
+        $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, `You have ${fmt(voucherTally)} of vouchers - that's above the ${fmt(voucherLimit())} limit.`),
       ),
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;', onClick: () => openVoucherEditor() }, 'Update'),
     );
@@ -7252,7 +7269,7 @@ function voucherWidget() {
   // the only place this figure appears on the dashboard), and "not there" read
   // as "not supported" rather than "nothing recorded". A muted €0.00 says which
   // of the two it is, and stays the way into the editor.
-  const over = amount > VOUCHER_NOTICE_AT;
+  const over = amount > voucherLimit();
   const wrapper = $('span', { style: 'position:relative;display:inline-flex;align-items:center;gap:6px;cursor:pointer;', title: 'Tesco paper vouchers - click to edit' },
     $('span', { style: 'font-family:"Space Grotesk",sans-serif;' }, 'Vouchers '),
     $('span', { class: 'display-num', style: `font-size:16px;color:${over ? 'var(--negative)' : 'var(--muted)'};` }, fmt(amount)),
@@ -7803,7 +7820,7 @@ function openCashEditor() {
 // ---------- modal: Tesco paper vouchers ----------
 // An amount editor (editable input + ±€1 steppers - paper vouchers carry a
 // euro value). Saving never touches any balance; the only side effect is a
-// toast when the amount crosses above VOUCHER_NOTICE_AT.
+  // toast when the amount crosses above the alert threshold (voucherLimit()).
 function openVoucherEditor() {
   let amount = voucherAmount();
 
@@ -7817,18 +7834,28 @@ function openVoucherEditor() {
   document.addEventListener('keydown', onEsc, true);
 
   const input = $('input', { type: 'text', inputmode: 'decimal', value: amount ? amount.toFixed(2) : '', 'aria-label': 'Voucher amount in euros', autocomplete: 'off', style: 'width:110px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:center;padding:8px 10px;transition:border-color .15s;', onFocus: (e) => e.target.select(), onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
-  const warnEl = $('div', { style: 'font-size:12px;color:var(--negative);text-align:center;', hidden: amount <= VOUCHER_NOTICE_AT }, `You have ${fmt(amount)} of vouchers - that's above the ${fmt(VOUCHER_NOTICE_AT)} limit.`);
+  // The alert threshold, editable in the same box as the tally it qualifies.
+  // Typed here first and read by the warning line, so the number the screen
+  // quotes is the number on screen before it is saved.
+  const limitInput = $('input', { type: 'text', inputmode: 'decimal', value: String(voucherLimit()), 'aria-label': 'Alert threshold in euros', autocomplete: 'off', style: 'width:84px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:14px;text-align:center;padding:6px 8px;transition:border-color .15s;', onFocus: (e) => e.target.select(), onInput: () => refresh(), onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
+  const limitMsg = $('div', { style: 'font-size:12px;color:var(--negative);text-align:center;', hidden: true });
+  const limitDraft = () => {
+    const n = Math.round(Number(limitInput.value) * 100) / 100;
+    return Number.isFinite(n) && n > 0 ? n : voucherLimit();
+  };
+  const warnEl = $('div', { style: 'font-size:12px;color:var(--negative);text-align:center;', hidden: amount <= limitDraft() }, `You have ${fmt(amount)} of vouchers - that's above the ${fmt(limitDraft())} limit.`);
   const refresh = () => {
-    warnEl.hidden = amount <= VOUCHER_NOTICE_AT;
-    warnEl.textContent = `You have ${fmt(amount)} of vouchers - that's above the ${fmt(VOUCHER_NOTICE_AT)} limit.`;
+    warnEl.hidden = amount <= limitDraft();
+    warnEl.textContent = `You have ${fmt(amount)} of vouchers - that's above the ${fmt(limitDraft())} limit.`;
   };
   const step = (delta) => {
     const prev = amount;
     amount = Math.max(0, Math.round((amount + delta) * 100) / 100);
     input.value = amount ? amount.toFixed(2) : '';
     refresh();
-    // Notify the moment the amount crosses above the threshold.
-    if (prev <= VOUCHER_NOTICE_AT && amount > VOUCHER_NOTICE_AT) {
+    // Notify the moment the amount crosses above the threshold, read as it is
+    // typed beside it - the warning line and this toast say the same number.
+    if (prev <= limitDraft() && amount > limitDraft()) {
       toast(`Heads up: you now have ${fmt(amount)} of Tesco paper vouchers.`);
     }
   };
@@ -7843,15 +7870,34 @@ function openVoucherEditor() {
     $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Total euro value of paper vouchers on hand. This is only a reminder - it never affects your balance.'),
     $('div', { style: 'display:flex;align-items:center;justify-content:center;gap:14px;padding:16px 0;' }, decr, input, incr),
     warnEl,
+    $('div', { style: 'display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px;' },
+      $('span', { style: 'font-size:12px;color:var(--muted);' }, 'Warn me above'),
+      limitInput,
+      $('span', { style: 'font-size:12px;color:var(--muted);' }, 'euros'),
+    ),
+    limitMsg,
   ));
   modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
       const parsed = Math.round(Number(input.value) * 100) / 100;
       if (!Number.isFinite(parsed) || parsed < 0) { toast('Enter a non-negative amount.'); return; }
+      // Refused here rather than saved and quietly normalized later: the load
+      // validator would replace a bad threshold with the seed, so the save would
+      // report success and change nothing.
+      const limit = Math.round(Number(limitInput.value) * 100) / 100;
+      if (!Number.isFinite(limit) || limit < VOUCHER_LIMIT_MIN || limit > VOUCHER_LIMIT_MAX) {
+        limitMsg.hidden = false;
+        limitMsg.textContent = `Enter an amount between ${fmt(VOUCHER_LIMIT_MIN)} and ${fmt(VOUCHER_LIMIT_MAX)}.`;
+        limitInput.focus();
+        limitInput.select();
+        return;
+      }
+      limitMsg.hidden = true;
       state.settings.tescoVouchers = parsed;
+      state.settings.tescoVoucherLimit = limit;
       persist();
-      toast('Tesco voucher amount saved.');
+      toast('Tesco vouchers saved.');
       close();
     } }, 'Save'),
   ));

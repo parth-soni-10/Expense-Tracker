@@ -6,7 +6,7 @@
    One device has one ledger. These keys are fixed: the old profile
    namespace is migrated once, below, and never read afterwards.
    ============================================================ */
-import { SEED_SETTINGS, RECURRING_FREQUENCIES } from './seed.js';
+import { SEED_SETTINGS, RECURRING_FREQUENCIES, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX } from './seed.js';
 import { getPrivacyPin, setPrivacyPin } from './settings.js';
 // The one CSV field rule in the app. tesco.js writes and reads the workbook
 // with the same one, so a note that is guarded here is guarded there too.
@@ -463,6 +463,16 @@ function normalizeCoins(raw) {
     .map(([key, value]) => [key, Number(value)]));
 }
 
+/** The vouchers alert threshold: whole euros within the bounds the screen
+ *  offers, 2dp at most. Anything else - absent, empty, a string, out of range -
+ *  answers the seed, which is the number this was hard-coded to before the user
+ *  could set it. Never throws, never leaves the app without a figure. */
+function normalizeVoucherLimit(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < VOUCHER_LIMIT_MIN || n > VOUCHER_LIMIT_MAX) return VOUCHER_LIMIT_DEFAULT;
+  return Math.round(n * 100) / 100;
+}
+
 /** Tesco paper vouchers: the euro amount on hand, 0..1M with 2dp. */
 function normalizeVoucherAmount(raw) {
   const n = Math.round(Number(raw) * 100) / 100;
@@ -708,6 +718,7 @@ export function validateState(s) {
     recurring: normalizeRecurring(safeSettings.recurring, customCategories.map(category => category.id)),
     coins: normalizeCoins(safeSettings.coins),
     tescoVouchers: normalizeVoucherAmount(safeSettings.tescoVouchers),
+    tescoVoucherLimit: normalizeVoucherLimit(safeSettings.tescoVoucherLimit),
     tescoGiftCard: normalizeGiftCard(safeSettings.tescoGiftCard),
     lidlGiftCard: normalizeGiftCard(safeSettings.lidlGiftCard),
     categoryBudgets: normalizeCategoryBudgets(rawSettings.categoryBudgets, CATEGORIES_OK),
