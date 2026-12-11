@@ -15,6 +15,24 @@
   font-display: swap;
   src: url('fonts/space-grotesk-latin.woff2') format('woff2');
 }
+/* A metric-matched stand-in for Space Grotesk, used until the woff2 arrives.
+   Space Grotesk is 9.7% wider than the Windows system UI face at the same size,
+   and its line box is shorter (0.98em above the baseline and 0.29em below,
+   against 1.08em and 0.25em), so the swap mid-load re-wrapped the dashboard's
+   context row on a phone and pushed the cards under it down 34px - measured
+   CLS 0.17 at 390 wide, 0 at 1440. size-adjust and the matching ascent and
+   descent make the fallback occupy the same space, so nothing moves when the
+   real face lands. Where none of these local faces exist the browser falls
+   through to system-ui exactly as it did before. */
+@font-face {
+  font-family: 'Space Grotesk Fallback';
+  font-weight: 300 700;
+  src: local('Segoe UI'), local('Helvetica Neue'), local('Arial'), local('Liberation Sans');
+  size-adjust: 109.7%;
+  ascent-override: 89.3%;
+  descent-override: 26.4%;
+  line-gap-override: 0%;
+}
 @font-face {
   font-family: 'IBM Plex Mono';
   font-style: normal;
@@ -164,7 +182,7 @@ body:has(#screen) .skip-link { display: block; }
   -webkit-user-select: none; user-select: none;
 }
 body {
-  font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, sans-serif;
   font-size: 15px;
   line-height: 1.5;
   min-height: 100dvh;
@@ -190,7 +208,7 @@ button { font-family: inherit; cursor: pointer; }
 
 /* Display font - Space Grotesk - the cents. brand voice */
 .serif {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
   font-style: normal;
   letter-spacing: -0.01em;
 }
@@ -493,7 +511,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   background: var(--accent);
   color: #FFFFFF;
   display: grid; place-items: center;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
   font-size: 22px; font-weight: 500;
   box-shadow: none;
 }
@@ -565,7 +583,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   padding: 48px 24px;
   text-align: center;
   color: var(--muted);
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
   
   font-size: 17px;
 }
@@ -578,7 +596,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   margin-bottom: var(--page-title-gap);
 }
 .page-title {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
   font-style: normal;
   font-weight: 600;
   font-size: 38px; line-height: 1.05;
@@ -689,12 +707,21 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .dashboard-hero > * { position: relative; }
 .dashboard-hero .dashboard-total { line-height: 1; margin: 8px 0 0; }
 .dashboard-hero .dashboard-budget {
-  color: var(--muted); font-family: 'Space Grotesk', system-ui, sans-serif;
+  color: var(--muted); font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
   font-style: normal; margin-left: 8px;
 }
 .dashboard-hero .dashboard-context {
   display: flex; align-items: center; flex-wrap: wrap;
   color: var(--muted); margin: 6px 0 0;
+}
+/* On a narrow phone the Balance chip, the Cash pill and the Vouchers pill do
+   not fit on one line, and the row only wraps once the webfont has landed and
+   the figures have counted up - so the cards under the hero moved 34px after
+   the first paint (measured CLS 0.17 at 390 wide). The row is two lines at
+   that width in its settled state, so the height is reserved here and the
+   wrap no longer moves anything. Above 440px it is one line and untouched. */
+@media (max-width: 440px) {
+  .dashboard-hero .dashboard-context { min-height: 66px; align-content: flex-start; }
 }
 .dashboard-hero .dashboard-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 
@@ -772,7 +799,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   background: var(--ink);
   color: var(--bg);
   padding: 13px 22px; border-radius: 999px;
-  font-family: 'Space Grotesk', system-ui, sans-serif;  font-size: 16px;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;  font-size: 16px;
   animation: toastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   display: flex; align-items: center; gap: 14px;
   box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,0.15);
@@ -780,7 +807,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 }
 .toast:hover { transform: translateY(-2px); box-shadow: var(--shadow-xl); }
 .toast .toast-undo {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
   font-style: normal; font-size: 12px;
   color: var(--accent); cursor: pointer; font-weight: 700;
   white-space: nowrap; padding: 3px 10px;
@@ -1531,6 +1558,14 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   padding: 6px 12px;
   font-size: 10px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700;
 }
+/* The quiet badge ("New" on the getting-started card) used --muted on the
+   accent tint, which measures 4.49:1 at 10px bold - under the 4.5:1 a 10px
+   line needs. Six points darker clears it (4.70:1) and is not visible as a
+   different grey. */
+.pulse-status.is-quiet {
+  color: #6B6B64;
+  border-color: #6B6B64;
+}
 .pulse-grid {
   display: grid;
   /* Two columns on a phone, four above it - deliberately not `auto-fit`, which
@@ -1774,11 +1809,11 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
   padding: 30px;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
   box-shadow: var(--shadow-xl);
 }
 .swal-title {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
   font-weight: 600;
   font-size: 24px;
   color: var(--ink);
@@ -1806,7 +1841,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 8px 12px;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
   font-size: 12px; line-height: 1.45;
   box-shadow: var(--shadow-md);
 }
@@ -1836,7 +1871,7 @@ body .flatpickr-calendar {
   border: 1px solid var(--line);
   border-radius: 16px;
   box-shadow: var(--shadow-xl);
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
 }
 body .flatpickr-calendar.arrowTop:before { border-bottom-color: var(--line); }
 body .flatpickr-calendar.arrowTop:after { border-bottom-color: var(--card); }
@@ -2323,7 +2358,7 @@ p, li, .muted { text-wrap: pretty; }
    cell's figure sat a line lower than its neighbours'. */
 .tesco-stat { display: flex; flex-direction: column; }
 .tesco-stat-value {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
   font-size: 20px; font-weight: 600; letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums; margin-top: 2px;
 }
@@ -2375,7 +2410,7 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-weekno::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .tesco-weekno { -moz-appearance: textfield; appearance: textfield; }
 .tesco-week-gross {
-  font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; font-size: 15px;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif; font-weight: 600; font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 .tesco-shiftlist { margin-top: 8px; display: flex; flex-direction: column; }

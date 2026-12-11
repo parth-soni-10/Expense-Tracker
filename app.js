@@ -959,7 +959,7 @@ function showPrivacyCover() {
     id: 'privacy-cover',
     'aria-hidden': 'true',
     style: 'position:fixed;inset:0;z-index:100000;background:var(--bg, #F5F5F2);display:flex;align-items:center;justify-content:center;pointer-events:none;',
-  }, $('span', { style: 'font-family:"Space Grotesk",sans-serif;font-size:20px;letter-spacing:-0.02em;color:var(--muted, #6E6E67);' }, 'cents.'));
+  }, $('span', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-size:20px;letter-spacing:-0.02em;color:var(--muted, #6E6E67);' }, 'cents.'));
   document.body.appendChild(privacyCover);
 }
 function hidePrivacyCover() {
@@ -3433,7 +3433,7 @@ function openGiftCardHistoryModal(methodId) {
 
   // Header
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;' },
-    $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;' }, `${cardName}`),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;' }, `${cardName}`),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
 
@@ -4252,7 +4252,7 @@ function openTescoFillModal(prefillDate, unpaidThursdays) {
   const amtInput = $('input', { type: 'text', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Amount', autocomplete: 'off', onInput: (e) => data.amount = e.target.value });
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;' },
-    $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:22px;' }, 'Tesco pay amount'),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:22px;' }, 'Tesco pay amount'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   modal.appendChild($('div', { style: 'margin-bottom:20px;' },
@@ -4584,7 +4584,7 @@ function openDuplicateConfirm(entry, dup, onConfirm) {
   const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); };
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
-  modal.appendChild($('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;margin-bottom:8px;' }, 'Possible duplicate'));
+  modal.appendChild($('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin-bottom:8px;' }, 'Possible duplicate'));
   modal.appendChild($('p', { class: 'muted', style: 'font-size:13px;line-height:1.5;margin-bottom:20px;' },
     `You already have “${dup.details}” - ${fmt(dup.amount)} on ${friendlyDate(dup.date)}. Add this one anyway?`));
   modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;' },
@@ -5497,7 +5497,7 @@ function renderHeader() {
   return $('header', { class: 'app-header', 'aria-label': 'App header' },
     $('div', { class: 'logo' },
       $('div', { class: 'mark' }, $('span', { class: 'mark-icon', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 6.5A7 7 0 1 0 17 17.5"/><line x1="2.5" y1="8" x2="12" y2="8"/><line x1="2.5" y1="16" x2="12" y2="16"/></svg>' })),
-      $('a', { href: '#dashboard', class: 'logo-wordmark', style: 'font-family:"Space Grotesk",sans-serif;font-size:30px;letter-spacing:-0.03em;' }, 'cents.'),
+      $('a', { href: '#dashboard', class: 'logo-wordmark', style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-size:30px;letter-spacing:-0.03em;' }, 'cents.'),
     ),
     $('nav', { class: 'nav', 'aria-label': 'Primary', 'data-gooey-nav': '', style: locked ? 'display:none;' : '' },
       ...ROUTES.map(r => $('a', { href: `#${r}`, class: 'nav-link', 'aria-current': r === route ? 'page' : null },
@@ -5505,7 +5505,7 @@ function renderHeader() {
         titleFor(r))),
     ),
     $('div', { class: 'header-actions', style: locked ? 'display:none;' : '' },
-      $('span', { id: 'sync-indicator', style: 'display:inline-flex;align-items:center;gap:7px;font-family:"Space Grotesk",sans-serif;font-size:14px;color:var(--muted);' }),
+      $('span', { id: 'sync-indicator', style: 'display:inline-flex;align-items:center;gap:7px;font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-size:14px;color:var(--muted);' }),
       $('button', { type: 'button', class: 'menu-trigger', title: 'Menu', 'aria-label': 'Open menu', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onClick: toggleAppMenu },
         $('span', { class: 'menu-trigger-icon icon-burger', 'aria-hidden': 'true', innerHTML: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>' }),
         $('span', { class: 'menu-trigger-icon icon-close', 'aria-hidden': 'true', innerHTML: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>' }),
@@ -7230,7 +7230,7 @@ function cashWidget() {
 
   let tipTimeout;
   const wrapper = $('span', { style: 'position:relative;display:inline-flex;align-items:center;gap:6px;cursor:pointer;' },
-    $('span', { style: 'font-family:"Space Grotesk",sans-serif;' }, 'Cash '),
+    $('span', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;' }, 'Cash '),
     $('span', { class: 'display-num', style: `font-size:16px;color:${total > 0 ? 'var(--accent)' : 'var(--muted)'};` }, fmt(total)),
   );
 
@@ -7292,7 +7292,7 @@ function voucherWidget() {
   // of the two it is, and stays the way into the editor.
   const over = amount > voucherLimit();
   const wrapper = $('span', { style: 'position:relative;display:inline-flex;align-items:center;gap:6px;cursor:pointer;', title: 'Tesco paper vouchers - click to edit' },
-    $('span', { style: 'font-family:"Space Grotesk",sans-serif;' }, 'Vouchers '),
+    $('span', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;' }, 'Vouchers '),
     $('span', { class: 'display-num', style: `font-size:16px;color:${over ? 'var(--negative)' : 'var(--muted)'};` }, fmt(amount)),
   );
   wrapper.addEventListener('click', () => openVoucherEditor());
@@ -7447,7 +7447,7 @@ function openMethodManager() {
   modal.append(
     $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;' },
       $('div', null,
-        $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Payment methods'),
+        $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Payment methods'),
         $('div', { class: 'muted', style: 'font-size:11px;margin-top:4px;line-height:1.45;' },
           'What the entry form offers and what the Balances screen lists. Removing one hides it from both  records you already saved keep it.'),
       ),
@@ -7550,7 +7550,7 @@ function openRecurringManager() {
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-shrink:0;' },
     $('div', { style: 'display:flex;align-items:center;gap:10px;' },
-      $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:26px;' }, 'Recurring'),
+      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, 'Recurring'),
       countEl,
     ),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
@@ -7654,7 +7654,7 @@ function openNewRecurring(existing = null, onClosed = null) {
   }
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;' },
-    $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:26px;' }, existing ? 'Edit recurring' : 'New recurring'),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, existing ? 'Edit recurring' : 'New recurring'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   modal.appendChild(typeTabs);
@@ -7772,7 +7772,7 @@ function openCashEditor() {
   });
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
-    $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:26px;' }, 'Cash breakdown'),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, 'Cash breakdown'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   const coinList = $('div', { style: 'display:flex;flex-direction:column;margin-bottom:12px;' }, ...rows);
@@ -7884,7 +7884,7 @@ function openVoucherEditor() {
   const incr = $('button', { type: 'button', style: 'width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:transparent;cursor:pointer;font-size:16px;display:inline-flex;align-items:center;justify-content:center;', 'aria-label': 'More voucher value', onClick: () => step(1) }, '+');
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
-    $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:26px;' }, 'Tesco paper vouchers'),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, 'Tesco paper vouchers'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-bottom:12px;' },
@@ -9185,7 +9185,7 @@ function openEdit(id) {
   let formNode;
   const formContainer = $('div');
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;' },
-    $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:26px;' }, 'Edit entry'),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, 'Edit entry'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   formNode = formView({
@@ -9315,7 +9315,7 @@ function openLegEditor(leg) {
   modal.append(
     $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;' },
       $('div', null,
-        $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Edit slice'),
+        $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Edit slice'),
         $('div', { class: 'muted', style: 'font-size:11px;' }, 'Adjust just this part of the split. Undoable.'),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
@@ -9387,7 +9387,7 @@ function openSplitEditor(legs) {
   modal.append(
     $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;' },
       $('div', null,
-        $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;margin:0;' }, isCredit ? 'Split income' : 'Split payment'),
+        $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin:0;' }, isCredit ? 'Split income' : 'Split payment'),
         $('div', { class: 'muted', style: 'font-size:11px;' }, 'Pay across several methods at once. Undoable.'),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
@@ -9510,7 +9510,7 @@ function openSyncSettings() {
     const status = syncStatus();
 
     modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;' },
-      $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:28px;' }, 'Sync'),
+      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:28px;' }, 'Sync'),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ));
 
@@ -9520,7 +9520,7 @@ function openSyncSettings() {
         : 'Sync is off. Paste your password and save.',
     ));
     if (s.lastError) {
-      modal.appendChild($('p', { style: 'font-size:13px;color:var(--negative);margin:0 0 18px;font-family:"Space Grotesk",sans-serif;' }, 'Last error: ', s.lastError));
+      modal.appendChild($('p', { style: 'font-size:13px;color:var(--negative);margin:0 0 18px;font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;' }, 'Last error: ', s.lastError));
     }
 
     // Endpoint + password form
@@ -9686,7 +9686,7 @@ function openSyncSettings() {
       }
 
       modal.appendChild($('div', { style: 'margin-top:24px;padding-top:18px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;' },
-        $('span', { class: 'muted', style: 'font-size:12px;font-family:"Space Grotesk",sans-serif;' }, 'Disconnect to wipe sync settings from this device.'),
+        $('span', { class: 'muted', style: 'font-size:12px;font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;' }, 'Disconnect to wipe sync settings from this device.'),
         $('button', { type: 'button', class: 'btn btn-danger', onClick: () => {
           // Stop queued automatic pushes before removing credentials. A pending
           // timer must not revive a disconnected sync if the user reconnects
@@ -9743,7 +9743,7 @@ function getStartedCard() {
         ),
         $('div', { class: 'muted', style: 'font-size:13px;margin-top:4px;' }, 'Three things and this screen fills itself in.'),
       ),
-      $('span', { class: 'pulse-status', style: 'color:var(--muted);border-color:var(--muted);' }, 'New'),
+      $('span', { class: 'pulse-status is-quiet' }, 'New'),
     ),
     step(1, 'Add your first entry', 'Quick entry takes an amount and a note.',
       $('a', { href: '#add', class: 'btn btn-primary', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, 'Add entry')),
@@ -10186,7 +10186,7 @@ function openNotifications() {
   modal.append(
     $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px;' },
       $('div', null,
-        $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Notifications'),
+        $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Notifications'),
         sub,
       ),
       $('div', { style: 'display:flex;gap:12px;flex-shrink:0;' },
