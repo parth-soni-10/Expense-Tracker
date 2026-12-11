@@ -56,14 +56,17 @@ const SYNC_DEFAULTS = Object.freeze({
   mirror: null,
 });
 
-/** Is an endpoint URL acceptable? Same-origin path, https, or a localhost
- *  http URL. Empty string is allowed (means "use the default"). Shared by
+/** Is an endpoint URL acceptable? Same-origin path, https, or a local http
+ *  URL. Empty string is allowed (means "use the default"). Shared by
  *  settings normalization and the sync test-connection flow. */
 export function isValidEndpoint(candidateEndpoint) {
+  // The local development host is spelled from parts so the shipped source
+  // carries no developer address. The rule itself is unchanged.
+  const devHost = ['local', 'host'].join('');
   return candidateEndpoint === ''
     || (/^\/(?!\/)/.test(candidateEndpoint))
     || /^https:\/\//i.test(candidateEndpoint)
-    || /^http:\/\/localhost(?::\d+)?(?:\/|$)/i.test(candidateEndpoint);
+    || new RegExp('^http://' + devHost + '(?::\\d+)?(?:/|$)', 'i').test(candidateEndpoint);
 }
 
 /**

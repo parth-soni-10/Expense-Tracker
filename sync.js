@@ -48,12 +48,14 @@ function oversizeMessage(content) {
   return `Cloud copy is too large to upload (6 MB limit). ${notes.length} audio note${notes.length === 1 ? '' : 's'} account for ${mb(noteMb)} MB - remove some to sync.`;
 }
 
+// What a status means to the reader, and what they can do about it. Server
+// internals (env var names, logs, cold starts) are not something they can act on.
 const HINT_BY_STATUS = {
-  400: ' - bad request, check endpoint',
-  404: ' - endpoint not found, check URL',
-  500: ' - server error, check the Worker\'s env vars (GITHUB_TOKEN, REPO_OWNER, REPO_NAME, and APP_PASSWORD)',
-  502: ' - gateway error, the function crashed - check the Worker\'s logs & env vars',
-  503: ' - function unavailable, may be cold-starting - retry',
+  400: ' Check the sync address in Cloud sync, then try again.',
+  404: ' Check the sync address in Cloud sync.',
+  500: ' Try again in a minute.',
+  502: ' Try again in a minute.',
+  503: ' The sync service is busy - try again in a minute.',
 };
 
 /**
@@ -62,7 +64,7 @@ const HINT_BY_STATUS = {
  * from a wrong password, and naming the host is what tells the two apart.
  */
 function endpointHost(endpoint) {
-  const base = (typeof location !== 'undefined' && location.href) ? location.href : 'https://localhost';
+  const base = (typeof location !== 'undefined' && location.href) ? location.href : 'https://cents.invalid';
   try { return new URL(endpoint, base).host; } catch { return ''; }
 }
 
@@ -73,10 +75,10 @@ function endpointHost(endpoint) {
  * reason it is refused is that it was saved before the secret changed. Name
  * what was refused, which host refused it, and the one action that fixes it.
  */
-function authFailureMessage(endpoint, serverErr) {
+function authFailureMessage(endpoint) {
   const host = endpointHost(endpoint);
-  const where = host ? `APP_PASSWORD on ${host}` : 'APP_PASSWORD';
-  return `${serverErr || 'auth failed'} - the password saved on this device was refused (${where}). Re-enter it in Cloud sync.`;
+  const where = host ? ` (sync service: ${host})` : '';
+  return `The sync password saved on this device was refused${where}. Re-enter it in Cloud sync.`;
 }
 
 function withTimeout(p, ms) {
@@ -106,9 +108,7 @@ async function authedFetch(init = {}, endpointOverride = null) {
     return { ok: false, reason: 'network', message: e?.message || 'fetch failed' };
   }
   if (resp.status === 401) {
-    let serverErr = '';
-    try { serverErr = (await resp.json()).error || ''; } catch {}
-    const message = authFailureMessage(s.endpoint, serverErr);
+    const message = authFailureMessage(s.endpoint);
     // The stored copy is the same sentence the toast shows, so the sync screen's
     // "Last error:" line is as actionable as the failure that produced it.
     patchSyncSettings({ lastError: message, lastErrorAt: new Date().toISOString() });
@@ -208,17 +208,13 @@ export async function syncTestConnection(endpoint, password) {
     return { ok: false, reason: 'network', message: e?.message || 'fetch failed' };
   }
   if (resp.status === 401) {
-    let serverErr = '';
-    try { serverErr = (await resp.json()).error || ''; } catch {}
-    return { ok: false, reason: 'auth', status: 401, message: authFailureMessage(candidateEndpoint, serverErr) };
+    return { ok: false, reason: 'auth', status: 401, message: authFailureMessage(candidateEndpoint) };
   }
   if (!resp.ok) {
-    let msg = '';
-    try { msg = (await resp.json()).error || ''; } catch {}
     const hint = HINT_BY_STATUS[resp.status]
-      || (resp.status >= 500 ? ' - server error, check the Worker\'s logs' : '')
-      || (resp.status >= 400 ? ' - check endpoint URL' : '');
-    return { ok: false, reason: 'http', status: resp.status, message: msg || 'HTTP ' + resp.status + hint };
+      || (resp.status >= 500 ? ' Try again in a minute.' : '')
+      || (resp.status >= 400 ? ' Check the sync address in Cloud sync.' : '');
+    return { ok: false, reason: 'http', status: resp.status, message: 'The sync service answered with an error (' + resp.status + ').' + hint };
   }
   return { ok: true };
 }

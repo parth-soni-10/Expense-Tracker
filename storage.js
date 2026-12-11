@@ -839,9 +839,9 @@ export function loadState() {
     // copy a year of entries would be gone with nothing to recover from.
     try {
       localStorage.setItem(QUARANTINE_KEY(), raw);
-      storageNotice = `Stored data could not be read. A copy has been kept on this device (${QUARANTINE_KEY()}).`;
+      storageNotice = 'Saved data could not be read. A copy was kept on this device - open the menu and choose Data \u2192 Recover unreadable copy.';
     } catch {
-      storageNotice = 'Stored data could not be read.';
+      storageNotice = 'Saved data could not be read.';
     }
     console.error('cents: stored document is not valid JSON - its bytes were kept under', QUARANTINE_KEY());
     return defaultState();
@@ -858,9 +858,9 @@ export function loadState() {
   if (storedChecksum !== computedChecksum) {
     try {
       localStorage.setItem(QUARANTINE_KEY(), raw);
-      storageNotice = `Stored document failed integrity check. A copy has been kept on this device (${QUARANTINE_KEY()}).`;
+      storageNotice = 'Saved data was damaged, so cents. started empty. A copy was kept on this device - open the menu and choose Data \u2192 Recover unreadable copy.';
     } catch {
-      storageNotice = 'Stored document failed integrity check.';
+      storageNotice = 'Saved data was damaged, so cents. started empty.';
     }
     console.error('cents: stored document checksum mismatch - kept under', QUARANTINE_KEY());
     return defaultState();

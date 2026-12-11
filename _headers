@@ -81,6 +81,12 @@ https://:version.:project.pages.dev/*
   Content-Type: image/png
   Cache-Control: no-cache, must-revalidate
 
+# The link-preview image (og:image / twitter:image). A revalidating rule of its
+# own so a new card reaches a scraper that already cached the old one.
+/share-card.png
+  Content-Type: image/png
+  Cache-Control: no-cache, must-revalidate
+
 # /.well-known/ is the one dot-directory a CDN does serve, and it is the only
 # place a Digital Asset Links file can live. The content type is not optional
 # (Google's verifier rejects a file served as text/plain) and revalidating
@@ -126,9 +132,12 @@ https://:version.:project.pages.dev/*
 #     the Data menu copies export links.
 /*
   X-Content-Type-Options: nosniff
-  Referrer-Policy: no-referrer
+  Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
+  # HSTS: once a browser has seen this header it never tries plain http for
+  # this host again (one year, subdomains included). The site is https-only.
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   Permissions-Policy: camera=(self), geolocation=(), microphone=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=(), screen-wake-lock=(), browsing-topics=(), attribution-reporting=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-cctx14kqXaAcz9buKo78H7P/X/XCVUXpzTkddvAl0Fg=' 'sha256-yRwnfBx8x3rJwqu8JY9FYkEwlvyW97Jampw47u8as8o=' 'sha256-lJ8fbg7DHZEUCKIbwPbApM1IxyejHam2NGPldk4pjK4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data:; font-src 'self'; connect-src 'self' https: http://localhost:*; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-rn+blNFPD6iMP03O8lnzwUq7JY4MO63w7r49F9xAPdg=' 'sha256-I9kz0nBwm/Eyazg0rfBo+GEHjSzmZ4iKTIlFbPln1HI=' 'sha256-9lvOtiHVczrhr6CSSUAOwaTtmw3XdE9u0Sy3otSvxGk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data:; font-src 'self'; connect-src 'self' https: http://localhost:*; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'

@@ -11,6 +11,22 @@
   <meta name="description" content="cents. is a private expense tracker for budgets, balances, and recurring bills. Your ledger stays on your device unless you choose optional cloud sync." />
   <meta name="robots" content="noindex,follow" />
   <link rel="canonical" href="https://cents-app.pages.dev/" />
+  <!-- Sharing: a link pasted into a chat or a post shows the app itself, not a
+       bare URL. The image is a 1200x630 screenshot of the dashboard, at the
+       absolute URL scrapers read (relative paths are not fetched by some). -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="cents." />
+  <meta property="og:title" content="cents. - expense tracker" />
+  <meta property="og:description" content="A private expense tracker. Add what you spend, see what is left, and keep every entry on your own device." />
+  <meta property="og:url" content="https://cents-app.pages.dev/" />
+  <meta property="og:image" content="https://cents-app.pages.dev/share-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="The cents. dashboard, showing this month's spending and the balance of each account." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="cents. - expense tracker" />
+  <meta name="twitter:description" content="A private expense tracker. Add what you spend, see what is left, and keep every entry on your own device." />
+  <meta name="twitter:image" content="https://cents-app.pages.dev/share-card.png" />
   <meta name="theme-color" content="#F5F5F2" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -124,12 +140,16 @@
             errPanel.removeAttribute('hidden');
             errPanel.innerHTML = '<div class="bf-card">' +
               '<div class="bf-mark">cents.</div>' +
-              '<h1>Render error.</h1>' +
-              '<div class="bf-err"><span>Last error captured</span><code>' + escapeHtml(window.__centsLastError) + '</code></div>' +
-              '<p>JavaScript loaded but rendering threw. The header is up but the body never finished. Every click on a nav link re-runs <code>render()</code> and re-hits the same throw.</p>' +
-              '<ol><li>Hard refresh - <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> &nbsp;/&nbsp; macOS: <kbd>&#8984;</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd></li></ol>' +
+              '<div class="bf-title">cents. could not draw this page.</div>' +
+              '<p>The app loaded but stopped while building the screen. Your saved entries are still on this device.</p>' +
+              '<ol>' +
+                '<li>Reload the page.</li>' +
+                '<li>If it happens again, open the menu and choose <strong>Data</strong> &rarr; <strong>Export data</strong> to keep a safe copy.</li>' +
+              '</ol>' +
               '</div>';
+            titleAsHeading(errPanel);
           }
+          console.error('cents: render error', window.__centsLastError);
           return;
         }
         // Two signals must hold before we conclude boot failure:
@@ -142,41 +162,47 @@
         var panel = document.getElementById('boot-fail');
         if (!panel) return;
         panel.hidden = false;
-        var err = window.__centsLastError
-          ? '<div class="bf-err"><span>Last error captured</span><code>' + escapeHtml(window.__centsLastError) + '</code></div>'
-          : '';
-        // Two different messages: one for the file:// case (almost certainly
-        // the actual cause), one for the http(s) case (could be stale cache,
-        // a deploy missing files, etc.).
+        // One message per case, in words a person can act on: the file:// case
+        // means the page was opened from the computer instead of its web
+        // address, the http(s) case means the page did not finish loading.
         var headline, blurb, steps;
         if (isFileProtocol) {
-          headline = 'App can&rsquo;t run from <code>file://</code>.';
-          blurb = 'Browsers block ES-module imports over the <code>file://</code> protocol for security. You opened this page by double-clicking <code>index.html</code> instead of running a local web server.';
+          headline = 'This copy only works from its web address.';
+          blurb = 'The page was opened from a file on this computer, and the app cannot run that way.';
           steps =
             '<ol>' +
-              '<li>Open a terminal in this directory (the one containing <code>index.html</code>).</li>' +
-              '<li>Run: <code>./serve.sh</code> &nbsp;(or any static server, e.g. <code>python -m http.server 8080</code>). It prints the URL to open.</li>' +
-              '<li>Open that URL in your browser - default is <a href="http://localhost:8080/">http://localhost:8080/</a> if you didn&rsquo;t pass a port.</li>' +
+              '<li>Open <a href="https://cents-app.pages.dev/">cents-app.pages.dev</a> in your browser.</li>' +
             '</ol>';
         } else {
-          headline = 'App didn&rsquo;t start.';
-          blurb = 'The JavaScript module did not finish loading or initializing. Most often this is a stale browser cache or a deploy that&rsquo;s missing files.';
+          headline = 'cents. did not start.';
+          blurb = 'The page did not finish loading. A slow connection or a blocked script can cause this.';
           steps =
             '<ol>' +
-              '<li>Hard refresh - <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> &nbsp;/&nbsp; macOS: <kbd>&#8984;</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd></li>' +
-              '<li>If still blank: DevTools (<kbd>F12</kbd>) &rarr; <strong>Console</strong>. The first red line is the real cause - paste it back if you need help.</li>' +
-              '<li>If you just deployed: <code>npx wrangler pages deployment list</code> in the repo shows the newest one, and <code>npx wrangler pages deploy</code> publishes it again.</li>' +
+              '<li>Reload the page.</li>' +
+              '<li>If it still does not start, try again in a minute, or open it in another browser.</li>' +
+              '<li>Your saved entries are not affected.</li>' +
             '</ol>';
         }
         panel.innerHTML =
           '<div class="bf-card">' +
             '<div class="bf-mark">cents.</div>' +
-            '<h1>' + headline + '</h1>' +
-            err +
+            '<div class="bf-title">' + headline + '</div>' +
             '<p>' + blurb + '</p>' +
             steps +
           '</div>';
+        titleAsHeading(panel);
       }, waitMs);
+      // The panel replaces the page, so its title is the document's one h1.
+      // Built here rather than written into the HTML string, so the shipped
+      // page carries no heading of its own: the app draws the h1.
+      function titleAsHeading(panel) {
+        var title = panel.querySelector('.bf-title');
+        if (!title) return;
+        var h = document.createElement('h1');
+        h.className = 'bf-title';
+        h.textContent = title.textContent;
+        title.parentNode.replaceChild(h, title);
+      }
       function escapeHtml(s) {
         return String(s).replace(/[&<>"']/g, function (c) {
           return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
@@ -191,7 +217,7 @@
     #boot-fail .bf-card { max-width: 560px; padding: 36px 40px; border: 1px solid #E3E3DC; border-radius: 10px; background: #fff; line-height: 1.55; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.09); }
     #boot-fail .bf-mark { font-family: "Space Grotesk", system-ui, sans-serif; font-weight: 700; font-size: 22px; letter-spacing: -0.02em; color: #161712; }
     #boot-fail .bf-mark::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 1px; background: #157A4A; vertical-align: 2px; }
-    #boot-fail h1 { font-family: "Space Grotesk", system-ui, sans-serif; font-weight: 600; font-size: 28px; margin: 6px 0 10px; }
+    #boot-fail h1, #boot-fail .bf-title { font-family: "Space Grotesk", system-ui, sans-serif; font-weight: 600; font-size: 28px; margin: 6px 0 10px; }
     #boot-fail ol { padding-left: 22px; margin: 12px 0 0; }
     #boot-fail li { margin-bottom: 10px; }
     #boot-fail kbd { background: #ECECE7; padding: 2px 7px; border-radius: 4px; border: 1px solid #E3E3DC; font-family: 'IBM Plex Mono', monospace; font-size: 12px; }

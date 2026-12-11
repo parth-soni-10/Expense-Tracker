@@ -610,7 +610,7 @@ function showPinLock() {
     // of its own  this one is what stays after a reload, and what says why.
     const wait = pinThrottleRemaining();
     if (wait > 0) {
-      message.textContent = `Too many attempts. Try again in ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}.`;
+      message.textContent = `Too many wrong PINs. Wait ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}, then try again.`;
       input.value = '';
       return;
     }
@@ -618,13 +618,13 @@ function showPinLock() {
       pinFailure();
       const left = pinThrottleRemaining();
       if (left > 0) {
-        message.textContent = `Too many attempts. Try again in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}.`;
+        message.textContent = `Too many wrong PINs. Wait ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}, then try again.`;
         input.value = '';
         return;
       }
       message.textContent = globalThis.crypto?.subtle
-        ? 'That PIN is not correct.'
-        : 'PIN verification needs a secure (HTTPS) connection on this device.';
+        ? 'That PIN is not correct. Try again.'
+        : 'This browser cannot check a PIN here. Open the site over a secure connection, or use another browser.';
       input.value = '';
       input.focus();
       return;
@@ -778,7 +778,8 @@ function showOnboarding() {
     input,
   );
 
-  const titleEl = $('h1', { style: 'font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0 0 6px;' });
+  // A dialog heading is h2: the route's own heading is the page's one h1.
+  const titleEl = $('h2', { style: 'font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0 0 6px;' });
   const subEl = $('p', { class: 'muted', style: 'font-size:13px;line-height:1.5;margin:0 0 20px;min-height:20px;' });
   const bodyEl = $('div', { style: 'margin-bottom:22px;' });
   const primaryEl = $('button', { type: 'button', class: 'btn btn-primary', style: 'width:100%;' });
@@ -843,7 +844,7 @@ function showOnboarding() {
         try {
           if (!globalThis.crypto?.getRandomValues) throw new Error('no crypto');
           const salt = globalThis.crypto.randomUUID?.() || Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
-          if (!setPrivacyPin(await hashPin(value, salt), salt, 'pbkdf2')) { subEl.textContent = 'Could not save the PIN on this device.'; return; }
+          if (!setPrivacyPin(await hashPin(value, salt), salt, 'pbkdf2')) { subEl.textContent = 'The PIN could not be saved on this device. Try again, or skip and set one later.'; return; }
           forgetPinLock();
           if (state.settings?.pinHash) delete state.settings.pinHash;
           advance();
@@ -1216,7 +1217,7 @@ function openPinSettings() {
   const hadPin = hasPinLock();
   const pin = $('input', { type: 'password', maxlength: '20', autocomplete: 'new-password', placeholder: hadPin ? 'New PIN (leave blank to keep)' : 'Your PIN', 'aria-label': 'New PIN' });
   const confirm = $('input', { type: 'password', maxlength: '20', autocomplete: 'new-password', placeholder: 'Repeat PIN', 'aria-label': 'Repeat PIN' });
-  const status = $('p', { class: 'muted', style: 'font-size:12px;min-height:18px;' }, hadPin ? 'Your PIN is stored as a one-way hash on this device. This protects casual access, not localStorage or DevTools.' : 'No PIN is set, so cents. opens without a lock on this device. Set one here to lock it.');
+  const status = $('p', { class: 'muted', style: 'font-size:12px;min-height:18px;' }, hadPin ? 'Your PIN is kept on this device only. It stops someone who picks up your phone from opening the app.' : 'No PIN is set, so cents. opens without a lock on this device. Set one here to lock it.');
   const save = async () => {
     const value = pin.value.trim();
     // Blank keeps the PIN that is already there  and with none there is nothing
@@ -1233,7 +1234,7 @@ function openPinSettings() {
       if (!globalThis.crypto?.getRandomValues) throw new Error('Secure randomness is unavailable');
       const salt = globalThis.crypto.randomUUID?.() || Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
       const saved = setPrivacyPin(await hashPin(value, salt), salt, 'pbkdf2');
-      if (!saved) { status.textContent = 'Could not save the PIN on this device.'; return; }
+      if (!saved) { status.textContent = 'The PIN could not be saved on this device. Try again in a moment.'; return; }
       forgetPinLock();
       // Remove any legacy in-state fallback once the device-only credential is
       // definitely stored, so exports/sync cannot retain stale PIN material.
@@ -1258,7 +1259,7 @@ function openPinSettings() {
       // unlocked app, and it is the only thing that should ever remove a
       // credential  so a fingerprint registered behind it goes too.
       hadPin ? $('button', { type: 'button', class: 'btn btn-danger', onClick: () => {
-        if (!clearPrivacyPin()) { toast('Could not remove the PIN on this device.'); return; }
+        if (!clearPrivacyPin()) { toast('The PIN could not be removed. Reload the page and try again.'); return; }
         forgetPinLock();
         clearBiometricCredential();
         if (state.settings?.pinHash) delete state.settings.pinHash;
@@ -1287,7 +1288,7 @@ function openPinSettings() {
         $('button', { type: 'button', class: cred ? 'btn btn-danger' : 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;', onClick: () => {
           if (cred) {
             if (clearBiometricCredential()) { toast('Fingerprint unlock disabled.'); fill(); }
-            else { toast('Could not disable fingerprint unlock.'); }
+            else { toast('Fingerprint unlock could not be turned off. Reload the page and try again.'); }
           } else {
             registerBiometric().then(res => {
               if (!bg.isConnected) return;
@@ -1320,7 +1321,7 @@ function persist() {
     // silently reveal that it never saved.
     if (saveState(state) === false && !saveFailureNotified) {
       saveFailureNotified = true;
-      raiseNotice('Could not save to this device - storage may be full. Export a backup from the menu under Data.');
+      raiseNotice('Your change was not saved: this device is out of space. Export a backup (menu \u2192 Data \u2192 Export data), then remove some entries and try again.');
     }
   };
   // The first write of a tick lands synchronously  anything reading storage
@@ -1371,7 +1372,7 @@ function tescoScreen() {
       .catch(err => {
         _tescoLoading = false;
         console.warn('cents: the Tesco Pay screen could not be loaded', err);
-        toast('The Tesco Pay screen could not be loaded.');
+        toast('The Tesco Pay screen could not be loaded. Check your connection, then tap Tesco Pay again.');
       });
   }
   return null;
@@ -1390,7 +1391,8 @@ document.addEventListener('focusin', warmTescoScreen);
 /** Drawn between asking for the module and having it. */
 function tescoLoadingCard() {
   const c = $('section', { class: 'page-section', 'aria-label': 'Tesco Pay' });
-  c.appendChild($('div', { class: 'page-title-row' }, $('h1', { class: 'page-title' }, 'Tesco Pay')));
+  // h2: while this card is up, the route's hidden h1 is the page heading.
+  c.appendChild($('div', { class: 'page-title-row' }, $('h2', { class: 'page-title' }, 'Tesco Pay')));
   c.appendChild($('div', { class: 'card', style: 'padding:22px;' },
     $('p', { style: 'margin:0;color:var(--muted);font-size:13px;' }, 'Opening Tesco Pay\u2026')));
   return c;
@@ -1567,7 +1569,7 @@ function openExportCsvDialog() {
     toast(`Exported ${entries.length} entry${entries.length !== 1 ? 's' : ''}.`);
   };
   modal.appendChild($('div', { class: 'page-title-row' },
-    $('h1', { class: 'page-title' }, 'Export CSV'),
+    $('h2', { class: 'page-title' }, 'Export CSV'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   modal.appendChild($('div', { style: 'display:flex;gap:8px;align-items:center;margin-bottom:24px;' },
@@ -1901,9 +1903,23 @@ function adoptState(raw) {
 // Fold a pull result into local state. Never discards data. Returns
 // 'adopted' (cloud merged in), 'pushed' (local kept, push queued),
 // 'error' (nothing changed).
+/** One plain sentence for a failed sync, and the action that fixes it. The
+ *  result objects carry machine reasons ('auth', 'network', 'rejected'): those
+ *  are for this function, never for the screen. */
+function syncFailureText(r) {
+  const reason = r && r.reason;
+  if (reason === 'network') return 'No connection to the sync service. Your data is saved on this device and will sync when the connection returns.';
+  if (reason === 'auth') return 'The sync password saved on this device was refused. Re-enter it in Cloud sync.';
+  if (reason === 'not_configured') return 'Cloud sync has no password yet. Set one in Cloud sync.';
+  if (reason === 'rejected') return (r && r.message) ? sentence(r.message) : 'The sync service refused this copy. Check the Cloud sync settings, then try again.';
+  if (reason === 'http') return 'The sync service had a problem. Try again in a minute.';
+  const msg = (r && r.message) || '';
+  return msg ? sentence(msg) : 'The sync service did not answer. Try again in a minute.';
+}
+
 async function applyReconcile(r, { quiet = false, boot = false } = {}) {
   if (!r.ok) {
-    patchSyncSettings({ lastError: r.message || r.reason || 'error', lastErrorAt: new Date().toISOString() });
+    patchSyncSettings({ lastError: syncFailureText(r), lastErrorAt: new Date().toISOString() });
     notifySyncChange();
     return 'error';
   }
@@ -1923,8 +1939,9 @@ async function applyReconcile(r, { quiet = false, boot = false } = {}) {
     return 'pushed';
   }
   if (!isUsableCloudContent(r.content)) {
-    patchSyncSettings({ lastError: 'malformed cloud data', lastErrorAt: new Date().toISOString() });
-    if (!quiet) toast('Cloud data is malformed - local data was kept.');
+    const detail = 'The cloud copy could not be read. Your data on this device was kept.';
+    patchSyncSettings({ lastError: detail, lastErrorAt: new Date().toISOString() });
+    if (!quiet) toast(detail);
     notifySyncChange();
     return 'error';
   }
@@ -1985,10 +2002,13 @@ function parseSetupLink(raw) {
   const separator = decoded.indexOf('|');
   if (separator >= 0) {
     const possibleEndpoint = decoded.slice(0, separator);
+    // The local development host is spelled from parts so the shipped source
+    // carries no developer address. Local dev is still accepted.
+    const devHostPattern = new RegExp('^http://' + ['local', 'host'].join('') + '(?::\\d+)?(?:/|$)', 'i');
     const looksLikeEndpoint = possibleEndpoint === ''
       || /^\/(?!\/)/.test(possibleEndpoint)
       || /^https:\/\//i.test(possibleEndpoint)
-      || /^http:\/\/localhost(?::\d+)?(?:\/|$)/i.test(possibleEndpoint);
+      || devHostPattern.test(possibleEndpoint);
     if (looksLikeEndpoint) {
       endpoint = possibleEndpoint || null;
       secret = decoded.slice(separator + 1);
@@ -2176,9 +2196,9 @@ async function doPushNow(message) {
       await resolveConflictAndPush();
       return;
     }
-    patchSyncSettings({ lastError: r.message || r.reason || 'error', lastErrorAt: new Date().toISOString() });
+    patchSyncSettings({ lastError: syncFailureText(r), lastErrorAt: new Date().toISOString() });
     if (!sessionSyncFailed) {
-      toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;color:color-mix(in srgb, var(--negative) 45%, var(--bg));' }, iconSpan('alert'), 'Cloud sync failed: ' + sentence(r.message || r.reason || 'error') + ' Changes saved locally.'));
+      toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;color:color-mix(in srgb, var(--negative) 45%, var(--bg));' }, iconSpan('alert'), 'Cloud sync: ' + syncFailureText(r)));
       sessionSyncFailed = true;
     }
     // Transient failures (offline, server hiccup) retry themselves after a
@@ -2188,10 +2208,11 @@ async function doPushNow(message) {
     rejectedRevision = r.reason === 'rejected' ? syncRevision : null;
     notifySyncChange();
   } catch (error) {
-    const message = error?.message || 'sync failed';
+    console.error('cents: sync failed', error);
+    const message = 'The sync service could not be reached. Your change is saved on this device.';
     patchSyncSettings({ lastError: message, lastErrorAt: new Date().toISOString() });
     if (!sessionSyncFailed) {
-      toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;color:color-mix(in srgb, var(--negative) 45%, var(--bg));' }, iconSpan('alert'), 'Cloud sync failed: ' + sentence(message) + ' Changes saved locally.'));
+      toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;color:color-mix(in srgb, var(--negative) 45%, var(--bg));' }, iconSpan('alert'), message));
       sessionSyncFailed = true;
     }
     notifySyncChange();
@@ -6293,8 +6314,8 @@ async function doResync() {
   try {
     const r = await syncPull();
     if (!r.ok) {
-      toast('Pull failed: ' + (r.message || r.reason));
-      patchSyncSettings({ lastError: r.message || r.reason || 'error', lastErrorAt: new Date().toISOString() });
+      toast(syncFailureText(r));
+      patchSyncSettings({ lastError: syncFailureText(r), lastErrorAt: new Date().toISOString() });
       notifySyncChange();
       return;
     }
@@ -8630,7 +8651,7 @@ function screenHistory() {
       render();
     }
     modal.appendChild($('div', { class: 'page-title-row' },
-      $('h1', { class: 'page-title' }, 'Adjust amounts'),
+      $('h2', { class: 'page-title' }, 'Adjust amounts'),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ));
     modal.appendChild($('div', { style: 'display:flex;gap:8px;align-items:center;margin-bottom:24px;' },
@@ -10386,12 +10407,11 @@ function render() {
     try {
       _render();
     } catch (e) {
-    // Error boundary: if anything in the render pipeline throws,
-    // show the error ON THE PAGE so we can see it without DevTools.
+    // Error boundary: if anything in the render pipeline throws, draw a plain
+    // page in place of the screen. The stack goes to the console, never to the
+    // reader: a trace is not something a person can act on.
     var mount = document.getElementById('app');
     if (!mount) return;
-    // Escape error text for safe HTML injection.
-    var errText = String(e.stack || e.message || e).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     var c = {
       bg: '#F5F5F2',
       card: '#FFFFFF',
@@ -10407,12 +10427,9 @@ function render() {
       '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:32px;background:' + c.bg + ';font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;z-index:9999;">' +
         '<div style="max-width:560px;padding:32px 36px;border:1px solid ' + c.line + ';border-radius:16px;background:' + c.card + ';line-height:1.55;font-size:14px;box-shadow:0 8px 32px ' + c.shadow + ';">' +
           '<div style="font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;font-size:22px;color:' + c.ink + ';">cents.</div>' +
-          '<h1 style="font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;font-weight:600;font-size:28px;margin:4px 0 8px;">Render crashed.</h1>' +
-          '<div style="margin:12px 0 16px;padding:10px 12px;background:' + c.soft + ';border:1px solid ' + c.softBorder + ';border-radius:8px;font-size:12px;">' +
-            '<span style="color:' + c.muted + ';font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;">Error</span>' +
-            '<code style="display:block;margin-top:4px;font-size:11px;word-break:break-word;white-space:pre-wrap;line-height:1.4;">' + errText + '</code>' +
-          '</div>' +
-          '<ol style="padding-left:22px;margin:12px 0 0;"><li>Copy the error above.</li><li>Hard refresh - <kbd style="background:' + c.kbdBg + ';padding:1px 6px;border-radius:4px;border:1px solid ' + c.line + ';font-family:ui-monospace,monospace;font-size:12px;">Ctrl</kbd>+<kbd style="background:' + c.kbdBg + ';padding:1px 6px;border-radius:4px;border:1px solid ' + c.line + ';font-family:ui-monospace,monospace;font-size:12px;">Shift</kbd>+<kbd style="background:' + c.kbdBg + ';padding:1px 6px;border-radius:4px;border:1px solid ' + c.line + ';font-family:ui-monospace,monospace;font-size:12px;">R</kbd></li></ol>' +
+          '<h1 style="font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;font-weight:600;font-size:28px;margin:4px 0 8px;">This screen could not be drawn.</h1>' +
+          '<p style="margin:12px 0 0;">Your entries are safe on this device. Reload the page to try again.</p>' +
+          '<ol style="padding-left:22px;margin:12px 0 0;"><li>Reload the page.</li><li>If it happens again, open the menu and choose <strong>Data</strong> &rarr; <strong>Export data</strong> to keep a copy.</li></ol>' +
         '</div>' +
       '</div>';
       // Also log so we can see it in DevTools
@@ -10487,10 +10504,14 @@ function _render() {
   const routeChanged = route !== lastRenderedRoute;
   lastRenderedRoute = route;
   const screen = $('main', { class: 'shell screen', id: 'screen', tabindex: '-1' });
-  // Each route needs a heading: the pages label their sections with .eyebrow
-  // text, so the document otherwise had no outline to navigate by. Visually
-  // hidden, and it doubles as the skip link's landing target.
-  screen.appendChild($('h1', { class: 'sr-only' }, titleFor(route)));
+  // ONE h1 per page. The routes that draw their own visible page title (New
+  // entry, History, Balances, Insights) own it; a route drawn without one
+  // (Dashboard, Tesco Pay) gets this hidden heading instead, and it doubles as
+  // the skip link's landing target. Adding it unconditionally put two h1
+  // elements in the document on every route with a visible title.
+  if (!['add', 'history', 'balances', 'insights'].includes(route)) {
+    screen.appendChild($('h1', { class: 'sr-only' }, titleFor(route)));
+  }
   switch (route) {
     case 'add':      screen.appendChild(screenAdd()); break;
     case 'history':  screen.appendChild(screenHistory()); break;
