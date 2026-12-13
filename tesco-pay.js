@@ -125,6 +125,15 @@ export function statedHours(v) {
   return Number.isFinite(n) && n >= 0 && n <= 168 ? r2(n) : null;
 }
 
+/** Is this a number a row could state as its own hourly rate - the edit sheet's
+ *  rate override? Empty, a non-number, a negative or an absurd figure all mean
+ *  "not stated", so the row falls back to the card rate. */
+export function statedRate(v) {
+  if (v == null || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 && n <= 100000 ? r2(n) : null;
+}
+
 export function shiftPay(shift, rates) {
   const R = { ...TESCO_RATE_DEFAULTS, ...rates };
   const start = parseHM(shift.start), end = parseHM(shift.end);
@@ -152,10 +161,14 @@ export function shiftPay(shift, rates) {
   // were worked at rates that have since changed (€14.02/€21.03 against today's
   // €14.44/€21.66), and one bank holiday is a straight 2×. Recomputing those at
   // today's rate would silently rewrite what was actually paid.
+  // The edit sheet's rate override is an hourly rate the user typed, so it sits
+  // on top of both: the pay is hours × rate, and neither the card rate nor a
+  // stated pay applies any more.
   const card = r2(special ? R.normal * R.specialMultiplier : R.normal);
+  const ownRate = statedRate(shift.rate);
   const paid = shift.gross == null || !Number.isFinite(Number(shift.gross)) ? null : r2(shift.gross);
-  const gross = paid == null ? r2(hours * card) : paid;
-  return { hours, special, rate: hours > 0 ? r2(gross / hours) : card, gross };
+  const gross = ownRate != null ? r2(hours * ownRate) : paid == null ? r2(hours * card) : paid;
+  return { hours, special, rate: hours > 0 ? r2(gross / hours) : (ownRate == null ? card : ownRate), gross };
 }
 
 // The spreadsheet's Potential Tax formula, ported 1:1 (all €/week figures).

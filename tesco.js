@@ -39,7 +39,7 @@ import { csvCell, csvUnquote, csvDocument, csvRows, csvDate } from './csv.js';
 import {
   TESCO_RATE_DEFAULTS, PAY_LAG_DAYS,
   r2, pad2, isoLocal, todayIso, parseHM, fmtHM, isoToUtcMidnight, dateOk,
-  isOvernight, statedHours, shiftPay, simulateTax,
+  isOvernight, statedHours, statedRate, shiftPay, simulateTax,
   weekStartOf, payDateOf, weekNumberOf, payslipWeekNumberOf,
   nextWeekStart, buildPayWeeks, weekBankWrite, monthSummary, lifetimeTotals, payslipTotal,
   weekVsEstimate, rawHours,
@@ -420,17 +420,22 @@ export function applyShiftEdit(shift, fields, others = []) {
     return { ok: false, field: start == null ? 'start' : 'end', error: 'Add both clock times, or state the hours for a week off.' };
   }
 
-  // A row's own pay wins over hours × rate (see shiftPay), which is how the
-  // sheet's older rates survive an import. The same rule means fixing the times
-  // of such a row would leave its old figure silently in place, so a stated pay
-  // is editable here - blank it to go back to hours × rate.
-  const rawGross = pick('gross');
-  const blankGross = rawGross === '' || rawGross == null;
-  let gross = null;
-  if (!blankGross) {
-    const n = Number(rawGross);
-    if (!Number.isFinite(n) || n < 0) return { ok: false, field: 'gross', error: 'Pay should be a number €0 or more, or blank to use hours × rate.' };
-    gross = r2(n);
+  // The sheet's own pay wins over hours × rate (see shiftPay), which is how its
+  // older rates survive an import. This field asks for an hourly RATE instead -
+  // pay is hours × rate - and a typed rate replaces a stated pay outright.
+  //
+  // A row saved with the old PAY override, and every imported row whose Total
+  // column is a stated pay, carries `gross`. That figure is kept exactly as it
+  // is: gross ÷ hours does not always round back to the same gross (€100.00 over
+  // 7.5 h is €13.33/h, which pays €99.98), and a cent of drift on a shift that
+  // has already been paid is a wrong number rather than rounding. So a field the
+  // caller does not mention is UNTOUCHED and keeps the stored pay, while a field
+  // that arrives blank was cleared by the user and takes the old pay with it.
+  const rawRate = pick('rate');
+  const blankRate = rawRate === '' || rawRate == null;
+  const rate = blankRate ? null : statedRate(rawRate);
+  if (!blankRate && rate == null) {
+    return { ok: false, field: 'rate', error: 'Rate override should be an hourly rate in euros, €0 or more, or blank to use the normal rate.' };
   }
 
   const next = {
@@ -444,7 +449,16 @@ export function applyShiftEdit(shift, fields, others = []) {
   // Blanking a field has to remove the key, not just omit it from the spread:
   // an inherited `hours` would keep out-ranking the clock times in shiftPay.
   if (hours == null) delete next.hours; else next.hours = hours;
-  if (gross == null) delete next.gross; else next.gross = gross;
+  // A rate replaces a stated pay outright; a cleared rate takes the old pay with
+  // it, so the row falls back to the card rate. An untouched field is the only
+  // case that keeps a legacy pay total.
+  if (rate == null) {
+    delete next.rate;
+    if ('rate' in f) delete next.gross;
+  } else {
+    next.rate = rate;
+    delete next.gross;
+  }
 
   const key = `${next.date}|${next.start}|${next.end}`;
   if (others.includes(key)) return { ok: false, field: 'date', error: 'Another shift on that day already covers the same times.' };
@@ -1690,21 +1704,33 @@ export function screenTesco(ctx) {
     const startIn = $('input', { type: 'time', class: inCls, value: target.start || '', 'aria-label': 'Edit shift start' });
     const endIn = $('input', { type: 'time', class: inCls, value: target.end || '', 'aria-label': 'Edit shift end' });
     const hoursIn = $('input', { type: 'number', class: inCls, min: '0', max: '168', step: '0.25', value: target.hours == null ? '' : target.hours, placeholder: 'from times', 'aria-label': 'Edit shift hours' });
-    // Prefilled only when the row states its own pay: that figure outranks
-    // hours × rate, so fixing the times of an imported row would otherwise leave
-    // the old amount in place. Blanking it hands the row back to the rates.
-    const grossIn = $('input', { type: 'number', class: inCls, min: '0', step: '0.01', value: target.gross == null ? '' : target.gross, placeholder: 'hours × rate', 'aria-label': 'Edit shift pay' });
+    // This field asks for an hourly RATE, while an imported row (and a row saved
+    // with the old pay override) states a total. An existing total is offered as
+    // the rate it works out to, and saving without touching the field leaves that
+    // total exactly as it was (see applyShiftEdit) - €100.00 over 7.5 h is
+    // €13.33/h, which would pay €99.98 if it were written back as a rate.
+    const basePay = shiftPay(target, rates);
+    const legacyRate = target.gross == null || !basePay || !(basePay.hours > 0) ? null : basePay.rate;
+    const startRate = target.rate != null ? r2(Number(target.rate)) : legacyRate;
+    const initialRate = startRate == null ? '' : String(startRate);
+    const rateIn = $('input', { type: 'number', class: inCls, min: '0', step: '0.01', value: initialRate, placeholder: 'hourly rate', 'aria-label': 'Edit shift rate override' });
     const noteIn = $('input', { type: 'text', class: inCls, maxLength: 120, value: target.note || '', placeholder: 'e.g. stock take', 'aria-label': 'Edit shift note' });
     const specialIn = $('input', { type: 'checkbox', checked: !!target.special, 'aria-label': 'Edit shift special' });
     const errorEl = $('div', { style: 'font-size:12px;line-height:1.5;min-height:17px;margin-top:10px;color:var(--negative);' });
     const previewEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:2px;' });
     const saveBtn = $('button', { type: 'button', class: 'btn btn-primary' }, 'Save');
 
-    const inputs = { date: dateIn, start: startIn, end: endIn, hours: hoursIn, gross: grossIn };
-    const read = () => ({
-      date: dateIn.value, start: startIn.value, end: endIn.value,
-      hours: hoursIn.value, gross: grossIn.value, note: noteIn.value, special: specialIn.checked,
-    });
+    const inputs = { date: dateIn, start: startIn, end: endIn, hours: hoursIn, rate: rateIn };
+    // Only a rate the user actually changed is sent: an untouched field leaves a
+    // legacy pay total, or the row's stored rate, alone.
+    const read = () => {
+      const rate = rateIn.value.trim();
+      return {
+        date: dateIn.value, start: startIn.value, end: endIn.value,
+        hours: hoursIn.value, note: noteIn.value, special: specialIn.checked,
+        ...(rate === initialRate ? {} : { rate }),
+      };
+    };
 
     // The sheet holds no rendered app state - only its own text nodes - so
     // re-validating on every keystroke cannot disturb a caret or a repaint.
@@ -1718,7 +1744,7 @@ export function screenTesco(ctx) {
         : '';
       return res;
     };
-    for (const input of [dateIn, startIn, endIn, hoursIn, grossIn, noteIn]) input.addEventListener('input', check);
+    for (const input of [dateIn, startIn, endIn, hoursIn, rateIn, noteIn]) input.addEventListener('input', check);
     specialIn.addEventListener('change', check);
 
     // Save re-checks rather than trusting the last keystroke, and says so out
@@ -1749,7 +1775,7 @@ export function screenTesco(ctx) {
         $('h2', { class: 'serif', style: 'font-size:28px;font-weight:400;' }, 'Edit shift'),
         $('button', { type: 'button', class: 'btn-link', onClick: () => close() }, 'Close')),
       $('p', { class: 'muted', style: 'font-size:12px;line-height:1.5;' },
-        'Leave the times blank for a booked week off and state its hours; leave the pay blank to use the hours and rates.'),
+        'Leave the times blank for a booked week off and state its hours. A rate override pays hours × rate; leave it blank to use the card rate for those hours.'),
       // A row per pair, the date and the note across the full width: a date
       // control clips its own text below about 145px, which three fields across
       // cannot give it - while each half of a pair is exactly what its control
@@ -1757,7 +1783,7 @@ export function screenTesco(ctx) {
       $('div', { class: 'tesco-edit-sheet' },
         field('Date', dateIn, 'tesco-edit-field-wide'),
         $('div', { class: 'tesco-edit-row' }, field('Start', startIn), field('End', endIn)),
-        $('div', { class: 'tesco-edit-row' }, field('Hours', hoursIn), field('Pay override €', grossIn)),
+        $('div', { class: 'tesco-edit-row' }, field('Hours', hoursIn), field('Rate override €/h', rateIn)),
         field('Note', noteIn, 'tesco-edit-field-wide')),
       $('label', { style: 'display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;' },
         specialIn,

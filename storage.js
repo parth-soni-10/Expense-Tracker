@@ -586,6 +586,10 @@ function normalizeTesco(raw) {
       const hours = tescoStated(s.hours, 168);
       if (!start && hours === undefined) continue;
       const gross = tescoStated(s.gross, 100000);
+      // The shift's own hourly rate override (see shiftPay): a RATE, kept beside
+      // the stated pay the sheet's Total column carries, because an old pay
+      // override must keep paying what it paid (see applyShiftEdit).
+      const rate = tescoStated(s.rate, 100000);
       const bankPay = tescoStated(s.bankPay, 100000);
       seen.add(id);
       out.shifts.push({
@@ -593,10 +597,11 @@ function normalizeTesco(raw) {
         date: s.date,
         start,
         end,
-        // The row's own hours, pay and net, where the file stated them: see
-        // shiftPay and buildPayWeeks.
+        // The row's own hours, rate, pay and net, where the file stated them:
+        // see shiftPay and buildPayWeeks.
         ...(hours === undefined ? {} : { hours }),
         ...(gross === undefined ? {} : { gross }),
+        ...(rate === undefined ? {} : { rate }),
         ...(bankPay === undefined ? {} : { bankPay }),
         note: typeof s.note === 'string' ? s.note.slice(0, 120) : '',
         special: !!s.special,
