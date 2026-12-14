@@ -23,7 +23,7 @@
    caller left, and its rules are recorded in docs/PROGRESS.md batch 34.
    ============================================================ */
 
-import { uid, downloadText } from './storage.js';
+import { uid, downloadText, TESCO_MAX_SHIFTS, TESCO_MAX_PAYSLIPS } from './storage.js';
 // One CSV field rule for the whole app: this file writes the workbook out and
 // reads it back, and storage.js writes the entries export with the same rule -
 // so it lives in csv.js rather than in two places free to disagree. The
@@ -1633,6 +1633,12 @@ export function screenTesco(ctx) {
     const before = snapshot();
     const fresh = freshShifts(list, new Set(before.shifts.map(s => `${s.date}|${s.start}|${s.end}`)));
     if (!fresh.length) { toast('Nothing new to add - those shifts already exist.'); return false; }
+    // Refuse at the door, not in the validator: a row over the cap would be
+    // dropped on the next load, which is a row lost with no message.
+    if (before.shifts.length + fresh.length > TESCO_MAX_SHIFTS) {
+      toast(`Tesco Pay keeps at most ${TESCO_MAX_SHIFTS} shifts. Nothing was added - delete some weeks first.`);
+      return false;
+    }
     commitTesco(before, { ...before, shifts: [...before.shifts, ...fresh] },
       `Add ${fresh.length} ${label}${fresh.length > 1 ? 's' : ''}`,
       `Added ${fresh.length} shift${fresh.length > 1 ? 's' : ''}.`);
@@ -1666,6 +1672,16 @@ export function screenTesco(ctx) {
     const before = snapshot();
     const fresh = freshShifts(list, new Set(before.shifts.map(s => `${s.date}|${s.start}|${s.end}`)));
     const freshTax = freshSlips(slips, new Set(before.payslips.map(payslipKey)));
+    // The tab has a ceiling. Refuse the whole file when it would cross one,
+    // rather than write rows the next load would silently drop.
+    if (before.shifts.length + fresh.length > TESCO_MAX_SHIFTS) {
+      toast(`That file adds ${fresh.length} shift${fresh.length === 1 ? '' : 's'}, and Tesco Pay keeps at most ${TESCO_MAX_SHIFTS}. Nothing was imported - delete some weeks first.`);
+      return;
+    }
+    if (before.payslips.length + freshTax.length > TESCO_MAX_PAYSLIPS) {
+      toast(`That file adds ${freshTax.length} payslip week${freshTax.length === 1 ? '' : 's'}, and Tesco Pay keeps at most ${TESCO_MAX_PAYSLIPS}. Nothing was imported - delete some weeks first.`);
+      return;
+    }
     // The file's week numbers fill in only what is not already known, so a week
     // you numbered by hand is never overwritten by an older file.
     const weekNosNext = { ...before.weekNos };
