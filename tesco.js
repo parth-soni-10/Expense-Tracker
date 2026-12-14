@@ -38,7 +38,7 @@ import { csvCell, csvUnquote, csvDocument, csvRows, csvDate } from './csv.js';
 // boot.
 import {
   TESCO_RATE_DEFAULTS, PAY_LAG_DAYS,
-  r2, pad2, isoLocal, todayIso, parseHM, fmtHM, isoToUtcMidnight, dateOk,
+  r2, pad2, isoLocal, todayIso, parseHM, fmtHM, isoToUtcMidnight, dateOk, MAX_SHIFT_HOURS,
   isOvernight, statedHours, statedRate, shiftPay, simulateTax,
   weekStartOf, payDateOf, weekNumberOf, payslipWeekNumberOf,
   nextWeekStart, buildPayWeeks, weekBankWrite, monthSummary, lifetimeTotals, payslipTotal,
@@ -377,6 +377,9 @@ export function storedShift(s, id, at) {
   const start = parseHM(s.start), end = parseHM(s.end);
   const hours = statedHours(s.hours);
   if ((start == null || end == null) && hours == null) return null;
+  // A row with clock times is one shift, so more than a day's hours is a bad
+  // row - refused here rather than stored and paid as 30 hours.
+  if (start != null && end != null && hours != null && hours > MAX_SHIFT_HOURS) return null;
   const money = v => (v == null || !Number.isFinite(Number(v)) ? null : r2(v));
   const gross = money(s.gross), bankPay = money(s.bankPay), rate = statedRate(s.rate);
   return {
@@ -460,6 +463,11 @@ export function applyShiftEdit(shift, fields, others = []) {
   const hasTimes = start != null && end != null;
   if (!hasTimes && hours == null) {
     return { ok: false, field: start == null ? 'start' : 'end', error: 'Add both clock times, or state the hours for a week off.' };
+  }
+  // 08:00 → 08:00 is a 24-hour shift; more than that cannot be one shift. A
+  // week off has no clock times and keeps its own bound (up to 168).
+  if (hasTimes && hours != null && hours > MAX_SHIFT_HOURS) {
+    return { ok: false, field: 'hours', error: `A shift with clock times cannot be longer than ${MAX_SHIFT_HOURS} hours.` };
   }
 
   // The sheet's own pay wins over hours × rate (see shiftPay), which is how its

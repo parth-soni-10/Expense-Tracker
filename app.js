@@ -2,7 +2,7 @@
    Expense Tracker - editorial-minimal SPA
    Hash routing: #dashboard (default) | #add | #history | #balances | #insights
    ============================================================ */
-import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, isValidCheckpointDate, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, takeTescoTrimNotice, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, unreadableBackups, MAX_BACKUP_BYTES, MAX_ENTRY_AMOUNT, downloadText } from './storage.js';
+import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, isValidCheckpointDate, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, takeTescoTrimNotice, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, unreadableBackups, MAX_BACKUP_BYTES, MAX_ENTRY_AMOUNT, downloadText, cents } from './storage.js';
 import { CATEGORIES, METHODS, TABS, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX } from './seed.js';
 import { getSyncSettings, patchSyncSettings, clearSyncSettings, getPrivacyPin, setPrivacyPin, clearPrivacyPin, getBiometricCredential, setBiometricCredential, clearBiometricCredential, DEFAULT_SYNC_ENDPOINT, isDefaultSyncEndpoint } from './settings.js';
 import { syncPull, syncPush, syncTestConnection, syncStatus, syncCheckMirror, mirrorStatus, relativeTime, notifySyncChange, subscribeSync, syncIssueSetupToken, syncExchangeSetupToken } from './sync.js';
@@ -2732,6 +2732,15 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
       const balanceInput = $('input', { type: 'text', inputmode: 'text', value: String(current.toFixed(2)), 'aria-label': `${label} balance`, autocomplete: 'off', style: `width:${isNarrow() ? '96px' : '116px'};padding:6px 8px;border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:12px;` });
       const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:11px;', onClick: saveBalance }, 'Save');
       function saveBalance() {
+        // parseAmount rounds to cents, which would silently turn 12.345 into
+        // 12.35 on a balance. Refuse the third decimal instead, in the same
+        // sentence the entry form uses, so nothing is changed behind the reader.
+        const overPrecise = overPreciseAmount(balanceInput.value);
+        if (overPrecise) {
+          toast(`${overPrecise} has more decimals than euros have cents - round it to two places first.`);
+          balanceInput.focus();
+          return;
+        }
         const target = parseSignedAmount(balanceInput.value);
         // MAX_ENTRY_AMOUNT is the document's own ceiling on one entry, and it
         // was a silent one here: a correction above it was written, then
@@ -5403,7 +5412,7 @@ function computeMilestones() {
   if (budget > 0) {
     for (const key of new Set(state.entries.map(e => monthKey(e.date)))) {
       const spent = entriesForMonth(key).filter(isBudgetSpendingEntry).reduce((s, e) => s + e.amount, 0);
-      if (spent > 0 && spent <= budget) monthsUnderBudget++;
+      if (spent > 0 && cents(spent) <= cents(budget)) monthsUnderBudget++;
     }
   }
   return { monthsUnderBudget, entryCount: state.entries.length };
@@ -6258,7 +6267,10 @@ function formView({ initial = null, onSubmit, onCancel }) {
     if (overPrecise) { toast(`${overPrecise} has more decimals than euros have cents - round it to two places first.`); amountInput.focus(); return; }
     const amt = parseAmount(data.amount);
     if (!Number.isFinite(amt) || amt <= 0) { toast('Enter a valid amount.'); amountInput.focus(); return; }
-    if (amt > 100000) { toast('Amount looks too large - double check.'); amountInput.focus(); return; }
+    // The document's own ceiling, not a second, smaller one: this form used to
+    // refuse €100,000.01 while validateEntry accepted up to MAX_ENTRY_AMOUNT,
+    // so a big figure was refused for no reason the rest of the app shared.
+    if (amt > MAX_ENTRY_AMOUNT) { toast(`That is above the ${entryCapText()} limit for one entry.`); amountInput.focus(); return; }
     if (!isValidCheckpointDate(data.date)) { toast('Pick a valid date.'); dateInput.focus(); return; }
     if (!data.details.trim()) { toast('Add a description.'); detailsInput.focus(); return; }
     if (isTransfer()) {
@@ -6582,7 +6594,9 @@ function screenDashboard() {
     if (!Number.isFinite(value) || value < 0) return false;
     clearTimeout(budgetSaveTimer);
     budgetSaveTimer = setTimeout(() => {
-      if (value === (+state.settings.monthlyBudget || 0)) return;
+      // In cents, not floats: a sum of cent amounts is not exact in binary, and
+      // this equality is what decides whether a budget edit is a change at all.
+      if (cents(value) === cents(state.settings.monthlyBudget)) return;
       state.settings.monthlyBudget = value;
       persist();
       toast(value > 0 ? 'Budget updated.' : 'Budget cleared.');
@@ -7007,7 +7021,7 @@ function screenDashboard() {
         : null);
   const catRow = (cat, val) => {
     const target = +catTargets[cat] || 0;
-    const over = target > 0 && val > target;
+    const over = target > 0 && cents(val) > cents(target);
     const rightEl = $('div', { style: 'display:flex;align-items:center;gap:8px;' });
     const barEl = $('div', { style: 'height:100%;border-radius:99px;transition:width .5s cubic-bezier(0.2,0.8,0.2,1);' });
     const paintBar = () => {
