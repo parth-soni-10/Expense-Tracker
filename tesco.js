@@ -69,10 +69,11 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 // the tax table below it.
 // These are the sheet's own columns for that table - the pay week's number and
 // the row's total included, so every cell of the sheet's table is in the file.
-// Final Bank Pay is not one of them: the sheet carries the week's net on that
-// week's own shift row (column 15 above). A file that keeps a bank column here
-// anyway (this app exported one for a while) still imports: read by name.
-const TESCO_CSV_PAYSLIP_HEADER = Object.freeze(['Week Start Date', 'Pay Date', 'Week', 'PAYE', 'USC', 'PRSI', 'Future Fund', 'Total']);
+// Final Bank Pay is this app's own extra column: a payslip can be the only
+// record of a week (no shift row), and its typed net is money that must survive
+// a round trip. The importer already reads the column by name, so files that
+// keep it on the shift row instead still import exactly as before.
+const TESCO_CSV_PAYSLIP_HEADER = Object.freeze(['Week Start Date', 'Pay Date', 'Week', 'PAYE', 'USC', 'PRSI', 'Future Fund', 'Total', 'Final Bank Pay']);
 
 // csvCell()/csvUnquote()/csvDocument() - the field rule and the document
 // assembler - live in csv.js, shared with storage.js's entries export.
@@ -85,10 +86,13 @@ export function tescoCsv(shifts, payslips, rates, weekNos) {
   // Which shift row carries a week's figures: the week's first row by date, so
   // the Sunday when one was worked and a plain week still exports its totals
   // instead of dropping them.
+  // The row itself, not its date: two shifts can share one date, and comparing
+  // dates wrote the week's figures on BOTH rows, so a spreadsheet summing those
+  // columns counted the week twice.
   const carrier = new Map();
   for (const s of shifts) {
     const ws = weekStartOf(s.date);
-    if (!carrier.has(ws) || s.date < carrier.get(ws)) carrier.set(ws, s.date);
+    if (!carrier.has(ws) || s.date < carrier.get(ws).date) carrier.set(ws, s);
   }
   const rows = [TESCO_CSV_HEADER];
   for (const s of shifts.slice().sort((a, b) => b.date.localeCompare(a.date) || String(b.start).localeCompare(String(a.start)))) {
@@ -104,7 +108,7 @@ export function tescoCsv(shifts, payslips, rates, weekNos) {
       // The app's record that the pay landed is the week's payslip.
       w && w.payslip ? 'Yes' : '',
     ];
-    if (w && carrier.get(ws) === s.date) {
+    if (w && carrier.get(ws) === s) {
       const sim = simulateTax(w.gross, rates);
       row.push(csvNum(w.gross), csvNum(sim.tax), csvNum(sim.pension), csvNum(sim.net),
         // The sheet's Final Bank Pay is typed from a bank statement, so only a
@@ -133,7 +137,7 @@ export function tescoCsv(shifts, payslips, rates, weekNos) {
       // derives the pay date) by the week's Sunday.
       const ws = weekStartOf(p.weekStart);
       const rowWeek = p.weekNo != null ? p.weekNo : weekNumberOf(ws, weekNos);
-      rows.push([p.weekStart, payDateOf(ws), rowWeek, csvNum(p.paye), csvNum(p.usc), csvNum(p.prsi), csvNum(p.futureFund), csvNum(payslipTotal(p))]);
+      rows.push([p.weekStart, payDateOf(ws), rowWeek, csvNum(p.paye), csvNum(p.usc), csvNum(p.prsi), csvNum(p.futureFund), csvNum(payslipTotal(p)), csvNum(p.bankPay)]);
     }
   }
   return csvDocument(rows);
@@ -144,10 +148,28 @@ export function tescoCsv(shifts, payslips, rates, weekNos) {
 // as HH:MM(:SS) or as the bare day fraction Excel stores.
 /** A numeric cell, or null when it holds no number at all (0 stays 0). */
 function csvNumber(raw) {
-  const s = String(raw == null ? '' : raw).replace(/[^\d.-]/g, '');
+  let s = String(raw == null ? '' : raw).trim();
+  if (s === '') return null;
+  // A sheet's cell can carry grouping and a decimal comma (1.234,56), an
+  // English comma grouping (1,234.56) or a bare decimal comma (12,50). Reading
+  // them by stripping every non-digit turned 1.234,56 into 1.23456 - a stated
+  // pay a thousand times too small, rounded to cents without a warning.
+  if (lastSeparator(s) >= 0) {
+    const comma = s.lastIndexOf(','), dot = s.lastIndexOf('.');
+    if (comma >= 0 && dot >= 0) {
+      s = comma > dot ? s.replace(/\./g, '').replace(/,/g, '.') : s.replace(/,/g, '');
+    } else if (comma >= 0) {
+      const parts = s.split(',');
+      s = parts.length > 1 && parts.slice(1).every(p => p.length === 3) ? parts.join('') : s.replace(',', '.');
+    }
+  }
+  s = s.replace(/[^\d.-]/g, '');
   if (s === '' || !Number.isFinite(Number(s))) return null;
   return Number(s);
 }
+/** Index of the last digit-adjacent separator, or -1. Used only to decide
+ *  whether the locale rules in csvNumber have anything to do. */
+function lastSeparator(s) { return Math.max(s.lastIndexOf(','), s.lastIndexOf('.')); }
 
 function csvTime(raw) {
   const s = String(raw == null ? '' : raw).trim();
@@ -257,7 +279,7 @@ export function parseTescoCsv(text) {
     for (const r of rows.slice(slipHead + 1)) {
       const ws = csvDate(r[iWeek]);
       if (!ws || !dateOk(ws)) { skipped++; continue; }
-      const cell = i => i < 0 ? 0 : (Number(String(r[i] == null ? '' : r[i]).replace(/[^\d.-]/g, '')) || 0);
+      const cell = i => { const n = i < 0 ? null : csvNumber(r[i]); return n == null ? 0 : n; };
       // The row's own date, not the week's Sunday: the sheet's tax table holds
       // two rows for one week when it had two pay runs (a correction, say), and
       // snapping both to the Sunday merged them, losing a row's figures.
@@ -270,9 +292,10 @@ export function parseTescoCsv(text) {
       // The net that reached the bank. A blank cell stays "not known" so the
       // week keeps falling back to gross − tax.
       if (iBank >= 0) {
-        const raw = String(r[iBank] == null ? '' : r[iBank]).replace(/[^\d.-]/g, '');
-        const n = Number(raw);
-        if (raw !== '' && Number.isFinite(n)) draft.bankPay = n;
+        // The same locale rule as every other cell: 400,00 is €400.00. Stripping
+        // the comma read it as €40000 - a net a hundred times too large.
+        const n = csvNumber(r[iBank]);
+        if (n != null) draft.bankPay = n;
       }
       // Re-importing the same file must not double a run, so an identical row
       // is skipped rather than appended.
@@ -459,6 +482,10 @@ export function applyShiftEdit(shift, fields, others = []) {
 
   const next = {
     ...base,
+    // The sync merge ranks a row by this stamp. Without it an edited shift tied
+    // with the older copy on another device, which could then win the merge and
+    // push the edit away - a paid figure reverting to a stale one.
+    updatedAt: new Date().toISOString(),
     date,
     start: start == null ? '' : fmtHM(start),
     end: end == null ? '' : fmtHM(end),
@@ -498,6 +525,30 @@ function storedPayslip(p, id, at) {
     ...(bank == null ? {} : { bankPay: bank }),
     createdAt: at,
   };
+}
+
+/** A payslip row's identity for import dedupe. The week's date alone is not the
+ *  row: a Sun→Sat week can hold two pay runs (a correction, a second line), and
+ *  keying by the date silently dropped the second one and its tax. The figures
+ *  make the row, so re-importing the same file still adds nothing. */
+export function payslipKey(p) {
+  return [p.weekStart, p.weekNo == null ? '' : p.weekNo, p.paye, p.usc, p.prsi, p.futureFund, p.bankPay == null ? '' : p.bankPay].join('|');
+}
+
+/** Payslips a batch would add, keyed by payslipKey. Module scope so the rule is
+ *  testable without the screen: `seen` is the caller's set, so one set spans a
+ *  whole import. */
+export function freshSlips(list, seen, at = new Date().toISOString()) {
+  const out = [];
+  for (const p of list) {
+    const draft = storedPayslip(p, uid(), at);
+    if (!draft || !dateOk(draft.weekStart)) continue;
+    const key = payslipKey(draft);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(draft);
+  }
+  return out;
 }
 
 // ---------- quick entry: a shift typed as a sentence ----------
@@ -708,16 +759,15 @@ export function parseShiftText(text, today) {
 
     // The rate is lifted out before the date shapes are read, because "@14.50"
     // is otherwise a perfectly good day-first date (14/50) and the line would
-    // be refused as "14.50 is not a date" rather than priced.
+    // be refused as "14.50 is not a date" rather than priced. An @ that is not
+    // followed by a number is left in the note: "mon 8-4 @tesco" is a shift
+    // with a note, not a mistyped rate.
     const rateText = RATE_RE.exec(rest);
     let rate = null;
     if (rateText) {
       rate = statedRate(rateText[1].replace(',', '.'));
       if (rate == null) { fail(`"${rateText[0].trim()}" is not an hourly rate`); return; }
       take(rateText[0]);
-    } else if (/@/.test(rest)) {
-      fail("the rate after @ should be a number, like @14.50");
-      return;
     }
 
     // Every range-looking token, so two of them ("13-09 8-4") are reported
@@ -1549,19 +1599,6 @@ export function screenTesco(ctx) {
     }
     return out;
   }
-  // A payslip is keyed by the row's own date, so importing an overlapping file
-  // can never duplicate a row - and a week that had two pay runs keeps both.
-  function freshSlips(list, seen) {
-    const out = [];
-    const at = new Date().toISOString();
-    for (const p of list) {
-      const draft = storedPayslip(p, uid(), at);
-      if (!draft || !dateOk(draft.weekStart) || seen.has(draft.weekStart)) continue;
-      seen.add(draft.weekStart);
-      out.push(draft);
-    }
-    return out;
-  }
   // Everything a Tesco action can touch, so `before` is a clean undo snapshot
   // and `next` is the state to write - one step per action, however much it did.
   function snapshot() {
@@ -1628,7 +1665,7 @@ export function screenTesco(ctx) {
   function importTesco(list, slips, numbers) {
     const before = snapshot();
     const fresh = freshShifts(list, new Set(before.shifts.map(s => `${s.date}|${s.start}|${s.end}`)));
-    const freshTax = freshSlips(slips, new Set(before.payslips.map(p => p.weekStart)));
+    const freshTax = freshSlips(slips, new Set(before.payslips.map(payslipKey)));
     // The file's week numbers fill in only what is not already known, so a week
     // you numbered by hand is never overwritten by an older file.
     const weekNosNext = { ...before.weekNos };
@@ -1762,13 +1799,17 @@ export function screenTesco(ctx) {
     const saveBtn = $('button', { type: 'button', class: 'btn btn-primary' }, 'Save');
 
     const inputs = { date: dateIn, start: startIn, end: endIn, hours: hoursIn, rate: rateIn };
-    // Only a rate the user actually changed is sent: an untouched field leaves a
-    // legacy pay total, or the row's stored rate, alone.
+    // Only a field the user actually changed is sent. An untouched rate leaves a
+    // legacy pay total (or the row's stored rate) alone, and an untouched HOURS
+    // field must not keep the old stated hours when the times beside it moved -
+    // that made the preview and the saved pay disagree.
+    const initialHours = target.hours == null ? '' : String(target.hours);
     const read = () => {
       const rate = rateIn.value.trim();
       return {
         date: dateIn.value, start: startIn.value, end: endIn.value,
-        hours: hoursIn.value, note: noteIn.value, special: specialIn.checked,
+        ...(hoursIn.value === initialHours ? {} : { hours: hoursIn.value }),
+        note: noteIn.value, special: specialIn.checked,
         ...(rate === initialRate ? {} : { rate }),
       };
     };

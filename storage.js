@@ -36,7 +36,7 @@ let storageNotice = null;
  * written is left in place rather than dropped, and the registry is only
  * removed once every key has moved.
  */
-function migrateProfileStorage() {
+export function migrateProfileStorage() {
   if (typeof localStorage === 'undefined') return;
   try {
     let failed = false;
@@ -46,6 +46,13 @@ function migrateProfileStorage() {
       try { raw = localStorage.getItem(source); } catch { failed = true; }
       if (raw == null) continue;
       try {
+        // Never overwrite a destination that already has bytes: a previous
+        // migration may have written it and failed to remove the source, and
+        // copying the stale profile over entries added since would lose them.
+        if (localStorage.getItem(destination) != null) {
+          localStorage.removeItem(source);
+          continue;
+        }
         localStorage.setItem(destination, raw);
         if (localStorage.getItem(destination) === raw) localStorage.removeItem(source);
       } catch { failed = true; }
@@ -556,8 +563,8 @@ function tescoMoney(v) {
 /** A row's own hours or pay, when the file stated one - undefined when it did
  *  not or the figure is unusable, so the engine falls back to deriving it. */
 function tescoStated(v, max) {
-  if (v == null || v === '') return undefined;
-  const n = Number(v);
+  if (v == null || (typeof v === 'string' && v.trim() === '')) return undefined;
+  const n = Number(typeof v === 'string' ? v.trim() : v);
   if (!Number.isFinite(n) || n < 0 || n > max) return undefined;
   return Math.round(n * 100) / 100;
 }
@@ -584,7 +591,10 @@ function normalizeTesco(raw) {
       // off with hours and no times at all, and requiring both dropped that row
       // - and the week's bank pay with it.
       const hours = tescoStated(s.hours, 168);
-      if (!start && hours === undefined) continue;
+      // Both clock times or stated hours: a row with only a start (or only an
+      // end) can never price, and keeping it drew a row that was silently worth
+      // nothing.
+      if ((!start || !end) && hours === undefined) continue;
       const gross = tescoStated(s.gross, 100000);
       // The shift's own hourly rate override (see shiftPay): a RATE, kept beside
       // the stated pay the sheet's Total column carries, because an old pay
@@ -606,6 +616,10 @@ function normalizeTesco(raw) {
         note: typeof s.note === 'string' ? s.note.slice(0, 120) : '',
         special: !!s.special,
         createdAt: typeof s.createdAt === 'string' ? s.createdAt : undefined,
+        // The edit stamp the sync merge ranks by. Dropping it here made an
+        // edited shift tie with the older copy on the other device, and the
+        // stale one could win and push the edit away.
+        updatedAt: typeof s.updatedAt === 'string' ? s.updatedAt : undefined,
       });
       if (out.shifts.length >= TESCO_MAX_SHIFTS) break;
     }
@@ -635,6 +649,7 @@ function normalizeTesco(raw) {
         // week with no figure keeps falling back to gross − tax.
         bankPay: p.bankPay == null || p.bankPay === '' || !Number.isFinite(Number(p.bankPay)) ? undefined : tescoMoney(p.bankPay),
         createdAt: typeof p.createdAt === 'string' ? p.createdAt : undefined,
+        updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : undefined,
       });
       if (out.payslips.length >= TESCO_MAX_PAYSLIPS) break;
     }
@@ -977,7 +992,15 @@ export function parseBackup(text) {
     return { ok: false, reason: 'not-a-backup' };
   }
   if (parsed.entries.length > MAX_BACKUP_ENTRIES) return { ok: false, reason: 'too-large' };
-  const raw = JSON.parse(JSON.stringify(parsed));
+  // JSON.stringify throws a RangeError on absurdly deep nesting (JSON.parse
+  // itself accepts it), so the clone is the one step that could break the
+  // promise this function makes: it answers, it never throws.
+  let raw;
+  try {
+    raw = JSON.parse(JSON.stringify(parsed));
+  } catch {
+    return { ok: false, reason: 'unreadable' };
+  }
   if (raw.settings && typeof raw.settings === 'object' && !Array.isArray(raw.settings)) {
     delete raw.settings.pinHash;
   } else if (raw.settings !== undefined) {
@@ -993,7 +1016,11 @@ export function parseBackup(text) {
   // a successful restore of nothing at all.
   const kept = state.entries.length;
   const dropped = raw.entries.length - kept;
-  return { ok: true, state, kept, dropped };
+  // A ledger can be all Tesco Pay: shifts and payslips are data too, and the
+  // caller's "is this backup empty?" question has to see them.
+  const shifts = Array.isArray(state.tesco?.shifts) ? state.tesco.shifts.length : 0;
+  const payslips = Array.isArray(state.tesco?.payslips) ? state.tesco.payslips.length : 0;
+  return { ok: true, state, kept, dropped, shifts, payslips };
 }
 
 /** Does `merged` hold anything the document it was merged from (`incoming`)

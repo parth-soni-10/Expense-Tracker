@@ -34,8 +34,10 @@ const MAX_PUSH_BYTES = 6 * 1024 * 1024;
 // and none of those improve by resending the same bytes. Retrying them on a
 // timer is how a permanent 403 (token without contents:write) becomes a request
 // every 15 seconds. 5xx and platform errors stay transient, because they do
-// recover on their own.
-function reasonForStatus(status) {
+// recover on their own. A 408 or 429 is the exception: it says "try later", and
+// treating it as rejected told the app never to retry the same document again.
+export function reasonForStatus(status) {
+  if (status === 408 || status === 429) return 'http';
   if (status === 409 || status === 422) return 'conflict';
   if (status >= 400 && status < 500) return 'rejected';
   return 'http';

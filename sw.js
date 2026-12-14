@@ -128,6 +128,7 @@ self.addEventListener('fetch', (e) => {
   const hasStaticExt = STATIC_EXT.some(ext => url.pathname.toLowerCase().endsWith(ext));
   const cacheable = url.origin === self.location.origin
     && hasStaticExt
+    && !url.pathname.startsWith('/api/')
     && !url.pathname.startsWith('/.netlify/')
     && !e.request.headers.has('X-Cents-Password');
   // `cache: 'no-store'` stops the browser's own HTTP cache from short-circuiting
@@ -248,8 +249,15 @@ self.addEventListener('message', (event) => {
       const url = new URL('/index.html', self.location.origin).href;
       if (!(await noteBuild(text))) return;
       // Also refresh the cached navigation fallback so an offline open after
-      // this point boots the new build, not the stale one.
-      caches.open(CACHE).then((c) => c.put(new Request('/index.html'), copy)).catch(() => {});
+      // this point boots the new build, not the stale one. Both spellings are
+      // written: `/` is what the install-time SHELL copy holds and what a phone
+      // opens, and it was never refreshed - an offline root could boot HTML
+      // from the day the worker was installed.
+      const forRoot = copy.clone();
+      caches.open(CACHE).then((c) => Promise.all([
+        c.put(new Request('/index.html'), copy),
+        c.put(new Request('/'), forRoot),
+      ])).catch(() => {});
       await tellClients(url);
     })
     .catch(() => {});

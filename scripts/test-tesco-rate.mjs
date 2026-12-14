@@ -209,10 +209,14 @@ const normal = TESCO_RATE_DEFAULTS.normal;
   const comma = parseShiftText('mon 7h @14,50', '2026-10-13');
   ok('a comma decimal is a rate', comma.shifts[0].rate, 14.5);
 
-  const typo = parseShiftText('mon 7h @cheap', '2026-10-13');
-  ok('an @ with no number is a problem, not a note', typo.problems.length, 1);
-  ok('and says what a rate looks like', /@14\.50/.test(typo.problems[0].error), true);
-  ok('with nothing stored from the line', typo.shifts.length, 0);
+  // An @ that is not a rate is a note, not a reason to refuse the line:
+  // "mon 8-4 @tesco" is a shift somebody tagged, and rejecting it made the
+  // rate field the enemy of every note with an at-sign in it.
+  const tag = parseShiftText('mon 7h @tesco', '2026-10-13');
+  ok('an @ with no number stays in the note', tag.shifts[0].note, '@tesco');
+  ok('and the line still parses', tag.problems.length, 0);
+  ok('with no rate invented for it', 'rate' in tag.shifts[0], false);
+  ok('so it pays the card rate', shiftPay(tag.shifts[0], {}).gross, Math.round(7 * normal * 100) / 100);
 
   const free = parseShiftText('mon 7h', '2026-10-13');
   ok('a line with no @ carries no rate', 'rate' in free.shifts[0], false);
