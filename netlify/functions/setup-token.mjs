@@ -14,13 +14,16 @@
        token without the server secret.
    POST with header  X-Cents-Setup-Token: <token>
      → redeems the token for the app password - ONCE. Redemption
-       records the token's hash in the durable store (Netlify
-       Blobs) atomically, so a spent link can never be redeemed
-       again (the receiving device keeps the real password and
-       keeps syncing; only the LINK is single-use). An already-
-       spent token returns 410, indistinguishable from expiry to
-       the client, which is correct: both mean "generate a fresh
-       link".
+       claims the token's hash in the durable store (a KV namespace)
+       with a write-and-read-back claim: two simultaneous redemptions
+       both write, then read the stored id, and only the caller that
+       reads its OWN id back is told it won (see store.mjs's
+       claimIfNew for what KV can and cannot promise). A spent link
+       can never be redeemed again (the receiving device keeps the
+       real password and keeps syncing; only the LINK is single-use).
+       An already-spent token returns 410, indistinguishable from
+       expiry to the client, which is correct: both mean "generate a
+       fresh link".
 
    Auth model: whoever holds an UNUSED token holds the capability -
    treat setup links like passwords. Tokens cannot be forged or
@@ -114,7 +117,7 @@ export default async (request, _context) => {
       if (redeemed.expired) return err('Setup token expired - generate a new link', 410, cors);
       return err('Setup token is invalid', 401, cors);
     }
-    // Consume atomically: only the first redemption of a given token wins.
+    // Consume once: only the caller that reads its own claim id back wins.
     // Both a spent token and an expired one surface as 410 - the client's
     // only correct action either way is "generate a fresh link".
     const store = await getStore();

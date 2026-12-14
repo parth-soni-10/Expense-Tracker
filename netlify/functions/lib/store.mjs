@@ -30,6 +30,13 @@
    ============================================================ */
 
 const DEFAULT_STORE = 'cents-security';
+// See claimIfNew: the window a concurrent claim has to land before the read-back.
+// A KV write is visible immediately where it was made, so this only leaves room
+// for the other request's write, it does not wait for cross-location copies.
+const CLAIM_SETTLE_MS = 80;
+const newClaimId = () => (globalThis.crypto?.randomUUID
+  ? globalThis.crypto.randomUUID()
+  : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 let durableModule = null;
 const durableStores = new Map();
@@ -112,16 +119,30 @@ function wrapDurable(blobs) {
     getJSON: async (key) => {
       const raw = await blobs.get(key);
       if (raw == null) return null;
-      try { return JSON.parse(raw); } catch { return null; }
+      // A stored value that is not JSON is damage, not an absent key. Answering
+      // null here is how a corrupt cloud record would read as "no document" and
+      // be overwritten by the next save.
+      try { return JSON.parse(raw); } catch { throw new Error('stored value is not JSON'); }
     },
     claimIfNew: async (key, value) => {
-      // Blobs has no server-side compare-and-swap; emulate with an explicit
-      // get-then-set. Fine for the token store's practical race window, and
-      // documented as best-effort in the token module.
+      // KV has no server-side compare-and-swap. This is the smallest protocol
+      // that behaves like one: the common case (already spent) is one read; a
+      // free key is WON by writing a random claim id, letting any concurrent
+      // writer land, and reading back to see whose id is stored. Exactly one
+      // caller can read its own id back in the same location, and a caller that
+      // reads a different id fails closed instead of redeeming a link twice.
+      // KV is eventually consistent across locations, so a claim in another
+      // region can arrive later; that is the platform's documented limit, not
+      // something this protocol can remove, and it is why the id is checked at
+      // all instead of trusting the write's own success.
       const existing = await blobs.get(key);
       if (existing != null) return { modified: false };
-      await blobs.set(key, JSON.stringify(value));
-      return { modified: true };
+      const claim = newClaimId();
+      await blobs.set(key, JSON.stringify({ ...value, _claim: claim }));
+      await new Promise(resolve => setTimeout(resolve, CLAIM_SETTLE_MS));
+      let stored = null;
+      try { stored = JSON.parse(await blobs.get(key)); } catch { /* absent or not ours */ }
+      return { modified: !!(stored && stored._claim === claim) };
     },
     del: (key) => blobs.delete(key),
     list: (prefix = '') => blobs.list({ prefix }).then(r => r.blobs || []),

@@ -111,6 +111,14 @@ import { ghFetch, decodeBase64, encodeBase64, contentsPath, mirrorConfigured } f
 // like "nothing here").
 const CLOUD_STORE = 'cents-cloud';
 const keyFor = profileId => `doc/${profileId}.json`;
+// How long a write waits before asking the store what it holds. A KV write is
+// visible immediately in the location that made it, so this is not waiting for
+// consistency - it is leaving room for a second writer's in-flight write to
+// land before the read-back, which is the race the check exists to catch.
+const CLOUD_CLAIM_SETTLE_MS = 80;
+const newWriteId = () => (globalThis.crypto?.randomUUID
+  ? globalThis.crypto.randomUUID()
+  : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 /** Infrastructure failure a caller should report rather than swallow. */
 export class CloudError extends Error {
@@ -330,9 +338,20 @@ export async function writeCloudDoc(profileId, config, { content, expectedVersio
   // judged a different version, and an "in sync" left over from the last save
   // would read as a statement about this one. It arrives with the check below.
   if (durable) {
+    // A compare-and-set KV does not have: write, let a concurrent writer land,
+    // then read back and ask whether the stored value is still OURS. The loser
+    // gets a conflict instead of a success, so its document is never believed
+    // saved while another one is stored. Same-location KV is read-after-write
+    // consistent, which is what makes the check meaningful; a writer in another
+    // location converges later, and the client's pull-merge-retry path is what
+    // still merges its change in. See CLOUD_CLAIM_SETTLE_MS.
+    const writeId = newWriteId();
     try {
-      await store.setJSON(key, { v: 1, version, updatedAt, content,
+      await store.setJSON(key, { v: 1, version, updatedAt, content, writeId,
         ghSha: ghSha || null, ghCommit: rec?.ghCommit || null });
+      await new Promise(resolve => setTimeout(resolve, CLOUD_CLAIM_SETTLE_MS));
+      const live = await store.getJSON(key);
+      if (!live || live.writeId !== writeId) return { conflict: true };
     } catch (e) {
       console.error('cents cloud: primary write failed', e?.message || e);
       // The store this deployment commits to has to have taken it (TWO MODES
@@ -359,7 +378,7 @@ export async function writeCloudDoc(profileId, config, { content, expectedVersio
     // patching over. A record that has moved on keeps neither.
     if (durable) {
       try {
-        const live = await readRecord(store, key);
+        const live = await readRecordQuiet(store, key);
         if (live && live.version === version) {
           const patch = { mirror: verdict };
           // A write that failed leaves the sha we already had: it still names
@@ -388,19 +407,27 @@ export async function writeCloudDoc(profileId, config, { content, expectedVersio
   return { ok: true, version, updatedAt, commitSha: wrote?.commit || null, mirrored: !!wrote, mirror: verdict };
 }
 
-/** A stored record, or null when absent, unreadable or from an older shape. */
+/** A stored record, or null when the read SUCCEEDED and found nothing (or an
+ *  older shape). A read that failed is an error, never an absence: answering
+ *  "no document" there lets a save with `expectedVersion: null` write over a
+ *  document that was only unreachable for a second. */
 async function readRecord(store, key) {
+  let rec;
   try {
-    const rec = await store.getJSON(key);
-    return rec && typeof rec === 'object' && rec.content != null && typeof rec.version === 'string'
-      ? rec
-      : null;
+    rec = await store.getJSON(key);
   } catch (e) {
-    // Treat an unreadable primary as absent: the caller then answers from the
-    // mirror, which is still a truthful copy, rather than failing the request.
-    console.error('cents cloud: primary read failed, using the mirror', e?.message || e);
-    return null;
+    console.error('cents cloud: primary read failed', e?.message || e);
+    throw new CloudError('Reading the cloud copy failed', 503);
   }
+  return rec && typeof rec === 'object' && rec.content != null && typeof rec.version === 'string'
+    ? rec
+    : null;
+}
+
+/** The best-effort form, for the mirror's background patch: its failure is
+ *  logged and the save still stands, because the primary took the document. */
+async function readRecordQuiet(store, key) {
+  try { return await readRecord(store, key); } catch { return null; }
 }
 
 /** Read the GitHub copy. `ghSha` is not part of the document - the writer
