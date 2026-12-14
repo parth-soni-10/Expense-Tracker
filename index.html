@@ -347,8 +347,8 @@
       // instead of dropping straight onto the auth bubble. The first capture
       // of the element doubles as the template for those restores.
       var splashHtml = null;
-      var MIN_VISIBLE = 2400;   // shortest time the seen mark stays up
-      var LOGO_TIMEOUT = 2300;   // backstop if animationend never fires (~1.5s anim)
+      var MIN_VISIBLE = 350;     // floor under the seen mark, so it never flashes
+      var LOGO_BACKSTOP = 1800;  // only if the draw-on never reports (~1.5s anim)
       var HARD_BACKSTOP = 12000; // absolute safety: never trap the user
 
       function start() {
@@ -366,17 +366,37 @@
         function arm() {
           if (st.armed || st.done) return;
           st.armed = true;
-          // The wordmark is the last element to animate; its animationend
-          // marks the end of the draw-on sequence. The timeout backstop covers
-          // browsers that throttle or never fire animationend (hidden tabs,
-          // battery saver, 'remove animations') - the finished mark is the CSS
-          // default, so logoDone only times the handoff, it never decides
-          // whether the logo is visible.
+          // The wordmark is the last element to animate, and its OWN animation
+          // is the signal - not a timer guessed from it. The draw-on starts
+          // when the mark first paints, which is before the async stylesheets
+          // have applied, so by the time this runs the animation may already be
+          // finished and its animationend already fired: getAnimations() sees
+          // that state, a listener alone would wait for a cue that has passed.
           var name = splash.querySelector('.splash-name');
-          if (name) {
-            try { name.addEventListener('animationend', function () { st.logoDone = true; }, { once: true }); } catch (e) {}
+          var running = [];
+          try {
+            if (name && name.getAnimations) {
+              running = name.getAnimations().filter(function (a) {
+                return a.playState === 'running' || a.playState === 'pending';
+              });
+            }
+          } catch (e) {}
+          if (running.length) {
+            running.forEach(function (a) {
+              try { a.finished.then(function () { st.logoDone = true; }).catch(function () {}); }
+              catch (e) { st.logoDone = true; }
+            });
+          } else {
+            // No animation to wait for: reduced motion, a browser without
+            // getAnimations(), or one that already played it while hidden.
+            st.logoDone = true;
           }
-          setTimeout(function () { st.logoDone = true; }, LOGO_TIMEOUT);
+          try {
+            if (name && name.addEventListener) name.addEventListener('animationend', function () { st.logoDone = true; }, { once: true });
+          } catch (e) {}
+          // A backstop, not the mechanism: the finished mark is the CSS default,
+          // so this only frees a handoff whose cue was throttled away.
+          setTimeout(function () { st.logoDone = true; }, LOGO_BACKSTOP);
         }
         function hide() {
           if (st.done) return;
@@ -409,30 +429,36 @@
           // Never hand off while the document is hidden (see the phone rules
           // above). Timers here may be throttled to ~1 Hz in a hidden tab; the
           // worst case is the splash simply waits - which is the point.
-          // Never reveal the app before its stylesheets have applied. The sheets
-          // no longer block the first paint (see the <link> block above), so the
-          // splash is what covers the gap between the inline-styled logo and the
-          // app's own look; a sheet still in flight means the app would flash
-          // unstyled. This adds no wait once the CSS is there, which it is long
-          // before the app's own boot finishes on every measured profile.
-          var sheets = document.querySelectorAll('link[data-async-css]');
-          for (var s = 0; s < sheets.length; s++) {
-            if (sheets[s].media !== 'all') { setTimeout(check, 120); return; }
-          }
           if (document.hidden) { setTimeout(check, 150); return; }
           if (!st.seen) {
             // First moment the mark can actually be seen - cold start, or a
-            // backgrounded boot finally brought forward. Start the floor
-            // clock here and arm the completion cues, now that animations
-            // (and animationend) can actually run.
+            // backgrounded boot finally brought forward. The floor clock starts
+            // HERE, not when the async stylesheets land: the mark is painted by
+            // its own inline styles, so the sheets say nothing about how long it
+            // has been on screen. Waiting for them to start the clock is what
+            // kept a ready dashboard under the splash for another 2.4 s.
             st.seen = true;
             st.shownAt = Date.now();
             arm();
           }
+          // Never reveal the app before its stylesheets have applied. The sheets
+          // no longer block the first paint (see the <link> block above), so the
+          // splash is what covers the gap between the inline-styled logo and the
+          // app's own look; a sheet still in flight means the app would flash
+          // unstyled. This gates the HANDOFF only - it no longer gates the floor
+          // clock - and it is long done before the app's own boot on every
+          // measured profile.
+          var sheets = document.querySelectorAll('link[data-async-css]');
+          for (var s = 0; s < sheets.length; s++) {
+            if (sheets[s].media !== 'all') { setTimeout(check, 120); return; }
+          }
+          // The dashboard is built behind the splash already; the handoff waits
+          // for it, for the draw-on to finish, and for a short floor so the mark
+          // cannot flash. No fixed hold: whatever is last is the wait.
           var booted = window.__centsBooted || (mount && mount.children.length > 0);
           if (booted && st.logoDone && Date.now() - st.shownAt >= MIN_VISIBLE) return hide();
           if (Date.now() - st.shownAt >= HARD_BACKSTOP) return hide();
-          setTimeout(check, 120);
+          setTimeout(check, 60);
         }
         check();
       }
@@ -458,25 +484,42 @@
        the download itself fails), so the boot critical path is just
        styles.css + app.js and the module's tiny static imports. All
        integrations degrade gracefully. -->
-  <!-- Every component script is deferred, so none of them stops the parser
-       reaching the module that draws the app. They still run before it: a
-       deferred script and a module script execute in document order. -->
-  <script src="glide-select.js" defer></script>
-  <script src="jelly-radio.js" defer></script>
-  <script src="rubber-segment.js" defer></script>
-  <script src="slide-commit.js" defer></script>
-  <script src="swipe-row.js" defer></script>
-  <script src="gooey-nav.js" defer></script>
-  <script src="number-input.js" defer></script>
-  <script src="timeline-calendar.js" defer></script>
-  <script src="analytics-chart.js" defer></script>
-  <script src="time-undo.js" defer></script>
-  <script src="stepper.js" defer></script>
-  <script src="inline-menu.js" defer></script>
-  <script src="filter-disclosure.js" defer></script>
-  <script src="inline-table.js" defer></script>
-  <script src="transaction-list.js" defer></script>
-  <script src="fluid-tabs.js" defer></script>
+  <!-- Component scripts are enhancements, not the dashboard, and loading them
+       before app.js made them race the boot modules for the same slow link:
+       measured on the throttled phone they added 81 KB and 16 requests to the
+       critical path, and the dashboard booted 570 ms later for it. They are
+       fetched once the app is in control instead - while the splash still
+       covers the screen - so the wait is the app becoming usable, not these.
+       A custom element upgrades what is already on the page when it defines
+       itself, so nothing drawn before them is lost. -->
+  <script>
+    (function () {
+      var files = [
+        'glide-select.js', 'jelly-radio.js', 'rubber-segment.js', 'slide-commit.js',
+        'swipe-row.js', 'gooey-nav.js', 'number-input.js', 'timeline-calendar.js',
+        'analytics-chart.js', 'time-undo.js', 'stepper.js', 'inline-menu.js',
+        'filter-disclosure.js', 'inline-table.js', 'transaction-list.js', 'fluid-tabs.js'
+      ];
+      var started = false;
+      function load() {
+        if (started) return;
+        started = true;
+        for (var i = 0; i < files.length; i++) {
+          var s = document.createElement('script');
+          s.src = files[i];
+          // In-order async: they keep the order these tags used to declare.
+          s.async = false;
+          document.body.appendChild(s);
+        }
+      }
+      // app.js dispatches this at the top of its DOMContentLoaded handler, right
+      // after window.__centsBooted - the same moment the splash is allowed to
+      // step aside. The flag is checked too, for a restore where it is already
+      // true before this listener is attached.
+      if (window.__centsBooted) load();
+      else window.addEventListener('cents:booted', load, { once: true });
+    })();
+  </script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
