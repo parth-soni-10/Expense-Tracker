@@ -131,10 +131,40 @@ function mergeFunIncomeRates(older, newer) {
   return [...byDate.values()].sort((a, b) => a.from.localeCompare(b.from));
 }
 
-/** Merge settings. Scalars from the newer side; collections unioned. */
+/** Per-field edit stamps, one map either side. A field's stamp is the moment
+ *  THIS device last changed that field; the merge takes the later one, so a
+ *  budget edited on the phone at 10:00 survives a currency change on the
+ *  laptop at 10:05 even though the laptop's whole document is fresher.
+ *  Unions by key, latest stamp wins. */
+function mergeSettingTimes(local = {}, cloud = {}) {
+  const out = {};
+  for (const [key, value] of [...Object.entries(local || {}), ...Object.entries(cloud || {})]) {
+    if (typeof value !== 'string') continue;
+    const t = Date.parse(value);
+    if (!Number.isFinite(t)) continue;
+    if (!out[key] || t >= Date.parse(out[key])) out[key] = value;
+  }
+  return out;
+}
+
+/** Settings keys whose own merge is finer than "newest edit wins for the whole
+ *  field": id unions, per-key maps and the coin max. Everything else takes the
+ *  side with the later settingUpdatedAt stamp. */
+const SETTINGS_WITH_OWN_RULE = new Set([
+  'customCategories', 'customMethods', 'methodHidden', 'recurring', 'coins',
+  'categoryBudgets', 'tescoWeekNos', 'tescoHoliday', 'tescoGiftCard',
+  'lidlGiftCard', 'tescoPayLedger', 'deletedEntryIds', 'funIncomeRates',
+  'settingUpdatedAt',
+]);
+
+/** Merge settings. Each field takes the side whose stamp is later, falling
+ *  back to the document-level fresher side where neither has a stamp;
+ *  collections keep their own finer rules, and coins keep the larger count. */
 function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
   const older = cloudFresher ? localSettings : cloudSettings;
   const newer = cloudFresher ? cloudSettings : localSettings;
+  const localTimes = localSettings.settingUpdatedAt || {};
+  const cloudTimes = cloudSettings.settingUpdatedAt || {};
   const deletedEntryIds = unionIds(localSettings.deletedEntryIds, cloudSettings.deletedEntryIds);
   // The holiday balance is three scalars plus optional per-row corrections.
   // Scalars merge key by key, and so does the correction map: a credit fixed on
@@ -147,7 +177,7 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
   };
   if (Object.keys(holidayRowHours).length) tescoHoliday.rowHours = holidayRowHours;
   else delete tescoHoliday.rowHours;
-  return {
+  const merged = {
     ...newer,
     customCategories: unionById(older.customCategories, newer.customCategories),
     // Fun income rate steps are dated history: a step set on either device
@@ -197,7 +227,23 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
     // side's figure - and a fill recognised on one device stays a fill here.
     tescoPayLedger: { ...(older.tescoPayLedger || {}), ...(newer.tescoPayLedger || {}) },
     deletedEntryIds,
+    settingUpdatedAt: mergeSettingTimes(localTimes, cloudTimes),
   };
+  // Ordinary settings fields: the later per-field stamp wins, and a field only
+  // one side has a stamp for is that side's (an edit, however old, beats a
+  // value nobody edited). No stamps at all falls back to the document order
+  // the spread above already chose.
+  for (const key of new Set([...Object.keys(localSettings), ...Object.keys(cloudSettings)])) {
+    if (SETTINGS_WITH_OWN_RULE.has(key)) continue;
+    const localAt = Date.parse(localTimes[key] || '');
+    const cloudAt = Date.parse(cloudTimes[key] || '');
+    if (!Number.isFinite(localAt) && !Number.isFinite(cloudAt)) continue;
+    const fromLocal = Number.isFinite(localAt) && (!Number.isFinite(cloudAt) || localAt > cloudAt);
+    const winner = fromLocal ? localSettings : cloudSettings;
+    if (Object.prototype.hasOwnProperty.call(winner, key)) merged[key] = winner[key];
+    else delete merged[key];
+  }
+  return merged;
 }
 
 /** Merge two full state documents into one raw state object (unvalidated -

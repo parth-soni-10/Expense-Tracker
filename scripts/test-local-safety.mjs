@@ -136,6 +136,44 @@ const KEY = 'expense-tracker:v1';
     overlap.settings.deletedEntryIds.filter(id => id === 'same').length, 1);
 }
 
+// ============================================================
+// 5. Settings merge per field; coins keep the larger count (item 229)
+// ============================================================
+{
+  const doc = (settings, at) => ({ schemaVersion: 2, entries: [], settings, lastLocalChangeAt: at, tesco: {} });
+  const local = doc({
+    monthlyBudget: 900, currency: '€',
+    settingUpdatedAt: { monthlyBudget: '2026-12-01T10:00:00.000Z' },
+  }, '2026-12-01T10:00:00.000Z');
+  const cloud = doc({
+    monthlyBudget: 500, currency: '$',
+    settingUpdatedAt: { currency: '2026-12-02T10:00:00.000Z' },
+  }, '2026-12-02T10:00:00.000Z');
+  const merged = mergeStates(local, cloud);
+  ok('each settings field takes its own newest edit',
+    [merged.settings.monthlyBudget, merged.settings.currency], [900, '$']);
+  ok('and the stamps union', merged.settings.settingUpdatedAt.monthlyBudget, '2026-12-01T10:00:00.000Z');
+  ok('a field with no stamp still follows the fresher document',
+    mergeStates(doc({ monthlyBudget: 900, currency: '€' }, '2026-12-01T10:00:00.000Z'),
+      doc({ monthlyBudget: 500, currency: '$' }, '2026-12-02T10:00:00.000Z')).settings.currency, '$');
+
+  const coins = mergeStates(
+    doc({ coins: { '1': 3, '2': 1 } }, '2026-12-01T10:00:00.000Z'),
+    doc({ coins: { '1': 5 } }, '2026-12-02T10:00:00.000Z')).settings.coins;
+  ok('coins keep the larger count, so earned coins are never lost', [coins['1'], coins['2']], [5, 1]);
+
+  const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  okTrue('the app stamps per-field settings edits before each write',
+    /function stampSettingChanges\(\)/.test(appSrc) && /times\[key\] = stamp;/.test(appSrc));
+  okTrue('the sync screen states the rule in one line',
+    /Settings merge field by field, and the newest edit wins\. Coin counts keep the larger number\./.test(appSrc));
+  okTrue('the import screen says an import only adds rows',
+    /An import adds rows\. It never removes one\./.test(appSrc));
+  const storageSrc = readFileSync(new URL('../storage.js', import.meta.url), 'utf8');
+  okTrue('and validateState keeps the stamps it is given',
+    /settingUpdatedAt: normalizeSettingTimes/.test(storageSrc));
+}
+
 if (fails.length) {
   console.error(`\ntest-local-safety: ${fails.length} failed, ${pass} passed\n`);
   for (const f of fails) console.error(`  ✗ ${f}\n`);

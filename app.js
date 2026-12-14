@@ -227,6 +227,13 @@ function _wireChipSortableNow(containerEl) {
 
 let state = loadState();
 
+// The settings values as they were last written. persist() compares against
+// this to stamp only the fields a person actually changed; the stamps are what
+// the cloud merge uses to pick a winner field by field. Not document data.
+let settingsSnapshot = Object.fromEntries(Object.entries(state.settings)
+  .filter(([key]) => key !== 'settingUpdatedAt')
+  .map(([key, value]) => [key, JSON.stringify(value)]));
+
 // One-time boot migration: the retired `settled` transfer flag is no longer
 // part of the data model. validateState drops it during load, and this write
 // back makes the next load start from the cleaned state too - so stored data,
@@ -1306,6 +1313,28 @@ function openPinSettings() {
   });
 }
 
+/** Stamp the settings fields whose VALUE changed since the last write. The
+ *  cloud merge takes each field from the side that edited it later; a whole
+ *  document timestamp cannot say that, so a budget changed at 10:00 and a
+ *  currency changed at 10:05 on another device would lose one of the two.
+ *  One small JSON compare per field, and only on a write. */
+function stampSettingChanges() {
+  const stamp = new Date().toISOString();
+  const times = { ...(state.settings.settingUpdatedAt || {}) };
+  const next = {};
+  for (const [key, value] of Object.entries(state.settings)) {
+    if (key === 'settingUpdatedAt') continue;
+    const json = JSON.stringify(value);
+    next[key] = json;
+    if (settingsSnapshot && settingsSnapshot[key] !== json) times[key] = stamp;
+  }
+  for (const key of Object.keys(settingsSnapshot || {})) {
+    if (!(key in next)) times[key] = stamp;
+  }
+  state.settings.settingUpdatedAt = times;
+  settingsSnapshot = next;
+}
+
 let persistFlushQueued = false;
 let persistDirtyAgain = false;
 function persist() {
@@ -1315,6 +1344,7 @@ function persist() {
   // the home cash widget reflects cash payments - runs before saveState so the
   // fresh coins are persisted with this same revision.
   ensureCashCoins();
+  stampSettingChanges();
   clearBalanceCaches();
   syncRevision++;
   const writeNow = () => {
@@ -1652,7 +1682,7 @@ async function importCsvFromText(text, source) {
   try {
     ok = await swalConfirm({
       title: 'Import this CSV?',
-      text: `Merge ${verdict.kept} ${verdict.kept === 1 ? 'entry' : 'entries'} from ${source}? Nothing on this device is deleted - imported rows are added to what is already here.`
+      text: `An import adds rows. It never removes one. Merge ${verdict.kept} ${verdict.kept === 1 ? 'entry' : 'entries'} from ${source} into what is already here?`
         + (verdict.dropped ? ` (${verdict.dropped} unreadable ${verdict.dropped === 1 ? 'row was' : 'rows were'} skipped.)` : '')
         + (verdict.duplicates ? ` (${verdict.duplicates} ${verdict.duplicates === 1 ? 'row' : 'rows'} already in your ledger.)` : ''),
       confirmButtonText: 'Import',
@@ -9594,6 +9624,9 @@ function openSyncSettings() {
     if (s.lastError) {
       modal.appendChild($('p', { style: 'font-size:13px;color:var(--negative);margin:0 0 18px;font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;' }, 'Last error: ', s.lastError));
     }
+    // The merge rule, said where a person setting sync up will read it.
+    modal.appendChild($('p', { class: 'muted', style: 'font-size:12px;line-height:1.45;margin:0 0 18px;' },
+      'Settings merge field by field, and the newest edit wins. Coin counts keep the larger number.'));
 
     // Endpoint + password form
     const endpointInput = $('input', { type: 'text', value: s.endpoint, 'aria-label': 'Sync endpoint URL', placeholder: DEFAULT_SYNC_ENDPOINT, autocomplete: 'off' });
