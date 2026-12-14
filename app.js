@@ -868,7 +868,9 @@ function showOnboarding() {
       primaryEl.textContent = 'Continue';
       skipEl.textContent = 'Skip';
       primaryEl.onclick = () => {
-        const value = parseFloat(budget.value);
+        // parseAmount, not parseFloat: "12,50" is twelve euro fifty, and a
+        // third decimal is not a cent figure the document accepts.
+        const value = parseAmount(budget.value);
         if (Number.isFinite(value) && value >= 0) {
           state.settings.monthlyBudget = Math.min(value, 1_000_000);
           persist();
@@ -1319,9 +1321,15 @@ function persist() {
     // A rejected write (storage full, or blocked entirely) means the change the
     // user just made is not on disk. Say so once, rather than letting a reload
     // silently reveal that it never saved.
-    if (saveState(state) === false && !saveFailureNotified) {
-      saveFailureNotified = true;
-      raiseNotice('Your change was not saved: this device is out of space. Export a backup (menu \u2192 Data \u2192 Export data), then remove some entries and try again.');
+    if (saveState(state) === false) {
+      if (!saveFailureNotified) {
+        saveFailureNotified = true;
+        raiseNotice('Your change was not saved: this device is out of space. Export a backup (menu \u2192 Data \u2192 Export data), then remove some entries and try again.');
+      }
+    } else {
+      // A write that works again means the device has room once more: the next
+      // failure has to speak up, not inherit this session's earlier silence.
+      saveFailureNotified = false;
     }
   };
   // The first write of a tick lands synchronously  anything reading storage
@@ -1495,7 +1503,12 @@ let restoreConfirmOpen = false;
 async function restoreFromText(text, source) {
   const verdict = parseBackup(text);
   if (!verdict.ok) { toast(BACKUP_REFUSAL[verdict.reason] || 'That file could not be read as a backup.'); return; }
-  if (!verdict.kept) {
+  // A ledger can hold Tesco shifts without a single spending entry, and that
+  // backup is not empty: its shifts and payslips are the whole of that user's
+  // data. Counting only entries refused it with "That backup is empty."
+  const shifts = verdict.shifts || 0;
+  const slips = verdict.payslips || 0;
+  if (!verdict.kept && !shifts && !slips) {
     toast(verdict.dropped
       ? `That backup has ${verdict.dropped} entries and none of them could be read.`
       : 'That backup is empty.');
@@ -1504,10 +1517,14 @@ async function restoreFromText(text, source) {
   if (restoreConfirmOpen) return;   // a second pick while the dialog is up
   restoreConfirmOpen = true;
   let ok = false;
+  const counted = [];
+  if (verdict.kept) counted.push(`${verdict.kept} ${verdict.kept === 1 ? 'entry' : 'entries'}`);
+  if (shifts) counted.push(`${shifts} ${shifts === 1 ? 'shift' : 'shifts'}`);
+  if (slips) counted.push(`${slips} ${slips === 1 ? 'payslip week' : 'payslip weeks'}`);
   try {
     ok = await swalConfirm({
       title: 'Restore this backup?',
-      text: `Merge ${verdict.kept} ${verdict.kept === 1 ? 'entry' : 'entries'} from ${source}? Nothing on this device is deleted - the newest version of each entry wins.`
+      text: `Merge ${counted.join(' and ')} from ${source}? Nothing on this device is deleted - the newest version of each entry wins.`
         + (verdict.dropped ? ` (${verdict.dropped} unreadable ${verdict.dropped === 1 ? 'entry was' : 'entries were'} skipped.)` : ''),
       confirmButtonText: 'Restore',
     });
@@ -1895,7 +1912,14 @@ function resetWinnerOver(cloudContent) {
 function adoptState(raw) {
   state = validateState(raw);
   clearBalanceCaches();
-  saveState(state);
+  // A merged cloud copy is worthless if it cannot be written: say so, or the
+  // next reload quietly loses what the toast called "synced".
+  if (saveState(state) === false) {
+    saveFailureNotified = true;
+    raiseNotice('The synced copy could not be saved on this device: it is out of space. Export a backup (menu \u2192 Data \u2192 Export data), then remove some entries and try again.');
+  } else {
+    saveFailureNotified = false;
+  }
   updateAllowedCategories(allCategories().map(c => c.id));
   updateAllowedMethods(everyMethod().map(m => m.id));
 }
@@ -3212,11 +3236,20 @@ function parseAmount(raw) {
     text = `${integer}.${decimal}`;
   } else if (comma >= 0) {
     const parts = text.split(',');
-    if (parts.length === 2 && parts[1].length === 3 && parts[0].length <= 3) text = parts.join('');
+    // Two or more separators with three digits after each are thousands, not a
+    // decimal. "1,234,567" used to be read as 1234.567 and then rounded to
+    // 1234.57 - a figure a thousand times too small, saved without a word.
+    // A single "1,200" keeps its old reading (1200); "12,50" is a decimal comma.
+    const grouped = parts.length > 2 && parts.slice(1).every(p => p.length === 3);
+    if (grouped) text = parts.join('');
+    else if (parts.length === 2 && parts[1].length === 3 && parts[0].length <= 3) text = parts.join('');
     else text = `${parts.slice(0, -1).join('')}.${parts.at(-1)}`;
   } else if (text.split('.').length - 1 > 1) {
     const parts = text.split('.');
-    text = `${parts.slice(0, -1).join('')}.${parts.at(-1)}`;
+    // Same rule for "1.234.567": every three-digit group after the first is
+    // grouping, while "1.20" stays the decimal it always was.
+    const grouped = parts.slice(1).every(p => p.length === 3);
+    text = grouped ? parts.join('') : `${parts.slice(0, -1).join('')}.${parts.at(-1)}`;
   }
   if (!/^\d+(?:\.\d+)?$/.test(text)) return NaN;
   const v = Number(text);
@@ -4070,7 +4103,11 @@ function recordTescoPayToLedger() {
   // of Thursdays the tracker card below lists and offers to fill. Older pay dates
   // are history the user manages with Fill, and an unbounded catch-up here is
   // what turned a hand-managed balance into a year of back pay in one recording.
-  const plan = tescoPayLedgerWrites(recorded, state.entries, marks, tescoPayWriteWindow(today()));
+  // Only INCOME entries can already have paid a date: a card load or a balance
+  // correction is a credit with an adjustment description, and passing it here
+  // used to hold the week's Tesco line back forever (app.js's isIncomeEntry is
+  // the one definition of "income").
+  const plan = tescoPayLedgerWrites(recorded, state.entries.filter(isIncomeEntry), marks, tescoPayWriteWindow(today()));
   if (!plan.create.length && !plan.update.length) return null;
   const wasMarks = { ...marks };
   const wasAmounts = [];
@@ -4264,6 +4301,9 @@ function openTescoFillModal(prefillDate, unpaidThursdays) {
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
       const amt = parseAmount(data.amount);
       if (!Number.isFinite(amt) || amt <= 0) { toast('Enter a valid amount.'); return; }
+      // The same ceiling every other writer enforces: above it validateEntry
+      // drops the line on the next load, so the fill would vanish without a word.
+      if (amt > MAX_ENTRY_AMOUNT) { toast(`That is above the ${entryCapText()} limit for one entry.`); return; }
       const created = [];
       const createdEntries = [];
       const wasMarks = { ...(state.settings.tescoPayLedger || {}) };
@@ -4279,6 +4319,7 @@ function openTescoFillModal(prefillDate, unpaidThursdays) {
         persist();
         trackAction(() => {
           state.entries = state.entries.filter(e => !created.includes(e.id));
+          tombstoneIds(created);
           state.settings.tescoPayLedger = wasMarks;
           persist();
         }, `Filled Tesco pay ${friendlyDate(data.date)}`, createdEntries);
@@ -4296,6 +4337,7 @@ function openTescoFillModal(prefillDate, unpaidThursdays) {
         persist();
         trackAction(() => {
           state.entries = state.entries.filter(e => !created.includes(e.id));
+          tombstoneIds(created);
           state.settings.tescoPayLedger = wasMarks;
           persist();
         }, `Auto-fill ${unpaidThursdays.length} Tesco pay Thursdays`, createdEntries);
@@ -6232,6 +6274,10 @@ function formView({ initial = null, onSubmit, onCancel }) {
       // toggle moved here, saving an excluded entry silently put it back in
       // the budget.
       ...(data.budgetExcluded ? { budgetExcluded: true } : {}),
+      // The card a gift-card purchase was spent from is part of the entry: the
+      // rebuilt object is not a spread of `initial`, and dropping this moved
+      // the spend to whichever card is active now.
+      ...(initial?.giftCard ? { giftCard: initial.giftCard } : {}),
     };
     // No duplicate gate here: commitAdded() is the ONE check on this screen,
     // and a second one below the first would ask the same question twice 

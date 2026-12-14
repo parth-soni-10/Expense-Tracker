@@ -585,12 +585,14 @@ export function weekBankWrite(shifts, payslips, carrierId, amount) {
   // an edit (nor leave an undo step behind).
   const setOn = (row, mine) => {
     const v = mine ? n : null;
+    // The sync merge ranks a row by updatedAt; a bank figure moved without one
+    // tied with the other device's older copy, which could win and undo it.
     if (v == null) {
       if (row.bankPay == null) return row;
       const { bankPay, ...rest } = row;
-      return rest;
+      return { ...rest, updatedAt: new Date().toISOString() };
     }
-    return row.bankPay != null && r2(row.bankPay) === v ? row : { ...row, bankPay: v };
+    return row.bankPay != null && r2(row.bankPay) === v ? row : { ...row, bankPay: v, updatedAt: new Date().toISOString() };
   };
   const own = slips.filter(p => weekStartOf(p.weekStart) === ws).pop() || null;
   return {

@@ -49,6 +49,8 @@ const GUARDS = [
   'test-ui-libs.mjs',          // the vendored UI libraries still behave
   'test-tesco-holiday.mjs',    // holiday hours: 8% a week, posted on the Thursday, and never counted twice
   'test-tesco-rate.mjs',       // a shift's rate override: hours × rate, and an old pay override keeps its pay
+  'test-tesco-io.mjs',         // Tesco files and rows: two pay runs a week, the net round trip, locale numbers, one week carrier
+  'test-app-rules.mjs',        // app.js's money parser and the quiet rules: save failure, fill cap, backup edges, cache edges
   'test-receipt.mjs',          // receipt parser: totals, day-first dates and per-card balance blocks
 ];
 
