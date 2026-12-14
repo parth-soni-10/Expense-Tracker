@@ -74,13 +74,21 @@ export function fmtHM(mins) {
   mins = ((mins % 1440) + 1440) % 1440;
   return `${pad2(Math.floor(mins / 60))}:${pad2(mins % 60)}`;
 }
+// A shift with clock times is at most one day long: 08:00 → 08:00 is a 24-hour
+// shift, not a zero-hour one. Rows that STATE hours and no times are a booked
+// week off, and those keep their own larger bound (statedHours).
+export const MAX_SHIFT_HOURS = 24;
+
 // Raw clock hours for a shift (duration without break deduction).
 // Returns null if the shift has no clock times.
 export function rawHours(shift) {
   const start = parseHM(shift.start), end = parseHM(shift.end);
   if (start == null || end == null) return null;
   let raw = end - start;
-  if (raw <= 0) raw += 1440; // overnight shift
+  // Equal times are a whole day: the rule the sheet needs for a 24-hour rota
+  // row, and the reason `end <= start` is overnight rather than zero.
+  if (raw === 0) raw = 1440;
+  else if (raw < 0) raw += 1440;
   return r2(raw / 60);
 }
 
@@ -103,7 +111,8 @@ export function dateOk(s) { return isRealDate(s); }
 //   starts before 12:00 AND ≥7h → −60m; >7h → −45m; >6h → −30m; >5h → −15m.
 function paidHours(startMin, endMin) {
   let raw = endMin - startMin;
-  if (raw <= 0) raw += 1440; // overnight shift
+  if (raw === 0) raw = 1440;      // 08:00 → 08:00 is 24 hours, not 0
+  else if (raw < 0) raw += 1440;  // overnight shift
   const startH = startMin / 60, rawH = raw / 60;
   let paid = rawH;
   if (startH < 12 && rawH >= 7) paid = rawH - 1;

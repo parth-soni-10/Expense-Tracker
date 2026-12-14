@@ -188,6 +188,14 @@ export function updateAllowedMethods(ids) {
  *  user cannot see happening. */
 export const MAX_ENTRY_AMOUNT = 1_000_000;
 
+/** A money figure in whole cents, for comparisons. A sum of cent amounts is a
+ *  float (0.1 + 0.2 is 0.30000000000000004), so `spent === budget` is a coin
+ *  flip at exactly the limit; comparing the cent integers is exact. */
+export function cents(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n * 100) : 0;
+}
+
 function validateEntry(e) {
   if (!e || typeof e !== 'object') return null;
   const amt = Number(e.amount);
@@ -606,6 +614,10 @@ const TESCO_TIME_RE = /^\d{1,2}:\d{2}$/;
 // reach them: a row dropped by the validator is a row lost with no message.
 export const TESCO_MAX_SHIFTS = 2000;
 export const TESCO_MAX_PAYSLIPS = 500;
+// One shift with clock times is at most a day (tesco-pay.js's MAX_SHIFT_HOURS).
+// Repeated here because this validator must not depend on the pay engine; the
+// guard asserts the two numbers agree.
+const TESCO_MAX_SHIFT_HOURS = 24;
 // Pay dates the ledger has been told about (settings.tescoPayLedger). A decade
 // of weekly pays is ~520; anything older than the pay tables it shadows could
 // never be consulted anyway.
@@ -660,6 +672,9 @@ function normalizeTesco(raw) {
       // end) can never price, and keeping it drew a row that was silently worth
       // nothing.
       if ((!start || !end) && hours === undefined) continue;
+      // A shift is a day at most: 08:00 → 08:00 is 24 h, and 25 h with clock
+      // times is a bad row rather than a very long shift.
+      if (start && end && hours !== undefined && hours > TESCO_MAX_SHIFT_HOURS) continue;
       const gross = tescoStated(s.gross, 100000);
       // The shift's own hourly rate override (see shiftPay): a RATE, kept beside
       // the stated pay the sheet's Total column carries, because an old pay
