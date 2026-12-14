@@ -195,13 +195,19 @@ export async function syncCheckMirror() {
   return { ok: true, mirror: body.mirror, mirrorConfigured: body.mirrorConfigured !== false };
 }
 
-/** Used by the Settings modal "Test connection" button \u2014 hits GET on a non-existent to validate auth. */
+/** Used by the Settings modal "Test connection" button. It asks the endpoint
+ *  for the mirror gap (`?mirror=1`), which checks the password and answers a
+ *  verdict instead of the ledger: a connection test used to download the whole
+ *  cloud document on every press. A deployment that predates the parameter
+ *  ignores it and answers the document as before, which still proves the
+ *  password. */
 export async function syncTestConnection(endpoint, password) {
   const candidateEndpoint = typeof endpoint === 'string' ? endpoint.trim() : '';
   if (!candidateEndpoint || !isValidEndpoint(candidateEndpoint) || !password) return { ok: false, reason: 'invalid_endpoint' };
+  const probe = candidateEndpoint + (candidateEndpoint.includes('?') ? '&' : '?') + 'mirror=1';
   let resp;
   try {
-    resp = await withTimeout(fetch(candidateEndpoint, {
+    resp = await withTimeout(fetch(probe, {
       method: 'GET',
       headers: { 'X-Cents-Password': password },
       cache: 'no-store',

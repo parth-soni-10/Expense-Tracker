@@ -32,12 +32,18 @@
    ============================================================ */
 
 import { getFeedbackKv } from './lib/feedback-kv.mjs';
+import { createFailureThrottle } from './lib/auth.mjs';
 
 /** 90 days, in the seconds KV expects. Part of the contract, not a default. */
 export const FEEDBACK_TTL = 60 * 60 * 24 * 90;
 const MAX_BODY_BYTES = 4096;
 const MAX_MESSAGE = 2000;
 const FEEDBACK_PREFIX = 'fb:cents:';
+// One note is a visit's worth of feedback, so five in ten minutes from one
+// caller is already more than a person writes. In-memory and best-effort like
+// the sync route's failed-auth damper: it resets on a cold start, and a caller
+// that shares an address with a busy office loses only the rest of the window.
+const feedbackThrottle = createFailureThrottle({ windowMs: 10 * 60 * 1000, max: 5 });
 
 const headers = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -51,6 +57,16 @@ export default async (request, _context) => {
 
   const kv = getFeedbackKv();
   if (!kv) return reply({ error: 'Feedback is not configured' }, 503);
+
+  // After the binding check, so an unconfigured deployment keeps answering
+  // 503 rather than spending a caller's budget on a write it cannot make.
+  const throttle = feedbackThrottle.check(request);
+  if (!throttle.ok) {
+    return new Response(JSON.stringify({ error: 'Too many notes - try again later' }), {
+      status: 429,
+      headers: { ...headers, 'Retry-After': String(throttle.retryAfterSeconds) },
+    });
+  }
 
   // Content-Length is a hint, so the text is measured too: a lying header must
   // not get an unbounded body past the cap.
@@ -73,6 +89,7 @@ export default async (request, _context) => {
   const message = typeof body?.message === 'string' ? body.message.trim() : '';
   if (!message || message.length > MAX_MESSAGE) return reply({ error: 'Invalid feedback' }, 400);
 
+  throttle.record();
   try {
     await kv.put(
       FEEDBACK_PREFIX + crypto.randomUUID(),

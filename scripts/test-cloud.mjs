@@ -368,6 +368,46 @@ check('two simultaneous setup-token claims: exactly one wins',
 check('and a spent token stays spent',
   (await claimStore.claimIfNew('tok', { at: 3 })).modified === false);
 
+// ---- the Tesco block is validated before it is stored (item 228a) ----------
+// It used to pass straight through, so any JSON at all became the document
+// every device downloaded and the client's validator then trimmed it row by
+// row with no message. Absent is still valid, and so is a valid older client's.
+const tescoSha = (await (await call('GET')).json()).sha;
+const validTesco = {
+  shifts: [{ id: 's1', date: '2026-10-12', start: '08:00', end: '08:00', note: 'rota', createdAt: '2026-10-01T00:00:00.000Z' }],
+  payslips: [{ id: 'p1', weekStart: '2026-10-11', weekNo: 41, paye: 10, usc: 2, prsi: 1, futureFund: 0.5 }],
+  deletedShiftIds: ['old'], deletedPayslipIds: [],
+};
+const tescoSave = await call('PUT', { content: { ...edited, settings: { monthlyBudget: 950 }, tesco: validTesco }, sha: tescoSha });
+const tescoSaveBody = await tescoSave.json();
+check('a valid Tesco payload from an older client is accepted',
+  tescoSave.status === 200 && !!tescoSaveBody.sha, `${tescoSave.status} ${JSON.stringify(tescoSaveBody)}`);
+const afterTescoSha = tescoSaveBody.sha;
+const badTesco = async (tesco, label) => {
+  const res = await call('PUT', { content: { ...edited, settings: { monthlyBudget: 950 }, tesco }, sha: afterTescoSha });
+  const body = await res.json();
+  check(label, res.status === 400 && /Tesco Pay data/.test(body.error || ''),
+    `${res.status} ${JSON.stringify(body)}`);
+};
+await badTesco({ shifts: 'nope' }, 'a Tesco block whose shifts is not a list is refused');
+await badTesco({ shifts: [{ id: 's1', date: '2026-10-12', start: '08:00', end: '08:00', hours: 25 }] },
+  'a 25-hour shift with clock times is refused');
+await badTesco({ shifts: [{ id: 's1', date: '2026-02-31', start: '08:00', end: '16:00' }] },
+  'a shift on a day that does not exist is refused');
+await badTesco({ payslips: [{ id: 'p1', weekStart: '2026-10-11', paye: 'lots' }] },
+  'a payslip with a non-numeric tax figure is refused');
+await badTesco({ shifts: Array.from({ length: 2001 }, (_, i) => ({ id: `s${i}`, date: '2026-10-12', start: '08:00', end: '16:00' })) },
+  'more shifts than the tab holds is refused');
+check('and no refused payload reached the store',
+  storedRecord('cents-cloud', DOC_KEY)?.content?.tesco?.shifts?.length === 1,
+  String(storedRecord('cents-cloud', DOC_KEY)?.content?.tesco?.shifts?.length));
+const { readFileSync } = await import('node:fs');
+const syncClientSrc = readFileSync(new URL('../sync.js', import.meta.url), 'utf8');
+check('the connection test asks for the gap, not the ledger',
+  /const probe = candidateEndpoint \+/.test(syncClientSrc)
+    && /mirror=1/.test(syncClientSrc)
+    && /fetch\(probe,/.test(syncClientSrc));
+
 // The recovery path this module documents: drop the primary record and the next
 // read hands the ledger back to the mirror and seeds it again.
 backing.get('cents-cloud').delete(DOC_KEY);
@@ -606,6 +646,25 @@ const unbound = await fb('POST', { message: 'hello' });
 check('with no KV bound it says so instead of throwing',
   unbound.status === 503 && (await unbound.json()).error === 'Feedback is not configured', String(unbound.status));
 useFeedbackKv(fakeFeedbackKv);
+
+// ---- feedback is rate limited (item 228b) ---------------------------------
+// One note is a visit's worth. The existing answers are unchanged on the way
+// through: only the sixth note from one caller in ten minutes is refused.
+const fbFrom = (ip, body) => feedback(new Request('https://cents.test/api/feedback', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+  body: JSON.stringify(body),
+}), {});
+const limitedStatuses = [];
+for (let i = 0; i < 6; i++) limitedStatuses.push((await fbFrom('203.0.113.9', { message: `note ${i}` })).status);
+check('six notes from one caller: five are kept and the sixth is 429',
+  limitedStatuses.slice(0, 5).every(status => status === 201) && limitedStatuses[5] === 429,
+  limitedStatuses.join(', '));
+const limitedReply = await fbFrom('203.0.113.9', { message: 'one more' });
+check('and the refusal says when to try again',
+  Number(limitedReply.headers.get('retry-after')) > 0, String(limitedReply.headers.get('retry-after')));
+check('a different caller still gets through',
+  (await fbFrom('198.51.100.4', { message: 'from someone else' })).status === 201);
 
 if (fails.length) {
   console.error(`test-cloud: ${fails.length} FAILED, ${pass} passed\n`);
