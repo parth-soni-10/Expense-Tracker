@@ -100,6 +100,14 @@ const BASE_CATEGORIES = new Set(['gro', 'travel', 'misc', 'rent', 'GC']);
 const BALANCE_METHODS = ['AIB', 'Revolut', 'RS', 'TG', 'LG', 'AG'];
 const VALID_COIN_KEYS = new Set(['50', '20', '10', '5', '2', '1', '0.5', '0.2', '0.1', '0.05']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// The Tesco Pay tab's own bounds (storage.js). A payload above them would be
+// trimmed by the client on the next load, so it is refused here instead of
+// being stored as a document every device then quietly rewrites.
+const TESCO_MAX_SHIFTS = 2000;
+const TESCO_MAX_PAYSLIPS = 500;
+const TESCO_MAX_TOMBSTONES = TESCO_MAX_SHIFTS + TESCO_MAX_PAYSLIPS;
+const TESCO_TIME_RE = /^(\d{1,2}):(\d{2})$/;
+const MAX_SHIFT_HOURS = 24;
 
 // In-memory sliding-window throttle: 15 failed auth attempts per IP per 5 min.
 const failureThrottle = createFailureThrottle({ windowMs: 5 * 60 * 1000, max: 15 });
@@ -164,6 +172,92 @@ function validMutationHistory(history, entry, allowedCategoryIds) {
   // cannot safely subtract the version that was present at reconciliation.
   if (entry?.updatedAt != null) {
     if (history.length === 0 || Date.parse(entry.updatedAt) !== previousAt) return false;
+  }
+  return true;
+}
+
+function validTescoTime(value) {
+  const m = TESCO_TIME_RE.exec(value);
+  return !!m && Number(m[1]) <= 23 && Number(m[2]) <= 59;
+}
+
+/** A stored Tesco row's stamp: absent, or a parseable ISO string. */
+function validStamp(value) {
+  return value == null || (typeof value === 'string' && value.length <= 100 && Number.isFinite(Date.parse(value)));
+}
+
+/**
+ * The Tesco Pay block, checked to the same shape the client's normalizeTesco
+ * keeps. It used to be passed straight through: `content.tesco` could be any
+ * JSON at all, so a bad payload became the document every device downloaded,
+ * and the client's validator then trimmed it row by row with no message.
+ * Absent is valid (a ledger with no Tesco rows), and unknown keys still pass
+ * through, so a valid payload from an older client keeps working.
+ */
+function validIncomingTesco(tesco) {
+  if (tesco == null) return true;
+  if (typeof tesco !== 'object' || Array.isArray(tesco)) return false;
+  const lists = ['shifts', 'payslips', 'deletedShiftIds', 'deletedPayslipIds'];
+  for (const key of lists) {
+    if (tesco[key] != null && !Array.isArray(tesco[key])) return false;
+  }
+  const shifts = tesco.shifts || [];
+  const payslips = tesco.payslips || [];
+  const shiftDeletes = tesco.deletedShiftIds || [];
+  const payslipDeletes = tesco.deletedPayslipIds || [];
+  if (shifts.length > TESCO_MAX_SHIFTS || payslips.length > TESCO_MAX_PAYSLIPS
+    || shiftDeletes.length > TESCO_MAX_TOMBSTONES || payslipDeletes.length > TESCO_MAX_TOMBSTONES) return false;
+  const shiftIds = new Set();
+  for (const shift of shifts) {
+    if (!shift || typeof shift !== 'object' || Array.isArray(shift)) return false;
+    if (typeof shift.id !== 'string' || !shift.id || shift.id.length > 200 || shiftIds.has(shift.id)) return false;
+    shiftIds.add(shift.id);
+    if (!validDate(shift.date)) return false;
+    const start = shift.start == null ? '' : shift.start;
+    const end = shift.end == null ? '' : shift.end;
+    if (typeof start !== 'string' || typeof end !== 'string') return false;
+    if ((start !== '' && !validTescoTime(start)) || (end !== '' && !validTescoTime(end))) return false;
+    // Both clock times, or neither: one of the pair can never price a shift.
+    if ((start === '') !== (end === '')) return false;
+    const hasTimes = start !== '';
+    const hasHours = shift.hours != null;
+    if (!hasTimes && !hasHours) return false;
+    if (hasHours) {
+      const hours = Number(shift.hours);
+      if (!Number.isFinite(hours) || hours < 0 || hours > 168) return false;
+      // A row with clock times is one shift, and a shift longer than a day is
+      // not a shift (08:00 to 08:00 is 24 h). A row with hours and no times is
+      // a booked week off, which can legitimately state up to a week.
+      if (hasTimes && hours > MAX_SHIFT_HOURS) return false;
+    }
+    for (const moneyKey of ['gross', 'rate', 'bankPay']) {
+      if (shift[moneyKey] == null) continue;
+      const money = Number(shift[moneyKey]);
+      if (!Number.isFinite(money) || money < 0 || money > 100000) return false;
+    }
+    if (shift.note != null && (typeof shift.note !== 'string' || shift.note.length > 120)) return false;
+    if (shift.special != null && typeof shift.special !== 'boolean') return false;
+    if (!validStamp(shift.createdAt) || !validStamp(shift.updatedAt)) return false;
+  }
+  const payslipIds = new Set();
+  for (const payslip of payslips) {
+    if (!payslip || typeof payslip !== 'object' || Array.isArray(payslip)) return false;
+    if (typeof payslip.id !== 'string' || !payslip.id || payslip.id.length > 200 || payslipIds.has(payslip.id)) return false;
+    payslipIds.add(payslip.id);
+    if (!validDate(payslip.weekStart)) return false;
+    if (payslip.weekNo != null) {
+      const weekNo = Number(payslip.weekNo);
+      if (!Number.isInteger(weekNo) || weekNo < 1 || weekNo > 53) return false;
+    }
+    for (const moneyKey of ['paye', 'usc', 'prsi', 'futureFund', 'bankPay']) {
+      if (payslip[moneyKey] == null) continue;
+      const money = Number(payslip[moneyKey]);
+      if (!Number.isFinite(money) || Math.abs(money) > 100000) return false;
+    }
+    if (!validStamp(payslip.createdAt) || !validStamp(payslip.updatedAt)) return false;
+  }
+  for (const id of [...shiftDeletes, ...payslipDeletes]) {
+    if (typeof id !== 'string' || !id || id.length > 200) return false;
   }
   return true;
 }
@@ -254,7 +348,7 @@ function validIncomingSettings(settings) {
 
 function validIncomingState(content) {
   if (!content || typeof content !== 'object' || Array.isArray(content) || !Array.isArray(content.entries)
-    || !validIncomingSettings(content.settings)) return false;
+    || !validIncomingSettings(content.settings) || !validIncomingTesco(content.tesco)) return false;
   if (content.entries.length > MAX_ENTRIES) return false;
   const allowedCategoryIds = new Set([
     ...BASE_CATEGORIES,
@@ -397,6 +491,11 @@ export default async (request, context) => {
         return err('Request body must be an object', 400, cors);
       }
       const incoming = body.content;
+      // Name the half that was refused: "invalid expense data" sent someone
+      // looking at entries when the Tesco rows were the thing that was wrong.
+      if (incoming && incoming.tesco != null && !validIncomingTesco(incoming.tesco)) {
+        return err('Body.content.tesco contains invalid or excessive Tesco Pay data', 400, cors);
+      }
       if (!validIncomingState(incoming)) {
         return err('Body.content contains invalid or excessive expense data', 400, cors);
       }
