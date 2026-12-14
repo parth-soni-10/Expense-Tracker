@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+/**
+ * The three local-data losses from item 226, pinned:
+ *
+ *   · one quarantine copy meant a second bad save destroyed the only copy a
+ *     person could have recovered - three slots now, and the recovery screen
+ *     walks them newest first;
+ *   · the Tesco caps dropped rows inside the validator, where nothing could
+ *     say so - writers refuse at the door, and a merge that still crosses a
+ *     cap raises a message with the exact count;
+ *   · the 4,000-tombstone bound could let an old delete come back - it is
+ *     12,000 now, and the merge itself never trims.
+ *
+ * storage.js is imported after a localStorage mock is installed, because the
+ * quarantine path IS localStorage. app.js cannot be imported (it draws on
+ * evaluation), so its cap is a source pin beside the behavioural checks.
+ *
+ * Run: node scripts/test-local-safety.mjs
+ * Also a step in scripts/run-guards.mjs.
+ */
+import { readFileSync } from 'node:fs';
+
+let pass = 0;
+const fails = [];
+function ok(name, actual, expected) {
+  const a = JSON.stringify(actual);
+  const e = JSON.stringify(expected);
+  if (a === e) { pass++; return; }
+  fails.push(`${name}\n      expected ${e}\n      actual   ${a}`);
+}
+const okTrue = (name, value) => ok(name, !!value, true);
+
+// ---- a localStorage just real enough for the storage module ----------------
+const map = new Map();
+globalThis.localStorage = {
+  getItem: k => (map.has(k) ? map.get(k) : null),
+  setItem: (k, v) => { map.set(k, String(v)); },
+  removeItem: k => { map.delete(k); },
+  get length() { return map.size; },
+};
+globalThis.sessionStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+
+const {
+  loadState, validateState, takeTescoTrimNotice, unreadableBackups, unreadableBackup,
+} = await import('../storage.js?local-safety=1');
+const { mergeStates } = await import('../sync-merge.js');
+
+const KEY = 'expense-tracker:v1';
+
+// ============================================================
+// 1. Three quarantine slots, newest first
+// ============================================================
+{
+  for (const bad of ['{bad one', '{bad two', '{bad three']) {
+    map.set(KEY, bad);
+    loadState();
+  }
+  const copies = unreadableBackups();
+  ok('three unreadable saves keep three copies', copies.length, 3);
+  ok('the newest is first', copies[0], '{bad three');
+  ok('and the FIRST copy survives two later bad saves', copies[2], '{bad one');
+  ok('the recovery screen is offered the newest', unreadableBackup(), '{bad three');
+
+  map.set(KEY, '{bad four');
+  loadState();
+  const after = unreadableBackups();
+  ok('a fourth keeps the count at three', after.length, 3);
+  ok('and rotates the oldest out, not the newest', after[2], '{bad two');
+  ok('the newest is still the latest save', after[0], '{bad four');
+}
+
+// ============================================================
+// 2. A Tesco cap that was crossed says how many rows it could not keep
+// ============================================================
+{
+  const many = (n, prefix) => Array.from({ length: n }, (_, i) => ({
+    id: `${prefix}${i}`, date: '2026-10-12', hours: 7,
+  }));
+  const slips = Array.from({ length: 505 }, (_, i) => ({ id: `p${i}`, weekStart: '2026-10-12', paye: 1 }));
+  const doc = validateState({
+    schemaVersion: 2, entries: [], settings: {},
+    tesco: { shifts: many(2005, 's'), payslips: slips },
+  });
+  ok('the tab keeps 2,000 shifts', doc.tesco.shifts.length, 2000);
+  ok('and 500 payslip weeks', doc.tesco.payslips.length, 500);
+  const notice = takeTescoTrimNotice();
+  okTrue('the trim is announced', !!notice);
+  okTrue('with the shift count', /5 shifts/.test(notice || ''));
+  okTrue('with the payslip count', /5 payslip weeks/.test(notice || ''));
+  okTrue('and the bound it hit', /2,000 shifts and 500 payslip weeks/.test(notice || ''));
+  ok('the notice is one-shot', takeTescoTrimNotice(), null);
+
+  const clean = validateState({
+    schemaVersion: 2, entries: [], settings: {}, tesco: { shifts: many(3, 'c') },
+  });
+  ok('an ordinary document announces nothing', takeTescoTrimNotice(), null);
+  ok('and keeps its rows', clean.tesco.shifts.length, 3);
+}
+
+// ============================================================
+// 3. The writers refuse before the cap, rather than after it
+// ============================================================
+{
+  const tescoSrc = readFileSync(new URL('../tesco.js', import.meta.url), 'utf8');
+  okTrue('the importer refuses a file over the shift cap',
+    /That file adds \$\{fresh\.length\} shift\$\{fresh\.length === 1 \? '' : 's'\}, and Tesco Pay keeps at most \$\{TESCO_MAX_SHIFTS\}/.test(tescoSrc));
+  okTrue('and one over the payslip cap',
+    /That file adds \$\{freshTax\.length\} payslip week/.test(tescoSrc));
+  okTrue('both say nothing was imported',
+    (tescoSrc.match(/Nothing was imported - delete some weeks first/g) || []).length >= 2);
+  okTrue('a hand-added shift refuses too',
+    /Nothing was added - delete some weeks first/.test(tescoSrc));
+  okTrue('the caps come from storage, not a second literal',
+    /import \{ uid, downloadText, TESCO_MAX_SHIFTS, TESCO_MAX_PAYSLIPS \} from '\.\/storage\.js';/.test(tescoSrc));
+}
+
+// ============================================================
+// 4. The tombstone bound is raised, and the merge never trims
+// ============================================================
+{
+  const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  okTrue('the entry-tombstone bound is 12,000', /const MAX_TOMBSTONES = 12_000;/.test(appSrc));
+  okTrue('and when it is hit, the OLDEST go first',
+    /capped\.splice\(0, capped\.length - MAX_TOMBSTONES\)/.test(appSrc));
+
+  const doc = ids => ({
+    schemaVersion: 2, entries: [], settings: { deletedEntryIds: ids }, tesco: {},
+  });
+  const left = Array.from({ length: 5000 }, (_, i) => `a${i}`);
+  const right = Array.from({ length: 5000 }, (_, i) => `b${i}`);
+  const merged = mergeStates(doc(left), doc(right));
+  ok('a merge of 5,000 + 5,000 deletions keeps all 10,000',
+    merged.settings.deletedEntryIds.length, 10000);
+  const overlap = mergeStates(doc(['same', 'a1']), doc(['same', 'b1']));
+  ok('and the same id on both sides is one tombstone',
+    overlap.settings.deletedEntryIds.filter(id => id === 'same').length, 1);
+}
+
+if (fails.length) {
+  console.error(`\ntest-local-safety: ${fails.length} failed, ${pass} passed\n`);
+  for (const f of fails) console.error(`  ✗ ${f}\n`);
+  process.exit(1);
+}
+console.log(`test-local-safety: ${pass} passed.`);

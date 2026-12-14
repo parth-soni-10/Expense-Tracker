@@ -24,10 +24,19 @@ const PROFILE_KEYS = Object.freeze({
 });
 
 const KEY = () => PROFILE_KEYS.state;
-// Where an UNREADABLE stored document is parked instead of being lost.
-const QUARANTINE_KEY = () => PROFILE_KEYS.quarantine;
+// Where an UNREADABLE stored document is parked instead of being lost. Three
+// slots, newest first: a second bad save must not destroy the copy a person
+// would have recovered, and the recovery screen tries them in order.
+const QUARANTINE_KEYS = Object.freeze([
+  PROFILE_KEYS.quarantine,
+  `${PROFILE_KEYS.quarantine}:2`,
+  `${PROFILE_KEYS.quarantine}:3`,
+]);
 // A one-shot message the UI shows after boot (see takeStorageNotice).
 let storageNotice = null;
+// A one-shot message about Tesco rows the validator could not keep. Separate
+// from storageNotice because it can happen on a cloud merge, long after boot.
+let tescoTrimNotice = null;
 
 /**
  * Move the owner profile's device-local keys into the single-ledger keys.
@@ -73,9 +82,44 @@ export function takeStorageNotice() {
   return notice;
 }
 
-/** The raw bytes of a document that could not be parsed, if one was kept. */
+/** Park an unreadable document's exact bytes, keeping the two previous copies.
+ *  Slot 1 is the newest; older copies move down. Returns false when storage
+ *  refused the write (the caller still starts blank, but says so differently). */
+export function parkUnreadable(raw) {
+  try {
+    for (let i = QUARANTINE_KEYS.length - 1; i > 0; i -= 1) {
+      const older = localStorage.getItem(QUARANTINE_KEYS[i - 1]);
+      if (older == null) localStorage.removeItem(QUARANTINE_KEYS[i]);
+      else localStorage.setItem(QUARANTINE_KEYS[i], older);
+    }
+    localStorage.setItem(QUARANTINE_KEYS[0], raw);
+    return true;
+  } catch { return false; }
+}
+
+/** The newest raw bytes of a document that could not be parsed. */
 export function unreadableBackup() {
-  try { return localStorage.getItem(QUARANTINE_KEY()); } catch { return null; }
+  try { return localStorage.getItem(QUARANTINE_KEYS[0]); } catch { return null; }
+}
+
+/** Every kept unreadable copy, newest first. The recovery screen walks these so
+ *  a later bad save cannot hide an earlier copy that still opens. */
+export function unreadableBackups() {
+  const out = [];
+  try {
+    for (const key of QUARANTINE_KEYS) {
+      const raw = localStorage.getItem(key);
+      if (raw != null) out.push(raw);
+    }
+  } catch { /* storage unavailable: nothing to offer */ }
+  return out;
+}
+
+/** The one-shot Tesco-cap message, cleared by the caller that shows it. */
+export function takeTescoTrimNotice() {
+  const notice = tescoTrimNotice;
+  tescoTrimNotice = null;
+  return notice;
 }
 
 export const uid = () =>
@@ -543,8 +587,10 @@ function emptyTesco() {
   return { shifts: [], payslips: [], deletedShiftIds: [], deletedPayslipIds: [] };
 }
 const TESCO_TIME_RE = /^\d{1,2}:\d{2}$/;
-const TESCO_MAX_SHIFTS = 2000;
-const TESCO_MAX_PAYSLIPS = 500;
+// The tab's own bounds. Exported because the WRITERS must refuse before they
+// reach them: a row dropped by the validator is a row lost with no message.
+export const TESCO_MAX_SHIFTS = 2000;
+export const TESCO_MAX_PAYSLIPS = 500;
 // Pay dates the ledger has been told about (settings.tescoPayLedger). A decade
 // of weekly pays is ~520; anything older than the pay tables it shadows could
 // never be consulted anyway.
@@ -576,6 +622,10 @@ function normalizeTesco(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const out = emptyTesco();
   const seen = new Set();
+  // Rows the cap refused, counted so the UI can say what happened. Counting
+  // instead of breaking first is what makes the number exact.
+  let droppedShifts = 0;
+  let droppedPayslips = 0;
   if (Array.isArray(src.shifts)) {
     for (const s of src.shifts) {
       if (!s || typeof s !== 'object' || Array.isArray(s)) continue;
@@ -601,6 +651,7 @@ function normalizeTesco(raw) {
       // override must keep paying what it paid (see applyShiftEdit).
       const rate = tescoStated(s.rate, 100000);
       const bankPay = tescoStated(s.bankPay, 100000);
+      if (out.shifts.length >= TESCO_MAX_SHIFTS) { droppedShifts += 1; continue; }
       seen.add(id);
       out.shifts.push({
         id,
@@ -621,7 +672,6 @@ function normalizeTesco(raw) {
         // stale one could win and push the edit away.
         updatedAt: typeof s.updatedAt === 'string' ? s.updatedAt : undefined,
       });
-      if (out.shifts.length >= TESCO_MAX_SHIFTS) break;
     }
   }
   const seenSlip = new Set();
@@ -636,6 +686,7 @@ function normalizeTesco(raw) {
       // not per week: the sheet's tax table numbers two rows in one Sun→Sat week
       // differently when it had two pay runs.
       const weekNo = Math.trunc(Number(p.weekNo));
+      if (out.payslips.length >= TESCO_MAX_PAYSLIPS) { droppedPayslips += 1; continue; }
       out.payslips.push({
         id,
         weekStart: p.weekStart,
@@ -651,8 +702,13 @@ function normalizeTesco(raw) {
         createdAt: typeof p.createdAt === 'string' ? p.createdAt : undefined,
         updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : undefined,
       });
-      if (out.payslips.length >= TESCO_MAX_PAYSLIPS) break;
     }
+  }
+  if (droppedShifts || droppedPayslips) {
+    const bits = [];
+    if (droppedShifts) bits.push(`${droppedShifts} shift${droppedShifts === 1 ? '' : 's'}`);
+    if (droppedPayslips) bits.push(`${droppedPayslips} payslip week${droppedPayslips === 1 ? '' : 's'}`);
+    tescoTrimNotice = `Tesco Pay keeps at most ${TESCO_MAX_SHIFTS.toLocaleString('en-IE')} shifts and ${TESCO_MAX_PAYSLIPS.toLocaleString('en-IE')} payslip weeks. ${bits.join(' and ')} in that copy could not be kept; the rest of the ledger is unchanged. Export a backup from Data if you need those rows.`;
   }
   // Trim from the FRONT when it comes to it: ids are appended as rows are
   // deleted, so the tail holds the newest ones, and those are the deletions a
@@ -857,13 +913,12 @@ export function loadState() {
     // storage). Park the exact bytes under a quarantine key BEFORE returning a
     // blank slate: the next save overwrites the original key, so without this
     // copy a year of entries would be gone with nothing to recover from.
-    try {
-      localStorage.setItem(QUARANTINE_KEY(), raw);
+    if (parkUnreadable(raw)) {
       storageNotice = 'Saved data could not be read. A copy was kept on this device - open the menu and choose Data \u2192 Recover unreadable copy.';
-    } catch {
+    } else {
       storageNotice = 'Saved data could not be read.';
     }
-    console.error('cents: stored document is not valid JSON - its bytes were kept under', QUARANTINE_KEY());
+    console.error('cents: stored document is not valid JSON - its bytes were kept under', QUARANTINE_KEYS[0]);
     return defaultState();
   }
 
@@ -876,13 +931,12 @@ export function loadState() {
   delete docWithoutChecksum._checksum;
   const computedChecksum = docChecksum(docWithoutChecksum);
   if (storedChecksum !== computedChecksum) {
-    try {
-      localStorage.setItem(QUARANTINE_KEY(), raw);
+    if (parkUnreadable(raw)) {
       storageNotice = 'Saved data was damaged, so cents. started empty. A copy was kept on this device - open the menu and choose Data \u2192 Recover unreadable copy.';
-    } catch {
+    } else {
       storageNotice = 'Saved data was damaged, so cents. started empty.';
     }
-    console.error('cents: stored document checksum mismatch - kept under', QUARANTINE_KEY());
+    console.error('cents: stored document checksum mismatch - kept under', QUARANTINE_KEYS[0]);
     return defaultState();
   }
 

@@ -2,7 +2,7 @@
    Expense Tracker - editorial-minimal SPA
    Hash routing: #dashboard (default) | #add | #history | #balances | #insights
    ============================================================ */
-import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, isValidCheckpointDate, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, MAX_BACKUP_BYTES, MAX_ENTRY_AMOUNT, downloadText } from './storage.js';
+import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, isValidCheckpointDate, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, takeTescoTrimNotice, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, unreadableBackups, MAX_BACKUP_BYTES, MAX_ENTRY_AMOUNT, downloadText } from './storage.js';
 import { CATEGORIES, METHODS, TABS, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX } from './seed.js';
 import { getSyncSettings, patchSyncSettings, clearSyncSettings, getPrivacyPin, setPrivacyPin, clearPrivacyPin, getBiometricCredential, setBiometricCredential, clearBiometricCredential, DEFAULT_SYNC_ENDPOINT, isDefaultSyncEndpoint } from './settings.js';
 import { syncPull, syncPush, syncTestConnection, syncStatus, syncCheckMirror, mirrorStatus, relativeTime, notifySyncChange, subscribeSync, syncIssueSetupToken, syncExchangeSetupToken } from './sync.js';
@@ -1492,6 +1492,8 @@ async function applyRestore(backupState, source) {
   // stack is emptied rather than added to.
   clearUndoJournal();
   trackAction(() => { state = validateState(before); persist(); render(); }, 'restore from backup');
+  const trimNotice = takeTescoTrimNotice();
+  if (trimNotice) raiseNotice(trimNotice);
   const parts = [];
   if (added > 0) parts.push(`${added} ${added === 1 ? 'entry' : 'entries'}`);
   if (addedShifts > 0) parts.push(`${addedShifts} ${addedShifts === 1 ? 'shift' : 'shifts'}`);
@@ -1668,19 +1670,31 @@ async function importCsvFromText(text, source) {
 // copy back  as a restore when it can be read at all, and as a download when
 // it cannot, because those bytes are the only copy of that ledger.
 async function recoverQuarantine() {
-  const raw = unreadableBackup();
-  if (!raw) { toast('There is no unreadable copy stored on this device.'); return; }
-  const verdict = parseBackup(raw);
-  if (verdict.ok && verdict.kept) {
+  // Newest first, and keep walking: a later bad save lands in front of the copy
+  // that still opens, and that older one is exactly what this screen is for.
+  const copies = unreadableBackups();
+  if (!copies.length) { toast('There is no unreadable copy stored on this device.'); return; }
+  let chosen = null;
+  for (const raw of copies) {
+    const verdict = parseBackup(raw);
+    if (verdict.ok && (verdict.kept || verdict.shifts || verdict.payslips)) { chosen = { raw, verdict }; break; }
+  }
+  if (chosen) {
+    const verdict = chosen.verdict;
+    const parts = [];
+    if (verdict.kept) parts.push(`${verdict.kept} ${verdict.kept === 1 ? 'entry' : 'entries'}`);
+    if (verdict.shifts) parts.push(`${verdict.shifts} ${verdict.shifts === 1 ? 'shift' : 'shifts'}`);
+    if (verdict.payslips) parts.push(`${verdict.payslips} ${verdict.payslips === 1 ? 'payslip week' : 'payslip weeks'}`);
     const ok = await swalConfirm({
       title: 'Restore the kept copy?',
-      text: `A copy of a document this app could not read is still on this device. It holds ${verdict.kept} ${verdict.kept === 1 ? 'entry' : 'entries'}. Merge it in, or cancel and keep it where it is.`,
+      text: `A copy of a document this app could not read is still on this device. It holds ${parts.join(' and ')}. Merge it in, or cancel and keep it where it is.`,
       confirmButtonText: 'Merge it in',
     });
     if (!ok) return;
     await applyRestore(verdict.state, 'the kept copy');
     return;
   }
+  const raw = copies[0];
   const ok = await swalConfirm({
     title: 'Download the kept copy?',
     text: 'This copy cannot be read as a document, so it cannot be merged. It can be downloaded, which is the only way to keep it - a backup taken before it was damaged may still open.',
@@ -1874,7 +1888,14 @@ function hasLocalDataToProtect() {
 
 // Delete tombstones: an id stays here until every device has merged, so a
 // deleted entry can never resurrect from another device's older copy.
-const MAX_TOMBSTONES = 4000;
+//
+// The cap is a bound on the document, not a policy: a tombstone is NOT aged out,
+// because the one that would be dropped is exactly the one an old device could
+// still use to bring a row back. It is three times the old 4,000 bound and far
+// beyond a personal ledger's lifetime of deletes; when it IS reached, the oldest
+// go first, because the newest are what a device that has not merged yet still
+// needs to hear about.
+const MAX_TOMBSTONES = 12_000;
 function tombstoneIds(ids) {
   const settings = state.settings || (state.settings = {});
   const list = Array.isArray(settings.deletedEntryIds) ? settings.deletedEntryIds : [];
@@ -1920,6 +1941,11 @@ function adoptState(raw) {
   } else {
     saveFailureNotified = false;
   }
+  // A merged cloud copy can carry more Tesco rows than the tab keeps. The
+  // validator counts what it had to leave out; say so now rather than at the
+  // next boot, when the user has no idea what changed.
+  const trimNotice = takeTescoTrimNotice();
+  if (trimNotice) raiseNotice(trimNotice);
   updateAllowedCategories(allCategories().map(c => c.id));
   updateAllowedMethods(everyMethod().map(m => m.id));
 }
@@ -10838,6 +10864,8 @@ window.addEventListener('DOMContentLoaded', () => {
   // reported once the UI is up; raiseNotice defers it behind any overlay.
   const storageNotice = takeStorageNotice();
   if (storageNotice) raiseNotice(storageNotice);
+  const tescoTrim = takeTescoTrimNotice();
+  if (tescoTrim) raiseNotice(tescoTrim);
   flushNotices();
 });
 

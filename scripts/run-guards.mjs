@@ -51,6 +51,7 @@ const GUARDS = [
   'test-tesco-rate.mjs',       // a shift's rate override: hours × rate, and an old pay override keeps its pay
   'test-tesco-io.mjs',         // Tesco files and rows: two pay runs a week, the net round trip, locale numbers, one week carrier
   'test-app-rules.mjs',        // app.js's money parser and the quiet rules: save failure, fill cap, backup edges, cache edges
+  'test-local-safety.mjs',     // three quarantine copies, a loud Tesco cap, and the raised tombstone bound
   'test-receipt.mjs',          // receipt parser: totals, day-first dates and per-card balance blocks
 ];
 
