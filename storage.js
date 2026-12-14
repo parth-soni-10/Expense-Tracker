@@ -506,6 +506,21 @@ function normalizeRecurring(raw, customCategoryIds) {
   }, []);
 }
 
+/** Per-field settings edit stamps for the cloud merge: ISO strings only, a
+ *  map of setting name to the moment this device last changed it. */
+function normalizeSettingTimes(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof key !== 'string' || !key || key.length > 60) continue;
+    if (typeof value !== 'string' || value.length > 40) continue;
+    const at = Date.parse(value);
+    if (!Number.isFinite(at)) continue;
+    out[key] = new Date(at).toISOString();
+  }
+  return out;
+}
+
 function normalizeCoins(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const allowed = new Set(['50', '20', '10', '5', '2', '1', '0.5', '0.2', '0.1', '0.05']);
@@ -803,6 +818,7 @@ export function validateState(s) {
     tescoHoliday: normalizeTescoHoliday(safeSettings.tescoHoliday),
     funIncomeRates: normalizeFunIncomeRates(safeSettings.funIncomeRates),
     tescoPayLedger: normalizeTescoPayLedger(safeSettings.tescoPayLedger),
+    settingUpdatedAt: normalizeSettingTimes(safeSettings.settingUpdatedAt),
   };
   // `tourSeen` was the walkthrough's flag. The tour is gone, so the key is shed
   // rather than carried as a dead setting that would sync between devices forever
