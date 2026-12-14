@@ -26,7 +26,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { shiftPay, TESCO_RATE_DEFAULTS } from '../tesco-pay.js';
-import { applyShiftEdit } from '../tesco.js';
+import { applyShiftEdit, parseShiftText, parseTescoCsv, storedShift, tescoCsv } from '../tesco.js';
 import { validateState } from '../storage.js';
 
 let pass = 0;
@@ -143,6 +143,79 @@ const normal = TESCO_RATE_DEFAULTS.normal;
   okTrue('the old pay-override label is gone', !/Pay override/.test(tesco));
   okTrue('the field names itself a rate for a reader', /'aria-label': 'Edit shift rate override'/.test(tesco));
   okTrue('the placeholder says hourly', /placeholder: 'hourly rate'/.test(tesco));
+}
+
+// ============================================================
+// 7. The workbook export carries the rate, and reads it back
+// ============================================================
+{
+  const rated = { id: 'r1', date: '2026-10-12', hours: 7.5, rate: 12.5, note: 'stock take' };
+  const plain = { id: 'p1', date: '2026-10-13', start: '07:00', end: '15:00', note: 'normal day' };
+  const csv = tescoCsv([rated, plain], [], {}, {});
+  const back = parseTescoCsv(csv);
+  const byDate = date => back.shifts.find(s => s.date === date);
+
+  ok('the exported file has a Rate column', csv.split(/\r?\n/)[0].split(',').includes('Rate'), true);
+  ok('a rated row exports its rate', byDate('2026-10-12').rate, 12.5);
+  ok('and its hours', byDate('2026-10-12').hours, 7.5);
+  ok('so the row pays the same after the round trip', shiftPay(byDate('2026-10-12'), {}).gross, 93.75);
+  ok('a row with no rate exports none', 'rate' in byDate('2026-10-13'), false);
+  ok('and still pays the card rate', shiftPay(byDate('2026-10-13'), {}).gross, 101.08);
+
+  // The import's own stored shape: what the app writes after a file is read.
+  const stored = storedShift(byDate('2026-10-12'), 'new-id', '2026-12-14T00:00:00.000Z');
+  ok('the stored row keeps the rate', stored.rate, 12.5);
+  ok('and keeps paying hours × rate', shiftPay(stored, {}).gross, 93.75);
+}
+
+// ============================================================
+// 8. A file with a stated pay and no Rate still imports to that money
+// ============================================================
+{
+  // An export from before this column existed: a Total and nothing else.
+  const oldFile = [
+    'Date,Start Time,End Time,Hours,Total,Description',
+    '2026-10-12,,,7.5,100.00,old pay override',
+  ].join('\r\n');
+  const back = parseTescoCsv(oldFile);
+  ok('an old file imports its stated pay', back.shifts[0].gross, 100);
+  ok('with no rate invented for it', 'rate' in back.shifts[0], false);
+  ok('and pays exactly €100.00', shiftPay(back.shifts[0], {}).gross, 100);
+
+  // A sheet with no Rate column at all: the header search must not need one.
+  const sheetFile = [
+    'Date,Start Time,End Time,Hours,Total',
+    '2026-10-13,07:00,15:00,7,101.08',
+  ].join('\r\n');
+  const sheet = parseTescoCsv(sheetFile);
+  ok('a sheet with no Rate column still imports', sheet.shifts.length, 1);
+  ok('and its row keeps its stated total', shiftPay(sheet.shifts[0], {}).gross, 101.08);
+}
+
+// ============================================================
+// 9. Quick entry reads a rate typed with @
+// ============================================================
+{
+  const line = parseShiftText('sun 7h @14.50', '2026-10-12');
+  ok('quick entry reads the @ rate', line.shifts[0].rate, 14.5);
+  ok('with the hours it was typed with', line.shifts[0].hours, 7);
+  ok('and leaves the rate out of the note', line.shifts[0].note, '');
+  ok('so the line pays hours × rate', shiftPay(line.shifts[0], {}).gross, 101.5);
+
+  const timed = parseShiftText('mon 8-4 @13', '2026-10-13');
+  ok('a timed line takes a rate too', timed.shifts[0].rate, 13);
+  ok('and pays its derived hours at that rate', shiftPay(timed.shifts[0], {}).gross, 91);
+
+  const comma = parseShiftText('mon 7h @14,50', '2026-10-13');
+  ok('a comma decimal is a rate', comma.shifts[0].rate, 14.5);
+
+  const typo = parseShiftText('mon 7h @cheap', '2026-10-13');
+  ok('an @ with no number is a problem, not a note', typo.problems.length, 1);
+  ok('and says what a rate looks like', /@14\.50/.test(typo.problems[0].error), true);
+  ok('with nothing stored from the line', typo.shifts.length, 0);
+
+  const free = parseShiftText('mon 7h', '2026-10-13');
+  ok('a line with no @ carries no rate', 'rate' in free.shifts[0], false);
 }
 
 if (fails.length) {
