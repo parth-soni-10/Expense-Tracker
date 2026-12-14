@@ -50,13 +50,14 @@ process.env.REPO_FILE = 'data.json';
 // One shared backing map, so swapping the module (to make writes fail) keeps the
 // data that is already there - the point of a primary is that it persists.
 const backing = new Map(); // store name → Map(key → string)
-function fakeBlobs({ failWrite = false } = {}) {
+function fakeBlobs({ failWrite = false, failRead = false } = {}) {
   return {
     getStore(name) {
       if (!backing.has(name)) backing.set(name, new Map());
       const map = backing.get(name);
       return {
         async get(key) {
+          if (failRead) throw new Error('primary read unavailable');
           const v = map.get(key);
           return v === undefined ? null : v;
         },
@@ -78,7 +79,7 @@ const storedRecord = (store, key) => {
   return raw ? JSON.parse(raw) : null;
 };
 
-const { useBlobsModule } = await import(REPO + '/netlify/functions/lib/store.mjs');
+const { useBlobsModule, openStore } = await import(REPO + '/netlify/functions/lib/store.mjs');
 const { versionOf, classifyMirror, MIRROR_STATES } = await import(REPO + '/netlify/functions/lib/cloud.mjs');
 
 // ---- stub the GitHub Contents API the mirror talks to -----------------------
@@ -301,6 +302,71 @@ const recoveredBody = await recovered.json();
 check('once the primary recovers, reads answer from it again', recoveredBody.content?.settings?.monthlyBudget === 820, JSON.stringify(recoveredBody.content?.settings));
 const recoverPush = await call('PUT', { content: { ...edited, settings: { monthlyBudget: 950 } }, sha: recoveredBody.sha });
 check('and saves work again', recoverPush.status === 200 && storedRecord('cents-cloud', DOC_KEY)?.content?.settings?.monthlyBudget === 950, `got ${recoverPush.status}`);
+
+// ---- a read failure is NOT an empty store (item 227a) ----------------------
+// The dangerous shape was a caught read error answering `null`, which the
+// caller could not tell from "no document": a save with no version would then
+// write over a ledger that was merely unreachable for a moment.
+const liveSha = (await (await call('GET')).json()).sha;
+useBlobsModule(fakeBlobs({ failRead: true }));
+gh.calls.length = 0;
+const failedRead = await call('GET');
+const failedReadBody = await failedRead.json();
+check('a KV read failure answers 503, not an empty document',
+  failedRead.status === 503, `got ${failedRead.status} ${JSON.stringify(failedReadBody)}`);
+check('and names the read that failed, not a missing file',
+  /Reading the cloud copy failed/.test(failedReadBody.error || ''), JSON.stringify(failedReadBody));
+check('and never falls back to the mirror as if the primary were empty',
+  gh.calls.length === 0, gh.calls.join(', '));
+
+const failedPush = await call('PUT', { content: { ...edited, settings: { monthlyBudget: 1100 } }, sha: liveSha });
+check('a save whose version could not be read is refused with 503, not accepted',
+  failedPush.status === 503, `got ${failedPush.status}`);
+check('and it reaches neither the mirror nor the primary',
+  !gh.calls.some(c => c.startsWith('PUT'))
+    && storedRecord('cents-cloud', DOC_KEY)?.content?.settings?.monthlyBudget === 950,
+  gh.calls.join(', '));
+const failedGap = await mirrorCheck();
+check('the on-demand gap check reports the failure, not "no document"',
+  failedGap.status === 503, `got ${failedGap.status}`);
+useBlobsModule(fakeBlobs());
+
+// ---- two writers cannot both be told they won (item 227b) ------------------
+// KV has no compare-and-set, so the write is followed by a read-back: the
+// stored `writeId` says whose document is actually there. Both requests read
+// the same version first (that is the race), then write; exactly one survives
+// the read-back and the other is told to merge and retry.
+const raceSha = (await (await call('GET')).json()).sha;
+const [raceA, raceB] = await Promise.all([
+  call('PUT', { content: { ...edited, settings: { monthlyBudget: 1201 } }, sha: raceSha }),
+  call('PUT', { content: { ...edited, settings: { monthlyBudget: 1202 } }, sha: raceSha }),
+]);
+const [raceABody, raceBBody] = [await raceA.json(), await raceB.json()];
+const raceWinners = [raceABody, raceBBody].filter(b => b && b.sha);
+const raceLosers = [raceABody, raceBBody].filter(b => b && b.conflict);
+check('two saves from one version: exactly one is told it won',
+  raceWinners.length === 1 && raceLosers.length === 1,
+  JSON.stringify([raceABody, raceBBody]));
+check('and the stored document is the winner\'s',
+  storedRecord('cents-cloud', DOC_KEY)?.version === raceWinners[0]?.sha,
+  String(storedRecord('cents-cloud', DOC_KEY)?.version));
+
+// Put the document back where the later recovery tests expect it (950): the
+// race above deliberately left the winner's 1202 in both homes.
+const settleSha = (await (await call('GET')).json()).sha;
+await call('PUT', { content: { ...edited, settings: { monthlyBudget: 950 } }, sha: settleSha });
+
+// The setup-token claim uses the same protocol at its own key.
+const claimStore = (await openStore('claim-race')).store;
+const [claimA, claimB] = await Promise.all([
+  claimStore.claimIfNew('tok', { at: 1 }),
+  claimStore.claimIfNew('tok', { at: 2 }),
+]);
+check('two simultaneous setup-token claims: exactly one wins',
+  [claimA.modified, claimB.modified].filter(Boolean).length === 1,
+  JSON.stringify([claimA, claimB]));
+check('and a spent token stays spent',
+  (await claimStore.claimIfNew('tok', { at: 3 })).modified === false);
 
 // The recovery path this module documents: drop the primary record and the next
 // read hands the ledger back to the mirror and seeds it again.
