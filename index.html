@@ -65,30 +65,53 @@
 
   <!-- Fonts are self-hosted in /fonts (see the @font-face rules in styles.css)
        so the app makes no third-party connection on load. -->
-  <link rel="stylesheet" href="glide-select.css">
-  <link rel="stylesheet" href="jelly-radio.css" />
-  <link rel="stylesheet" href="rubber-segment.css" />
-  <link rel="stylesheet" href="slide-commit.css" />
-  <link rel="stylesheet" href="swipe-row.css" />
-  <link rel="stylesheet" href="gooey-nav.css" />
-  <link rel="stylesheet" href="number-input.css" />
-  <link rel="stylesheet" href="timeline-calendar.css" />
-  <link rel="stylesheet" href="analytics-chart.css" />
-  <link rel="stylesheet" href="time-undo.css" />
-  <link rel="stylesheet" href="stepper.css" />
-  <link rel="stylesheet" href="inline-menu.css" />
-  <link rel="stylesheet" href="filter-disclosure.css" />
-  <link rel="stylesheet" href="inline-table.css" />
-  <link rel="stylesheet" href="transaction-list.css" />
-  <link rel="stylesheet" href="fluid-tabs.css" />
-  <link rel="stylesheet" href="styles.css">
+  <!-- The app's look is fetched WITHOUT blocking the first paint. Seventeen
+       render-blocking stylesheets used to hold the splash back until every
+       byte of CSS had arrived - the app's first paint on a cold, throttled
+       phone measured 8.3 s, most of it waiting on CSS. The splash carries its
+       own inline styles, and each sheet here is applied the moment it lands;
+       the splash hand-off waits for all of them (see the splash script below),
+       so the app itself can never appear before its own look is ready. -->
+  <link rel="stylesheet" href="glide-select.css" media="print" data-async-css />
+  <link rel="stylesheet" href="jelly-radio.css" media="print" data-async-css />
+  <link rel="stylesheet" href="rubber-segment.css" media="print" data-async-css />
+  <link rel="stylesheet" href="slide-commit.css" media="print" data-async-css />
+  <link rel="stylesheet" href="swipe-row.css" media="print" data-async-css />
+  <link rel="stylesheet" href="gooey-nav.css" media="print" data-async-css />
+  <link rel="stylesheet" href="number-input.css" media="print" data-async-css />
+  <link rel="stylesheet" href="timeline-calendar.css" media="print" data-async-css />
+  <link rel="stylesheet" href="analytics-chart.css" media="print" data-async-css />
+  <link rel="stylesheet" href="time-undo.css" media="print" data-async-css />
+  <link rel="stylesheet" href="stepper.css" media="print" data-async-css />
+  <link rel="stylesheet" href="inline-menu.css" media="print" data-async-css />
+  <link rel="stylesheet" href="filter-disclosure.css" media="print" data-async-css />
+  <link rel="stylesheet" href="inline-table.css" media="print" data-async-css />
+  <link rel="stylesheet" href="transaction-list.css" media="print" data-async-css />
+  <link rel="stylesheet" href="fluid-tabs.css" media="print" data-async-css />
+  <link rel="stylesheet" href="styles.css" media="print" data-async-css />
+  <script>
+    // Apply each stylesheet as soon as it arrives. `media="print"` is what
+    // keeps it off the render-blocking path; flipping it to `all` is the moment
+    // its rules apply. A failed fetch flips it too, so one bad file leaves a
+    // sheet out instead of holding the splash forever.
+    (function () {
+      var links = document.querySelectorAll('link[data-async-css]');
+      for (var i = 0; i < links.length; i++) {
+        (function (link) {
+          var apply = function () { link.media = 'all'; };
+          link.addEventListener('load', apply);
+          link.addEventListener('error', apply);
+          if (link.sheet) apply();
+        })(links[i]);
+      }
+    })();
+  </script>
 
   <!-- Critical-path preloads: kick off the big module download and the main
-       UI font in parallel with the render-blocking stylesheet instead of
-       waiting for the parser to reach the bottom of the body. app.js uses
-       modulepreload (not preload) so its fetch matches the module script's
-       credentials mode - a plain preload would be orphaned and downloaded
-       twice. -->
+       UI font in parallel with the stylesheets instead of waiting for the
+       parser to reach the bottom of the body. app.js uses modulepreload (not
+       preload) so its fetch matches the module script's credentials mode - a
+       plain preload would be orphaned and downloaded twice. -->
   <link rel="modulepreload" href="app.js" />
   <link rel="preload" href="fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
 
@@ -386,6 +409,16 @@
           // Never hand off while the document is hidden (see the phone rules
           // above). Timers here may be throttled to ~1 Hz in a hidden tab; the
           // worst case is the splash simply waits - which is the point.
+          // Never reveal the app before its stylesheets have applied. The sheets
+          // no longer block the first paint (see the <link> block above), so the
+          // splash is what covers the gap between the inline-styled logo and the
+          // app's own look; a sheet still in flight means the app would flash
+          // unstyled. This adds no wait once the CSS is there, which it is long
+          // before the app's own boot finishes on every measured profile.
+          var sheets = document.querySelectorAll('link[data-async-css]');
+          for (var s = 0; s < sheets.length; s++) {
+            if (sheets[s].media !== 'all') { setTimeout(check, 120); return; }
+          }
           if (document.hidden) { setTimeout(check, 150); return; }
           if (!st.seen) {
             // First moment the mark can actually be seen - cold start, or a
@@ -425,7 +458,10 @@
        the download itself fails), so the boot critical path is just
        styles.css + app.js and the module's tiny static imports. All
        integrations degrade gracefully. -->
-  <script src="glide-select.js"></script>
+  <!-- Every component script is deferred, so none of them stops the parser
+       reaching the module that draws the app. They still run before it: a
+       deferred script and a module script execute in document order. -->
+  <script src="glide-select.js" defer></script>
   <script src="jelly-radio.js" defer></script>
   <script src="rubber-segment.js" defer></script>
   <script src="slide-commit.js" defer></script>
@@ -434,13 +470,13 @@
   <script src="number-input.js" defer></script>
   <script src="timeline-calendar.js" defer></script>
   <script src="analytics-chart.js" defer></script>
-  <script src="time-undo.js"></script>
-  <script src="stepper.js"></script>
-  <script src="inline-menu.js"></script>
-  <script src="filter-disclosure.js"></script>
-  <script src="inline-table.js"></script>
-  <script src="transaction-list.js"></script>
-  <script src="fluid-tabs.js"></script>
+  <script src="time-undo.js" defer></script>
+  <script src="stepper.js" defer></script>
+  <script src="inline-menu.js" defer></script>
+  <script src="filter-disclosure.js" defer></script>
+  <script src="inline-table.js" defer></script>
+  <script src="transaction-list.js" defer></script>
+  <script src="fluid-tabs.js" defer></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

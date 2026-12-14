@@ -51,10 +51,17 @@ import {
 // Column for column the reference document's Data sheet (B..Q): one row per
 // shift, newest first, and each week's figures on that week's first row - the
 // Sunday row in the sheet, because the sheet's weeks run Sun → Sat.
+// 'Rate' is this app's own column, not one of the reference sheet's: the
+// reference sheet's Total is a stated pay, while a row with an hourly rate
+// override has to carry that RATE or an export/import round trip would turn
+// hours × rate into a stated pay and lose the rate. It is last so the sheet's
+// own columns B..Q keep their order, and it is written only for a row that has
+// a rate - an older file with no Rate column still imports exactly as it did,
+// stated pay included.
 const TESCO_CSV_HEADER = Object.freeze([
   'Date', 'Effective Date', 'Week', 'Day', 'Start Time', 'End Time', 'Hours',
   'Normal or Special', 'Total', 'Received?', 'Gross Income', 'Potential Tax',
-  'Pension', 'Calculated Income', 'Final Bank Pay', 'Description',
+  'Pension', 'Calculated Income', 'Final Bank Pay', 'Description', 'Rate',
 ]);
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // The sheet keeps its actual tax figures in a second table (the Summary's
@@ -109,6 +116,11 @@ export function tescoCsv(shifts, payslips, rates, weekNos) {
       row.push('', '', '', '', '');
     }
     row.push(s.note || '');
+    // Only a row that carries a rate writes one: a stated pay is already the
+    // Total above, and writing a derived rate beside it would be a second
+    // answer to a question the row did not ask.
+    const ownRate = statedRate(s.rate);
+    row.push(ownRate == null ? '' : csvNum(ownRate));
     rows.push(row);
   }
   const slips = (payslips || []).slice().sort((a, b) => weekStartOf(a.weekStart).localeCompare(weekStartOf(b.weekStart)));
@@ -155,7 +167,7 @@ function csvTime(raw) {
 // but Final Bank Pay is: the sheet types it off a bank statement, and holiday
 // pay, a refund or a correction are all reasons it disagrees with gross − tax,
 // so it is carried through rather than recomputed away.
-function parseTescoCsv(text) {
+export function parseTescoCsv(text) {
   const rows = csvRows(String(text || ''));
   const norm = r => r.map(h => String(h).trim().toLowerCase());
   // Each table's header is found by name rather than assumed to be a given line,
@@ -187,6 +199,10 @@ function parseTescoCsv(text) {
     // - the sheet keeps a week's net on that week's own shift row, and the tax
     // table has no column for it.
     const iBank = at(head, 'final bank pay', 'net paid');
+    // The app's own hourly rate, from an export (see TESCO_CSV_HEADER). A file
+    // without the column reads no rate, so its stated Total still decides the
+    // pay, cent for cent - which is what keeps old exports importable.
+    const iRate = at(head, 'rate', 'hourly rate');
     // The file's own week number, so a sheet's hand-typed count comes across
     // with the shifts instead of being replaced by the ISO number.
     const iWeekNo = at(head, 'week');
@@ -197,6 +213,7 @@ function parseTescoCsv(text) {
       const stated = iHours < 0 ? null : csvNumber(r[iHours]);
       const paid = iTotal < 0 ? null : csvNumber(r[iTotal]);
       const banked = iBank < 0 ? null : csvNumber(r[iBank]);
+      const ownRate = iRate < 0 ? null : statedRate(csvNumber(r[iRate]));
       if (!date || !dateOk(date)) { skipped++; continue; }
       // No times at all is only unusable when the row states no hours either -
       // a "full week off" row has no times but does have its hours, and dropping
@@ -206,6 +223,7 @@ function parseTescoCsv(text) {
         date, start, end,
         ...(stated == null ? {} : { hours: stated }),
         ...(paid == null ? {} : { gross: paid }),
+        ...(ownRate == null ? {} : { rate: ownRate }),
         // The row's own net, which the week's figure is read off below. Kept on
         // the row as well: the sheet types it there, and a week whose figures sit
         // on a row with no payslip of its own would otherwise lose the figure.
@@ -331,19 +349,20 @@ function workbookToCsv(sheets) {
 // drift and the rules are testable. Both keep a row's own hours and pay (see
 // shiftPay), and neither drops a row that has no clock times - the sheet books
 // a week off that way, and dropping it also lost the week's bank pay.
-function storedShift(s, id, at) {
+export function storedShift(s, id, at) {
   if (!dateOk(s.date)) return null;
   const start = parseHM(s.start), end = parseHM(s.end);
   const hours = statedHours(s.hours);
   if ((start == null || end == null) && hours == null) return null;
   const money = v => (v == null || !Number.isFinite(Number(v)) ? null : r2(v));
-  const gross = money(s.gross), bankPay = money(s.bankPay);
+  const gross = money(s.gross), bankPay = money(s.bankPay), rate = statedRate(s.rate);
   return {
     id, date: s.date,
     start: start == null ? '' : fmtHM(start),
     end: end == null ? '' : fmtHM(end),
     ...(hours == null ? {} : { hours }),
     ...(gross == null ? {} : { gross }),
+    ...(rate == null ? {} : { rate }),
     ...(bankPay == null ? {} : { bankPay }),
     note: String(s.note || '').slice(0, 120),
     special: !!s.special,
@@ -507,6 +526,11 @@ const MONTH_INDEX = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, au
 const TIME_ATOM = "(\\d{3,4}|\\d{1,2}(?:[:.]\\d{2})?|noon|midday|midnight)\\s*(a\\.?m\\.?|p\\.?m\\.?)?";
 const TIME_RANGE_RE = new RegExp(`${TIME_ATOM}\\s*(?:-|–|-|to|until|till)\\s*${TIME_ATOM}`, 'gi');
 const HOURS_RE = /\b(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:h|hr|hrs|hours)\b/i;
+// A row's own hourly rate: "sun 7h @14.50", "mon 8-4 @ 13". The @ is the one
+// sign no other part of the grammar uses, so a rate can never be mistaken for
+// hours or a time - and a line with an @ and no number is asked about rather
+// than stored with the typo left in the note.
+const RATE_RE = /(?:^|\s)@\s*(\d{1,6}(?:[.,]\d{1,2})?)/;
 const SPECIAL_RE = /\b(special|bh|bank\s*holiday|double\s*time|time\s*and\s*a\s*half)\b/i;
 const WEEKDAY_RE = /\b(last|next)?\s*(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues|tue|weds|wed|thurs|thur|thu|fri|sat)\b/i;
 const NAMED_DAY_RE = /\b(today|tonight|yesterday|yday)\b/i;
@@ -682,6 +706,20 @@ export function parseShiftText(text, today) {
       take(date.matched);
     }
 
+    // The rate is lifted out before the date shapes are read, because "@14.50"
+    // is otherwise a perfectly good day-first date (14/50) and the line would
+    // be refused as "14.50 is not a date" rather than priced.
+    const rateText = RATE_RE.exec(rest);
+    let rate = null;
+    if (rateText) {
+      rate = statedRate(rateText[1].replace(',', '.'));
+      if (rate == null) { fail(`"${rateText[0].trim()}" is not an hourly rate`); return; }
+      take(rateText[0]);
+    } else if (/@/.test(rest)) {
+      fail("the rate after @ should be a number, like @14.50");
+      return;
+    }
+
     // Every range-looking token, so two of them ("13-09 8-4") are reported
     // rather than one silently winning.
     const ranges = [...rest.matchAll(TIME_RANGE_RE)];
@@ -732,6 +770,7 @@ export function parseShiftText(text, today) {
       start: start == null ? '' : fmtHM(start),
       end: end == null ? '' : fmtHM(end),
       ...(hours == null ? {} : { hours }),
+      ...(rate == null ? {} : { rate }),
       special: !!specialMatch,
       note,
     });
@@ -1409,7 +1448,7 @@ export function screenTesco(ctx) {
   function buildQuickCard() {
     const preview = $('div', { class: 'muted', style: 'font-size:12px;min-height:18px;' });
     const detectRow = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;' });
-    const detectParts = ['Date', 'Start', 'End', 'Special'].map(name => {
+    const detectParts = ['Date', 'Start', 'End', 'Rate', 'Special'].map(name => {
       const el = $('span', { class: 'quick-detect-chip', 'aria-hidden': 'true' }, name);
       detectRow.append(el);
       return { name, el };
@@ -1424,6 +1463,7 @@ export function screenTesco(ctx) {
         Date: shifts.length > 0,
         Start: shifts.some(s => !!s.start),
         End: shifts.some(s => !!s.end),
+        Rate: shifts.some(s => s.rate != null),
         Special: shifts.some(s => !!s.special),
       };
       for (const part of detectParts) {
@@ -1462,6 +1502,7 @@ export function screenTesco(ctx) {
       { label: 'sun 10-4', hint: 'Sunday rates are worked out for you' },
       { label: 'fri 20:00-01:00', hint: 'an overnight shift' },
       { label: 'week off 7h', hint: 'a booked week off, no clock times' },
+      { label: 'sun 7h @14.50', hint: 'your own hourly rate' },
       { label: '13/09 9-5 special', hint: 'a bank holiday abroad or a Sunday you worked' },
     ];
     const chips = $('div', { class: 'tesco-quick-chips' },
@@ -1475,7 +1516,7 @@ export function screenTesco(ctx) {
 
     return $('div', { class: 'card' },
       $('div', { class: 'tesco-card-title' }, 'Quick entry', iconSpan('sparkle', 'md')),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-bottom:10px;' }, 'One shift per line, written the way you remember it - check the preview, then add it.'),
+      $('div', { class: 'muted', style: 'font-size:12px;margin-bottom:10px;' }, 'One shift per line, written the way you remember it - check the preview, then add it. Add @14.50 for your own hourly rate.'),
       chips,
       input,
       detectRow,
