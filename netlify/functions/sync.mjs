@@ -61,7 +61,10 @@
                     which means "not measured yet", never "in sync".
    ============================================================ */
 
-import { RECURRING_FREQUENCIES } from '../../seed.js';
+import { RECURRING_FREQUENCIES, METHODS } from '../../seed.js';
+// The money rules the client validates with: one module, so the device and the
+// cloud cannot round a figure differently (see money.js).
+import { MAX_ENTRY_AMOUNT as MAX_AMOUNT, roundMoney } from '../../money.js';
 import { safeEqual, createFailureThrottle } from './lib/auth.mjs';
 import { ghConfig, mirrorConfigured } from './lib/gh.mjs';
 import { readCloudDoc, writeCloudDoc, mirrorGap, CloudError } from './lib/cloud.mjs';
@@ -93,9 +96,15 @@ const err = (msg, status = 400, cors = {}) => ok({ error: msg, code: status }, s
 // too tight for a couple of 2 MB base64 audio notes; 6 MB is the real ceiling.
 const MAX_BODY_BYTES = 6 * 1024 * 1024;
 const MAX_ENTRIES = 10000;
-const MAX_AMOUNT = 1_000_000;
 const VALID_TYPES = new Set(['expense', 'credit', 'transfer', 'note']);
-const VALID_METHODS = new Set(['AIB', 'Revolut', 'RS', 'TG', 'LG', 'AG', 'Cash']);
+// The built-in payment methods, taken from the list the CLIENT ships (seed.js)
+// rather than typed out again here. Typed out, the two drifted: 'FunIncome' - a
+// method a "fun income" note creates on the phone - was missing from this list,
+// so a ledger holding one was refused with a 400 while the phone took it, and
+// every save reported a sync failure for a valid ledger. User-added ids
+// (settings.customMethods) are merged per request, the same way custom
+// categories are, and they are what the entries are then checked against.
+const BASE_METHODS = METHODS.map(method => method.id);
 const BASE_CATEGORIES = new Set(['gro', 'travel', 'misc', 'rent', 'GC']);
 const BALANCE_METHODS = ['AIB', 'Revolut', 'RS', 'TG', 'LG', 'AG'];
 const VALID_COIN_KEYS = new Set(['50', '20', '10', '5', '2', '1', '0.5', '0.2', '0.1', '0.05']);
@@ -120,7 +129,7 @@ function validLegacyBalanceMap(value) {
     return BALANCE_METHODS.includes(methodId)
       && Number.isFinite(balance)
       && Math.abs(balance) <= MAX_AMOUNT
-      && Math.round(balance * 100) / 100 === balance;
+      && roundMoney(balance) === balance;
   });
 }
 
@@ -140,10 +149,10 @@ function validCheckpoint(point) {
     && validDate(point.date)
     && Number.isFinite(balance)
     && Math.abs(balance) <= MAX_AMOUNT
-    && Math.round(balance * 100) / 100 === balance
+    && roundMoney(balance) === balance
     && (point.at == null || (typeof point.at === 'string' && point.at.length <= 100 && Number.isFinite(Date.parse(point.at))));
 }
-function validMutationHistory(history, entry, allowedCategoryIds) {
+function validMutationHistory(history, entry, allowedCategoryIds, allowedMethodIds) {
   if (history == null) return true;
   if (!Array.isArray(history) || history.length > 1000) return false;
   let previousAt = 0;
@@ -158,9 +167,9 @@ function validMutationHistory(history, entry, allowedCategoryIds) {
       || (previousAt > 0 && at <= previousAt)
       || (entry?.createdAt != null && Date.parse(entry.createdAt) !== createdAt)
       || !validDate(point.date) || !VALID_TYPES.has(point.type)
-      || !VALID_METHODS.has(point.method) || !allowedCategoryIds.has(point.category)
+      || !allowedMethodIds.has(point.method) || !allowedCategoryIds.has(point.category)
       || !Number.isFinite(amount) || amount < 0
-      || amount > MAX_AMOUNT || Math.round(amount * 100) / 100 !== amount
+      || amount > MAX_AMOUNT || roundMoney(amount) !== amount
       || (point.type === 'note' && amount !== 0)) return false;
     previousAt = at;
   }
@@ -272,13 +281,13 @@ function validIncomingSettings(settings) {
   if (Object.prototype.hasOwnProperty.call(settings, 'pinHash')) return false;
   if (settings.monthlyBudget != null
     && (!Number.isFinite(Number(settings.monthlyBudget)) || Number(settings.monthlyBudget) < 0 || Number(settings.monthlyBudget) > MAX_AMOUNT
-      || Math.round(Number(settings.monthlyBudget) * 100) / 100 !== Number(settings.monthlyBudget))) return false;
+      || roundMoney(Number(settings.monthlyBudget)) !== Number(settings.monthlyBudget))) return false;
   if (settings.currency != null && (typeof settings.currency !== 'string' || settings.currency.length < 1 || settings.currency.length > 8)) return false;
   if (!validLegacyBalanceMap(settings.accountOpenings) || !validLegacyBalanceMap(settings.giftCardOpenings)) return false;
   if (settings.openingBalance != null) {
     const openingBalance = Number(settings.openingBalance);
     if (!Number.isFinite(openingBalance) || Math.abs(openingBalance) > MAX_AMOUNT
-      || Math.round(openingBalance * 100) / 100 !== openingBalance) return false;
+      || roundMoney(openingBalance) !== openingBalance) return false;
   }
   if (settings.balanceCheckpoints != null) {
     if (typeof settings.balanceCheckpoints !== 'object' || Array.isArray(settings.balanceCheckpoints)) return false;
@@ -289,6 +298,7 @@ function validIncomingSettings(settings) {
     }
   }
   const allowedCategoryIds = new Set(BASE_CATEGORIES);
+  const allowedMethodIds = new Set(BASE_METHODS);
   if (settings.customCategories != null) {
     if (!Array.isArray(settings.customCategories) || settings.customCategories.length > 100) return false;
     const ids = new Set();
@@ -300,16 +310,33 @@ function validIncomingSettings(settings) {
       allowedCategoryIds.add(category.id);
     }
   }
+  // User-added payment methods, checked to the same shape the client's
+  // normalizeCustomMethods keeps: a slug id, a label, no collision with a
+  // built-in id (compared case-insensitively, because the add flow slugs to
+  // lower case while the built-ins are mixed case), and no duplicates.
+  if (settings.customMethods != null) {
+    if (!Array.isArray(settings.customMethods) || settings.customMethods.length > 100) return false;
+    const baseIds = new Set(BASE_METHODS.map(id => id.toLowerCase()));
+    const ids = new Set();
+    for (const method of settings.customMethods) {
+      if (!method || typeof method !== 'object' || typeof method.id !== 'string'
+        || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(method.id) || method.id.length > 80
+        || ids.has(method.id.toLowerCase()) || baseIds.has(method.id.toLowerCase())
+        || typeof method.label !== 'string' || method.label.trim().length < 1 || method.label.length > 80) return false;
+      ids.add(method.id.toLowerCase());
+      allowedMethodIds.add(method.id);
+    }
+  }
   if (settings.recurring != null) {
     if (!Array.isArray(settings.recurring) || settings.recurring.length > 500) return false;
     const ids = new Set();
     for (const recurring of settings.recurring) {
       const amount = Number(recurring?.amount);
       if (!recurring || typeof recurring !== 'object' || typeof recurring.id !== 'string' || recurring.id.length === 0 || recurring.id.length > 200 || ids.has(recurring.id)
-        || !['expense', 'credit'].includes(recurring.type) || !VALID_METHODS.has(recurring.method)
+        || !['expense', 'credit'].includes(recurring.type) || !allowedMethodIds.has(recurring.method)
         || !allowedCategoryIds.has(recurring.category)
         || !validDate(recurring.nextDate) || !RECURRING_FREQUENCIES.includes(recurring.frequency)
-        || !Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT || Math.round(amount * 100) / 100 !== amount
+        || !Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT || roundMoney(amount) !== amount
         || !Number.isInteger(Number(recurring.dayOfMonth)) || Number(recurring.dayOfMonth) < 1 || Number(recurring.dayOfMonth) > 31
         || typeof recurring.details !== 'string' || recurring.details.length > 5000
         || (recurring.note != null && (typeof recurring.note !== 'string' || recurring.note.length > 10000))) return false;
@@ -325,7 +352,7 @@ function validIncomingSettings(settings) {
   if (settings.tescoVouchers != null) {
     const vouchers = Number(settings.tescoVouchers);
     if (!Number.isFinite(vouchers) || vouchers < 0 || vouchers > MAX_AMOUNT
-      || Math.round(vouchers * 100) / 100 !== vouchers) return false;
+      || roundMoney(vouchers) !== vouchers) return false;
   }
   // The alert threshold beside the tally. Checked here as well as on the device
   // because it is the one setting a bad merge could set to nonsense, and the
@@ -333,14 +360,14 @@ function validIncomingSettings(settings) {
   if (settings.tescoVoucherLimit != null) {
     const limit = Number(settings.tescoVoucherLimit);
     if (!Number.isFinite(limit) || limit < 1 || limit > 1000
-      || Math.round(limit * 100) / 100 !== limit) return false;
+      || roundMoney(limit) !== limit) return false;
   }
   if (settings.categoryBudgets != null) {
     if (typeof settings.categoryBudgets !== 'object' || Array.isArray(settings.categoryBudgets)) return false;
     for (const [categoryId, value] of Object.entries(settings.categoryBudgets)) {
       if (!allowedCategoryIds.has(categoryId)) return false;
       const amount = Number(value);
-      if (!Number.isFinite(amount) || amount < 0 || amount > MAX_AMOUNT || Math.round(amount * 100) / 100 !== amount) return false;
+      if (!Number.isFinite(amount) || amount < 0 || amount > MAX_AMOUNT || roundMoney(amount) !== amount) return false;
     }
   }
   return true;
@@ -353,6 +380,13 @@ function validIncomingState(content) {
   const allowedCategoryIds = new Set([
     ...BASE_CATEGORIES,
     ...(Array.isArray(content.settings?.customCategories) ? content.settings.customCategories.map(category => category.id) : []),
+  ]);
+  // The methods the client will accept for this document: every built-in one,
+  // plus the ids this document says the user added. validIncomingSettings has
+  // already checked that list's shape.
+  const allowedMethodIds = new Set([
+    ...BASE_METHODS,
+    ...(Array.isArray(content.settings?.customMethods) ? content.settings.customMethods.map(method => method.id) : []),
   ]);
   const ids = new Set();
   const transferGroups = new Map();
@@ -372,10 +406,10 @@ function validIncomingState(content) {
     }
     if (!validDate(entry.date)
       || !VALID_TYPES.has(entry.type)
-      || !VALID_METHODS.has(entry.method)
+      || !allowedMethodIds.has(entry.method)
       || !allowedCategoryIds.has(entry.category)
       || Number.isFinite(amount) === false || amount < 0 || amount > MAX_AMOUNT
-      || Math.round(amount * 100) / 100 !== amount
+      || roundMoney(amount) !== amount
       || typeof details !== 'string' || details.length > 5000
       || typeof note !== 'string' || note.length > 10000
       || (entry.createdAt != null && (typeof entry.createdAt !== 'string' || entry.createdAt.length > 100
@@ -383,7 +417,7 @@ function validIncomingState(content) {
       || (entry.updatedAt != null && (typeof entry.updatedAt !== 'string' || entry.updatedAt.length > 100
         || !Number.isFinite(Date.parse(entry.updatedAt)) || Date.parse(entry.updatedAt) > Date.now()
         || (entry.createdAt != null && Date.parse(entry.updatedAt) < Date.parse(entry.createdAt))))
-      || !validMutationHistory(entry.mutationHistory, entry, allowedCategoryIds)
+      || !validMutationHistory(entry.mutationHistory, entry, allowedCategoryIds, allowedMethodIds)
        || (entry.audioData != null && (entry.type !== 'note' || typeof entry.audioData !== 'string'
         || !/^data:audio\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+$/i.test(entry.audioData)
         || entry.audioData.length > 2_000_000))

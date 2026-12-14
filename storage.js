@@ -7,6 +7,9 @@
    namespace is migrated once, below, and never read afterwards.
    ============================================================ */
 import { SEED_SETTINGS, RECURRING_FREQUENCIES, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX } from './seed.js';
+// The money rules live in money.js so the sync endpoint shares them; they are
+// re-exported below because the screens import the ceiling from this module.
+import { MAX_ENTRY_AMOUNT, roundMoney } from './money.js';
 import { getPrivacyPin, setPrivacyPin } from './settings.js';
 // The one CSV field rule in the app. tesco.js writes and reads the workbook
 // with the same one, so a note that is guarded here is guarded there too.
@@ -23,7 +26,10 @@ const PROFILE_KEYS = Object.freeze({
   notifs: 'cents:notifs',
 });
 
-const KEY = () => PROFILE_KEYS.state;
+/** The device key the ledger document lives under. Exported so the guards and
+ *  the browser leg seed and read the REAL key instead of typing it by hand -
+ *  a test that spells it itself keeps passing after a rename the app did. */
+export const STATE_KEY = PROFILE_KEYS.state;
 // Where an UNREADABLE stored document is parked instead of being lost. Three
 // slots, newest first: a second bad save must not destroy the copy a person
 // would have recovered, and the recovery screen tries them in order.
@@ -34,6 +40,10 @@ const QUARANTINE_KEYS = Object.freeze([
 ]);
 // A one-shot message the UI shows after boot (see takeStorageNotice).
 let storageNotice = null;
+// A one-shot message about a saved voucher threshold the validator had to
+// change. Beside storageNotice and shown the same way: a number the user set
+// and the app replaced has to be said out loud (see normalizeVoucherLimit).
+let voucherLimitNotice = null;
 // A one-shot message about Tesco rows the validator could not keep. Separate
 // from storageNotice because it can happen on a cloud merge, long after boot.
 let tescoTrimNotice = null;
@@ -79,6 +89,13 @@ migrateProfileStorage();
 export function takeStorageNotice() {
   const notice = storageNotice;
   storageNotice = null;
+  return notice;
+}
+
+/** The one-shot voucher-threshold message, cleared by the caller that shows it. */
+export function takeVoucherLimitNotice() {
+  const notice = voucherLimitNotice;
+  voucherLimitNotice = null;
   return notice;
 }
 
@@ -182,11 +199,10 @@ export function updateAllowedMethods(ids) {
   }
 }
 
-/** The most one entry can hold. Exported because the screens that build an
- *  entry have to know it too: an entry above this passes every check on the
- *  form and is then DROPPED here at the next load, which is the one failure a
- *  user cannot see happening. */
-export const MAX_ENTRY_AMOUNT = 1_000_000;
+// MAX_ENTRY_AMOUNT is defined in money.js (with the rounding rule it belongs
+// with) and re-exported here, because every screen and guard that needs the
+// ceiling already imports it from this module.
+export { MAX_ENTRY_AMOUNT } from './money.js';
 
 /** A money figure in whole cents, for comparisons. A sum of cent amounts is a
  *  float (0.1 + 0.2 is 0.30000000000000004), so `spent === budget` is a coin
@@ -200,13 +216,13 @@ function validateEntry(e) {
   if (!e || typeof e !== 'object') return null;
   const amt = Number(e.amount);
   if (!Number.isFinite(amt) || amt < 0 || amt > MAX_ENTRY_AMOUNT) return null;
-  if (typeof e.date !== 'string' || !isValidCheckpointDate(e.date)) return null;
+  if (typeof e.date !== 'string' || !isRealDate(e.date)) return null;
   if (!TYPES_OK.has(e.type)) return null;
   if (!CATEGORIES_OK.has(e.category)) return null;
   if (e.type === 'note' && amt !== 0) return null;
   // Never silently round imported money: locally stored financial amounts are
   // normalized to cents, so values with extra precision are malformed input.
-  if (Math.round(amt * 100) / 100 !== amt) return null;
+  if (roundMoney(amt) !== amt) return null;
   // method: must match the configured list (forward-compat kept by editing seed.js)
   if (!METHODS_OK.has(e.method)) return null;
   // Base fields + pass through any extra keys (e.g. transferId) so
@@ -266,7 +282,7 @@ function validateEntry(e) {
     const at = normalizeTimestamp(point?.at);
     const createdAt = normalizeTimestamp(point?.createdAt);
     const amount = Number(point?.amount);
-    const date = typeof point?.date === 'string' && isValidCheckpointDate(point.date) ? point.date : null;
+    const date = typeof point?.date === 'string' && isRealDate(point.date) ? point.date : null;
     const type = TYPES_OK.has(point?.type) ? point.type : null;
     const category = CATEGORIES_OK.has(point?.category) ? point.category : null;
     const method = METHODS_OK.has(point?.method) ? point.method : null;
@@ -280,8 +296,8 @@ function validateEntry(e) {
       && mutationTime <= Date.now()
       && mutationTime > previousMutationTime
       && !(type === 'note' && amount !== 0)
-      && amount >= 0 && amount <= 1_000_000
-      && Math.round(amount * 100) / 100 === amount;
+      && amount >= 0 && amount <= MAX_ENTRY_AMOUNT
+      && roundMoney(amount) === amount;
     if (!valid) historyValid = false;
     previousMutationTime = mutationTime;
     return valid ? { at, createdAt, date, type, category, amount, method } : null;
@@ -327,15 +343,6 @@ function normalizeTimestamp(value) {
 function normalizePastTimestamp(value) {
   const normalized = normalizeTimestamp(value);
   return normalized && Date.parse(normalized) <= Date.now() ? normalized : null;
-}
-
-export function isValidCheckpointDate(date) {
-  // Delegated, not re-implemented: the entry validator, the checkpoint list,
-  // the recurring bills and the Tesco tables all ask this one question, and
-  // csv.js owns the answer because it is the same question its own reader asks
-  // of a cell that arrived in a file. Two copies of it is one copy that a
-  // rollover (2026-02-31) can pass and the other reject, silently.
-  return isRealDate(date);
 }
 
 function normalizeCustomCategories(raw) {
@@ -419,13 +426,13 @@ function normalizeTescoPayLedger(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const out = {};
   for (const [date, value] of Object.entries(raw)) {
-    if (!isValidCheckpointDate(date)) continue;
+    if (!isRealDate(date)) continue;
     if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
     const id = typeof value.id === 'string' && value.id && value.id.length <= 200 ? value.id : null;
     const amount = Number(value.amount);
     if (!id) continue;
-    if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) continue;
-    if (Math.round(amount * 100) / 100 !== amount) continue;
+    if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_ENTRY_AMOUNT) continue;
+    if (roundMoney(amount) !== amount) continue;
     out[date] = value.by === 'fill' ? { id, amount, by: 'fill' } : { id, amount };
   }
   // Bounded like the pay tables it shadows, oldest dates first: a date this old
@@ -472,8 +479,8 @@ function normalizeFunIncomeRates(raw) {
   for (const step of raw) {
     if (!step || typeof step !== 'object') continue;
     const pct = Number(step.pct);
-    if (!isValidCheckpointDate(step.from) || !Number.isFinite(pct) || pct < 0 || pct > 100) continue;
-    byDate.set(step.from, Math.round(pct * 100) / 100);
+    if (!isRealDate(step.from) || !Number.isFinite(pct) || pct < 0 || pct > 100) continue;
+    byDate.set(step.from, roundMoney(pct));
   }
   return [...byDate].map(([from, pct]) => ({ from, pct })).sort((a, b) => a.from.localeCompare(b.from));
 }
@@ -492,7 +499,7 @@ function normalizeRecurring(raw, customCategoryIds) {
     const day = Number(item.dayOfMonth);
     if (typeof item.id !== 'string' || !item.id || !FINANCIAL_TYPES.has(item.type)
       || !METHODS_OK.has(item.method) || !allowedCategories.has(item.category)
-      || !isValidCheckpointDate(item.nextDate) || !Number.isFinite(amount) || amount <= 0 || amount > 1_000_000
+      || !isRealDate(item.nextDate) || !Number.isFinite(amount) || amount <= 0 || amount > MAX_ENTRY_AMOUNT
       || !RECURRING_FREQUENCIES.includes(item.frequency)) return out;
     const details = typeof item.details === 'string' ? item.details.trim().slice(0, 240) : '';
     const fingerprint = [item.type, details.toLowerCase(), +amount.toFixed(2), item.method, item.category, item.frequency, Number.isInteger(day) ? Math.min(31, Math.max(1, day)) : 1].join('|');
@@ -533,24 +540,40 @@ function normalizeCoins(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const allowed = new Set(['50', '20', '10', '5', '2', '1', '0.5', '0.2', '0.1', '0.05']);
   return Object.fromEntries(Object.entries(raw)
-    .filter(([key, value]) => allowed.has(key) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 1_000_000)
+    .filter(([key, value]) => allowed.has(key) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= MAX_ENTRY_AMOUNT)
     .map(([key, value]) => [key, Number(value)]));
 }
 
-/** The vouchers alert threshold: whole euros within the bounds the screen
- *  offers, 2dp at most. Anything else - absent, empty, a string, out of range -
- *  answers the seed, which is the number this was hard-coded to before the user
- *  could set it. Never throws, never leaves the app without a figure. */
+/** The vouchers alert threshold: a euro figure within the bounds the screen
+ *  offers, 2dp at most.
+ *
+ *  A value outside those bounds used to be replaced by the seed with nothing
+ *  said, so a threshold that a bad merge (or a build with a wider range) had
+ *  left at 0.5 or 5000 came back as 7.50 in silence - and this is the one
+ *  setting the dashboard compares a euro figure against on every paint. It is
+ *  CLAMPED now, to the nearest bound it can have, and the change is announced
+ *  once through takeVoucherLimitNotice rather than applied quietly. A value
+ *  that is not a number at all falls back to the seed and says so; absent is
+ *  the supported "never set" shape and says nothing. Never throws, never
+ *  leaves the app without a figure. */
 function normalizeVoucherLimit(raw) {
+  if (raw == null || raw === '') return VOUCHER_LIMIT_DEFAULT;
   const n = Number(raw);
-  if (!Number.isFinite(n) || n < VOUCHER_LIMIT_MIN || n > VOUCHER_LIMIT_MAX) return VOUCHER_LIMIT_DEFAULT;
-  return Math.round(n * 100) / 100;
+  if (!Number.isFinite(n)) {
+    voucherLimitNotice = `The saved voucher alert limit could not be read, so it is back to ${VOUCHER_LIMIT_DEFAULT}.`;
+    return VOUCHER_LIMIT_DEFAULT;
+  }
+  const clamped = Math.min(VOUCHER_LIMIT_MAX, Math.max(VOUCHER_LIMIT_MIN, roundMoney(n)));
+  if (clamped !== n) {
+    voucherLimitNotice = `The saved voucher alert limit was ${n}, and the limit must be between ${VOUCHER_LIMIT_MIN} and ${VOUCHER_LIMIT_MAX} euros, so it is now ${clamped}.`;
+  }
+  return clamped;
 }
 
 /** Tesco paper vouchers: the euro amount on hand, 0..1M with 2dp. */
 function normalizeVoucherAmount(raw) {
   const n = Math.round(Number(raw) * 100) / 100;
-  return Number.isFinite(n) && n >= 0 && n <= 1_000_000 ? n : 0;
+  return Number.isFinite(n) && n >= 0 && n <= MAX_ENTRY_AMOUNT ? n : 0;
 }
 
 /** An active gift card (Tesco or Lidl): the four digits on its face and the
@@ -563,7 +586,7 @@ function normalizeGiftCard(raw) {
   const digits = typeof src.last4 === 'string' ? src.last4.trim() : '';
   return {
     last4: /^\d{4}$/.test(digits) ? digits : '',
-    since: isValidCheckpointDate(src.since) ? src.since : '',
+    since: isRealDate(src.since) ? src.since : '',
   };
 }
 
@@ -574,7 +597,7 @@ function normalizeCategoryBudgets(raw, validIds) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const allowed = new Set(validIds);
   return Object.fromEntries(Object.entries(raw)
-    .filter(([key, value]) => allowed.has(key) && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1_000_000)
+    .filter(([key, value]) => allowed.has(key) && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= MAX_ENTRY_AMOUNT)
     .map(([key, value]) => [key, Math.round(Number(value) * 100) / 100]));
 }
 
@@ -630,7 +653,7 @@ const TESCO_MAX_TOMBSTONES = TESCO_MAX_SHIFTS + TESCO_MAX_PAYSLIPS;
 function tescoMoney(v) {
   const n = Number(v);
   if (!Number.isFinite(n) || n < -100000 || n > 100000) return 0;
-  return Math.round(n * 100) / 100;
+  return roundMoney(n);
 }
 
 /** A row's own hours or pay, when the file stated one - undefined when it did
@@ -639,7 +662,7 @@ function tescoStated(v, max) {
   if (v == null || (typeof v === 'string' && v.trim() === '')) return undefined;
   const n = Number(typeof v === 'string' ? v.trim() : v);
   if (!Number.isFinite(n) || n < 0 || n > max) return undefined;
-  return Math.round(n * 100) / 100;
+  return roundMoney(n);
 }
 
 // Normalize the Tesco Pay block. Unknown/corrupt shapes fall back to empty
@@ -661,7 +684,7 @@ function normalizeTesco(raw) {
       // A date that does not exist is not a date: `Date.parse` rolls 2026-02-31
       // over to 2026-03-03 and answers a finite timestamp for it, so the shape
       // alone is not the check (see isRealDate in csv.js).
-      if (!isValidCheckpointDate(String(s.date || ''))) continue;
+      if (!isRealDate(String(s.date || ''))) continue;
       const start = TESCO_TIME_RE.test(String(s.start || '')) ? s.start : '';
       const end = TESCO_TIME_RE.test(String(s.end || '')) ? s.end : '';
       // A shift needs clock times OR its own hours. The sheet books a full week
@@ -710,7 +733,7 @@ function normalizeTesco(raw) {
       if (!p || typeof p !== 'object' || Array.isArray(p)) continue;
       const id = typeof p.id === 'string' && p.id && p.id.length <= 200 ? p.id : uid();
       if (seenSlip.has(id)) continue;
-      if (!isValidCheckpointDate(String(p.weekStart || ''))) continue;
+      if (!isRealDate(String(p.weekStart || ''))) continue;
       seenSlip.add(id);
       // The week number the row itself carries. A week's own record is per row,
       // not per week: the sheet's tax table numbers two rows in one Sun→Sat week
@@ -813,7 +836,7 @@ export function validateState(s) {
     ...SEED_SETTINGS,
     ...safeSettings,
     monthlyBudget: Number.isFinite(+safeSettings.monthlyBudget) && +safeSettings.monthlyBudget >= 0
-      ? Math.min(+safeSettings.monthlyBudget, 1_000_000)
+      ? Math.min(+safeSettings.monthlyBudget, MAX_ENTRY_AMOUNT)
       : SEED_SETTINGS.monthlyBudget,
     currency: typeof safeSettings.currency === 'string' && safeSettings.currency.trim().length >= 1
       ? safeSettings.currency.trim().slice(0, 8)
@@ -904,7 +927,7 @@ function normalizeHolidayRowHours(raw) {
   for (const [key, value] of Object.entries(src)) {
     if (typeof key !== 'string' || key.length > 200 || !/^(credit|weekOff):/.test(key)) continue;
     const n = Number(value);
-    if (Number.isFinite(n) && n >= 0 && n <= 1000) out[key] = Math.round(n * 100) / 100;
+    if (Number.isFinite(n) && n >= 0 && n <= 1000) out[key] = roundMoney(n);
   }
   return out;
 }
@@ -912,11 +935,11 @@ function normalizeTescoHoliday(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const hours = (v) => {
     const n = Number(v);
-    return Number.isFinite(n) && n >= 0 && n <= 1000 ? Math.round(n * 100) / 100 : 0;
+    return Number.isFinite(n) && n >= 0 && n <= 1000 ? roundMoney(n) : 0;
   };
   const rowHours = normalizeHolidayRowHours(src.rowHours);
   return {
-    anchorDate: isValidCheckpointDate(String(src.anchorDate || '')) ? src.anchorDate : '',
+    anchorDate: isRealDate(String(src.anchorDate || '')) ? src.anchorDate : '',
     anchorHours: hours(src.anchorHours),
     taken: hours(src.taken),
     // An untouched document keeps its original three-key shape.
@@ -927,7 +950,7 @@ function normalizeTescoHoliday(raw) {
 export function loadState() {
   let raw = null;
   try {
-    raw = localStorage.getItem(KEY());
+    raw = localStorage.getItem(STATE_KEY);
   } catch {
     // Storage blocked entirely (private browsing): there is nothing to read,
     // and no write is possible either - start blank without pretending to have
@@ -988,7 +1011,7 @@ export function loadState() {
 export function saveState(state) {
   try {
     const doc = { ...state, _checksum: docChecksum(state) };
-    localStorage.setItem(KEY(), JSON.stringify(doc));
+    localStorage.setItem(STATE_KEY, JSON.stringify(doc));
     return true;
   } catch (e) {
     // The caller must be able to tell the user: a silent failure here means the
@@ -1000,7 +1023,7 @@ export function saveState(state) {
 
 /** Read the stored document's exact bytes. */
 export function readStateText() {
-  try { return localStorage.getItem(KEY()); } catch { return null; }
+  try { return localStorage.getItem(STATE_KEY); } catch { return null; }
 }
 
 export function resetToBlank() {
@@ -1369,7 +1392,7 @@ const UNDO_KEY = () => PROFILE_KEYS.undo;
 export const UNDO_STACK_MAX = 5;
 function readUndoStack() {
   try {
-    const raw = localStorage.getItem(UNDO_KEY());
+    const raw = localStorage.getItem(UNDO_STATE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     const stack = Array.isArray(parsed) ? parsed
@@ -1386,7 +1409,7 @@ export function saveUndoJournal(journal) {
   try {
     const stack = readUndoStack();
     stack.unshift(journal);
-    localStorage.setItem(UNDO_KEY(), JSON.stringify(stack.slice(0, UNDO_STACK_MAX)));
+    localStorage.setItem(UNDO_STATE_KEY, JSON.stringify(stack.slice(0, UNDO_STACK_MAX)));
   } catch (e) { console.warn('Failed to save undo journal:', e); }
 }
 export function loadUndoJournal() {
@@ -1397,7 +1420,7 @@ export function popUndoJournal() {
   try {
     const stack = readUndoStack();
     if (!stack.length) return;
-    localStorage.setItem(UNDO_KEY(), JSON.stringify(stack.slice(1)));
+    localStorage.setItem(UNDO_STATE_KEY, JSON.stringify(stack.slice(1)));
   } catch { /* noop */ }
 }
 /** Spend ONE record - the one a captured toast closure holds - without
@@ -1410,10 +1433,10 @@ export function dropUndoJournal(record) {
     const at = record && record.at;
     const idx = at ? stack.findIndex(r => r && r.at === at) : 0;
     const drop = idx < 0 ? 0 : idx;
-    localStorage.setItem(UNDO_KEY(), JSON.stringify(stack.filter((_, i) => i !== drop)));
+    localStorage.setItem(UNDO_STATE_KEY, JSON.stringify(stack.filter((_, i) => i !== drop)));
   } catch { /* noop */ }
 }
 export function clearUndoJournal() {
-  try { localStorage.removeItem(UNDO_KEY()); } catch { /* noop */ }
+  try { localStorage.removeItem(UNDO_STATE_KEY); } catch { /* noop */ }
 }
 

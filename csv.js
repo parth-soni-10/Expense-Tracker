@@ -111,9 +111,10 @@ export function csvRows(text) {
  *
  * The one date rule in this app, and it lives beside csvDate because that is
  * where dates arrive from outside: a file, a workbook, a locale-formatted cell.
- * Every validator that matters delegates here - `isValidCheckpointDate` in
- * storage.js (entries, checkpoints, recurring bills, the Tesco tables) and
- * `dateOk` in tesco-pay.js - because a rule with three implementations is a
+ * Every validator that matters calls this or delegates here - the entry
+ * validator in storage.js (entries, recurring bills, the Tesco tables), app.js's
+ * date boxes, and `dateOk` in tesco-pay.js - because a rule with three
+ * implementations is a
  * rule that can disagree with itself, and the disagreement is silent: one side
  * drops a row the other accepted.
  *

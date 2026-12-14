@@ -16,8 +16,8 @@
    are named directly rather than re-exported.
    ============================================================ */
 
-import { downloadText, isValidCheckpointDate } from './storage.js';
-import { csvDocument, CSV_BOM } from './csv.js';
+import { downloadText } from './storage.js';
+import { csvDocument, CSV_BOM, isRealDate } from './csv.js';
 // The shell's own names. `state` is a live binding, so the screen keeps
 // reading the current document across a reload or a cloud merge.
 import {
@@ -37,8 +37,8 @@ export function screenInsights() {
   // two disagreed - so on load no preset was active at all, even though the
   // range on screen was exactly that one.
   const defaultFrom = offsetDateKey(today(), -89);
-  let fromDate = isValidCheckpointDate(fromParam) ? fromParam : defaultFrom;
-  let toDate = isValidCheckpointDate(toParam) ? toParam : today();
+  let fromDate = isRealDate(fromParam) ? fromParam : defaultFrom;
+  let toDate = isRealDate(toParam) ? toParam : today();
   // Keep malformed or reversed URL ranges from producing misleading totals,
   // and persist the corrected order so the URL and the pickers always agree.
   if (fromDate > toDate) {

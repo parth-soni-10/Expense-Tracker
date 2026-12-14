@@ -59,7 +59,9 @@ const root = resolve(here, '..');
 /* `CENTS_FIXTURE` exists so a deliberately broken copy can prove the leg fails;
    the frozen document itself is what runs by default. */
 const FIXTURE = resolve(here, process.env.CENTS_FIXTURE || 'fixtures/expense-tracker-v1.schema2.json');
-const KEY = 'expense-tracker:v1';
+/* The ledger's key, imported from storage.js rather than typed here: a leg that
+   spells it itself keeps seeding a key the app may have renamed away from. */
+const { STATE_KEY: KEY } = await import('../storage.js');
 const PRIVACY_KEY = 'cents:privacySettings';
 /* A PIN this run invents. The app ships no credential of its own, so the lock
    this leg exercises is one it seeds exactly as the Privacy lock screen would;
@@ -243,7 +245,7 @@ try {
         fixture goes in. */
   await page.goto(`${base}/404.html`, { waitUntil: 'load' });
   equal('a fresh context starts with empty storage', (await page.evaluate(() => Object.keys(localStorage))).length, 0);
-  equal('no ledger exists before the fixture is loaded', await page.evaluate(() => localStorage.getItem('expense-tracker:v1')), null);
+  equal('no ledger exists before the fixture is loaded', await page.evaluate(key => localStorage.getItem(key), KEY), null);
 
   /* 2. Load the frozen document under the real key, through the app's own
         save path so the document carries the integrity checksum this build

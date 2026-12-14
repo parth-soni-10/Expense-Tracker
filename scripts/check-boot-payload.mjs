@@ -37,6 +37,7 @@ const BOOT_MODULES = [
   '/storage.js',
   '/csv.js',
   '/seed.js',
+  '/money.js',
   '/settings.js',
   '/sync.js',
   '/sync-merge.js',

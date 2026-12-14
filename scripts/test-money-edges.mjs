@@ -8,7 +8,9 @@
  *      smaller number only that screen knew;
  *   c. the balance editor refuses a third decimal instead of rounding it in
  *      silence;
- *   d. budget equality is a cent comparison, not a float one.
+ *   d. budget equality is a cent comparison, not a float one;
+ *   f. a saved voucher threshold outside its own bounds is clamped and the
+ *      change is announced, instead of becoming €7.50 in silence.
  *
  * The engine and the edit rules are behaviour; app.js cannot be imported (it
  * draws on evaluation), so the screens are source pins beside them.
@@ -23,7 +25,7 @@ globalThis.sessionStorage = { getItem: () => null, setItem: () => {}, removeItem
 
 const { rawHours, shiftPay, isOvernight, MAX_SHIFT_HOURS } = await import('../tesco-pay.js');
 const { applyShiftEdit, storedShift } = await import('../tesco.js');
-const { cents, MAX_ENTRY_AMOUNT } = await import('../storage.js');
+const { cents, MAX_ENTRY_AMOUNT, validateState, takeVoucherLimitNotice } = await import('../storage.js');
 
 let pass = 0;
 const fails = [];
@@ -100,6 +102,55 @@ const okTrue = (label, condition) => condition ? pass++ : fails.push(label);
     /cents\(spent\) <= cents\(budget\)/.test(appSrc));
   okTrue('a category over its target compares in cents',
     /cents\(val\) > cents\(target\)/.test(appSrc));
+}
+
+// ============================================================
+// f. A bad saved voucher threshold is clamped, and said out loud (item 258)
+// ============================================================
+// The threshold is the one setting the dashboard compares a euro figure against
+// on every paint. A value outside the bounds the screen offers used to be
+// replaced by 7.50 at load with nothing said - so a document that a bad merge
+// had left at 0.5 or 5000 quietly changed the number, and the screen that quotes
+// it then disagreed with what the user had set.
+{
+  const limitOf = (settings) => {
+    const doc = validateState({ schemaVersion: 2, entries: [], settings, tesco: {} });
+    return { limit: doc.settings.tescoVoucherLimit, notice: takeVoucherLimitNotice() };
+  };
+
+  const below = limitOf({ tescoVoucherLimit: 0.5 });
+  ok('a threshold below €1 is clamped up to €1', below.limit, 1);
+  ok('and says so, naming what it was and what it is now', below.notice,
+    'The saved voucher alert limit was 0.5, and the limit must be between 1 and 1000 euros, so it is now 1.');
+
+  const above = limitOf({ tescoVoucherLimit: 5000 });
+  ok('a threshold above €1,000 is clamped down to €1,000', above.limit, 1000);
+  ok('and says so too', above.notice,
+    'The saved voucher alert limit was 5000, and the limit must be between 1 and 1000 euros, so it is now 1000.');
+
+  const words = limitOf({ tescoVoucherLimit: 'seven' });
+  ok('a threshold that is not a number falls back to the seed', words.limit, 7.5);
+  ok('and says it could not be read', words.notice,
+    'The saved voucher alert limit could not be read, so it is back to 7.5.');
+  ok('the notice is one-shot', takeVoucherLimitNotice(), null);
+
+  const fine = limitOf({ tescoVoucherLimit: 12.5 });
+  ok('a usable threshold is kept exactly', fine.limit, 12.5);
+  ok('and says nothing, because nothing changed', fine.notice, null);
+  const absent = limitOf({});
+  ok('an absent threshold is the seed', absent.limit, 7.5);
+  ok('and is silent, because nothing was replaced', absent.notice, null);
+
+  const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  okTrue('the modal compares against the threshold as typed, not only a positive one',
+    /const typed = limitInput\.value\.trim\(\);/.test(appSrc)
+    && /typed && Number\.isFinite\(draft\) \? roundMoney\(draft\) : voucherLimit\(\)/.test(appSrc));
+  okTrue('and the one line it adds is shown at boot',
+    /const voucherNotice = takeVoucherLimitNotice\(\);/.test(appSrc)
+    && /if \(voucherNotice\) raiseNotice\(voucherNotice\);/.test(appSrc));
+  const storageSrc = readFileSync(new URL('../storage.js', import.meta.url), 'utf8');
+  okTrue('the clamp owns the bounds the screen offers',
+    /const clamped = Math\.min\(VOUCHER_LIMIT_MAX, Math\.max\(VOUCHER_LIMIT_MIN, roundMoney\(n\)\)\);/.test(storageSrc));
 }
 
 // ============================================================

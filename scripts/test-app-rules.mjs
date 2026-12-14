@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
- * The app's own money and safety rules, lifted out of app.js and pinned.
+ * The app's own money and safety rules, imported from the app and pinned.
  *
- * app.js is one file with no exports, so this guard cuts the parsing functions
- * out of its source and runs them in a sandbox - a test, not a copy, so a change
- * to the real parser is what it checks. The rest are source pins: rules whose
+ * The amount parser is IMPORTED from money.js - the module app.js itself parses
+ * with - so a change to the real parser is what runs here. It used to be cut out
+ * of app.js's source and rebuilt with new Function; that was a copy of the text,
+ * and it stopped existing the moment the function moved. The rest are source
+ * pins: rules whose
  * only failure mode is a quiet one (a save failure never mentioned, a fill that
  * skips the ceiling, a stale offline root) and which no DOM-free harness can
  * call.
@@ -25,7 +27,9 @@
  * Also a step in scripts/run-guards.mjs.
  */
 import { readFileSync } from 'node:fs';
-import { parseBackup, migrateProfileStorage } from '../storage.js';
+import { parseBackup, migrateProfileStorage, STATE_KEY } from '../storage.js';
+// The real parser, from the module the app parses amounts with.
+import { parseAmount, parseSignedAmount } from '../money.js';
 import { reasonForStatus } from '../sync.js';
 
 let pass = 0;
@@ -44,11 +48,8 @@ const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 // 1. Amounts, read by the app's own parser
 // ============================================================
 {
-  const start = appSrc.indexOf('function parseAmount(raw) {');
-  const end = appSrc.indexOf("const entryCapText =", start);
-  okTrue('parseAmount is still where this guard looks for it', start > 0 && end > start);
-  const lifted = appSrc.slice(start, end);
-  const { parseAmount, parseSignedAmount } = new Function(`${lifted}; return { parseAmount, parseSignedAmount };`)();
+  okTrue('app.js parses amounts with the module this guard imports',
+    /import \{ MAX_ENTRY_AMOUNT, roundMoney, parseAmount, parseSignedAmount \} from '\.\/money\.js';/.test(appSrc));
   ok('1,234,567 is a million and a bit', parseAmount('1,234,567'), 1234567);
   ok('1.234.567 is too', parseAmount('1.234.567'), 1234567);
   ok('a euro sign does not confuse it', parseAmount('€1,234.56'), 1234.56);
@@ -120,7 +121,7 @@ const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 {
   const store = new Map([
     ['cents:p/personal/state', 'OLD-GRANDMA-LEDGER'],
-    ['expense-tracker:v1', 'TODAYS-LEDGER'],
+    [STATE_KEY, 'TODAYS-LEDGER'],
     ['cents:p/personal/notifs', 'OLD-NOTIFS'],
     ['cents:profiles', '["personal"]'],
   ]);
@@ -131,7 +132,7 @@ const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   };
   globalThis.sessionStorage = { removeItem: () => {} };
   migrateProfileStorage();
-  ok('the live ledger is not overwritten by a stale copy', store.get('expense-tracker:v1'), 'TODAYS-LEDGER');
+  ok('the live ledger is not overwritten by a stale copy', store.get(STATE_KEY), 'TODAYS-LEDGER');
   ok('the stale source is cleared instead', store.has('cents:p/personal/state'), false);
   ok('an unmigrated key still moves', store.get('cents:notifs'), 'OLD-NOTIFS');
   ok('the profile registry is removed once clean', store.has('cents:profiles'), false);

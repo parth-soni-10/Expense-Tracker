@@ -41,11 +41,13 @@ globalThis.localStorage = {
 globalThis.sessionStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
 const {
-  loadState, validateState, takeTescoTrimNotice, unreadableBackups, unreadableBackup,
+  loadState, validateState, takeTescoTrimNotice, unreadableBackups, unreadableBackup, STATE_KEY,
 } = await import('../storage.js?local-safety=1');
 const { mergeStates } = await import('../sync-merge.js');
 
-const KEY = 'expense-tracker:v1';
+// The key the app writes, IMPORTED - not typed here, where a rename in the app
+// would leave this test seeding a key nothing reads and every assertion passing.
+const KEY = STATE_KEY;
 
 // ============================================================
 // 1. Three quarantine slots, newest first

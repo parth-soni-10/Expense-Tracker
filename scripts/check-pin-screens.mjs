@@ -58,7 +58,12 @@ if (!existsSync(join(root, LEG))) {
 
   // 1./2. the document, the key, the PIN the leg seeds, the fresh context.
   require('fixtures/expense-tracker-v1.schema2.json', 'the leg must load the frozen fixture, not a document of its own.');
-  require("'expense-tracker:v1'", 'the document is written under the key the app actually reads.');
+  // The key is IMPORTED now, never typed: a leg that spells it itself keeps
+  // passing after a rename the app has made, while seeding a key nothing reads.
+  require("const { STATE_KEY: KEY } = await import('../storage.js')", 'the document must go in under the key the app actually reads - imported from storage.js.');
+  if (leg.includes("'expense-tracker:v1'")) {
+    fail(`${LEG} types the storage key by hand - import STATE_KEY from storage.js instead.`);
+  }
   require("await import('/storage.js')", 'the fixture must be seeded through the app save path; a raw document predates the integrity checksum and is quarantined on load.');
   require('_checksum', 'the seed and the final comparison must account for the storage integrity checksum, not compare storage metadata to the frozen fixture.');
   // The app ships no credential, so the leg has to make one. What matters is

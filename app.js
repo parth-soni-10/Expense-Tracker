@@ -2,7 +2,13 @@
    Expense Tracker - editorial-minimal SPA
    Hash routing: #dashboard (default) | #add | #history | #balances | #insights
    ============================================================ */
-import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, isValidCheckpointDate, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, takeTescoTrimNotice, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, unreadableBackups, MAX_BACKUP_BYTES, MAX_ENTRY_AMOUNT, downloadText, cents } from './storage.js';
+import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, STATE_KEY, takeVoucherLimitNotice, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, takeTescoTrimNotice, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, unreadableBackups, MAX_BACKUP_BYTES, downloadText, cents } from './storage.js';
+// The money rules - parsing, rounding, the ceiling - live in one module the
+// sync endpoint can load too (see money.js).
+import { MAX_ENTRY_AMOUNT, roundMoney, parseAmount, parseSignedAmount } from './money.js';
+// The one date rule: csv.js owns it, because the entry validator asks the same
+// question of a cell that arrived in a file (see isRealDate).
+import { isRealDate } from './csv.js';
 import { CATEGORIES, METHODS, TABS, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX } from './seed.js';
 import { getSyncSettings, patchSyncSettings, clearSyncSettings, getPrivacyPin, setPrivacyPin, clearPrivacyPin, getBiometricCredential, setBiometricCredential, clearBiometricCredential, DEFAULT_SYNC_ENDPOINT, isDefaultSyncEndpoint } from './settings.js';
 import { syncPull, syncPush, syncTestConnection, syncStatus, syncCheckMirror, mirrorStatus, relativeTime, notifySyncChange, subscribeSync, syncIssueSetupToken, syncExchangeSetupToken } from './sync.js';
@@ -879,7 +885,7 @@ function showOnboarding() {
         // third decimal is not a cent figure the document accepts.
         const value = parseAmount(budget.value);
         if (Number.isFinite(value) && value >= 0) {
-          state.settings.monthlyBudget = Math.min(value, 1_000_000);
+          state.settings.monthlyBudget = Math.min(value, MAX_ENTRY_AMOUNT);
           persist();
         }
         advance();
@@ -1883,7 +1889,7 @@ function reconcileForeignWrite() {
 }
 
 window.addEventListener('storage', (ev) => {
-  if (!ev || ev.key !== 'expense-tracker:v1') return;
+  if (!ev || ev.key !== STATE_KEY) return;
   clearTimeout(foreignWriteTimer);
   foreignWriteTimer = setTimeout(reconcileForeignWrite, 120);
 });
@@ -2752,7 +2758,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
           return;
         }
         const cardName = label || methodShort(methodId);
-        const delta = Math.round((target - currentBalance()) * 100) / 100;
+        const delta = roundMoney(target - currentBalance());
         if (!delta) { mode = null; toast(`${cardName} is already ${fmt(target)}.`); draw(); return; }
         // One entry cannot hold more than MAX_ENTRY_AMOUNT, and a correction
         // from −1,000,000 to +1,000,000 is a 2,000,000 movement, so it is
@@ -2761,7 +2767,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
         for (let left = Math.abs(delta); left > 0;) {
           const chunk = Math.min(left, MAX_ENTRY_AMOUNT);
           chunks.push(chunk);
-          left = Math.round((left - chunk) * 100) / 100;
+          left = roundMoney(left - chunk);
         }
         const entries = chunks.map(amount => ({
           id: uid(), createdAt: nowIso(), date: today(),
@@ -2818,7 +2824,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
           loadAmount.focus();
           return;
         }
-        if (!isValidCheckpointDate(loadDate.value) || loadDate.value > today()) { toast('Choose today or an earlier date.'); loadDate.focus(); return; }
+        if (!isRealDate(loadDate.value) || loadDate.value > today()) { toast('Choose today or an earlier date.'); loadDate.focus(); return; }
         const eid = uid();
         const cardName = label || methodShort(methodId);
         const kind = isDebit ? (isGiftCard ? 'spend' : 'withdrawal') : 'load';
@@ -3274,7 +3280,7 @@ function openFunIncomeSettings(onDone) {
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
       const raw = input.value.trim();
-      const pct = Math.round(Number(raw) * 100) / 100;
+      const pct = roundMoney(Number(raw));
       if (!/^\d{1,3}(\.\d{1,2})?$/.test(raw) || pct > 100) { toast('Enter a percentage from 0 to 100, to two decimal places.'); input.focus(); return; }
       if (pct !== current) {
         setFunIncomePct(pct);
@@ -3289,48 +3295,6 @@ function openFunIncomeSettings(onDone) {
 function totalForMonth(key) {
   return entriesForMonth(key).reduce((s, e) => s + (isBudgetSpendingEntry(e) ? e.amount : isBudgetIncomeEntry(e) ? -e.amount : 0), 0);
 }
-function parseAmount(raw) {
-  if (raw == null) return NaN;
-  let text = String(raw).trim().replace(/[€$£\s]/g, '');
-  if (!text || !/^\d[\d.,]*$/.test(text)) return NaN;
-  const comma = text.lastIndexOf(','), dot = text.lastIndexOf('.');
-  if (comma >= 0 && dot >= 0) {
-    const decimalIndex = Math.max(comma, dot);
-    const integer = text.slice(0, decimalIndex).replace(/[.,]/g, '');
-    const decimal = text.slice(decimalIndex + 1);
-    text = `${integer}.${decimal}`;
-  } else if (comma >= 0) {
-    const parts = text.split(',');
-    // Two or more separators with three digits after each are thousands, not a
-    // decimal. "1,234,567" used to be read as 1234.567 and then rounded to
-    // 1234.57 - a figure a thousand times too small, saved without a word.
-    // A single "1,200" keeps its old reading (1200); "12,50" is a decimal comma.
-    const grouped = parts.length > 2 && parts.slice(1).every(p => p.length === 3);
-    if (grouped) text = parts.join('');
-    else if (parts.length === 2 && parts[1].length === 3 && parts[0].length <= 3) text = parts.join('');
-    else text = `${parts.slice(0, -1).join('')}.${parts.at(-1)}`;
-  } else if (text.split('.').length - 1 > 1) {
-    const parts = text.split('.');
-    // Same rule for "1.234.567": every three-digit group after the first is
-    // grouping, while "1.20" stays the decimal it always was.
-    const grouped = parts.slice(1).every(p => p.length === 3);
-    text = grouped ? parts.join('') : `${parts.slice(0, -1).join('')}.${parts.at(-1)}`;
-  }
-  if (!/^\d+(?:\.\d+)?$/.test(text)) return NaN;
-  const v = Number(text);
-  return Number.isFinite(v) ? Math.round(v * 100) / 100 : NaN;
-}
-
-/** parseAmount, but a balance can legitimately be negative (an overdrawn
- *  account). The money editor has a direction for that and so refuses a minus;
- *  the balance editor has no direction, so the sign is part of the figure. */
-function parseSignedAmount(raw) {
-  const text = String(raw == null ? '' : raw).trim();
-  const negative = text.startsWith('-') || text.startsWith('\u2212');
-  const value = parseAmount(negative ? text.slice(1) : text);
-  return Number.isFinite(value) ? (negative ? -value : value) : NaN;
-}
-
 /** The document's per-entry ceiling, worded for a message (fmt() prints a
  *  million as "€1000000.00", which is not how anyone reads it). */
 const entryCapText = () => `€${MAX_ENTRY_AMOUNT.toLocaleString('en-IE')}`;
@@ -3595,7 +3559,7 @@ const COINS_DEFAULT = Object.fromEntries(COINS.map(c => [String(c.val), 0]));
 function computeCashTotal(coins) {
   let total = 0;
   for (const c of COINS) total += (coins[String(c.val)] || 0) * c.val;
-  return Math.round(total * 100) / 100;
+  return roundMoney(total);
 }
 
 /** Fewest-piece coin breakdown of a euro amount across the known denominations
@@ -3605,7 +3569,7 @@ function computeCashTotal(coins) {
  *  clutters storage with zero-count keys. */
 function coinsForAmount(rawTotal) {
   const out = {};
-  let remaining = Math.max(0, Math.round((Number(rawTotal) || 0) * 100) / 100);
+  let remaining = Math.max(0, roundMoney(Number(rawTotal) || 0));
   for (const c of COINS) {
     if (remaining <= 0) break;
     const valCents = Math.round(c.val * 100);
@@ -3613,7 +3577,7 @@ function coinsForAmount(rawTotal) {
     if (budgetCents < valCents) continue;
     const count = Math.floor(budgetCents / valCents);
     if (count > 0) out[String(c.val)] = count;
-    remaining = Math.round((remaining - count * c.val) * 100) / 100;
+    remaining = roundMoney(remaining - count * c.val);
   }
   return out;
 }
@@ -3646,7 +3610,7 @@ function sumCashDeltas() {
 function cashBalance() {
   if (state.settings.coinsManual !== false) return cashTotalFromCoins();
   const base = Number.isFinite(+state.settings.cashBase) ? Number(state.settings.cashBase) : cashTotalFromCoins();
-  return Math.round((base + sumCashDeltas()) * 100) / 100;
+  return roundMoney(base + sumCashDeltas());
 }
 
 /** Keep the coin-counter denominations in step with the cash balance. Runs on
@@ -3669,7 +3633,7 @@ function ensureCashCoins() {
  *  being swallowed by its own anchor. */
 function cashAutoFollow(appliedDelta = 0) {
   if (state.settings.coinsManual === false) return;
-  state.settings.cashBase = Math.round((cashTotalFromCoins() - (sumCashDeltas() - appliedDelta)) * 100) / 100;
+  state.settings.cashBase = roundMoney(cashTotalFromCoins() - (sumCashDeltas() - appliedDelta));
   state.settings.coinsManual = false;
 }
 
@@ -3679,11 +3643,11 @@ function cashAutoFollow(appliedDelta = 0) {
 function cashFigureOf(settings, entries) {
   const s = settings && typeof settings === 'object' ? settings : {};
   const coins = computeCashTotal({ ...COINS_DEFAULT, ...(s.coins || {}) });
-  if (s.coinsManual !== false) return Math.round(coins * 100) / 100;
+  if (s.coinsManual !== false) return roundMoney(coins);
   const base = Number.isFinite(+s.cashBase) ? Number(s.cashBase) : coins;
   let delta = 0;
   for (const e of Array.isArray(entries) ? entries : []) delta += cashDeltaOf(e);
-  return Math.round((base + delta) * 100) / 100;
+  return roundMoney(base + delta);
 }
 
 /**
@@ -3708,9 +3672,9 @@ function adoptBackupCash(backup) {
   const fileDelta = bEntries.reduce((sum, e) => sum + cashDeltaOf(e), 0);
   const hasFileFigure = !!bSet && (fileCash !== 0 || bSet.coinsManual === false || Object.keys(bSet.coins || {}).length > 0);
   if (hasFileFigure) {
-    const target = Math.round((fileCash + (sumCashDeltas() - fileDelta)) * 100) / 100;
+    const target = roundMoney(fileCash + (sumCashDeltas() - fileDelta));
     if (bSet.coinsManual === false) {
-      state.settings.cashBase = Math.round((target - sumCashDeltas()) * 100) / 100;
+      state.settings.cashBase = roundMoney(target - sumCashDeltas());
       state.settings.coinsManual = false;
     } else {
       state.settings.coinsManual = true;
@@ -3743,7 +3707,7 @@ function voucherLimit() {
 }
 function voucherAmount() {
   const n = Number(state.settings.tescoVouchers);
-  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+  return Number.isFinite(n) && n > 0 ? roundMoney(n) : 0;
 }
 
 // ---------- recurring transactions ----------
@@ -4062,7 +4026,7 @@ function accountProjection(methodId, horizonDays = 30) {
     count += dates.length;
   }
   if (!count) return null;
-  return { amount: Math.round(net * 100) / 100, count, horizonDays };
+  return { amount: roundMoney(net), count, horizonDays };
 }
 
 /** The projection as one line of meta text, or '' when there is none. It
@@ -4077,7 +4041,7 @@ function accountProjectionText(methodId, horizonDays = 30) {
   const p = accountProjection(methodId, horizonDays);
   if (!p) return '';
   const at = balanceAt(methodId, offsetDateKey(today(), horizonDays));
-  const after = Math.round((at + p.amount) * 100) / 100;
+  const after = roundMoney(at + p.amount);
   return `projected ${fmt(after)} in ${p.horizonDays}d · ${p.count} due`;
 }
 
@@ -4787,7 +4751,7 @@ function parseNaturalLanguage(text) {
     const qty = parseAmount(mult[1]);
     const price = parseAmount(mult[2]);
     if (Number.isFinite(qty) && Number.isFinite(price) && qty > 0 && qty <= 1000 && price > 0) {
-      amount = Math.round(qty * price * 100) / 100;
+      amount = roundMoney(qty * price);
       amountText = mult[0];
     }
   }
@@ -4988,7 +4952,7 @@ function parseNaturalLanguage(text) {
   // the group total is the sum of the slices.
   const splices = tryParseSplitSlices(lower);
   if (splices && splices.length >= 2) {
-    const splitTotal = Math.round(splices.reduce((sum, s) => sum + s.amount, 0) * 100) / 100;
+    const splitTotal = roundMoney(splices.reduce((sum, s) => sum + s.amount, 0));
     // Drop the split methods themselves out of the description, otherwise a
     // split names the paying accounts too ("Pepper 0.49: 0.17 Aldi, 0.32
     // revolut" → "Pepper"). Amounts are already stripped by the cleaner.
@@ -5388,9 +5352,9 @@ function monthComparison(key = monthKey(today())) {
   // figure below is judged against that fair half.
   const elapsed = key === monthKey(today()) ? new Date().getDate() : daysInMonth(key);
   const proratedPrevious = previous > 0
-    ? Math.round(previous * (elapsed / daysInMonth(previousKey)) * 100) / 100
+    ? roundMoney(previous * (elapsed / daysInMonth(previousKey)))
     : 0;
-  const difference = Math.round((current - proratedPrevious) * 100) / 100;
+  const difference = roundMoney(current - proratedPrevious);
   const percent = proratedPrevious > 0 ? Math.round((difference / proratedPrevious) * 100) : null;
   return { current, previous, proratedPrevious, previousKey, difference, percent };
 }
@@ -5490,7 +5454,7 @@ function reviewForMonth(key) {
   const elapsed = key === monthKey(today()) ? new Date().getDate() : daysInMonth(key);
   const partial = key === monthKey(today()) && elapsed < daysInMonth(key);
   const proratedPrevious = previousTotal > 0
-    ? Math.round(previousTotal * (elapsed / daysInMonth(previousMonthKey(key))) * 100) / 100
+    ? roundMoney(previousTotal * (elapsed / daysInMonth(previousMonthKey(key))))
     : 0;
   const percent = proratedPrevious ? Math.round(((total - proratedPrevious) / proratedPrevious) * 100) : null;
   const lines = [];
@@ -6223,7 +6187,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
   }
 
   const submit = () => {
-    if (data.type === 'note') {      if (!isValidCheckpointDate(data.date)) {
+    if (data.type === 'note') {      if (!isRealDate(data.date)) {
         toast('Pick a valid date.');
         dateInput.focus();
         return;
@@ -6271,7 +6235,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
     // refuse €100,000.01 while validateEntry accepted up to MAX_ENTRY_AMOUNT,
     // so a big figure was refused for no reason the rest of the app shared.
     if (amt > MAX_ENTRY_AMOUNT) { toast(`That is above the ${entryCapText()} limit for one entry.`); amountInput.focus(); return; }
-    if (!isValidCheckpointDate(data.date)) { toast('Pick a valid date.'); dateInput.focus(); return; }
+    if (!isRealDate(data.date)) { toast('Pick a valid date.'); dateInput.focus(); return; }
     if (!data.details.trim()) { toast('Add a description.'); detailsInput.focus(); return; }
     if (isTransfer()) {
       if (data.transferFrom === data.transferTo) { toast('From and To cannot be the same account.'); return; }
@@ -6292,7 +6256,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
       const overPreciseSlice = splitRows.map(r => overPreciseAmount(r.amount)).find(Boolean);
       if (overPreciseSlice) { toast(`${overPreciseSlice} has more decimals than euros have cents - round it to two places first.`); return; }
       if (slices.some(s => !Number.isFinite(s.amount) || s.amount <= 0)) { toast('Enter a positive slice amount for every split line.'); return; }
-      const sum = Math.round(slices.reduce((a, s) => a + s.amount, 0) * 100) / 100;
+      const sum = roundMoney(slices.reduce((a, s) => a + s.amount, 0));
       if (Math.abs(sum - amt) > 0.001) { toast(`Slices total ${fmt(sum)} but the entry amount is ${fmt(amt)} - make them match.`); return; }
       const splitId = uid();
       const createdAt = nowIso();
@@ -7033,7 +6997,7 @@ function screenDashboard() {
       const commit = raw => {
         const v = parseAmount(raw);
         if (!Number.isFinite(v) || v < 0) { toast('Enter a non-negative number.'); paintDisplay(); return; }
-        if (v === 0) delete catTargets[cat]; else catTargets[cat] = Math.min(Math.round(v * 100) / 100, 1_000_000);
+        if (v === 0) delete catTargets[cat]; else catTargets[cat] = Math.min(roundMoney(v), MAX_ENTRY_AMOUNT);
         persist();
         toast(v === 0 ? `Target cleared for ${categoryLabel(cat)}.` : `Target set for ${categoryLabel(cat)}.`);
         render();
@@ -7933,7 +7897,7 @@ function openCashEditor() {
       // Reconcile: pin the stored cash base so the home cash balance equals the
       // freshly counted coins, and stop auto-redistributing until the next cash
       // payment (which hands the calculator back control).
-      state.settings.cashBase = Math.round((total - sumCashDeltas()) * 100) / 100;
+      state.settings.cashBase = roundMoney(total - sumCashDeltas());
       state.settings.coinsManual = true;
       persist();
       const undo = () => {
@@ -7976,9 +7940,14 @@ function openVoucherEditor() {
   // quotes is the number on screen before it is saved.
   const limitInput = $('input', { type: 'text', inputmode: 'decimal', value: String(voucherLimit()), 'aria-label': 'Alert threshold in euros', autocomplete: 'off', style: 'width:84px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:14px;text-align:center;padding:6px 8px;transition:border-color .15s;', onFocus: (e) => e.target.select(), onInput: () => refresh(), onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
   const limitMsg = $('div', { style: 'font-size:12px;color:var(--negative);text-align:center;', hidden: true });
+  // The threshold as TYPED, while the modal is open: a number below the minimum
+  // or above the maximum is still the number on the screen, so the warning line
+  // quotes what was typed rather than the saved figure it is only clamped to on
+  // save. Only a box that is empty or not a number falls back to the saved one.
   const limitDraft = () => {
-    const n = Math.round(Number(limitInput.value) * 100) / 100;
-    return Number.isFinite(n) && n > 0 ? n : voucherLimit();
+    const typed = limitInput.value.trim();
+    const draft = Number(typed);
+    return typed && Number.isFinite(draft) ? roundMoney(draft) : voucherLimit();
   };
   const warnEl = $('div', { style: 'font-size:12px;color:var(--negative);text-align:center;', hidden: amount <= limitDraft() }, `You have ${fmt(amount)} of vouchers - that's above the ${fmt(limitDraft())} limit.`);
   const refresh = () => {
@@ -7987,7 +7956,7 @@ function openVoucherEditor() {
   };
   const step = (delta) => {
     const prev = amount;
-    amount = Math.max(0, Math.round((amount + delta) * 100) / 100);
+    amount = Math.max(0, roundMoney(amount + delta));
     input.value = amount ? amount.toFixed(2) : '';
     refresh();
     // Notify the moment the amount crosses above the threshold, read as it is
@@ -8017,12 +7986,12 @@ function openVoucherEditor() {
   modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
-      const parsed = Math.round(Number(input.value) * 100) / 100;
+      const parsed = roundMoney(Number(input.value));
       if (!Number.isFinite(parsed) || parsed < 0) { toast('Enter a non-negative amount.'); return; }
       // Refused here rather than saved and quietly normalized later: the load
       // validator would replace a bad threshold with the seed, so the save would
       // report success and change nothing.
-      const limit = Math.round(Number(limitInput.value) * 100) / 100;
+      const limit = roundMoney(Number(limitInput.value));
       if (!Number.isFinite(limit) || limit < VOUCHER_LIMIT_MIN || limit > VOUCHER_LIMIT_MAX) {
         limitMsg.hidden = false;
         limitMsg.textContent = `Enter an amount between ${fmt(VOUCHER_LIMIT_MIN)} and ${fmt(VOUCHER_LIMIT_MAX)}.`;
@@ -8748,7 +8717,7 @@ function screenHistory() {
       const removedCopy = affected.map(e => ({ ...e }));
       const adjusted = affected.map(e => {
         const entry = { ...e };
-        entry.amount = Math.round((entry.amount * pct) * 100) / 100;
+        entry.amount = roundMoney(entry.amount * pct);
         return entry;
       });
       state.entries = state.entries.filter(e => !new Set(adjusted.map(e => e.id)).has(e.id));
@@ -8879,7 +8848,7 @@ function screenHistory() {
       const e = legs[0];
       const isNote = e.type === 'note';
       const isCredit = e.type === 'credit';
-      const totalAmount = isGroup ? Math.round(legs.reduce((sum, l) => sum + l.amount, 0) * 100) / 100 : e.amount;
+      const totalAmount = isGroup ? roundMoney(legs.reduce((sum, l) => sum + l.amount, 0)) : e.amount;
       // Every slice is part of this one row, so the balance shown is the one
       // after the last of them  not after whichever slice this sort happens
       // to put first (see lastLedgerEntry).
@@ -9386,7 +9355,7 @@ function openEdit(id) {
 // instead of in either one. Updates one entry, tracked as one undoable action
 // (re-ranks coins when Cash is involved).
 function saveSplitLeg(leg, values) {
-  const amount = Math.round((+values.amount || 0) * 100) / 100;
+  const amount = roundMoney(+values.amount || 0);
   if (!Number.isFinite(amount) || amount <= 0) {
     toast('Enter a positive slice amount.');
     return false;
@@ -9483,7 +9452,7 @@ function openSplitEditor(legs) {
   function updateTotal() {
     let t = 0;
     for (const r of rows) { const a = parseAmount(r.amount); if (Number.isFinite(a) && a > 0) t += a; }
-    totalEl.textContent = fmt(Math.round(t * 100) / 100);
+    totalEl.textContent = fmt(roundMoney(t));
   }
   function redraw() {
     listWrap.innerHTML = '';
@@ -9526,7 +9495,7 @@ function openSplitEditor(legs) {
   function save() {
     const parsed = rows.map(r => ({ ...r, amount: parseAmount(r.amount) }));
     if (parsed.some(r => !Number.isFinite(r.amount) || r.amount <= 0)) { toast('Enter a positive slice amount for every slice.'); return; }
-    if (!isValidCheckpointDate(dateInput.value)) { toast('Pick a valid date.'); return; }
+    if (!isRealDate(dateInput.value)) { toast('Pick a valid date.'); return; }
     const details = detailsInput.value.trim();
     if (!details) { toast('Add a description.'); detailsInput.focus(); return; }
     const before = state.entries.filter(x => x.splitId === splitId).map(x => ({ ...x }));
@@ -9539,8 +9508,8 @@ function openSplitEditor(legs) {
     const newLegs = parsed.map(r => {
       const existing = state.entries.find(x => x.id === r.id && x.splitId === splitId);
       const leg = existing
-        ? { ...existing, method: r.method, amount: Math.round(r.amount * 100) / 100, details, date: dateInput.value }
-        : { id: uid(), createdAt, date: dateInput.value, type, category, details, amount: Math.round(r.amount * 100) / 100, method: r.method, note, splitId };
+        ? { ...existing, method: r.method, amount: roundMoney(r.amount), details, date: dateInput.value }
+        : { id: uid(), createdAt, date: dateInput.value, type, category, details, amount: roundMoney(r.amount), method: r.method, note, splitId };
       // One switch for the whole group  it is one payment, so it is either in
       // the budget or out of it, whatever each leg's old flag happened to say.
       if (budgetInput.checked) leg.budgetExcluded = true; else delete leg.budgetExcluded;
@@ -10911,6 +10880,11 @@ window.addEventListener('DOMContentLoaded', () => {
   // reported once the UI is up; raiseNotice defers it behind any overlay.
   const storageNotice = takeStorageNotice();
   if (storageNotice) raiseNotice(storageNotice);
+  // A saved voucher threshold the validator had to change is the same class of
+  // thing - a number the user set, replaced by the app - so it is said once,
+  // beside the storage notice and before anything else is drawn.
+  const voucherNotice = takeVoucherLimitNotice();
+  if (voucherNotice) raiseNotice(voucherNotice);
   const tescoTrim = takeTescoTrimNotice();
   if (tescoTrim) raiseNotice(tescoTrim);
   flushNotices();

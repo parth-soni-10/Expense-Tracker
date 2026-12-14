@@ -65,6 +65,7 @@ const SHELL = [
   '/fluid-tabs.css',
   '/fluid-tabs.js',
   '/seed.js',
+  '/money.js',
   '/settings.js',
   '/storage.js',
   '/csv.js',

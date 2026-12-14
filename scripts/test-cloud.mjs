@@ -408,6 +408,59 @@ check('the connection test asks for the gap, not the ledger',
     && /mirror=1/.test(syncClientSrc)
     && /fetch\(probe,/.test(syncClientSrc));
 
+// ---- every payment method the phone accepts is accepted here (item 257) -----
+// The built-in list used to be typed out in this file and it was missing
+// 'FunIncome' - the method a "fun income" note creates on the device - so a
+// ledger holding one was refused with a 400 on the way up: the phone took a save
+// the cloud would not keep, and the failure arrived as a sync error with nothing
+// wrong in the ledger. User-added methods (settings.customMethods) had the same
+// hole in the other direction: the client merges them and the server had never
+// heard of them. Both are merged per request now, exactly as custom categories
+// already were.
+const methodsSha = (await (await call('GET')).json()).sha;
+const methodsLedger = {
+  ...edited,
+  settings: {
+    monthlyBudget: 950,
+    customCategories: [{ id: 'pets', label: 'Pets' }],
+    customMethods: [{ id: 'credit-union', label: 'Credit union' }],
+  },
+  entries: [
+    { id: 'fun-income-1', date: '2026-10-12', type: 'credit', category: 'misc', method: 'FunIncome', amount: 25, details: 'survey', note: '' },
+    { id: 'credit-union-1', date: '2026-10-12', type: 'expense', category: 'pets', method: 'credit-union', amount: 12.5, details: 'food', note: '' },
+  ],
+};
+const methodsPush = await call('PUT', { content: methodsLedger, sha: methodsSha });
+const methodsPushBody = await methodsPush.json();
+check('a ledger with FunIncome and a user-added method is accepted',
+  methodsPush.status === 200 && !methodsPushBody.conflict && !!methodsPushBody.sha,
+  `${methodsPush.status} ${JSON.stringify(methodsPushBody)}`);
+const methodsBack = await (await call('GET')).json();
+check('and it comes back whole: both methods, both categories, both amounts',
+  JSON.stringify((methodsBack.content?.entries || []).map(e => [e.id, e.method, e.category, e.amount]))
+    === JSON.stringify([['fun-income-1', 'FunIncome', 'misc', 25], ['credit-union-1', 'credit-union', 'pets', 12.5]]),
+  JSON.stringify(methodsBack.content?.entries));
+check('and the label the user typed for their method survives the round trip',
+  methodsBack.content?.settings?.customMethods?.[0]?.label === 'Credit union',
+  JSON.stringify(methodsBack.content?.settings?.customMethods));
+
+// The merge is a whitelist, not an open door: a method neither built in nor
+// declared by this document is still refused, and so is a user-added id that
+// shadows a built-in one (the client drops both, so the cloud must too).
+const unknownMethod = await call('PUT', {
+  content: { ...methodsLedger, entries: [{ ...methodsLedger.entries[1], method: 'not-a-method' }] },
+  sha: methodsBack.sha,
+});
+check('a method in no list at all is still refused', unknownMethod.status === 400, String(unknownMethod.status));
+const collidingMethod = await call('PUT', {
+  content: { ...methodsLedger, settings: { ...methodsLedger.settings, customMethods: [{ id: 'cash', label: 'Cash again' }] } },
+  sha: methodsBack.sha,
+});
+check('a user-added method that shadows a built-in is refused', collidingMethod.status === 400, String(collidingMethod.status));
+check('and nothing refused reached the store',
+  storedRecord('cents-cloud', DOC_KEY)?.content?.entries?.length === 2,
+  String(storedRecord('cents-cloud', DOC_KEY)?.content?.entries?.length));
+
 // The recovery path this module documents: drop the primary record and the next
 // read hands the ledger back to the mirror and seeds it again.
 backing.get('cents-cloud').delete(DOC_KEY);
