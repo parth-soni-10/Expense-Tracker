@@ -10733,6 +10733,10 @@ window.addEventListener('DOMContentLoaded', () => {
   // control - the lock/onboarding overlays mount on <body>, not #app, so
   // "mount has children" can't be the signal. Set before anything renders.
   window.__centsBooted = true;
+  // The component scripts are fetched from this moment, not before app.js: see
+  // index.html. The event is the signal; the flag above covers a listener that
+  // attaches after it.
+  try { window.dispatchEvent(new Event('cents:booted')); } catch (e) {}
   // Focus follows every modal, from the moment the first one opens (see
   // syncModalFocusTrap)  installed at boot rather than by each modal, so a modal
   // added later is trapped without remembering to ask.
