@@ -236,6 +236,19 @@ const AT = '2026-12-14T00:00:00.000Z';
   ok('and a blank bank figure still loads as absent', blank.bankPay, undefined);
 }
 
+// ============================================================
+// 11. The Tesco month label is formatted in UTC
+// ============================================================
+{
+  const tescoSrc = readFileSync(new URL('../tesco.js', import.meta.url), 'utf8');
+  const labelFn = /function monthLabelStr\(y, m\) \{ [^\n]+ \}/.exec(tescoSrc)?.[0] || '';
+  okTrue('the Tesco month label formats in UTC', /timeZone: 'UTC'/.test(labelFn));
+  if (labelFn) {
+    const monthLabelStr = new Function(`${labelFn}\nreturn monthLabelStr;`)();
+    ok('and names the month and year correctly', monthLabelStr(2026, 9), 'October 2026');
+  }
+}
+
 if (fails.length) {
   console.error(`\ntest-tesco-io: ${fails.length} failed, ${pass} passed\n`);
   for (const f of fails) console.error(`  ✗ ${f}\n`);

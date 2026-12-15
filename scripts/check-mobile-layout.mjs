@@ -340,6 +340,20 @@ ok('and zero is a reading of it, not a reason to hide the control',
 ok('it is drawn at €0.00 in the muted ink, as Cash is',
   /color:\$\{over \? 'var\(--negative\)' : 'var\(--muted\)'\}/.test(voucherWidgetSrc), true);
 
+// ---- 10. the fun income banner gives its text a full phone row ----------
+// The banner is icon + text + two buttons in one wrapping flex row. With the
+// text at `flex:1` its basis was zero, so on a phone the buttons (which cannot
+// shrink) kept it on their line and squeezed the copy to one word per line.
+// A real flex-basis makes the buttons wrap below, leaving icon + text on a row
+// of their own while the banner stays one line on a wide screen.
+const funStart = app.indexOf('function funIncomeBanner() {');
+const funEnd = funStart < 0 ? -1 : app.indexOf('\n}\n', funStart);
+const funBannerSrc = funStart < 0 || funEnd < 0 ? '' : app.slice(funStart, funEnd + 2);
+ok('the fun income banner is found', funBannerSrc.startsWith('function funIncomeBanner() {'), true);
+const funBasis = /style:\s*'flex:1 1 (\d+)px;min-width:0;'/.exec(funBannerSrc)?.[1];
+ok('its text sets a flex basis wide enough to take a phone row', Number(funBasis) >= 160, true);
+ok('and the old zero-basis squeeze is gone', /style:\s*'flex:1;min-width:0;'/.test(funBannerSrc), false);
+
 console.log(fails.length
   ? `check-mobile-layout: ${fails.length} FAILED\n\n${fails.join('\n')}`
   : `check-mobile-layout: OK - ${pass} assertions passed (a figure reaches its card formatted, at a size its own length chose; the card and the value can neither push their track wider nor spill; six dock tabs compress instead of hanging off the screen; a history row's action buttons cannot starve the column its labels sit in, and the account meta line wraps where the row stacks; net worth reads today's checkpoint-aware balance, never the last entry's book value; and the three cards that only break on a wide shell - the month grid, the pulse figures and the net worth strip - keep their measure there; and the voucher pill reads €0.00 instead of disappearing)`);
