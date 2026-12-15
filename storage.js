@@ -11,6 +11,9 @@ import { SEED_SETTINGS, RECURRING_FREQUENCIES, VOUCHER_LIMIT_DEFAULT, VOUCHER_LI
 // re-exported below because the screens import the ceiling from this module.
 import { MAX_ENTRY_AMOUNT, roundMoney } from './money.js';
 import { getPrivacyPin, setPrivacyPin } from './settings.js';
+// The three keys that belong to this device alone. settings.js reads the same
+// list, so the two files can never disagree about where a credential lives.
+import { DEVICE_KEYS } from './device-keys.js';
 // The one CSV field rule in the app. tesco.js writes and reads the workbook
 // with the same one, so a note that is guarded here is guarded there too.
 import { csvDocument, csvRows, csvDate, csvUnquote, isRealDate, CSV_BOM } from './csv.js';
@@ -18,9 +21,9 @@ import { csvDocument, csvRows, csvDate, csvUnquote, isRealDate, CSV_BOM } from '
 const PROFILE_KEYS = Object.freeze({
   state: 'expense-tracker:v1',
   quarantine: 'expense-tracker:unreadable',
-  privacy: 'cents:privacySettings',
-  bio: 'cents:biometric',
-  sync: 'cents:syncSettings',
+  privacy: DEVICE_KEYS.privacy,
+  bio: DEVICE_KEYS.bio,
+  sync: DEVICE_KEYS.sync,
   undo: 'cents-undo-journal',
   alerts: 'cents-dismissed-alerts',
   notifs: 'cents:notifs',

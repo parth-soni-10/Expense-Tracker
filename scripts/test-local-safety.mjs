@@ -44,6 +44,10 @@ const {
   loadState, validateState, takeTescoTrimNotice, unreadableBackups, unreadableBackup, STATE_KEY,
 } = await import('../storage.js?local-safety=1');
 const { mergeStates } = await import('../sync-merge.js');
+const { DEVICE_KEYS } = await import('../device-keys.js');
+const {
+  getSyncSettings, getPrivacyPin, setPrivacyPin, getBiometricCredential,
+} = await import('../settings.js');
 
 // The key the app writes, IMPORTED - not typed here, where a rename in the app
 // would leave this test seeding a key nothing reads and every assertion passing.
@@ -174,6 +178,33 @@ const KEY = STATE_KEY;
   const storageSrc = readFileSync(new URL('../storage.js', import.meta.url), 'utf8');
   okTrue('and validateState keeps the stamps it is given',
     /settingUpdatedAt: normalizeSettingTimes/.test(storageSrc));
+}
+
+// ============================================================
+// 6. The three device keys have one owner, and stored values still load
+// ============================================================
+{
+  ok('the three device keys keep their stored spellings', DEVICE_KEYS, {
+    sync: 'cents:syncSettings', privacy: 'cents:privacySettings', bio: 'cents:biometric',
+  });
+  const hash = 'a'.repeat(64);
+  map.set(DEVICE_KEYS.privacy, JSON.stringify({ hash, salt: 'salt-1', kdf: 'pbkdf2' }));
+  map.set(DEVICE_KEYS.bio, JSON.stringify({ credentialId: 'cred-123' }));
+  map.set(DEVICE_KEYS.sync, JSON.stringify({ enabled: true, endpoint: 'https://sync.example/x', password: ' pw ' }));
+
+  const pin = getPrivacyPin();
+  ok('a stored PIN credential still loads from the owned key',
+    [pin.hash, pin.salt, pin.kdf], [hash, 'salt-1', 'pbkdf2']);
+  ok('a stored biometric credential still loads from the owned key',
+    getBiometricCredential(), { credentialId: 'cred-123' });
+  const sync = getSyncSettings();
+  ok('stored sync settings still load from the owned key',
+    [sync.enabled, sync.endpoint, sync.password], [true, 'https://sync.example/x', 'pw']);
+
+  const nextHash = 'b'.repeat(64);
+  ok('a new PIN is written and verified under the owned key',
+    setPrivacyPin(nextHash, 'salt-2', 'pbkdf2'), true);
+  ok('and reads back from there', getPrivacyPin().hash, nextHash);
 }
 
 if (fails.length) {
