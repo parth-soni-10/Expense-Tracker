@@ -19,6 +19,20 @@ import {
   untombstoneIds,
 } from './app.js';
 
+/** Move a YYYY-MM-DD date key by whole days in UTC, safe across month ends. */
+function shiftDateKey(dateKey, days) {
+  const d = new Date(`${dateKey}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return dateKey;
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Whole days from one YYYY-MM-DD date key to another, in UTC. */
+function daysBetweenDateKeys(from, to) {
+  const ms = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`);
+  return Number.isFinite(ms) ? Math.round(ms / 86400000) : 0;
+}
+
 export function screenHistory() {
   if (state.entries.length === 0) {
     const emptyC = $('section', { class: 'page-section', 'aria-label': 'History' });
@@ -389,18 +403,16 @@ export function screenHistory() {
         addAll(removed);
       }
       const removedCopy = affected.map(e => ({ ...e }));
-      const dayShift = new Date(to).getTime() - new Date(from).getTime();
-      const daysDiff = Math.round(dayDiff / 86400000);
-      state.entries = state.entries.filter(e => !new Set(removedCopy.map(e => e.id)).has(e.id));
+      const removedIds = new Set(removedCopy.map(e => e.id));
+      const daysDiff = daysBetweenDateKeys(from, to);
+      state.entries = state.entries.filter(e => !removedIds.has(e.id));
       const shifted = affected.map(e => {
         const entry = { ...e };
-        const d = new Date(entry.date);
-        d.setDate(d.getDate() + daysDiff);
-        entry.date = d.toISOString().slice(0, 10);
+        entry.date = shiftDateKey(entry.date, daysDiff);
         return entry;
       });
-      state.entries = [...state.entries.filter(e => !removedCopy.has(e.id)), ...shifted];
-      tombstoneIds([...removedCopy.map(e => e.id)]);
+      state.entries = [...state.entries.filter(e => !removedIds.has(e.id)), ...shifted];
+      tombstoneIds([...removedIds]);
       persist();
       trackAction(() => {
         state.entries = state.entries.filter(e => !new Set(shifted.map(e => e.id)).has(e.id));
@@ -413,6 +425,24 @@ export function screenHistory() {
       selected.clear();
       render();
     }
+    modal.appendChild($('div', { class: 'page-title-row' },
+      $('h2', { class: 'page-title' }, 'Shift dates'),
+      $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
+    ));
+    modal.appendChild($('div', { style: 'display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:24px;' },
+      $('div', null,
+        $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:6px;' }, 'From date'),
+        fromInput,
+      ),
+      $('div', null,
+        $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:6px;' }, 'To date'),
+        toInput,
+      ),
+    ));
+    modal.appendChild($('div', { style: 'display:flex;justify-content:flex-end;gap:8px;margin-top:24px;' },
+      $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
+      $('button', { type: 'button', class: 'btn btn-primary', onClick: apply }, 'Shift'),
+    ));
   }
 
   async function bulkAdjustAmount() {

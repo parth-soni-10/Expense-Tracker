@@ -26,7 +26,7 @@ import {
   tescoCsv, parseTescoCsv, freshSlips, payslipKey, applyShiftEdit,
 } from '../tesco.js';
 import { shiftPay, weekBankWrite, payslipTotal } from '../tesco-pay.js';
-import { validateState } from '../storage.js';
+import { validateState, saveState, loadState, STATE_KEY } from '../storage.js';
 import { mergeStates } from '../sync-merge.js';
 
 let pass = 0;
@@ -205,6 +205,48 @@ const AT = '2026-12-14T00:00:00.000Z';
       && /missingTax\(p\) \? 'could not be read' : fmt\(payslipTotal\(p\)\)/.test(tescoSrc));
   okTrue('the footer totals name the component that could not be read',
     /unread\('paye'\) \? 'PAYE could not be read'/.test(tescoSrc));
+}
+
+// ============================================================
+// 10. The "could not be read" marker survives a save and load
+// ============================================================
+{
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: k => { store.delete(k); },
+    get length() { return store.size; },
+  };
+  const saved = validateState({
+    schemaVersion: 2, entries: [], settings: {},
+    tesco: { payslips: [
+      { id: 'bad', weekStart: '2026-10-04', paye: 'oops', usc: null, prsi: 1, futureFund: 0, bankPay: null },
+      { id: 'blank', weekStart: '2026-10-11', paye: '', usc: 0, prsi: 0, futureFund: 0 },
+    ] },
+  });
+  ok('an unreadable pay figure is null before saving', saved.tesco.payslips[0].paye, null);
+  ok('the saved document is written to this device', saveState(saved), true);
+  ok('and the stored key holds the null marker', /"paye":null/.test(store.get(STATE_KEY) || ''), true);
+  const loaded = loadState();
+  const [bad, blank] = loaded.tesco.payslips;
+  ok('after save and load, unreadable pay stays null', [bad.paye, bad.usc, bad.bankPay], [null, null, null]);
+  ok('and readable figures beside it stay', [bad.prsi, bad.futureFund], [1, 0]);
+  ok('blank or absent payslip fields still load as zero', [blank.paye, blank.usc], [0, 0]);
+  ok('and a blank bank figure still loads as absent', blank.bankPay, undefined);
+}
+
+// ============================================================
+// 11. The Tesco month label is formatted in UTC
+// ============================================================
+{
+  const tescoSrc = readFileSync(new URL('../tesco.js', import.meta.url), 'utf8');
+  const labelFn = /function monthLabelStr\(y, m\) \{ [^\n]+ \}/.exec(tescoSrc)?.[0] || '';
+  okTrue('the Tesco month label formats in UTC', /timeZone: 'UTC'/.test(labelFn));
+  if (labelFn) {
+    const monthLabelStr = new Function(`${labelFn}\nreturn monthLabelStr;`)();
+    ok('and names the month and year correctly', monthLabelStr(2026, 9), 'October 2026');
+  }
 }
 
 if (fails.length) {

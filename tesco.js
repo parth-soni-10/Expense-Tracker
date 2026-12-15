@@ -1020,7 +1020,7 @@ export function screenTesco(ctx) {
   const statsModeEl = $('span', { class: 'muted', style: 'font-size:11px;' });
 
   function monthKeyStr(y, m) { return `${y}-${String(m + 1).padStart(2, '0')}`; }
-  function monthLabelStr(y, m) { return new Date(Date.UTC(y, m, 1)).toLocaleString('en-IE', { month: 'long', year: 'numeric' }); }
+  function monthLabelStr(y, m) { return new Date(Date.UTC(y, m, 1)).toLocaleString('en-IE', { month: 'long', year: 'numeric', timeZone: 'UTC' }); }
 
   function changeMonth(delta) {
     const d = new Date(Date.UTC(selectedMonth.year, selectedMonth.monthIdx + delta, 1));

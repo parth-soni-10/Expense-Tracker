@@ -501,6 +501,13 @@
         'filter-disclosure.js', 'inline-table.js', 'transaction-list.js', 'fluid-tabs.js'
       ];
       var started = false;
+      var pending = files.length;
+      function componentLoaded() {
+        pending -= 1;
+        if (pending > 0) return;
+        window.__centsComponentsLoaded = true;
+        try { window.dispatchEvent(new Event('cents:components')); } catch (e) {}
+      }
       function load() {
         if (started) return;
         started = true;
@@ -509,6 +516,8 @@
           s.src = files[i];
           // In-order async: they keep the order these tags used to declare.
           s.async = false;
+          s.onload = componentLoaded;
+          s.onerror = componentLoaded;
           document.body.appendChild(s);
         }
       }

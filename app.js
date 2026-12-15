@@ -3259,7 +3259,7 @@ function funIncomeBanner() {
   if (alertDismissed(monthKey)) return null;
   return $('div', { class: 'card', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);background:color-mix(in srgb, var(--accent) 8%, transparent);` },
     iconSpan('wallet', 'md'),
-    $('div', { style: 'flex:1;min-width:0;' },
+    $('div', { style: 'flex:1 1 220px;min-width:0;' },
       $('div', { style: 'font-weight:600;font-size:14px;' }, `Move ${fmt(totals.pot / 100)} to Revolut Savings`),
       $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' },
         short ? `Your fun income for this month. AIB has ${fmt(balanceAt(FUN_INCOME_FROM))}, so it cannot be moved yet.`
@@ -5534,6 +5534,17 @@ function currentRoute() {
   return ROUTES.includes(r) ? r : 'dashboard';
 }
 window.addEventListener('hashchange', renderRoute);
+
+// The dashboard's Recent list and net worth chart are drawn by component
+// scripts fetched after boot (see index.html). Repaint once when they are in.
+let componentsLoadedRendered = false;
+function renderAfterComponents() {
+  if (componentsLoadedRendered) return;
+  componentsLoadedRendered = true;
+  if (currentRoute() === 'dashboard') render();
+}
+window.addEventListener('cents:components', renderAfterComponents, { once: true });
+if (window.__centsComponentsLoaded) renderAfterComponents();
 
 // ---------- DOM helpers ----------
 const SVG_NS = 'http://www.w3.org/2000/svg';

@@ -696,9 +696,11 @@ const TESCO_MAX_TOMBSTONES = TESCO_MAX_SHIFTS + TESCO_MAX_PAYSLIPS;
 /** A payslip's own money figure. Absent or blank is 0, which is the stored
  *  shape a payslip without that column has always had. A figure that IS
  *  present but cannot be read is null - "could not be read" - never a silent
- *  0 that the row then displays as if the payslip really withheld nothing. */
+ *  0 that the row then displays as if the payslip really withheld nothing.
+ *  A stored null is that same marker and must stay null across a reload. */
 function tescoMoney(v) {
-  if (v == null || (typeof v === 'string' && v.trim() === '')) return 0;
+  if (v === null) return null;
+  if (v === undefined || (typeof v === 'string' && v.trim() === '')) return 0;
   const n = Number(v);
   if (!Number.isFinite(n) || n < -100000 || n > 100000) return null;
   return roundMoney(n);
@@ -798,8 +800,9 @@ function normalizeTesco(raw) {
         futureFund: tescoMoney(p.futureFund),
         // The net that reached the bank, when the payslip records it (the
         // sheet's Final Bank Pay column). Absent - never 0 - when blank, so a
-        // week with no figure keeps falling back to gross − tax.
-        bankPay: p.bankPay == null || p.bankPay === '' || !Number.isFinite(Number(p.bankPay)) ? undefined : tescoMoney(p.bankPay),
+        // week with no figure keeps falling back to gross − tax. A stored null
+        // is the "could not be read" marker and stays null.
+        bankPay: p.bankPay === null ? null : p.bankPay == null || p.bankPay === '' || !Number.isFinite(Number(p.bankPay)) ? undefined : tescoMoney(p.bankPay),
         createdAt: typeof p.createdAt === 'string' ? p.createdAt : undefined,
         updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : undefined,
       });
