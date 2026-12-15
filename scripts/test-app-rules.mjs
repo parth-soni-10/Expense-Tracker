@@ -190,6 +190,23 @@ const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
     /entry\.date = shiftDateKey\(entry\.date, daysDiff\);/.test(shiftFn));
 }
 
+// ============================================================
+// 9. A cold dashboard repaints once the component scripts have loaded
+// ============================================================
+{
+  const indexSrc = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  okTrue('the component loader announces when every script has finished',
+    /var pending = files\.length;/.test(indexSrc)
+    && /s\.onload = componentLoaded;/.test(indexSrc)
+    && /s\.onerror = componentLoaded;/.test(indexSrc)
+    && /window\.__centsComponentsLoaded = true;/.test(indexSrc)
+    && /dispatchEvent\(new Event\('cents:components'\)\)/.test(indexSrc));
+  okTrue('one listener in app.js re-renders the dashboard once',
+    /let componentsLoadedRendered = false;/.test(appSrc)
+    && /function renderAfterComponents\(\) \{[\s\S]{0,300}?if \(componentsLoadedRendered\) return;[\s\S]{0,300}?render\(\);/.test(appSrc)
+    && /window\.addEventListener\('cents:components', renderAfterComponents, \{ once: true \}\);/.test(appSrc));
+}
+
 if (fails.length) {
   console.error(`\ntest-app-rules: ${fails.length} failed, ${pass} passed\n`);
   for (const f of fails) console.error(`  ✗ ${f}\n`);

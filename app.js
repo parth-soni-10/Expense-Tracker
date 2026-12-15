@@ -5535,6 +5535,17 @@ function currentRoute() {
 }
 window.addEventListener('hashchange', renderRoute);
 
+// The dashboard's Recent list and net worth chart are drawn by component
+// scripts fetched after boot (see index.html). Repaint once when they are in.
+let componentsLoadedRendered = false;
+function renderAfterComponents() {
+  if (componentsLoadedRendered) return;
+  componentsLoadedRendered = true;
+  if (currentRoute() === 'dashboard') render();
+}
+window.addEventListener('cents:components', renderAfterComponents, { once: true });
+if (window.__centsComponentsLoaded) renderAfterComponents();
+
 // ---------- DOM helpers ----------
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SVG_TAGS = new Set(['svg', 'circle', 'path', 'line', 'rect', 'polyline', 'polygon', 'g', 'text', 'tspan', 'defs', 'use', 'marker', 'ellipse', 'linearGradient', 'stop']);
