@@ -45,6 +45,7 @@ const BOOT_MODULES = [
   '/sync-merge.js',
   '/tesco-pay.js',
   '/screen-balances.js',
+  '/screen-add.js',
 ];
 // Modules that must NOT be in the boot closure: the ones the lazy paths own.
 const DEFERRED_MODULES = ['/tesco.js', '/insights.js'];
