@@ -2116,12 +2116,19 @@ export function screenTesco(ctx) {
     const compSum = $('span', { class: 'tesco-totals-sum' });
     function paintTotals() {
       const comp = { paye: 0, usc: 0, prsi: 0, futureFund: 0 };
-      for (const p of payslips()) for (const k of Object.keys(comp)) comp[k] += (+p[k] || 0);
-      compPaye.textContent = `PAYE ${fmt(comp.paye)}`;
-      compUsc.textContent = `USC ${fmt(comp.usc)}`;
-      compPrsi.textContent = `PRSI ${fmt(comp.prsi)}`;
-      compFf.textContent = `FF ${fmt(comp.futureFund)}`;
-      compSum.textContent = fmt(r2(comp.paye + comp.usc + comp.prsi + comp.futureFund));
+      const slips = payslips();
+      for (const p of slips) for (const k of Object.keys(comp)) comp[k] += (+p[k] || 0);
+      // A figure the validator could not read is null in the document (see
+      // tescoMoney in storage.js). A total over one has no honest number to
+      // print, so it says what happened rather than showing a zero.
+      const unread = (k) => slips.some(p => p[k] === null);
+      compPaye.textContent = unread('paye') ? 'PAYE could not be read' : `PAYE ${fmt(comp.paye)}`;
+      compUsc.textContent = unread('usc') ? 'USC could not be read' : `USC ${fmt(comp.usc)}`;
+      compPrsi.textContent = unread('prsi') ? 'PRSI could not be read' : `PRSI ${fmt(comp.prsi)}`;
+      compFf.textContent = unread('futureFund') ? 'FF could not be read' : `FF ${fmt(comp.futureFund)}`;
+      compSum.textContent = Object.keys(comp).some(unread)
+        ? 'could not be read'
+        : fmt(r2(comp.paye + comp.usc + comp.prsi + comp.futureFund));
     }
     paintTotals();
     derivedRefreshers.push(paintTotals);
@@ -2133,7 +2140,11 @@ export function screenTesco(ctx) {
   }
 
   function payslipRow(p) {
-    const total = $('span', { class: 'tesco-payslip-total' }, fmt(payslipTotal(p)));
+    // A pay figure the document could not read is null (see tescoMoney in
+    // storage.js): the row says so beside the field and in its tax total
+    // instead of printing €0.00 for a figure nobody could read.
+    const missingTax = (slip) => ['paye', 'usc', 'prsi', 'futureFund'].some(k => slip?.[k] === null);
+    const total = $('span', { class: 'tesco-payslip-total' }, missingTax(p) ? 'could not be read' : fmt(payslipTotal(p)));
     const ws = weekStartOf(p.weekStart);
     // A display, like the week card's figure is editable: typing a week's number
     // once numbers every week around it, so this row follows the week card
@@ -2156,8 +2167,11 @@ export function screenTesco(ctx) {
     });
     const refreshTotal = () => {
       const fresh = payslips().find(x => x.id === p.id);
-      if (fresh) total.textContent = fmt(payslipTotal(fresh));
+      if (fresh) total.textContent = missingTax(fresh) ? 'could not be read' : fmt(payslipTotal(fresh));
     };
+    const unreadHint = (key) => p[key] === null
+      ? $('span', { class: 'tesco-derived' }, 'could not be read')
+      : null;
     return $('div', { class: 'tesco-payslip' },
       // Which week this payslip covers, at a glance: the date it is keyed by and
       // its week number - the number the sheet's tax table prints, and the one
@@ -2170,10 +2184,10 @@ export function screenTesco(ctx) {
         }, `Wk ${weekNo}`),
       ),
       $('div', { class: 'tesco-payslip-grid' },
-        numField('PAYE', numIn('paye')), numField('USC', numIn('usc')), numField('PRSI', numIn('prsi')), numField('FF', numIn('futureFund')),
+        numField('PAYE', numIn('paye'), unreadHint('paye')), numField('USC', numIn('usc'), unreadHint('usc')), numField('PRSI', numIn('prsi'), unreadHint('prsi')), numField('FF', numIn('futureFund'), unreadHint('futureFund')),
         // The net that landed in the bank, when the payslip states it. Optional
         // on purpose: a blank falls back to gross − tax.
-        numField('Bank', numIn('bankPay', true)),
+        numField('Bank', numIn('bankPay', true), unreadHint('bankPay')),
       ),
       $('div', { class: 'tesco-payslip-foot' },
         // Week start + 11 days is the sheet's own pay-date formula, and the

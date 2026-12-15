@@ -25,7 +25,7 @@ import { readFileSync } from 'node:fs';
 import {
   tescoCsv, parseTescoCsv, freshSlips, payslipKey, applyShiftEdit,
 } from '../tesco.js';
-import { shiftPay, weekBankWrite } from '../tesco-pay.js';
+import { shiftPay, weekBankWrite, payslipTotal } from '../tesco-pay.js';
 import { validateState } from '../storage.js';
 import { mergeStates } from '../sync-merge.js';
 
@@ -176,6 +176,35 @@ const AT = '2026-12-14T00:00:00.000Z';
   const src = readFileSync(new URL('../tesco.js', import.meta.url), 'utf8');
   okTrue('the sheet compares Hours with its prefill', /const initialHours = target\.hours == null \? '' : String\(target\.hours\);/.test(src));
   okTrue('and omits an untouched field', /\.\.\.\(hoursIn\.value === initialHours \? \{\} : \{ hours: hoursIn\.value \}\)/.test(src));
+}
+
+// ============================================================
+// 9. A pay figure that cannot be read is null and shown, not €0.00
+// ============================================================
+{
+  const doc = validateState({
+    schemaVersion: 2, entries: [], settings: {},
+    tesco: { payslips: [
+      { id: 'bad', weekStart: '2026-10-04', paye: 'oops', usc: 5, prsi: 1, futureFund: 0 },
+      { id: 'blank', weekStart: '2026-10-11', paye: '', usc: 0, prsi: 0, futureFund: 0 },
+      { id: 'huge', weekStart: '2026-10-18', paye: 200000, usc: 0, prsi: 0, futureFund: 0 },
+    ] },
+  });
+  const [bad, blank, huge] = doc.tesco.payslips;
+  ok('an unreadable pay figure is kept as null', bad.paye, null);
+  ok('the readable figures beside it are unchanged', [bad.usc, bad.prsi, bad.futureFund], [5, 1, 0]);
+  ok('a blank or absent figure stays the stored zero', [blank.paye, blank.usc], [0, 0]);
+  ok('an out-of-range figure is null too, not a zero', huge.paye, null);
+  ok('derived sums still add the readable figures', payslipTotal(bad), 6);
+
+  const tescoSrc = readFileSync(new URL('../tesco.js', import.meta.url), 'utf8');
+  okTrue('the payslip row labels an unreadable field',
+    /const unreadHint = \(key\) => p\[key\] === null[\s\S]{0,120}'could not be read'/.test(tescoSrc));
+  okTrue('and its tax total says it could not be read instead of a number',
+    /const missingTax = \(slip\) => \['paye', 'usc', 'prsi', 'futureFund'\]\.some\(k => slip\?\.\[k\] === null\);/.test(tescoSrc)
+      && /missingTax\(p\) \? 'could not be read' : fmt\(payslipTotal\(p\)\)/.test(tescoSrc));
+  okTrue('the footer totals name the component that could not be read',
+    /unread\('paye'\) \? 'PAYE could not be read'/.test(tescoSrc));
 }
 
 if (fails.length) {

@@ -684,9 +684,14 @@ const TESCO_PAY_LEDGER_MAX = 520;
 // that burst on the next load and let the wiped weeks return from the cloud.
 const TESCO_MAX_TOMBSTONES = TESCO_MAX_SHIFTS + TESCO_MAX_PAYSLIPS;
 
+/** A payslip's own money figure. Absent or blank is 0, which is the stored
+ *  shape a payslip without that column has always had. A figure that IS
+ *  present but cannot be read is null - "could not be read" - never a silent
+ *  0 that the row then displays as if the payslip really withheld nothing. */
 function tescoMoney(v) {
+  if (v == null || (typeof v === 'string' && v.trim() === '')) return 0;
   const n = Number(v);
-  if (!Number.isFinite(n) || n < -100000 || n > 100000) return 0;
+  if (!Number.isFinite(n) || n < -100000 || n > 100000) return null;
   return roundMoney(n);
 }
 
