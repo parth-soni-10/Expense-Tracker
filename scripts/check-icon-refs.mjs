@@ -32,6 +32,7 @@ const callers = [
   ['app.js', app],
   ['insights.js', readFileSync(join(root, 'insights.js'), 'utf8')],
   ['screen-add.js', readFileSync(join(root, 'screen-add.js'), 'utf8')],
+  ['screen-history.js', readFileSync(join(root, 'screen-history.js'), 'utf8')],
 ];
 
 /** Key names of an object literal declared as `const <name> = { … };`. */

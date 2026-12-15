@@ -57,6 +57,9 @@ const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 // deferred insights.js in the boot split, so both files are scanned: a bare
 // figure must not become legal by changing file.
 const insights = readFileSync(new URL('../insights.js', import.meta.url), 'utf8');
+// The History screen (and with it the month grid's cal-inner markup) moved into
+// screen-history.js; the dashboard follows into screen-dashboard.js.
+const screenHistory = readFileSync(new URL('../screen-history.js', import.meta.url), 'utf8');
 const cssRaw = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 // Comments come off first, and not for tidiness: the notes in both files name
 // what was removed and why, so a search for `statValueSize` or `min-width` would
@@ -304,7 +307,7 @@ ok('and the sparkline ends at today, where the number reads',
 // the phone rules, which is why it is pinned here rather than trusted.
 ok('the month grid is capped as ONE centred column, header and legend with it',
   /\.cal-inner\s*\{\s*max-width:\s*630px;\s*margin:\s*0 auto;/.test(css)
-  && /'card cal-card'/.test(app) && /class: 'cal-inner'/.test(app), true);
+  &&   /'card cal-card'/.test(app + screenHistory) && /class: 'cal-inner'/.test(app + screenHistory), true);
 ok('and its cells take a height above the phone, so they stay squares',
   /\.cal-cell\s*\{\s*max-height:\s*76px;/.test(mediaBody(css, 'min-width: 640px', '.cal-cell') ?? ''), true);
 ok('the pulse figures are 2-up on a phone and 4-up above it, never auto-fit',

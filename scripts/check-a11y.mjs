@@ -162,22 +162,26 @@ function callArgs(source, open) {
   return null;
 }
 let calls = 0;
-for (const m of app.matchAll(/\bmonthNav\(/g)) {
-  const args = callArgs(app, m.index + m[0].length - 1);
-  if (!args) {
-    fail('could not read a monthNav() call in app.js - this guard parses its arguments to check the label.');
-    continue;
-  }
-  calls += 1;
-  if (!args.length || args[0].includes('iconSpan(')) {
-    // An icon label is invisible to a screen reader; the name has to come from
-    // the fourth argument.
-    if (!args[3] || !/'[^']+'/.test(args[3])) {
-      fail(`a monthNav() call with an icon label passes no aria-label (call #${calls}) - the chevrons shipped reading as "button, dimmed".`);
+// The History screen and its monthNav() calls moved into screen-history.js;
+// both files are scanned so an icon-only control cannot go unnamed by moving.
+for (const [file, text] of [['app.js', app], ['screen-history.js', read('screen-history.js')]]) {
+  for (const m of text.matchAll(/\bmonthNav\(/g)) {
+    const args = callArgs(text, m.index + m[0].length - 1);
+    if (!args) {
+      fail(`could not read a monthNav() call in ${file} - this guard parses its arguments to check the label.`);
+      continue;
+    }
+    calls += 1;
+    if (!args.length || args[0].includes('iconSpan(')) {
+      // An icon label is invisible to a screen reader; the name has to come from
+      // the fourth argument.
+      if (!args[3] || !/'[^']+'/.test(args[3])) {
+        fail(`a monthNav() call with an icon label in ${file} passes no aria-label (call #${calls}) - the chevrons shipped reading as "button, dimmed".`);
+      }
     }
   }
 }
-if (!calls) fail('app.js has no monthNav() call left - this guard is checking nothing.');
+if (!calls) fail('app.js and screen-history.js have no monthNav() call left - this guard is checking nothing.');
 if (!/setAttribute\('aria-label', ariaLabel\)/.test(app)) {
   fail('monthNav() no longer writes the aria-label it is given - every nameless chevron would come back at once.');
 }
