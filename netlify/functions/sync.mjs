@@ -177,12 +177,13 @@ function validMutationHistory(history, entry, allowedCategoryIds, allowedMethodI
   // Mutation history without an updatedAt marker is detached from the current
   // entry and cannot be applied safely by the client.
   if (history.length > 0 && (entry?.updatedAt == null || entry?.createdAt == null)) return false;
-  // Every edited entry must carry the complete previous-version chain and the
-  // current updatedAt must identify its latest mutation. Otherwise the client
-  // cannot safely subtract the version that was present at reconciliation.
-  if (entry?.updatedAt != null) {
-    if (history.length === 0 || Date.parse(entry.updatedAt) !== previousAt) return false;
-  }
+  // When there IS a history, the current updatedAt must identify its latest
+  // mutation. An entry carrying updatedAt with NO history is an older save
+  // shape: it cannot be applied as an edit either, and the client's
+  // validateEntry drops the dangling updatedAt on load. Accepting it here keeps
+  // that old copy syncable instead of refusing the whole document - one rule
+  // on both sides: updatedAt survives only when it matches the end of history.
+  if (entry?.updatedAt != null && history.length > 0 && Date.parse(entry.updatedAt) !== previousAt) return false;
   return true;
 }
 

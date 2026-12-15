@@ -207,6 +207,44 @@ const KEY = STATE_KEY;
   ok('and reads back from there', getPrivacyPin().hash, nextHash);
 }
 
+// ============================================================
+// 7. One shape for methodHidden and one for a dangling updatedAt (item 316)
+// ============================================================
+{
+  const oldDoc = validateState({
+    schemaVersion: 2,
+    entries: [{
+      id: 'old-1', date: '2026-10-12', type: 'expense', category: 'misc', details: 'Old save',
+      amount: 5, method: 'AG', note: '', createdAt: '2026-10-12T09:30:00.000Z',
+      updatedAt: '2026-10-12T10:00:00.000Z',
+    }],
+    settings: { methodHidden: ['AG'] },
+    tesco: {},
+  });
+  ok('an old methodHidden list loads as the one map shape', oldDoc.settings.methodHidden, { AG: true });
+  ok('and its row still keeps the method it named', oldDoc.entries.map(e => e.method), ['AG']);
+  ok('an entry with updatedAt and no history keeps its row', oldDoc.entries[0].id, 'old-1');
+  ok('with the dangling updatedAt dropped', 'updatedAt' in oldDoc.entries[0], false);
+  ok('and no invented history', 'mutationHistory' in oldDoc.entries[0], false);
+
+  const canonical = validateState({ schemaVersion: 2, entries: [], settings: { methodHidden: { AIB: true, RS: false } }, tesco: {} });
+  ok('the canonical map shape, including an explicit false, is preserved',
+    canonical.settings.methodHidden, { AIB: true, RS: false });
+
+  const oldHiddenMerge = mergeStates(
+    { schemaVersion: 2, entries: [], settings: { methodHidden: ['AG'] }, lastLocalChangeAt: '2026-12-01T10:00:00.000Z', tesco: {} },
+    { schemaVersion: 2, entries: [], settings: { methodHidden: { AG: false } }, lastLocalChangeAt: '2026-12-02T10:00:00.000Z', tesco: {} },
+  );
+  ok('an old methodHidden list merges into the map shape, and a newer false wins',
+    oldHiddenMerge.settings.methodHidden, { AG: false });
+  const oldHiddenKept = mergeStates(
+    { schemaVersion: 2, entries: [], settings: { methodHidden: ['AG'] }, lastLocalChangeAt: '2026-12-02T10:00:00.000Z', tesco: {} },
+    { schemaVersion: 2, entries: [], settings: {}, lastLocalChangeAt: '2026-12-01T10:00:00.000Z', tesco: {} },
+  );
+  ok('and an old hidden flag survives a merge with a device that never set one',
+    oldHiddenKept.settings.methodHidden, { AG: true });
+}
+
 if (fails.length) {
   console.error(`\ntest-local-safety: ${fails.length} failed, ${pass} passed\n`);
   for (const f of fails) console.error(`  ✗ ${f}\n`);

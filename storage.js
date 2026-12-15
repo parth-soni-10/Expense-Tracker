@@ -399,8 +399,17 @@ function normalizeCustomMethods(raw) {
  *  would hide a method the user brought back. Keys outside the allowed set are
  *  junk and are dropped. */
 function normalizeMethodHidden(raw, knownIds) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  if (!raw || typeof raw !== 'object') return {};
   const out = {};
+  // One canonical shape now: `{ [methodId]: true|false }`. Older saves stored a
+  // plain list of hidden ids (`['AG']`); it loads as hidden flags here instead of
+  // being dropped (which silently showed the method again).
+  if (Array.isArray(raw)) {
+    for (const id of raw) {
+      if (typeof id === 'string' && knownIds.has(id)) out[id] = true;
+    }
+    return out;
+  }
   for (const [id, value] of Object.entries(raw)) {
     if (typeof value !== 'boolean' || !knownIds.has(id)) continue;
     out[id] = value;

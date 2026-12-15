@@ -157,6 +157,18 @@ const SETTINGS_WITH_OWN_RULE = new Set([
   'settingUpdatedAt',
 ]);
 
+/** `methodHidden` in its one shape (`{ [id]: boolean }`). An older save stored
+ *  a plain list of hidden ids; it merges as `{ id: true }` so an old cloud copy
+ *  cannot lose the flag before validateState sees it. */
+function methodHiddenMap(value) {
+  if (Array.isArray(value)) {
+    const out = {};
+    for (const id of value) if (typeof id === 'string' && id) out[id] = true;
+    return out;
+  }
+  return value && typeof value === 'object' ? value : {};
+}
+
 /** Merge settings. Each field takes the side whose stamp is later, falling
  *  back to the document-level fresher side where neither has a stamp;
  *  collections keep their own finer rules, and coins keep the larger count. */
@@ -193,7 +205,7 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
     // a key it dropped (a method restored to the pickers) beats the other
     // side's `true`, while a `true` the fresher side still holds beats the
     // other side's absence. Both removal and restore therefore sync.
-    methodHidden: { ...(older.methodHidden || {}), ...(newer.methodHidden || {}) },
+    methodHidden: { ...methodHiddenMap(older.methodHidden), ...methodHiddenMap(newer.methodHidden) },
     recurring: mergeRecurring(older.recurring, newer.recurring),
     coins: mergeCoins(localSettings.coins, cloudSettings.coins),
     // tescoVouchers follows the normal last-write-wins scalar rule (via the

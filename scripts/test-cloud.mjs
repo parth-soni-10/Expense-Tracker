@@ -461,6 +461,40 @@ check('and nothing refused reached the store',
   storedRecord('cents-cloud', DOC_KEY)?.content?.entries?.length === 2,
   String(storedRecord('cents-cloud', DOC_KEY)?.content?.entries?.length));
 
+// ---- old saved shapes still sync, and methodHidden has one shape (item 316) --
+// An entry with updatedAt and no mutationHistory is an older save; the client
+// drops the dangling stamp on load, and the server accepts the copy instead of
+// refusing the whole document. A payslip figure stored as null (could not be
+// read, item 315) is accepted too. methodHidden is the map shape only.
+const oldShapeSha = (await (await call('GET')).json()).sha;
+const oldShapeLedger = {
+  ...edited,
+  settings: { monthlyBudget: 950, methodHidden: { AG: true } },
+  entries: [{
+    id: 'old-1', date: '2026-10-12', type: 'expense', category: 'misc', method: 'AG', amount: 5,
+    details: 'old', note: '', createdAt: '2026-10-12T09:30:00.000Z', updatedAt: '2026-10-12T10:00:00.000Z',
+  }],
+  tesco: {
+    ...validTesco,
+    payslips: [{ id: 'p-null', weekStart: '2026-10-11', paye: null, usc: 2, prsi: 1, futureFund: 0 }],
+  },
+};
+const oldShapePush = await call('PUT', { content: oldShapeLedger, sha: oldShapeSha });
+const oldShapeBody = await oldShapePush.json();
+check('an older entry with updatedAt and no history is accepted',
+  oldShapePush.status === 200 && !!oldShapeBody.sha,
+  `${oldShapePush.status} ${JSON.stringify(oldShapeBody)}`);
+const oldShapeBack = await (await call('GET')).json();
+check('and reads back without being reported malformed', oldShapeBack.malformed === false, JSON.stringify(oldShapeBack.malformed));
+check('and a payslip figure that could not be read (null) is accepted',
+  oldShapeBack.content?.tesco?.payslips?.[0]?.paye === null,
+  JSON.stringify(oldShapeBack.content?.tesco?.payslips));
+const oldHiddenArray = await call('PUT', {
+  content: { ...oldShapeLedger, settings: { monthlyBudget: 950, methodHidden: ['AG'] } },
+  sha: oldShapeBack.sha,
+});
+check('a methodHidden list in the old array shape is refused', oldHiddenArray.status === 400, String(oldHiddenArray.status));
+
 // The recovery path this module documents: drop the primary record and the next
 // read hands the ledger back to the mirror and seeds it again.
 backing.get('cents-cloud').delete(DOC_KEY);
