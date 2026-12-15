@@ -62,6 +62,7 @@
    ============================================================ */
 
 import { RECURRING_FREQUENCIES, METHODS } from '../../seed.js';
+import { SETTINGS_KEYS } from '../../settings-shape.js';
 // The money rules the client validates with: one module, so the device and the
 // cloud cannot round a figure differently (see money.js).
 import { MAX_ENTRY_AMOUNT as MAX_AMOUNT, roundMoney } from '../../money.js';
@@ -271,18 +272,213 @@ function validIncomingTesco(tesco) {
   return true;
 }
 
+// One validator per settings field, keyed by the names in settings-shape.js.
+// validIncomingSettings walks the schema's own list, so a field added to the
+// shape must get a check here or test-settings-shape fails.
+function plainSettingObject(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+const TESCO_RATE_BOUNDS = Object.freeze({
+  normal: [1, 100], specialMultiplier: [1, 4], pensionPct: [0, 20],
+  payeCredit: [0, 500], payeCutoff: [10, 5000], payeRateLow: [0, 60],
+  payeRateHigh: [0, 90], prsiRate: [0, 20],
+});
+
+const validGiftCardSetting = (value) => {
+  if (!plainSettingObject(value)) return false;
+  const { last4, since } = value;
+  if (last4 != null && (typeof last4 !== 'string' || last4.length > 4)) return false;
+  if (since != null && (typeof since !== 'string' || since.length > 10)) return false;
+  return true;
+};
+
+const SETTING_CHECKS = Object.freeze({
+  monthlyBudget(value) {
+    return Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= MAX_AMOUNT
+      && roundMoney(Number(value)) === Number(value);
+  },
+  currency(value) {
+    return typeof value === 'string' && value.length >= 1 && value.length <= 8;
+  },
+  tescoVoucherLimit(value) {
+    const limit = Number(value);
+    return Number.isFinite(limit) && limit >= 1 && limit <= 1000 && roundMoney(limit) === limit;
+  },
+  tescoVouchers(value) {
+    const vouchers = Number(value);
+    return Number.isFinite(vouchers) && vouchers >= 0 && vouchers <= MAX_AMOUNT
+      && roundMoney(vouchers) === vouchers;
+  },
+  cashBase(value) {
+    const n = Number(value);
+    return Number.isFinite(n) && Math.abs(n) <= MAX_AMOUNT;
+  },
+  coinsManual(value) {
+    return typeof value === 'boolean';
+  },
+  categoryBudgets(value, ctx) {
+    if (!plainSettingObject(value)) return false;
+    for (const [categoryId, raw] of Object.entries(value)) {
+      if (!ctx.allowedCategoryIds.has(categoryId)) return false;
+      const amount = Number(raw);
+      if (!Number.isFinite(amount) || amount < 0 || amount > MAX_AMOUNT || roundMoney(amount) !== amount) return false;
+    }
+    return true;
+  },
+  funIncomeRates(value) {
+    if (!Array.isArray(value) || value.length > 1000) return false;
+    for (const step of value) {
+      if (!step || typeof step !== 'object' || Array.isArray(step)) return false;
+      const pct = Number(step.pct);
+      if (!validDate(step.from) || !Number.isFinite(pct) || pct < 0 || pct > 100) return false;
+    }
+    return true;
+  },
+  customCategories(value, ctx) {
+    if (!Array.isArray(value) || value.length > 100) return false;
+    const ids = new Set();
+    for (const category of value) {
+      if (!category || typeof category !== 'object' || typeof category.id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(category.id)
+        || category.id.length > 80 || ids.has(category.id) || BASE_CATEGORIES.has(category.id)
+        || typeof category.label !== 'string' || category.label.trim().length < 1 || category.label.length > 80) return false;
+      ids.add(category.id);
+      ctx.allowedCategoryIds.add(category.id);
+    }
+    return true;
+  },
+  // User-added payment methods, checked to the same shape the client's
+  // normalizeCustomMethods keeps: a slug id, a label, no collision with a
+  // built-in id (compared case-insensitively, because the add flow slugs to
+  // lower case while the built-ins are mixed case), and no duplicates.
+  customMethods(value, ctx) {
+    if (!Array.isArray(value) || value.length > 100) return false;
+    const baseIds = new Set(BASE_METHODS.map(id => id.toLowerCase()));
+    const ids = new Set();
+    for (const method of value) {
+      if (!method || typeof method !== 'object' || typeof method.id !== 'string'
+        || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(method.id) || method.id.length > 80
+        || ids.has(method.id.toLowerCase()) || baseIds.has(method.id.toLowerCase())
+        || typeof method.label !== 'string' || method.label.trim().length < 1 || method.label.length > 80) return false;
+      ids.add(method.id.toLowerCase());
+      ctx.allowedMethodIds.add(method.id);
+    }
+    return true;
+  },
+  methodHidden(value, ctx) {
+    if (!plainSettingObject(value)) return false;
+    for (const [id, hidden] of Object.entries(value)) {
+      if (!ctx.allowedMethodIds.has(id) || typeof hidden !== 'boolean') return false;
+    }
+    return true;
+  },
+  recurring(value, ctx) {
+    if (!Array.isArray(value) || value.length > 500) return false;
+    const ids = new Set();
+    for (const recurring of value) {
+      const amount = Number(recurring?.amount);
+      if (!recurring || typeof recurring !== 'object' || typeof recurring.id !== 'string' || recurring.id.length === 0 || recurring.id.length > 200 || ids.has(recurring.id)
+        || !['expense', 'credit'].includes(recurring.type) || !ctx.allowedMethodIds.has(recurring.method)
+        || !ctx.allowedCategoryIds.has(recurring.category)
+        || !validDate(recurring.nextDate) || !RECURRING_FREQUENCIES.includes(recurring.frequency)
+        || !Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT || roundMoney(amount) !== amount
+        || !Number.isInteger(Number(recurring.dayOfMonth)) || Number(recurring.dayOfMonth) < 1 || Number(recurring.dayOfMonth) > 31
+        || typeof recurring.details !== 'string' || recurring.details.length > 5000
+        || (recurring.note != null && (typeof recurring.note !== 'string' || recurring.note.length > 10000))) return false;
+      ids.add(recurring.id);
+    }
+    return true;
+  },
+  coins(value) {
+    if (!plainSettingObject(value)) return false;
+    for (const [key, count] of Object.entries(value)) {
+      if (!VALID_COIN_KEYS.has(key) || !Number.isInteger(Number(count)) || Number(count) < 0 || Number(count) > MAX_AMOUNT) return false;
+    }
+    return true;
+  },
+  tescoGiftCard: validGiftCardSetting,
+  lidlGiftCard: validGiftCardSetting,
+  tescoRates(value) {
+    if (!plainSettingObject(value)) return false;
+    for (const [key, raw] of Object.entries(value)) {
+      const bounds = TESCO_RATE_BOUNDS[key];
+      if (!bounds) continue; // unknown keys are dropped by the client's normalizer
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < bounds[0] || n > bounds[1]) return false;
+    }
+    return true;
+  },
+  tescoWeekNos(value) {
+    if (!plainSettingObject(value)) return false;
+    const entries = Object.entries(value);
+    if (entries.length > 400) return false;
+    for (const [weekStart, raw] of entries) {
+      const no = Number(raw);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart) || !Number.isFinite(no) || Math.trunc(no) < 1 || Math.trunc(no) > 53) return false;
+    }
+    return true;
+  },
+  tescoHoliday(value) {
+    if (!plainSettingObject(value)) return false;
+    if (value.anchorDate != null && (typeof value.anchorDate !== 'string' || value.anchorDate.length > 10
+      || (value.anchorDate !== '' && !validDate(value.anchorDate)))) return false;
+    for (const field of ['anchorHours', 'taken']) {
+      if (value[field] == null) continue;
+      const hours = Number(value[field]);
+      if (!Number.isFinite(hours) || hours < 0 || hours > 1000) return false;
+    }
+    if (value.rowHours != null) {
+      if (!plainSettingObject(value.rowHours)) return false;
+      for (const [key, raw] of Object.entries(value.rowHours)) {
+        const hours = Number(raw);
+        if (typeof key !== 'string' || key.length > 200 || !/^(credit|weekOff):/.test(key)
+          || !Number.isFinite(hours) || hours < 0 || hours > 1000) return false;
+      }
+    }
+    return true;
+  },
+  tescoPayLedger(value) {
+    if (!plainSettingObject(value)) return false;
+    const entries = Object.entries(value);
+    if (entries.length > 520) return false;
+    for (const [date, mark] of entries) {
+      if (!validDate(date) || !plainSettingObject(mark)) return false;
+      const amount = Number(mark.amount);
+      if (typeof mark.id !== 'string' || !mark.id || mark.id.length > 200
+        || !Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT || roundMoney(amount) !== amount
+        || (mark.by != null && mark.by !== 'fill')) return false;
+    }
+    return true;
+  },
+  settingUpdatedAt(value) {
+    if (!plainSettingObject(value)) return false;
+    for (const [key, stamp] of Object.entries(value)) {
+      if (typeof key !== 'string' || !key || key.length > 60) return false;
+      if (typeof stamp !== 'string' || stamp.length > 40 || !Number.isFinite(Date.parse(stamp))) return false;
+    }
+    return true;
+  },
+  deletedEntryIds(value) {
+    if (!Array.isArray(value) || value.length > 50000) return false;
+    return value.every(id => typeof id === 'string' && id.length > 0 && id.length <= 200);
+  },
+  onboarded(value) {
+    return typeof value === 'boolean';
+  },
+});
+
+export const SETTING_CHECK_KEYS = Object.freeze(Object.keys(SETTING_CHECKS));
+
 function validIncomingSettings(settings) {
   if (settings == null) return true;
   if (typeof settings !== 'object' || Array.isArray(settings)) return false;
   // Unknown settings keys are passed through rather than rejected (matching
-  // the client's `...safeSettings` spread), so a future client-side settings
-  // field never breaks every cloud push/pull until the server gains
-  // validation for it. Device-only secrets are still always refused.
+  // the client's spread), so a future client-side settings field never breaks
+  // every cloud push/pull until the server gains validation for it.
+  // Device-only secrets are still always refused.
   if (Object.prototype.hasOwnProperty.call(settings, 'pinHash')) return false;
-  if (settings.monthlyBudget != null
-    && (!Number.isFinite(Number(settings.monthlyBudget)) || Number(settings.monthlyBudget) < 0 || Number(settings.monthlyBudget) > MAX_AMOUNT
-      || roundMoney(Number(settings.monthlyBudget)) !== Number(settings.monthlyBudget))) return false;
-  if (settings.currency != null && (typeof settings.currency !== 'string' || settings.currency.length < 1 || settings.currency.length > 8)) return false;
+  // Legacy keys from older builds: accepted (shape-checked) so an old copy
+  // still syncs; the client sheds them on load.
   if (!validLegacyBalanceMap(settings.accountOpenings) || !validLegacyBalanceMap(settings.giftCardOpenings)) return false;
   if (settings.openingBalance != null) {
     const openingBalance = Number(settings.openingBalance);
@@ -297,78 +493,17 @@ function validIncomingSettings(settings) {
       if (dates.size !== points.length) return false;
     }
   }
-  const allowedCategoryIds = new Set(BASE_CATEGORIES);
-  const allowedMethodIds = new Set(BASE_METHODS);
-  if (settings.customCategories != null) {
-    if (!Array.isArray(settings.customCategories) || settings.customCategories.length > 100) return false;
-    const ids = new Set();
-    for (const category of settings.customCategories) {
-      if (!category || typeof category !== 'object' || typeof category.id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(category.id)
-        || category.id.length > 80 || ids.has(category.id) || BASE_CATEGORIES.has(category.id)
-        || typeof category.label !== 'string' || category.label.trim().length < 1 || category.label.length > 80) return false;
-      ids.add(category.id);
-      allowedCategoryIds.add(category.id);
-    }
-  }
-  // User-added payment methods, checked to the same shape the client's
-  // normalizeCustomMethods keeps: a slug id, a label, no collision with a
-  // built-in id (compared case-insensitively, because the add flow slugs to
-  // lower case while the built-ins are mixed case), and no duplicates.
-  if (settings.customMethods != null) {
-    if (!Array.isArray(settings.customMethods) || settings.customMethods.length > 100) return false;
-    const baseIds = new Set(BASE_METHODS.map(id => id.toLowerCase()));
-    const ids = new Set();
-    for (const method of settings.customMethods) {
-      if (!method || typeof method !== 'object' || typeof method.id !== 'string'
-        || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(method.id) || method.id.length > 80
-        || ids.has(method.id.toLowerCase()) || baseIds.has(method.id.toLowerCase())
-        || typeof method.label !== 'string' || method.label.trim().length < 1 || method.label.length > 80) return false;
-      ids.add(method.id.toLowerCase());
-      allowedMethodIds.add(method.id);
-    }
-  }
-  if (settings.recurring != null) {
-    if (!Array.isArray(settings.recurring) || settings.recurring.length > 500) return false;
-    const ids = new Set();
-    for (const recurring of settings.recurring) {
-      const amount = Number(recurring?.amount);
-      if (!recurring || typeof recurring !== 'object' || typeof recurring.id !== 'string' || recurring.id.length === 0 || recurring.id.length > 200 || ids.has(recurring.id)
-        || !['expense', 'credit'].includes(recurring.type) || !allowedMethodIds.has(recurring.method)
-        || !allowedCategoryIds.has(recurring.category)
-        || !validDate(recurring.nextDate) || !RECURRING_FREQUENCIES.includes(recurring.frequency)
-        || !Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT || roundMoney(amount) !== amount
-        || !Number.isInteger(Number(recurring.dayOfMonth)) || Number(recurring.dayOfMonth) < 1 || Number(recurring.dayOfMonth) > 31
-        || typeof recurring.details !== 'string' || recurring.details.length > 5000
-        || (recurring.note != null && (typeof recurring.note !== 'string' || recurring.note.length > 10000))) return false;
-      ids.add(recurring.id);
-    }
-  }
-  if (settings.coins != null) {
-    if (typeof settings.coins !== 'object' || Array.isArray(settings.coins)) return false;
-    for (const [key, value] of Object.entries(settings.coins)) {
-      if (!VALID_COIN_KEYS.has(key) || !Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > MAX_AMOUNT) return false;
-    }
-  }
-  if (settings.tescoVouchers != null) {
-    const vouchers = Number(settings.tescoVouchers);
-    if (!Number.isFinite(vouchers) || vouchers < 0 || vouchers > MAX_AMOUNT
-      || roundMoney(vouchers) !== vouchers) return false;
-  }
-  // The alert threshold beside the tally. Checked here as well as on the device
-  // because it is the one setting a bad merge could set to nonsense, and the
-  // screen compares a euro figure against it on every dashboard paint.
-  if (settings.tescoVoucherLimit != null) {
-    const limit = Number(settings.tescoVoucherLimit);
-    if (!Number.isFinite(limit) || limit < 1 || limit > 1000
-      || roundMoney(limit) !== limit) return false;
-  }
-  if (settings.categoryBudgets != null) {
-    if (typeof settings.categoryBudgets !== 'object' || Array.isArray(settings.categoryBudgets)) return false;
-    for (const [categoryId, value] of Object.entries(settings.categoryBudgets)) {
-      if (!allowedCategoryIds.has(categoryId)) return false;
-      const amount = Number(value);
-      if (!Number.isFinite(amount) || amount < 0 || amount > MAX_AMOUNT || roundMoney(amount) !== amount) return false;
-    }
+  const ctx = { allowedCategoryIds: new Set(BASE_CATEGORIES), allowedMethodIds: new Set(BASE_METHODS) };
+  // The custom lists first: the rules below read the ids they contribute.
+  if (settings.customCategories != null && !SETTING_CHECKS.customCategories(settings.customCategories, ctx)) return false;
+  if (settings.customMethods != null && !SETTING_CHECKS.customMethods(settings.customMethods, ctx)) return false;
+  // Every field in settings-shape.js is checked here by name. Unknown keys
+  // still pass through; a field with no check refuses the copy.
+  for (const key of SETTINGS_KEYS) {
+    if (key === 'customCategories' || key === 'customMethods') continue;
+    if (settings[key] == null) continue;
+    const check = SETTING_CHECKS[key];
+    if (!check || !check(settings[key], ctx)) return false;
   }
   return true;
 }

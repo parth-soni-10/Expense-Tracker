@@ -38,6 +38,7 @@ const BOOT_MODULES = [
   '/csv.js',
   '/seed.js',
   '/money.js',
+  '/settings-shape.js',
   '/device-keys.js',
   '/settings.js',
   '/sync.js',

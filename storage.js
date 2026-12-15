@@ -7,6 +7,8 @@
    namespace is migrated once, below, and never read afterwards.
    ============================================================ */
 import { SEED_SETTINGS, RECURRING_FREQUENCIES, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX } from './seed.js';
+// The one settings-shape description: which fields exist and their defaults.
+import { SETTINGS_FIELDS, SETTINGS_KEYS, settingDefault } from './settings-shape.js';
 // The money rules live in money.js so the sync endpoint shares them; they are
 // re-exported below because the screens import the ceiling from this module.
 import { MAX_ENTRY_AMOUNT, roundMoney } from './money.js';
@@ -547,6 +549,35 @@ function normalizeCoins(raw) {
     .map(([key, value]) => [key, Number(value)]));
 }
 
+/** The cash ledger's anchor figure. Finite, bounded, at cent precision; a bad
+ *  value falls back to the seed instead of poisoning the cash balance. */
+function normalizeCashBase(raw) {
+  if (raw == null || raw === '') return SEED_SETTINGS.cashBase;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || Math.abs(n) > MAX_ENTRY_AMOUNT) return SEED_SETTINGS.cashBase;
+  return roundMoney(n);
+}
+
+/** Whether the coin counter is still operator-maintained (see app.js). */
+function normalizeCoinsManual(raw) {
+  return typeof raw === 'boolean' ? raw : SEED_SETTINGS.coinsManual;
+}
+
+/** Entry-deletion tombstones: unique non-empty string ids. Absent stays absent
+ *  so an untouched document gains no key; a malformed list becomes empty. */
+function normalizeDeletedEntryIds(raw) {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const id of raw) {
+    if (typeof id !== 'string' || !id || id.length > 200 || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
 /** The vouchers alert threshold: a euro figure within the bounds the screen
  *  offers, 2dp at most.
  *
@@ -835,32 +866,47 @@ export function validateState(s) {
   if (pinFailed) {
     safeSettings.pinHash = _legacyPinHash;
   }
-  out.settings = {
-    ...SEED_SETTINGS,
-    ...safeSettings,
+  const normalizedSettings = {
     monthlyBudget: Number.isFinite(+safeSettings.monthlyBudget) && +safeSettings.monthlyBudget >= 0
       ? Math.min(+safeSettings.monthlyBudget, MAX_ENTRY_AMOUNT)
       : SEED_SETTINGS.monthlyBudget,
     currency: typeof safeSettings.currency === 'string' && safeSettings.currency.trim().length >= 1
       ? safeSettings.currency.trim().slice(0, 8)
       : SEED_SETTINGS.currency,
+    tescoVoucherLimit: normalizeVoucherLimit(safeSettings.tescoVoucherLimit),
+    tescoVouchers: normalizeVoucherAmount(safeSettings.tescoVouchers),
+    cashBase: normalizeCashBase(safeSettings.cashBase),
+    coinsManual: normalizeCoinsManual(safeSettings.coinsManual),
+    categoryBudgets: normalizeCategoryBudgets(rawSettings.categoryBudgets, CATEGORIES_OK),
+    funIncomeRates: normalizeFunIncomeRates(safeSettings.funIncomeRates),
     customCategories,
     customMethods,
     methodHidden,
     recurring: normalizeRecurring(safeSettings.recurring, customCategories.map(category => category.id)),
     coins: normalizeCoins(safeSettings.coins),
-    tescoVouchers: normalizeVoucherAmount(safeSettings.tescoVouchers),
-    tescoVoucherLimit: normalizeVoucherLimit(safeSettings.tescoVoucherLimit),
     tescoGiftCard: normalizeGiftCard(safeSettings.tescoGiftCard),
     lidlGiftCard: normalizeGiftCard(safeSettings.lidlGiftCard),
-    categoryBudgets: normalizeCategoryBudgets(rawSettings.categoryBudgets, CATEGORIES_OK),
     tescoRates: normalizeTescoRates(safeSettings.tescoRates),
     tescoWeekNos: normalizeWeekNos(safeSettings.tescoWeekNos),
     tescoHoliday: normalizeTescoHoliday(safeSettings.tescoHoliday),
-    funIncomeRates: normalizeFunIncomeRates(safeSettings.funIncomeRates),
     tescoPayLedger: normalizeTescoPayLedger(safeSettings.tescoPayLedger),
     settingUpdatedAt: normalizeSettingTimes(safeSettings.settingUpdatedAt),
+    deletedEntryIds: normalizeDeletedEntryIds(safeSettings.deletedEntryIds),
+    onboarded: typeof safeSettings.onboarded === 'boolean' ? safeSettings.onboarded : undefined,
   };
+  // settings-shape.js decides which fields exist and in what order. Optional
+  // fields stay absent unless the document had them, so an untouched ledger
+  // gains no keys.
+  out.settings = {};
+  for (const key of SETTINGS_KEYS) {
+    if (normalizedSettings[key] !== undefined) out.settings[key] = normalizedSettings[key];
+    else if (!SETTINGS_FIELDS[key].optional) out.settings[key] = settingDefault(key);
+  }
+  // Unknown settings keys pass through rather than being dropped, matching the
+  // sync endpoint, so a newer client's field survives an older device.
+  for (const [key, value] of Object.entries(safeSettings)) {
+    if (!Object.prototype.hasOwnProperty.call(SETTINGS_FIELDS, key)) out.settings[key] = value;
+  }
   // `tourSeen` was the walkthrough's flag. The tour is gone, so the key is shed
   // rather than carried as a dead setting that would sync between devices forever
   // (the spread above copies unknown keys through, so this delete is the only

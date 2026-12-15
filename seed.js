@@ -2,6 +2,8 @@
    Structural defaults - categories, payment methods, settings.
    Entries start empty; populate via the app or import a JSON file.
    ============================================================ */
+import { SETTINGS_FIELDS, SETTINGS_KEYS, settingDefault } from './settings-shape.js';
+export { VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX } from './settings-shape.js';
 
 export const CATEGORIES = [
   { id: 'gro',     label: 'Groceries' },
@@ -37,31 +39,11 @@ export const TABS = ['dashboard', 'add', 'history', 'balances', 'tesco', 'insigh
    lives in `settings.tescoVoucherLimit` and is edited in the vouchers settings
    (menu → Tesco vouchers). These bounds are the validator's on the device and
    the fallback's in the screen, so a missing or unusable value can never leave
-   the app without a number to compare against. */
-export const VOUCHER_LIMIT_DEFAULT = 7.5;
-export const VOUCHER_LIMIT_MIN = 1;
-export const VOUCHER_LIMIT_MAX = 1000;
+   the app without a number to compare against. They live in settings-shape.js
+   with the rest of the settings description and are re-exported here. */
 
-export const SEED_SETTINGS = {
-  monthlyBudget: 1100,
-  currency: '€',
-  // The euro tally above which the vouchers notice appears. 7.5 is the number
-  // this was hard-coded to before the setting existed, so an untouched document
-  // behaves exactly as it did.
-  tescoVoucherLimit: VOUCHER_LIMIT_DEFAULT,
-  // Euro amount of Tesco paper vouchers on hand - never part of any balance.
-  tescoVouchers: 0,
-  // Cash-on-hand ledger: `cashBase` is the starting cash balance and cash
-  // entries (method 'Cash') move it each save. `coins` holds the physical
-  // denomination breakdown; `coinsManual` is false once a cash entry has auto-
-  // redistributed the breakdown to the fewest-coin combination of the balance.
-  cashBase: 0,
-  coinsManual: true,
-  // Per-category monthly targets, keyed by category id. Optional: a category
-  // without a target is simply not constrained. Spending over a target turns
-  // the category's bar and callout red.
-  categoryBudgets: {},
-  // Fun income: dated rate steps ({ from, pct }). The rate on a date is the
-  // latest step on or before it, 1% when there is none. See app.js (funIncome).
-  funIncomeRates: [],
-};
+// The fresh-document settings defaults, built from the one shape description
+// (settings-shape.js). Only the fields marked `seed` belong here.
+export const SEED_SETTINGS = Object.freeze(Object.fromEntries(
+  SETTINGS_KEYS.filter(key => SETTINGS_FIELDS[key].seed).map(key => [key, settingDefault(key)]),
+));
