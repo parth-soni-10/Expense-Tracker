@@ -24,6 +24,11 @@
  * script-vs-module from the file name, so each source is written to a .mjs
  * temporary and checked there.
  *
+ * It also resolves every named import and named re-export against the target
+ * module's own exports. A screen split can parse cleanly and still stop the app
+ * when an import or an export was left out of a list; `node --check` cannot see
+ * that link error, because the browser fails while linking the modules.
+ *
  * Run standalone:
  *
  *   node scripts/check-esm-syntax.mjs
@@ -52,6 +57,54 @@ function dynamicDeps(source) {
   const out = new Set();
   for (const m of source.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) out.add(m[1]);
   return [...out];
+}
+
+/** Parse the `a`, `a as b` items inside an import or export list. */
+function namedList(raw) {
+  const body = raw.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = [];
+  for (const part of body.split(',')) {
+    const text = part.trim();
+    if (!text) continue;
+    const m = /^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(text);
+    if (m) out.push({ imported: m[1], exported: m[2] || m[1] });
+  }
+  return out;
+}
+
+/** Names a module exports: declarations, `export { ... }`, and re-exports. */
+function exportNames(source) {
+  const out = new Set();
+  for (const m of source.matchAll(/^[ \t]*export\s+(?:async\s+)?(?:function|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm)) out.add(m[1]);
+  if (/^[ \t]*export\s+default\b/m.test(source)) out.add('default');
+  for (const m of source.matchAll(/^[ \t]*export\s*\{([\s\S]*?)\}/gm)) {
+    for (const item of namedList(m[1])) out.add(item.exported);
+  }
+  return out;
+}
+
+/** Named bindings imported by a module, with the line each import starts on. */
+function namedImports(source) {
+  const out = [];
+  const re = /^[ \t]*import\s+(?:[A-Za-z_$][\w$]*\s*,\s*)?\{([\s\S]*?)\}\s*from\s*['"]([^'"]+)['"]/gm;
+  for (const m of source.matchAll(re)) {
+    for (const item of namedList(m[1])) out.push({ name: item.imported, spec: m[2], index: m.index });
+  }
+  return out;
+}
+
+/** Named bindings a module re-exports from another module. */
+function namedReexports(source) {
+  const out = [];
+  const re = /^[ \t]*export\s*\{([\s\S]*?)\}\s*from\s*['"]([^'"]+)['"]/gm;
+  for (const m of source.matchAll(re)) {
+    for (const item of namedList(m[1])) out.push({ name: item.imported, spec: m[2], index: m.index });
+  }
+  return out;
+}
+
+function lineAt(source, index) {
+  return source.slice(0, index).split('\n').length;
 }
 
 const fails = [];
@@ -87,6 +140,7 @@ while (queue.length) {
 // `node --check` picks the goal from the extension, so the source is checked as
 // a .mjs temporary. One spawn per module: a parse error names the file and line
 // exactly as the browser would, which is the point.
+const parsed = new Set();
 for (const [abs, source] of modules) {
   const tmp = join(tmpdir(), `cents-esm-check-${process.pid}-${modules.size}-${relative(root, abs).replace(/[\\/]/g, '_')}.mjs`);
   try {
@@ -99,9 +153,27 @@ for (const [abs, source] of modules) {
         .slice(0, 6)
         .join('\n     ');
       fail(`${relative(root, abs)} does not parse as an ES module:\n     ${detail}`);
+    } else {
+      parsed.add(abs);
     }
   } finally {
     try { unlinkSync(tmp); } catch (_) { /* already gone */ }
+  }
+}
+
+// ---- resolve every named import and re-export against the target's exports
+const exportsByModule = new Map();
+const exportsOf = (abs) => {
+  if (!exportsByModule.has(abs)) exportsByModule.set(abs, exportNames(modules.get(abs)));
+  return exportsByModule.get(abs);
+};
+for (const [abs, source] of modules) {
+  if (!parsed.has(abs)) continue;
+  for (const item of [...namedImports(source), ...namedReexports(source)]) {
+    if (!item.spec.startsWith('.')) continue;
+    const targetAbs = resolve(dirname(abs), item.spec);
+    if (!modules.has(targetAbs) || exportsOf(targetAbs).has(item.name)) continue;
+    fail(`${relative(root, abs)}:${lineAt(source, item.index)} imports '${item.name}' from '${item.spec}', but ${relative(root, targetAbs)} does not export it`);
   }
 }
 
@@ -110,9 +182,11 @@ if (fails.length) {
   for (const f of fails) console.error('  - ' + f);
   console.error('\n  These files are loaded with <script type="module"> or imported by one, so the browser'
     + '\n  parses them with the module goal. `node --check file.js` parses them as CommonJS, which'
-    + '\n  accepts a top-level return and will NOT catch this. Check a copy named .mjs instead.');
+    + '\n  accepts a top-level return and will NOT catch this. Check a copy named .mjs instead.'
+    + '\n  A named import or re-export missing from its target stops the browser while linking,'
+    + '\n  so every imported name must also exist in the target module\'s exports.');
   process.exit(1);
 }
 
 const names = [...modules.keys()].map((abs) => '/' + relative(root, abs).replace(/\\/g, '/')).sort();
-console.log(`check-esm-syntax: OK - ${names.length} module(s) parse with the module goal (${names.join(', ')})`);
+console.log(`check-esm-syntax: OK - ${names.length} module(s) parse with the module goal and every named import resolves to an export (${names.join(', ')})`);

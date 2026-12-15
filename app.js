@@ -9202,7 +9202,7 @@ export {
   heatColor, heatDigitInk, accountBalanceHistory, computeDataHealth,
   duplicateGroups, removeDuplicateEntry, reviewForMonth, wireChartTips,
   wireFlatpickr, isBudgetSpendingEntry,
-  isBudgetIncomeEntry,
+  isBudgetIncomeEntry, render,
   // screen-balances.js (the #balances screen moved out of this file)
   GIFT_CARD_IDS, visibleAccountSummary, isNarrow, renderAccountBalanceRows,
   accountProjectionText, methodIsHidden, funIncomeRow, methodById,
@@ -9212,12 +9212,12 @@ export {
   commitAdded, formView, takePendingShare,
   // screen-history.js (the #history screen moved out of this file)
   ACCOUNT_GROUPS, accountGroupForKey, allCategories, allMethods, balanceForEntry,
-  deleteEntryOrTransfer, deletionEntriesFor, ensureSearchLib, everyMethod,
+  monthNav, deleteEntryOrTransfer, deletionEntriesFor, ensureSearchLib, everyMethod,
   exportEntriesCsv, historyTypeOf, lastLedgerEntry, methodPickerIds, openEdit,
   openLegEditor, openSplitEditor, parseAmount, persist, roundMoney, saveSplitLeg,
   searchEntries, tombstoneIds, trackAction, untombstoneIds,
   // screen-dashboard.js (the #dashboard screen moved out of this file)
-  MAX_ENTRY_AMOUNT, WEEKDAY_FORMATTER, accountStatus, alertDismissed, attachSwipeDismiss,
+  MAX_ENTRY_AMOUNT, TESCO_RATE_DEFAULTS, WEEKDAY_FORMATTER, accountStatus, alertDismissed, attachSwipeDismiss,
   autoFillAll, cashWidget, catBarGradient, cents, closeAppMenu, closeOddDashboardRows,
   computeBalance, computeMilestones, dashboardBudgetCard, dashboardPulse, daysUntil,
   fillThursday, funIncomeBanner, getSyncSettings, holidayBalance, isTiny, isoLocal,

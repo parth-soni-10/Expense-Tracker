@@ -9,7 +9,7 @@
    ============================================================ */
 
 import {
-  GIFT_CARD_IDS, MAX_ENTRY_AMOUNT, WEEKDAY_FORMATTER, accountStatus, alertDismissed,
+  $, GIFT_CARD_IDS, MAX_ENTRY_AMOUNT, TESCO_RATE_DEFAULTS, WEEKDAY_FORMATTER, accountStatus, alertDismissed,
   attachSwipeDismiss, autoFillAll, cashWidget, catBarGradient, categoryLabel, cents,
   closeAppMenu, closeOddDashboardRows, computeBalance, computeGiftCardBalance,
   computeMilestones, dashboardBudgetCard, dashboardPulse, daysUntil, emptyIcon,
@@ -19,7 +19,7 @@ import {
   monthLabel, monthNumbersCard, monthSummary, offsetDateKey, openEdit, openNewRecurring,
   openRecurringManager, openSplitEditor, openVoucherEditor, paidRecurring, paintFigure,
   parseAmount, payRecurringOn, persist, recurringMenuButton, recurringSuggestionCard,
-  refreshTescoPay, render, renderBalanceEditorRow, resync, roundMoney, setAlertDismissed,
+  refreshTescoPay, render, renderAccountBalanceRows, renderBalanceEditorRow, resync, roundMoney, setAlertDismissed,
   skipRecurring, state, tescoReceivedByDate, tescoThursdayIncome, thursdaysInMonth, toast,
   today, upcomingOccurrences, voucherAmount, voucherLimit, voucherWidget,
 } from './app.js';

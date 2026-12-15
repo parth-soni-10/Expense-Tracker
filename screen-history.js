@@ -9,11 +9,11 @@
    ============================================================ */
 
 import {
-  ACCOUNT_GROUPS, accountGroupForKey, allCategories, allMethods, balanceForEntry,
+  $, ACCOUNT_GROUPS, accountGroupForKey, allCategories, allMethods, balanceForEntry,
   categoryLabel, deleteEntryOrTransfer, deletionEntriesFor, emptyIcon, emptyStateCard,
   ensureSearchLib, entriesForMonth, everyMethod, exportEntriesCsv, fmt, friendlyDate,
   heatColor, historyTypeOf, iconSpan, isBudgetSpendingEntry, isNarrow, isTopModal,
-  lastLedgerEntry, methodLabel, methodPickerIds, methodShort, monthKey, monthLabel,
+  lastLedgerEntry, methodLabel, methodPickerIds, methodShort, monthKey, monthLabel, monthNav,
   openEdit, openLegEditor, openSplitEditor, parseAmount, persist, render, roundMoney,
   saveSplitLeg, searchEntries, state, toast, today, tombstoneIds, trackAction,
   untombstoneIds,
