@@ -152,6 +152,44 @@ const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   okTrue('an update refreshes the cached root too', /c\.put\(new Request\('\/'\), forRoot\)/.test(swSrc));
 }
 
+// ============================================================
+// 8. History bulk date shift: modal controls, real days, month ends
+// ============================================================
+{
+  const histSrc = readFileSync(new URL('../screen-history.js', import.meta.url), 'utf8');
+  const lift = (name) => {
+    const at = histSrc.indexOf(`function ${name}(`);
+    const end = at < 0 ? -1 : histSrc.indexOf('\n}\n', at);
+    return at < 0 || end < 0 ? null : histSrc.slice(at, end + 2);
+  };
+  const shiftCode = lift('shiftDateKey');
+  const diffCode = lift('daysBetweenDateKeys');
+  okTrue('the date-shift helpers exist at module scope', !!shiftCode && !!diffCode);
+  if (shiftCode && diffCode) {
+    const helpers = new Function(`${shiftCode}\n${diffCode}\nreturn { shiftDateKey, daysBetweenDateKeys };`)();
+    ok('whole days across a month end', helpers.daysBetweenDateKeys('2026-01-31', '2026-02-03'), 3);
+    ok('whole days back across a year end', helpers.daysBetweenDateKeys('2027-01-01', '2026-12-31'), -1);
+    ok('shifting forward crosses a month end', helpers.shiftDateKey('2026-01-30', 3), '2026-02-02');
+    ok('shifting forward crosses a year end', helpers.shiftDateKey('2026-12-30', 3), '2027-01-02');
+    ok('shifting into a leap day lands on 29 February', helpers.shiftDateKey('2028-02-28', 1), '2028-02-29');
+    ok('and out of it lands on 1 March', helpers.shiftDateKey('2028-02-28', 2), '2028-03-01');
+    ok('shifting backward crosses a month end', helpers.shiftDateKey('2026-03-01', -1), '2026-02-28');
+    ok('a DST spring-forward day moves by one calendar day', helpers.shiftDateKey('2026-03-08', 1), '2026-03-09');
+  }
+
+  const shiftStart = histSrc.indexOf('async function bulkShiftDates()');
+  const shiftEnd = shiftStart < 0 ? -1 : histSrc.indexOf('\n  async function bulkAdjustAmount()', shiftStart);
+  const shiftFn = shiftStart < 0 || shiftEnd < 0 ? '' : histSrc.slice(shiftStart, shiftEnd);
+  okTrue('the bulk shift modal includes both date inputs and its buttons',
+    /modal\.appendChild\([\s\S]*fromInput[\s\S]*toInput[\s\S]*'Cancel'[\s\S]*'Shift'/.test(shiftFn));
+  okTrue('the shift uses the declared day difference',
+    /const daysDiff = daysBetweenDateKeys\(from, to\);/.test(shiftFn) && !/\bdayDiff\b/.test(shiftFn));
+  okTrue('and filters the old rows with a Set, not Array.has',
+    /!removedIds\.has\(e\.id\)/.test(shiftFn) && !/removedCopy\.has\(/.test(shiftFn));
+  okTrue('and moves each chosen date with the UTC helper',
+    /entry\.date = shiftDateKey\(entry\.date, daysDiff\);/.test(shiftFn));
+}
+
 if (fails.length) {
   console.error(`\ntest-app-rules: ${fails.length} failed, ${pass} passed\n`);
   for (const f of fails) console.error(`  ✗ ${f}\n`);
