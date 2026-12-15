@@ -95,7 +95,10 @@ const okTrue = (label, condition) => condition ? pass++ : fails.push(label);
   ok('a third decimal is dropped, not carried', cents(1.005), 100);
   ok('900.00 and 900.001 differ as money', cents(900) === cents(900.001), true);
   ok('but 900 and 900.004 do not', cents(900) === cents(900.004), true);
-  const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  // The dashboard's budget and category comparisons moved into screen-dashboard.js;
+  // read both so the cent comparisons stay pinned where they live.
+  const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8')
+    + '\n' + readFileSync(new URL('../screen-dashboard.js', import.meta.url), 'utf8');
   okTrue('the budget edit compares in cents',
     /if \(cents\(value\) === cents\(state\.settings\.monthlyBudget\)\) return;/.test(appSrc));
   okTrue('the months-under-budget count compares in cents',

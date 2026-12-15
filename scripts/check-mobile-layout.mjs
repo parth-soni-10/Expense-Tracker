@@ -60,6 +60,8 @@ const insights = readFileSync(new URL('../insights.js', import.meta.url), 'utf8'
 // The History screen (and with it the month grid's cal-inner markup) moved into
 // screen-history.js; the dashboard follows into screen-dashboard.js.
 const screenHistory = readFileSync(new URL('../screen-history.js', import.meta.url), 'utf8');
+const screenDashboard = readFileSync(new URL('../screen-dashboard.js', import.meta.url), 'utf8');
+const dashSrc = app + '\n' + screenDashboard;
 const cssRaw = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 // Comments come off first, and not for tidiness: the notes in both files name
 // what was removed and why, so a search for `statValueSize` or `min-width` would
@@ -280,18 +282,18 @@ ok('and can wrap on a phone, where the row is stacked and has no room',
 // transaction. Reproduced at 479.78 vs 50.00 on a seeded ledger. The figure
 // must be `runningBalance` (today's checkpoint-aware total), and the trend
 // must get a final point at today so the line lands on the number it labels.
-const nwPaint = /paintFigure\(netWorthEl, 'dashboard-net-worth', (\w+)\)/.exec(app);
+const nwPaint = /paintFigure\(netWorthEl, 'dashboard-net-worth', (\w+)\)/.exec(dashSrc);
 ok('the net worth card still paints a figure', !!nwPaint, true);
 const nwSrc = nwPaint
-  ? (app.match(new RegExp(`const ${nwPaint[1]} = [^;]+;`)) ?? [])[0]
+  ? (dashSrc.match(new RegExp(`const ${nwPaint[1]} = [^;]+;`)) ?? [])[0]
   : null;
 ok("and that figure is today's checkpoint-aware total, not a point's balance",
   !!nwSrc && /runningBalance/.test(nwSrc), true);
 ok('the balance at the last entry date is never handed to it again',
-  /const lastVal = vals\[vals\.length - 1\]/.test(app), false);
+  /const lastVal = vals\[vals\.length - 1\]/.test(dashSrc), false);
 ok('and the sparkline ends at today, where the number reads',
-  /points\.at\(-1\)\.date < today\(\)/.test(app)
-  && /\[\.\.\.points, \{ date: today\(\), balance: runningBalance \}\]/.test(app), true);
+  /points\.at\(-1\)\.date < today\(\)/.test(dashSrc)
+  && /\[\.\.\.points, \{ date: today\(\), balance: runningBalance \}\]/.test(dashSrc), true);
 
 // ---- 8. proportions that only fail on a WIDE screen ----
 // Three cards are drawn inside a shell that changes width by route: the History
@@ -317,9 +319,9 @@ ok('the pulse figures are 2-up on a phone and 4-up above it, never auto-fit',
 ok('the net worth strip stacks its halves on a phone and caps the trend above it',
   /\.net-worth-strip\s*\{\s*display:\s*flex;\s*flex-direction:\s*column;/.test(css)
   && /\.net-worth-chart\s*\{\s*flex:\s*0 0 auto;\s*width:\s*320px;\s*\}/.test(mediaBody(css, 'min-width: 640px', '.net-worth-chart') ?? '')
-  && /class: 'net-worth-chart'/.test(app), true);
+  && /class: 'net-worth-chart'/.test(dashSrc), true);
 ok('and nothing in that strip stretches the chart again',
-  /net-worth-chart[^>]*flex:1|\.net-worth-chart\s*\{[^}]*flex:\s*1[;\s]/.test(css + app), false);
+  /net-worth-chart[^>]*flex:1|\.net-worth-chart\s*\{[^}]*flex:\s*1[;\s]/.test(css + dashSrc), false);
 
 // ---- 9. a figure the user owns is not hidden by reading zero ----------------
 // The Tesco paper-vouchers pill returned null at €0.00. On a phone that is the
@@ -332,7 +334,7 @@ const vEnd = vStart < 0 ? -1 : app.indexOf('\n}\n', vStart);
 const voucherWidgetSrc = vStart < 0 || vEnd < 0 ? '' : app.slice(vStart, vEnd);
 ok('the voucher pill is on the dashboard', voucherWidgetSrc.startsWith('function voucherWidget() {'), true);
 ok('and the hero draws it beside Cash',
-  /cashWidget\(\),\n\s+voucherWidget\(\),/.test(app), true);
+  /cashWidget\(\),\n\s+voucherWidget\(\),/.test(dashSrc), true);
 ok('and zero is a reading of it, not a reason to hide the control',
   !/if \(amount <= 0\) return null/.test(voucherWidgetSrc), true);
 ok('it is drawn at €0.00 in the muted ink, as Cash is',

@@ -1,0 +1,725 @@
+/* ============================================================
+   screen-dashboard.js - the #dashboard screen: the hero, the net
+   worth strip, the budget and pulse cards, the month grid and the
+   Tesco/recurring/voucher cards.
+
+   Split out of app.js's god screens without changing what it draws.
+   It reaches back into app.js for the shell's helpers through the
+   export block app.js keeps for it; `state` is a live binding.
+   ============================================================ */
+
+import {
+  GIFT_CARD_IDS, MAX_ENTRY_AMOUNT, WEEKDAY_FORMATTER, accountStatus, alertDismissed,
+  attachSwipeDismiss, autoFillAll, cashWidget, catBarGradient, categoryLabel, cents,
+  closeAppMenu, closeOddDashboardRows, computeBalance, computeGiftCardBalance,
+  computeMilestones, dashboardBudgetCard, dashboardPulse, daysUntil, emptyIcon,
+  entriesForMonth, fillThursday, fmt, friendlyDate, funIncomeBanner, getSyncSettings,
+  holidayBalance, iconSpan, isBudgetIncomeEntry, isBudgetSpendingEntry, isNarrow, isTiny,
+  isoLocal, localDateKey, methodById, methodIsHidden, methodLabel, methodShort, monthKey,
+  monthLabel, monthNumbersCard, monthSummary, offsetDateKey, openEdit, openNewRecurring,
+  openRecurringManager, openSplitEditor, openVoucherEditor, paidRecurring, paintFigure,
+  parseAmount, payRecurringOn, persist, recurringMenuButton, recurringSuggestionCard,
+  refreshTescoPay, render, renderBalanceEditorRow, resync, roundMoney, setAlertDismissed,
+  skipRecurring, state, tescoReceivedByDate, tescoThursdayIncome, thursdaysInMonth, toast,
+  today, upcomingOccurrences, voucherAmount, voucherLimit, voucherWidget,
+} from './app.js';
+
+export function screenDashboard() {
+  const now = new Date();
+  const key = monthKey(localDateKey(now));
+  const monthEntries = entriesForMonth(key);
+  const budget = +state.settings.monthlyBudget || 0;
+  const { balance: runningBalance, points } = computeBalance();
+  let budgetSaveTimer = null;
+  const commitBudget = raw => {
+    const value = parseAmount(raw);
+    if (!Number.isFinite(value) || value < 0) return false;
+    clearTimeout(budgetSaveTimer);
+    budgetSaveTimer = setTimeout(() => {
+      // In cents, not floats: a sum of cent amounts is not exact in binary, and
+      // this equality is what decides whether a budget edit is a change at all.
+      if (cents(value) === cents(state.settings.monthlyBudget)) return;
+      state.settings.monthlyBudget = value;
+      persist();
+      toast(value > 0 ? 'Budget updated.' : 'Budget cleared.');
+      render();
+    }, 250);
+    return true;
+  };
+
+  const expensesOnly = monthEntries.filter(isBudgetSpendingEntry);
+  const incomeOnly = monthEntries.filter(isBudgetIncomeEntry);
+  const catTotals = {};
+  for (const e of expensesOnly) {
+    catTotals[e.category] = (catTotals[e.category] || 0) + e.amount;
+  }
+  const cats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+  const expenseSum = expensesOnly.reduce((s, e) => s + e.amount, 0);
+  const incomeSum = incomeOnly.reduce((s, e) => s + e.amount, 0);
+  const pct = budget ? Math.min(100, (expenseSum / budget) * 100) : 0;
+  // Top-overspend nudge: when a single category dominates the month's spend,
+  // surface it as a constraint rather than just a bar on the chart.
+  const topShare = expenseSum > 0 && cats.length ? Math.round((cats[0][1] / expenseSum) * 100) : 0;
+
+  // Recent 5 - stable order: date desc, then id desc as tiebreaker
+  const recent = [...state.entries]
+    .filter(entry => entry.type !== 'note')
+    .sort((a, b) => b.date.localeCompare(a.date) || (a.id < b.id ? 1 : -1))
+    .slice(0, 5);
+
+  const screen = $('section', { class: 'page-section dashboard-section', 'aria-label': 'Dashboard' });
+
+  // Net worth sparkline card (if enough data) - points already computed above.
+  // A point is the balance at an ENTRY's date, so the last one equals today's
+  // total only when the last account entry IS today. The figure is today's
+  // total, and the trend gets a final point at today so the line lands on the
+  // number it labels and the up/down colour judges the real direction.
+  if (points.length >= 2) {
+    const trend = points.at(-1).date < today()
+      ? [...points, { date: today(), balance: runningBalance }]
+      : points;
+    // Rolling one month: only points within the last 30 days, not all time.
+    const oneMonthAgo = offsetDateKey(today(), -30);
+    const last30 = trend.filter(p => p.date >= oneMonthAgo).slice(-30);
+    const vals = last30.map(p => p.balance);
+    const isUp = vals[vals.length - 1] >= vals[0];
+    const lastVal = runningBalance;
+    const sparkHost = $('div', { class: 'net-worth-chart' });
+    const netWorthEl = $('div', { class: 'display-num', style: `font-size:${isNarrow() ? '16px' : '18px'};color:${lastVal >= 0 ? 'var(--positive)' : 'var(--negative)'};` });
+    paintFigure(netWorthEl, 'dashboard-net-worth', lastVal);
+    // Read as one card header: the figure it labels on the left, the trend
+    // beside it. The sparkline's own width is capped because its viewBox is 300
+    // wide  stretched into a full-width shell the default `meet` scaling kept
+    // the 300px line centred in a 1,200px box, and that letterboxing is the dead
+    // space this card used to be. Below 640px the same flex box stacks, so the
+    // trend sits under the figure at the card's own width (a phone's width is
+    // the viewBox's, so nothing is letterboxed there at all).
+    screen.appendChild($('div', { class: 'card dashboard-full net-worth-strip', style: `padding:${isNarrow() ? '14px 16px' : '18px 16px'};margin-bottom:24px;` },
+      $('div', { class: 'net-worth-head' },
+        $('div', { class: 'eyebrow' }, 'Net worth'),
+        netWorthEl,
+      ),
+      sparkHost,
+    ));
+    /* The trend is the design system's analytics-chart, not a second sparkline
+       drawn by hand: one series, a tooltip per point, and the same line the other
+       sites use. It colours by direction  the one thing this card's trend was
+       already saying with its stroke  and the kit measures the host itself, so
+       the card being built before it is mounted is not a problem. */
+    if (window.AnalyticsChart) {
+      AnalyticsChart.render(sparkHost, last30.map(p => ({
+        label: new Date(p.date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+        value: p.balance,
+      })), {
+        label: 'net worth',
+        format: fmt,
+      });
+      sparkHost.style.setProperty('--ac-accent', isUp ? 'var(--positive)' : 'var(--negative)');
+      sparkHost.style.setProperty('--ac-area', isUp ? 'color-mix(in srgb, var(--positive) 12%, transparent)' : 'color-mix(in srgb, var(--negative) 12%, transparent)');
+    }
+  }
+
+  // Resync button - only shown when sync is configured
+  const syncS = getSyncSettings();
+  const resyncBtn = (syncS.enabled && syncS.endpoint && syncS.password)
+    ? $('button', { type: 'button', class: 'btn btn-ghost', style: 'font-size:13px;gap:6px;', onClick: event => resync(event.currentTarget) },
+        iconSpan('refresh'),
+        'Resync',
+      )
+    : null;
+
+  // Hero - the monthly total and the balance
+  // Both hero figures count when they change (see paintFigure): the month's total
+  // and the running balance are the two numbers the whole screen is about, and
+  // the moment they change is the moment the reader comes back to look at them.
+  const heroTotalEl = $('span', { class: 'serif' });
+  paintFigure(heroTotalEl, 'dashboard-month-total', expenseSum);
+  const heroBalanceEl = $('span', { class: 'display-num', style: `font-size:13px;color:${runningBalance >= 0 ? 'var(--positive)' : 'var(--negative)'};` });
+  paintFigure(heroBalanceEl, 'dashboard-balance', runningBalance);
+  screen.appendChild($('div', { class: 'page-title-row dashboard-hero' },
+    $('div', null,
+      $('div', { class: 'eyebrow' }, monthLabel(key)),
+      $('p', { class: 'dashboard-total', style: `font-size:${isTiny() ? '32px' : isNarrow() ? '42px' : '54px'};` },
+        heroTotalEl,
+        $('span', { class: 'dashboard-budget', style: `font-size:${isNarrow() ? '14px' : '18px'};` }, budget ? `/ ${fmt(budget)}` : ''),
+      ),
+      $('p', { class: 'dashboard-context', style: `font-size:${isNarrow() ? '13px' : '15px'};gap:${isNarrow() ? '10px' : '18px'};` },
+        $('span', null, 'Balance '), $('span', { class: `signed-chip ${runningBalance >= 0 ? 'is-positive' : 'is-negative'}` }, heroBalanceEl),
+        cashWidget(),
+        voucherWidget(),
+      ),
+    ),
+    $('div', { class: 'dashboard-actions' },
+      $('label', { class: 'eyebrow', for: 'budget-input' }, 'Budget'),
+      $('input', { id: 'budget-input', type: 'text', inputmode: 'decimal', 'data-number-input': '', value: String(budget || ''), placeholder: '-', 'aria-label': 'Monthly budget in euros', autocomplete: 'off', style: `width:${isNarrow() ? '72px' : '92px'};border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;padding:7px 10px;font-size:13px;text-align:right;transition:border-color .15s;`, onFocus: (e) => e.target.style.borderColor = 'var(--accent)', onBlur: (e) => {
+        e.target.style.borderColor = 'var(--line)';
+        if (!commitBudget(e.target.value)) { e.target.value = String(budget || ''); toast('Enter a non-negative number.'); }
+      }, onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } }),
+      $('a', { href: '#add', class: 'btn btn-primary' },
+        $('span', { class: 'btn-new-icon', style: 'margin-right:6px;', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line class="icon-plus-h" x1="5" y1="12" x2="19" y2="12"/><line class="icon-plus-v" x1="12" y1="5" x2="12" y2="19"/></svg>' }),
+        'New entry',
+      ),
+      resyncBtn,
+    ),
+  ));
+
+  // Gift-card low-balance notice - when a Tesco/Lidl card's current balance
+  // drops below €5 it shows here on the home screen with a tap-through to the
+  // Balances screen to top it up. Swipe it away on touch like a phone
+  // notification; it re-arms once the card is topped back up.
+  // Only a card that has actually been used can be "running low": a brand-new
+  // account legitimately sits at €0.00, and alerting on every untouched card
+  // would greet a fresh install with two warnings about money it never had.
+  const giftCardUsed = (id) => state.entries.some(e => e.method === id);
+  const lowGiftCards = ['TG', 'LG']
+    .map(id => ({ id, label: methodShort(id), balance: computeGiftCardBalance(state.entries, id).balance }))
+    .filter(card => giftCardUsed(card.id) && !methodIsHidden(card.id));
+  for (const card of lowGiftCards) {
+    if (card.balance >= 5) setAlertDismissed(`gift-low:${card.id}`, false);
+  }
+  const lowGiftVisible = lowGiftCards.filter(card => card.balance < 5 && !alertDismissed(`gift-low:${card.id}`));
+  if (lowGiftVisible.length) {
+    const giftCard = $('div', { class: 'card', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--negative) 35%, transparent);background:color-mix(in srgb, var(--negative) 8%, transparent);` },
+      iconSpan('alert', 'md'),
+      $('div', { style: 'flex:1;min-width:0;' },
+        $('div', { style: 'font-weight:600;font-size:13px;' },
+          lowGiftVisible.some(c => c.balance > 0) || !lowGiftVisible.some(c => c.balance <= 0)
+            ? 'Gift card running low'
+            : 'Gift card over its balance'),
+        $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' },
+          lowGiftVisible.map(card => card.balance > 0
+            ? `${card.label} has ${fmt(card.balance)} left`
+            : `${card.label} is ${fmt(Math.abs(card.balance))} over its balance`).join(' · '),
+        ),
+      ),
+      // One tap per card lands straight in that card's pre-focused load
+      // editor on Balances - the whole top-up flow is two taps from home.
+      ...lowGiftVisible.map(card =>
+        $('a', { href: `#balances?load=${card.id}`, class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;' }, `Top up ${card.label}`)),
+    );
+    screen.appendChild(giftCard);
+    attachSwipeDismiss(giftCard, () => {
+      const ids = lowGiftVisible.map(c => `gift-low:${c.id}`);
+      ids.forEach(id => setAlertDismissed(id, true));
+      toast('Notification dismissed', () => { ids.forEach(id => setAlertDismissed(id, false)); render(); }, 'Undo');
+    });
+  }
+
+  // Upcoming recurring bills - any recurring schedule whose next date falls
+  // within the next 7 days gets a row here. Dismissible like the gift-card
+  // notice; dismissing snoozes it for 24 hours.
+  const upcomingRecurring = (() => {
+    const now = new Date();
+    const todayStr = localDateKey(now);
+    const limit = new Date(now.getTime() + 7 * 86400000).toISOString().slice(0, 10);
+    const rules = Array.isArray(state.settings.recurring) ? state.settings.recurring : [];
+    const upcoming = [];
+    for (const r of rules) {
+      if (!r.nextDate) continue;
+      if (r.nextDate >= todayStr && r.nextDate <= limit) upcoming.push(r);
+    }
+    upcoming.sort((a, b) => a.nextDate.localeCompare(b.nextDate));
+    return upcoming;
+  })();
+  if (upcomingRecurring.length && !alertDismissed('upcoming-recurring')) {
+    const recurringCard = $('div', { class: 'card', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--negative) 35%, transparent);background:color-mix(in srgb, var(--negative) 8%, transparent);` },
+      iconSpan('alert', 'md'),
+      $('div', { style: 'flex:1;min-width:0;' },
+        $('div', { style: 'font-weight:600;font-size:13px;' }, 'Recurring bills due soon'),
+        $('div', { style: 'font-size:12px;line-height:1.5;margin-top:2px;' },
+          upcomingRecurring.map(r => `${
+            friendlyDate(r.nextDate)} · ${methodShort(r.method)} · ${fmt(r.amount)}`
+          ).join('<div style="font-size:11px;">·</div>')
+        ),
+      ),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;', onClick: () => { closeAppMenu(); location.hash = '#settings'; } }, 'View'),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;', onClick: () => {
+        setAlertDismissed('upcoming-recurring', true);
+        toast('Snoozed for 24 hours', () => { setAlertDismissed('upcoming-recurring', false); render(); }, 'Undo');
+      } }, 'Snooze 24h'),
+    );
+    screen.appendChild(recurringCard);
+    attachSwipeDismiss(recurringCard, () => {
+      setAlertDismissed('upcoming-recurring', true);
+      toast('Notification dismissed', () => { setAlertDismissed('upcoming-recurring', false); render(); }, 'Undo');
+    });
+  }
+
+  // Tesco paper vouchers notice - when the amount sits above the threshold it
+  // stays visible on the home screen (plus the one-time toast when it crossed
+  // in the editor). Purely informational: vouchers never touch the balance.
+  // Swipeable like the gift-card notice; re-arms once the tally drops.
+  const voucherTally = voucherAmount();
+  if (voucherTally <= voucherLimit()) setAlertDismissed('voucher-notice', false);
+  if (voucherTally > voucherLimit() && !alertDismissed('voucher-notice')) {
+    const voucherCard = $('div', { class: 'card', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);background:color-mix(in srgb, var(--accent) 8%, transparent);` },
+      iconSpan('alert', 'md'),
+      $('div', { style: 'flex:1;min-width:0;' },
+        $('div', { style: 'font-weight:600;font-size:13px;' }, 'Tesco paper vouchers piling up'),
+        $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, `You have ${fmt(voucherTally)} of vouchers - that's above the ${fmt(voucherLimit())} limit.`),
+      ),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;', onClick: () => openVoucherEditor() }, 'Update'),
+    );
+    screen.appendChild(voucherCard);
+    attachSwipeDismiss(voucherCard, () => {
+      setAlertDismissed('voucher-notice', true);
+      toast('Notification dismissed', () => { setAlertDismissed('voucher-notice', false); render(); }, 'Undo');
+    });
+  }
+
+  // Fun income - the reminder for the pot, shown from the 1st until it is moved.
+  if (!methodIsHidden('RS')) {
+    const funBanner = funIncomeBanner();
+    if (funBanner) screen.appendChild(funBanner);
+  }
+
+  // Milestone chips - personality that rewards consistency.
+  const ms = computeMilestones();
+  const chips = [];
+  if (ms.entryCount > 0) chips.push($('span', { class: 'pill', title: 'Total entries logged' }, iconSpan('book', 'sm'), `${ms.entryCount} entr${ms.entryCount === 1 ? 'y' : 'ies'} logged`));
+  if (ms.monthsUnderBudget >= 1) chips.push($('span', { class: 'pill', title: 'Months where spending stayed within budget' }, iconSpan('medal', 'sm'), `${ms.monthsUnderBudget} month${ms.monthsUnderBudget === 1 ? '' : 's'} under budget`));
+  if (chips.length) screen.appendChild($('div', { class: 'dashboard-full', style: 'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;' }, ...chips));
+
+  // Pulse - the single "how am I doing?" glance: headline number, key figures,
+  // and a tap-through to Insights for the full picture.
+  screen.appendChild(dashboardPulse(key, expenseSum, runningBalance));
+
+  // A pattern the ledger has already proven, offered once. It sits directly
+  // under the pulse because it is the one thing on this screen that changes
+  // the NEXT month rather than describing this one.
+  const patternCard = recurringSuggestionCard();
+  if (patternCard) screen.appendChild(patternCard);
+
+  // Budget card - spent against the monthly budget, with a details modal.
+  if (budget > 0) {
+    screen.appendChild(dashboardBudgetCard({ key, budget, spent: expenseSum, income: incomeSum, pct, cats }));
+  }
+
+  // Tesco Pay - the pay-month snapshot from the #tesco tab, one tap away.
+  // Only rendered once there are shifts, so it never clutters the dashboard
+  // for anyone who isn't on a Tesco rota.
+  const tescoShifts = (state.tesco && state.tesco.shifts) || [];
+  if (tescoShifts.length) {
+    const tescoRates = { ...TESCO_RATE_DEFAULTS, ...(state.settings.tescoRates || {}) };
+    // Both figures are nets (see monthSummary): what the month's hours should pay
+    // after tax, and what the bank has paid in so far. The words match the tab's
+    // own stat card, because they are the same three figures.
+    const tescoMonth = monthSummary(tescoShifts, (state.tesco && state.tesco.payslips) || [], tescoRates, now.getFullYear(), now.getMonth(), isoLocal(now));
+    // The holiday balance the tab's card computes, from the same engine and the
+    // same stored tables  so the dashboard cannot disagree with the screen it
+    // links to about a figure the user reads off a payslip. Only once a balance
+    // is set up: an unconfigured document has nothing to show, not a 0.00h that
+    // would read as "no holiday earned".
+    const tescoHoliday = holidayBalance(tescoShifts, state.settings.tescoHoliday, tescoRates, isoLocal(now));
+    // The card is a link and a control, so it is a div holding both: a button
+    // inside an anchor is invalid HTML and its click would navigate instead of
+    // running. The whole left side is still one tap to the tab.
+    screen.appendChild($('div', { class: 'card', style: 'display:flex;align-items:center;gap:12px;margin-bottom:24px;' },
+      $('a', { href: '#tesco', style: 'display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-decoration:none;color:inherit;' },
+        iconSpan('briefcase', 'md'),
+        $('div', { style: 'flex:1;min-width:0;' },
+          $('div', { style: 'font-weight:600;font-size:13px;' }, 'Tesco Pay'),
+          $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' },
+            `${tescoMonth.hours}h this month · ${fmt(tescoMonth.anticipated)} anticipated (est. net) · ${fmt(tescoMonth.received)} received`,
+            tescoHoliday.configured ? ` · ${Number(tescoHoliday.outstanding).toFixed(2)}h holiday` : ''),
+        ),
+        $('span', { class: 'muted', style: 'font-size:11px;' }, 'Open →'),
+      ),
+      // Refresh re-derives this line from the tab's own tables and runs the
+      // ledger recording, so a week that was recorded over there is money in
+      // Balances without waiting for another Tesco edit.
+      $('button', {
+        type: 'button', class: 'btn btn-ghost',
+        style: 'font-size:11px;padding:4px 10px;gap:5px;flex-shrink:0;',
+        'aria-label': 'Refresh Tesco Pay',
+        title: 'Recompute this card from Tesco Pay, and write any recorded pay to Balances',
+        onClick: refreshTescoPay,
+      }, iconSpan('refresh', 'sm'), 'Refresh'),
+    ));
+  }
+
+  // Recurring transactions - always show card so "+ New" is accessible
+  const allRecurring = state.settings.recurring || [];
+  const recurring = allRecurring.filter(r => r.nextDate <= key + '-31');
+  const dueSoonCount = allRecurring.filter(r => {
+    const d = daysUntil(r.nextDate);
+    return d >= 0 && d <= 7;
+  }).length;
+  // Compact "due this week" strip: everything due within 7 days (including
+  // overdue) as one-tap mark-paid chips, each undoable.
+  const dueThisWeek = allRecurring.filter(r => daysUntil(r.nextDate) <= 7);
+  const recCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
+    $('div', { class: 'row between', style: 'margin-bottom:16px;' },
+      $('div', { style: 'display:flex;align-items:center;gap:10px;' },
+        $('span', { class: 'eyebrow' }, `Recurring · ${allRecurring.length}`),
+        dueSoonCount > 0 ? $('span', { class: 'pill', style: 'border-color:var(--accent);color:var(--accent);font-size:10px;' }, `⏰ ${dueSoonCount} due soon`) : null,
+      ),
+      $('div', { style: 'display:flex;align-items:center;gap:12px;' },
+        allRecurring.length > 0 ? $('button', { type: 'button', style: 'font-size:11px;color:var(--muted);cursor:pointer;background:none;border:none;padding:0;text-decoration:underline;text-underline-offset:2px;', onClick: () => openRecurringManager() }, 'Manage all') : null,
+        // 44×24 hit area (WCAG 2.2 AA target size) without moving the visual
+        // baseline: padding plus a matching negative margin keeps the text
+        // where it sat while the tappable box grows around it.
+        $('button', { type: 'button', style: 'font-size:11px;color:var(--accent);cursor:pointer;background:none;border:none;padding:5px 6px;margin:-5px -6px;min-height:24px;display:inline-flex;align-items:center;border-radius:6px;', onClick: () => openNewRecurring() }, '+ New'),
+      ),
+    ),
+    dueThisWeek.length > 0 ? $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;' },
+      ...dueThisWeek.slice(0, 5).map(r => {
+        const d = daysUntil(r.nextDate);
+        const overdue = d < 0;
+        const label = overdue ? 'overdue' : d === 0 ? 'today' : `in ${d}d`;
+        return $('button', { type: 'button', class: 'pill', title: `Mark "${r.details}" as paid`, 'aria-label': `Mark ${r.details} as paid (${label})`, style: `border-color:${overdue ? 'var(--negative)' : 'var(--accent)'};color:${overdue ? 'var(--negative)' : 'var(--accent)'};font-size:10px;cursor:pointer;background:transparent;`, onClick: () => paidRecurring(r) },
+          iconSpan('check-circle', 'sm'),
+          `${r.details} · ${label}`,
+        );
+      }),
+      dueThisWeek.length > 5 ? $('span', { class: 'muted', style: 'font-size:10px;align-self:center;' }, `+${dueThisWeek.length - 5} more`) : null,
+    ) : null,
+    recurring.length === 0
+      ? $('div', { class: 'muted', style: 'font-size:13px;' }, allRecurring.length ? 'No items due this month. See all in Manage all.' : 'No recurring items yet. Add your rent, subscriptions, or paydays.')
+      : $('div', { style: 'display:flex;flex-direction:column;gap:2px;' },
+        ...recurring.map(r => {
+          const isOverdue = r.nextDate <= today();
+          const daysAway = daysUntil(r.nextDate);
+          const isDueSoon = !isOverdue && daysAway >= 0 && daysAway <= 7;
+          return $('div', { 'data-rec-id': r.id, class: 'rec-row', style: 'display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;' },
+            $('div', { style: 'display:flex;align-items:center;gap:10px;flex:1;min-width:0;' },
+              // Edit and Remove live behind one " : " per row instead of two 20px
+              // glyphs that had to be hit between the name and the amount.
+              recurringMenuButton(r),
+              $('span', { style: `display:inline-block;width:7px;height:7px;border-radius:50%;background:${isOverdue ? 'var(--negative)' : isDueSoon ? 'var(--accent)' : 'var(--muted)'};flex-shrink:0;box-shadow:${isDueSoon ? '0 0 0 3px var(--accent-fade)' : 'none'};` }),
+              $('span', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, r.details),
+              $('span', { class: 'pill', style: 'border-color:transparent;font-size:10px;flex-shrink:0;' }, methodShort(r.method)),
+              $('span', { class: 'muted', style: 'font-size:11px;flex-shrink:0;' }, friendlyDate(r.nextDate)),
+              isDueSoon ? $('span', { class: 'pill', style: 'border-color:var(--accent);color:var(--accent);font-size:10px;flex-shrink:0;' }, daysAway === 0 ? 'today' : `in ${daysAway}d`) : null,
+            ),
+            $('div', { style: 'display:flex;align-items:center;gap:10px;flex-shrink:0;' },
+              $('span', { class: 'display-num', style: `font-size:13px;color:${r.type === 'credit' ? 'var(--positive)' : 'var(--negative)'};` }, (r.type === 'credit' ? '+' : '') + fmt(r.amount)),
+              $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:4px 12px;font-size:11px;', onClick: (ev) => {
+        const rowEl = ev.target.closest('[data-rec-id]');
+        if (rowEl) { rowEl.classList.add('paid-anim'); setTimeout(() => paidRecurring(r), 500); }
+        else paidRecurring(r);
+      } }, $('span', { class: 'btn-paid-icon', style: 'margin-right:5px;', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><polyline class="icon-paid-check" points="9 12 11 14 15 10"/></svg>' }), 'Paid'),
+            ),
+          );
+        }),
+      ),
+  );
+  screen.appendChild(recCard);
+
+  // Upcoming strip - the next 30 days of scheduled recurring charges, each
+  // payable one-tap without waiting for the due date.
+  const upcoming = [];
+  for (const r of allRecurring) for (const date of upcomingOccurrences(r)) upcoming.push({ rec: r, date });
+  upcoming.sort((a, b) => a.date.localeCompare(b.date));
+  if (upcoming.length) {
+    screen.appendChild($('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
+      $('div', { class: 'row between', style: 'margin-bottom:8px;' },
+        $('span', { class: 'eyebrow' }, 'Upcoming · next 30 days'),
+        $('span', { class: 'muted', style: 'font-size:11px;' }, 'Pre-pay a scheduled charge any day it falls due.'),
+      ),
+      $('div', { style: 'display:flex;flex-direction:column;' },
+        ...upcoming.slice(0, 6).map(item => $('div', { style: 'display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;' },
+          $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
+            $('span', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, item.rec.details),
+            $('span', { class: 'pill', style: 'border-color:transparent;font-size:10px;flex-shrink:0;' }, item.rec.method),
+            $('span', { class: 'muted', style: 'font-size:11px;flex-shrink:0;' }, friendlyDate(item.date)),
+          ),
+          $('div', { style: 'display:flex;align-items:center;gap:10px;flex-shrink:0;' },
+            $('span', { class: 'display-num', style: `font-size:13px;color:${item.rec.type === 'credit' ? 'var(--positive)' : 'var(--negative)'};` }, (item.rec.type === 'credit' ? '+' : '') + fmt(item.rec.amount)),
+            $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:4px 12px;font-size:11px;', onClick: () => skipRecurring(item.rec, item.date) }, 'Skip'),
+            $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:4px 12px;font-size:11px;', onClick: () => payRecurringOn(item.rec, item.date) }, 'Add now'),
+          ),
+        )),
+      ),
+      upcoming.length > 6 ? $('div', { class: 'muted', style: 'font-size:11px;margin-top:8px;' }, `…and ${upcoming.length - 6} more in the next 30 days.`) : null,
+    ));
+  }
+
+  // Category breakdown + recent
+  const grid = $('div', { class: 'dashboard-grid' });
+  // Responsive: 2-col on >=760px (set inline because we want it to ship without extra CSS)
+  if (typeof window !== 'undefined' && window.matchMedia('(min-width: 640px)').matches) {
+    grid.style.gridTemplateColumns = 'minmax(0, 2fr) minmax(0, 3fr)';
+  }
+
+  // Per-category budget targets: optional monthly caps per category, edited
+  // inline in this card. When a target is set, the bar fills toward the target
+  // (turning red when over) instead of toward the top category.
+  const catTargets = state.settings.categoryBudgets || (state.settings.categoryBudgets = {});
+  const overBudgetCat = cats
+    .map(([cat, val]) => ({ cat, val, target: +catTargets[cat] || 0 }))
+    .filter(c => c.target > 0 && c.val > c.target)
+    .sort((a, b) => (b.val - b.target) - (a.val - a.target))[0];
+  const catCallout = overBudgetCat
+    ? $('div', { style: 'display:flex;align-items:center;gap:7px;font-size:12px;margin-bottom:14px;color:var(--negative);' },
+        iconSpan('alert', 'sm'),
+        $('span', null, `${categoryLabel(overBudgetCat.cat)} is ${fmt(overBudgetCat.val - overBudgetCat.target)} over its ${fmt(overBudgetCat.target)} target.`),
+      )
+    : (topShare >= 50 && Object.keys(catTargets).length === 0
+        ? $('div', { style: 'display:flex;align-items:center;gap:7px;font-size:12px;margin-bottom:14px;color:var(--negative);' },
+            iconSpan('alert', 'sm'),
+            $('span', null, `${categoryLabel(cats[0][0])} is ${topShare}% of this month's spend.`),
+          )
+        : null);
+  const catRow = (cat, val) => {
+    const target = +catTargets[cat] || 0;
+    const over = target > 0 && cents(val) > cents(target);
+    const rightEl = $('div', { style: 'display:flex;align-items:center;gap:8px;' });
+    const barEl = $('div', { style: 'height:100%;border-radius:99px;transition:width .5s cubic-bezier(0.2,0.8,0.2,1);' });
+    const paintBar = () => {
+      barEl.style.width = (target > 0 ? Math.min(100, (val / target) * 100) : cats[0][1] > 0 ? (val / cats[0][1]) * 100 : 0) + '%';
+      barEl.style.background = over ? 'var(--negative)' : catBarGradient(cat);
+    };
+    const startEdit = () => {
+      const input = $('input', { type: 'text', inputmode: 'decimal', 'data-number-input': '', value: target ? String(target) : '', 'aria-label': `Monthly target for ${categoryLabel(cat)}`, autocomplete: 'off', style: 'width:62px;border:1px solid var(--accent);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;padding:3px 8px;font-size:12px;text-align:right;' });
+      const commit = raw => {
+        const v = parseAmount(raw);
+        if (!Number.isFinite(v) || v < 0) { toast('Enter a non-negative number.'); paintDisplay(); return; }
+        if (v === 0) delete catTargets[cat]; else catTargets[cat] = Math.min(roundMoney(v), MAX_ENTRY_AMOUNT);
+        persist();
+        toast(v === 0 ? `Target cleared for ${categoryLabel(cat)}.` : `Target set for ${categoryLabel(cat)}.`);
+        render();
+      };
+      input.onkeydown = e => {
+        if (e.key === 'Enter') input.blur();
+        else if (e.key === 'Escape') { input.onblur = null; paintDisplay(); }
+      };
+      input.onblur = () => commit(input.value);
+      const clearBtn = target > 0
+        ? $('button', { type: 'button', title: 'Clear this category\'s target', style: 'border:none;background:none;color:var(--negative);font-size:10px;cursor:pointer;padding:0;', onMouseDown: (e) => { e.preventDefault(); input.onblur = null; delete catTargets[cat]; persist(); toast(`Target cleared for ${categoryLabel(cat)}.`); render(); } }, 'Clear')
+        : null;
+      // replaceChildren() turns a null argument into the text "null", so the
+      // button has to be spread in rather than passed as one.
+      rightEl.replaceChildren(...[input, clearBtn].filter(Boolean));
+      // The kit wraps the field in its mirror; do that before focus, because
+      // re-parenting a focused field blurs it  and blur here commits the
+      // target, so opening the editor would save it untouched.
+      if (window.NumberInput) window.NumberInput.mount(input);
+      input.focus();
+      input.select();
+    };
+    const paintDisplay = () => {
+      rightEl.replaceChildren(
+        $('span', { class: 'tnum' }, fmt(val)),
+        target > 0
+          ? $('button', { type: 'button', title: 'Edit this category\'s monthly target', 'aria-label': `Edit target for ${categoryLabel(cat)}`, style: `border:1px solid ${over ? 'var(--negative)' : 'var(--line)'};border-radius:99px;background:transparent;color:${over ? 'var(--negative)' : 'var(--muted)'};font-size:10px;padding:2px 8px;cursor:pointer;`, onClick: startEdit },
+              `${Math.round((val / target) * 100)}% of ${fmt(target)}`,
+            )
+          : $('button', { type: 'button', title: 'Set a monthly target for this category', 'aria-label': `Set target for ${categoryLabel(cat)}`, style: 'border:1px dashed var(--line);border-radius:99px;background:transparent;color:var(--muted);font-size:10px;padding:2px 8px;cursor:pointer;', onClick: startEdit },
+              '+ target',
+            ),
+      );
+      paintBar();
+    };
+    paintDisplay();
+    return $('div', null,
+      $('div', { class: 'row between', style: 'font-size:13px;margin-bottom:6px;' },
+        $('span', { style: 'font-weight:500;' }, categoryLabel(cat)),
+        rightEl,
+      ),
+      $('div', { style: 'height:3px;background:var(--line);border-radius:99px;overflow:hidden;' }, barEl),
+    );
+  };
+
+  const catCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};` },
+    $('div', { class: 'row between', style: 'margin-bottom:16px;' },
+      $('span', { class: 'eyebrow' }, 'By category'),
+      $('span', { class: 'muted', style: 'font-size:11px;' }, 'this month'),
+    ),
+    catCallout,
+    cats.length === 0
+      ? $('div', { class: 'empty' }, emptyIcon('receipt'), ' Nothing logged yet.')
+      : $('div', { style: 'display:flex;flex-direction:column;gap:14px;' },
+          ...cats.map(([cat, val]) => catRow(cat, val)),
+        ),
+  );
+
+  // The five rows are a Transaction List: one compact line each, and the row
+  // itself opens into the detail the dashboard never had room to show. The
+  // detail's only button hands the id back to openEdit() (or the split's own
+  // editor), so this screen reads the ledger and does not grow a second place
+  // to write it.
+  const recentListHost = $('div', { class: 'recent-list' });
+  const recentCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px' : '24px'};` },
+    $('div', { class: 'row between', style: 'margin-bottom:16px;' },
+      $('span', { class: 'eyebrow' }, 'Recent'),
+      $('a', { href: '#history', class: 'btn-link' }, 'See all ', iconSpan('arrow-right', 'sm')),
+    ),
+    recent.length === 0
+      ? $('div', { class: 'empty' }, emptyIcon('chart'), ' No entries yet.')
+      : recentListHost,
+  );
+  if (recent.length && globalThis.TransactionList) {
+    globalThis.TransactionList.mount(recentListHost, {
+      label: 'Recent entries',
+      items: recent.map(e => ({
+        id: e.id,
+        splitId: e.splitId || null,
+        date: friendlyDate(e.date),
+        title: e.details || 'Entry',
+        meta: `${categoryLabel(e.category)} · ${methodLabel(e.method)}`,
+        amount: (e.type === 'credit' ? '+' : '') + fmt(e.amount),
+        tone: e.type === 'credit' ? 'in' : 'out',
+        detail: [
+          { label: 'Category', value: categoryLabel(e.category) },
+          { label: 'Method', value: methodLabel(e.method) },
+          { label: 'Split', value: e.splitId ? 'One slice of a split payment' : '' },
+        ],
+        note: e.note || '',
+        actions: [{ label: e.splitId ? 'Edit split' : 'Edit', value: 'edit' }],
+      })),
+      onAction: (item) => {
+        if (item.splitId) {
+          const grp = state.entries.filter(x => x.splitId === item.splitId);
+          if (grp.length >= 2) { openSplitEditor(grp); return; }
+        }
+        openEdit(item.id);
+      },
+    });
+  }
+
+  grid.append(catCard, recentCard);
+  screen.appendChild(grid);
+
+  // All tracked balances share one inline editor: money in, money out, and a
+  // correction that writes the difference as an entry dated today.
+  const secondaryFor = (id) => accountStatus(id).label;
+  const accountsCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px' : '24px'};margin-top:24px;` },
+    $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px;' },
+      $('div', null,
+        $('div', { class: 'eyebrow' }, 'Bank account balances'),
+        $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Current end-of-day balances - each one the running total of its own entries.'),
+      ),
+      $('a', { href: '#balances', class: 'btn-link', style: 'font-size:12px;' }, 'Manage ', iconSpan('arrow-right', 'sm')),
+    ),
+    $('div', { style: 'display:flex;flex-direction:column;gap:2px;' },
+      ...renderAccountBalanceRows({ secondaryFor }),
+    ),
+  );
+  screen.appendChild(accountsCard);
+
+  // Only a gift card with a history or a reconciliation earns a row here: three
+  // untouched €0.00 cards were the first thing a fresh install showed. The
+  // Balances screen keeps every card, editable, so nothing is unreachable.
+  const activeGiftCards = GIFT_CARD_IDS.filter(id => giftCardUsed(id) && !methodIsHidden(id));
+  if (activeGiftCards.length) {
+    const gcCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px' : '24px'};margin-top:24px;` },
+      $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px;' },
+        $('div', null,
+          $('div', { class: 'eyebrow' }, 'Gift card balances'),
+          $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'What each card holds, from the loads and spending recorded against it.'),
+        ),
+        $('a', { href: '#balances', class: 'btn-link', style: 'font-size:12px;' }, 'Manage ', iconSpan('arrow-right', 'sm')),
+      ),
+      $('div', { style: 'display:flex;flex-direction:column;gap:2px;' },     ...activeGiftCards.map(id => {
+         const m = methodById(id);
+         const totals = computeGiftCardBalance(state.entries, id);
+         return renderBalanceEditorRow(id, {
+           label: m?.label?.includes(' · ') ? m.label.split(' · ')[1] : (m?.label || id),            secondary: totals.loaded || totals.spent
+              ? `recorded loads ${fmt(totals.loaded)} · spending ${fmt(totals.spent)}`
+              : '',
+           secondaryHint: 'Loads are what went ON the card, spending what came off it.',
+           editable: false,
+         });
+       }),
+      ),
+    );
+    screen.appendChild(gcCard);
+  }
+
+  // Tesco pay - Thursdays tracker.
+  //
+  // This card is titled "Tesco pay", so only Tesco pay may fill it. It used to
+  // sum EVERY income entry by date, which made a €2,400 salary on the 1st read
+  // as "1/5 paid" and sent Auto-fill copying it into the remaining Thursdays.
+  // The rules live in tescoThursdayIncome() so the card is one call: a line
+  // this app recorded always counts; other income counts only when the Tesco
+  // tab has shifts (or names Tesco) to explain why it belongs here; with
+  // neither signal there is nothing to track and the card is not shown at all
+  //  which is also what keeps a fresh ledger from greeting a new user with
+  // "0/5 paid" and an Auto-fill button.
+  const thursdays = thursdaysInMonth(now.getFullYear(), now.getMonth());
+  // Build local today string the same way thursdaysInMonth does (no UTC shift)
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  // What Tesco Pay recorded for each pay date: the key IS the date the entry
+  // carries  a week's Sunday + 11, the Thursday it lands.
+  const payDateAmounts = tescoReceivedByDate();
+  const payTracker = tescoThursdayIncome(thursdays, payDateAmounts);
+  const incomeByDate = payTracker.byDate;
+  const unpaidThursdays = thursdays.filter(d => !incomeByDate[d] && d <= todayStr);
+  const paidTotal = thursdays.reduce((sum, d) => sum + (incomeByDate[d] || 0), 0);
+
+  const payCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px' : '24px'};margin-top:24px;` },
+    $('div', { class: 'row between', style: 'margin-bottom:16px;' },
+      $('span', { class: 'eyebrow' }, 'Tesco pay · Thursdays'),
+      $('div', { style: 'display:flex;align-items:center;gap:10px;' },
+        $('span', { class: 'muted', style: 'font-size:11px;' }, `${thursdays.filter(d => !!incomeByDate[d]).length}/${thursdays.length} paid`),
+        unpaidThursdays.length > 0 ? $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:4px 12px;font-size:11px;', title: 'Fill each unpaid Thursday with what Tesco Pay recorded for the week that was paid on it, and with the last amount where it has nothing', onClick: () => autoFillAll(unpaidThursdays) }, `Auto-fill (${unpaidThursdays.length})`) : null,
+      ),
+    ),
+    thursdays.length === 0
+      ? $('div', { class: 'empty' }, 'No Thursdays this month.')
+      : $('div', { style: 'display:flex;flex-direction:column;gap:4px;' },
+          $('div', { style: 'display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600;' },
+            $('span', { class: 'eyebrow', style: 'margin:0;' }, 'Total'),
+            $('span', { class: 'display-num', style: 'font-size:16px;color:var(--positive);' }, `+${fmt(paidTotal)}`),
+          ),
+          ...thursdays.map(d => {
+            const paid = incomeByDate[d] != null;
+            const isPast = d < todayStr;
+            const isToday = d === todayStr;
+            const isFuture = d > todayStr;
+            const [dy, dm, dd] = d.split('-').map(Number);
+            const dt = new Date(Date.UTC(dy, dm - 1, dd));
+            const dayName = WEEKDAY_FORMATTER.format(dt);
+            const dayNum = dt.getDate();
+            const statusColor = paid ? 'var(--positive)' : isFuture ? 'var(--muted)' : 'var(--negative)';
+            const canFill = !paid && (isPast || isToday);
+            // The line this card is counting for the day, when it is one it wrote.
+            // A paid Thursday used to print its figure and nothing else, so a
+            // wrong amount  the reason anyone opens this card on pay day  could
+            // only be fixed in History by finding the row there. Anything that
+            // merely lands on a Thursday (a salary, a refund) is not Tesco pay and
+            // stays out of reach: the card offers to fix what it recognises.
+            const payLine = paid
+              ? state.entries.find(e => e.date === d && e.type === 'credit' && e.details === 'Tesco pay')
+              : null;
+            return $('div', { style: 'display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;' },
+              $('div', { style: 'display:flex;align-items:center;gap:12px;' },
+                $('span', { style: `display:inline-block;width:8px;height:8px;border-radius:50%;background:${statusColor};flex-shrink:0;` }),
+                $('span', { style: 'font-weight:500;' }, `${dayName} ${dayNum}`),
+                isToday ? $('span', { class: 'pill', style: 'border-color:transparent;font-size:10px;padding:2px 8px;' }, 'today') : null,
+              ),
+              $('div', { style: 'display:flex;align-items:center;gap:8px;' },
+                $('span', { class: 'display-num', style: `font-size:14px;color:${paid ? 'var(--positive)' : 'var(--muted)'};` },
+                  paid ? `+${fmt(incomeByDate[d])}` : '-',
+                ),
+                // What Fill will use, shown before it is used: Tesco Pay's figure
+                // for the week this Thursday pays, when it has one to read.
+                canFill && payDateAmounts[d] ? $('span', {
+                  class: 'muted', style: 'font-size:11px;',
+                  title: payDateAmounts[d].source === 'bank'
+                    ? 'Tesco Pay: the final bank pay recorded for the week that was paid on this Thursday'
+                    : "Tesco Pay: that week's gross minus the tax its payslips withheld",
+                }, fmt(payDateAmounts[d].amount)) : null,
+                canFill ? $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:3px 10px;font-size:10px;min-height:24px;', onClick: () => fillThursday(d) }, 'Fill') : null,
+                // Editing goes through the ledger's own editor, so the line is
+                // changed where every other entry is changed (one undo step, the
+                // duplicate gate, the tombstones and a sync revision included).
+                payLine ? $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:3px 10px;font-size:10px;min-height:24px;', 'aria-label': `Edit Tesco pay for ${friendlyDate(d)}`, title: 'Edit this Tesco pay line', onClick: () => openEdit(payLine.id) }, 'Edit') : null,
+              ),
+            );
+          }),
+        ),
+  );
+  if (payTracker.shown) screen.appendChild(payCard);
+
+  // The four numbers, LAST on purpose: they are the card that closes the final
+  // row, so the pairings above resolve first and this one fills what is left 
+  // with a partner on a full ledger, full width when it would otherwise sit
+  // alone. closeOddDashboardRows is the backstop for every other run.
+  screen.appendChild(monthNumbersCard(key, now));
+  closeOddDashboardRows(screen);
+
+  return screen;
+}

@@ -307,7 +307,10 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
 // ============================================================
 {
   const tesco = readFileSync(new URL('../tesco.js', import.meta.url), 'utf8');
-  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  // The dashboard's Tesco card moved into screen-dashboard.js; read both so the
+  // wiring assertions below keep checking the code where it actually lives.
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8')
+    + '\n' + readFileSync(new URL('../screen-dashboard.js', import.meta.url), 'utf8');
 
   okTrue('the Tesco screen appends the holiday card', /screen\.appendChild\(buildHolidayCard\(\)\);/.test(tesco));
   okTrue('the card derives from the one engine, with the live tables', /holidayBalance\(shifts\(\), holiday\(\), rates, isoLocal\(now\)\)/.test(tesco));

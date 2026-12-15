@@ -96,7 +96,7 @@ const seedSchema = Object.entries(SETTINGS_FIELDS).filter(([, field]) => field.s
 // 4. app.js edits only fields the schema describes
 // ============================================================
 {
-  const appSources = ['app.js', 'tesco.js', 'insights.js', 'screen-history.js']
+  const appSources = ['app.js', 'tesco.js', 'insights.js', 'screen-balances.js', 'screen-add.js', 'screen-history.js', 'screen-dashboard.js']
     .map(file => ({ file, src: readFileSync(new URL(`../${file}`, import.meta.url), 'utf8') }));
   const known = new Set([...SETTINGS_KEYS, ...LEGACY_SETTINGS_KEYS]);
   const unknown = [];
