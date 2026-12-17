@@ -22,12 +22,12 @@
  */
 :root {
   color-scheme: light;
-  --ink: #16171a;
-  --muted: #5d626b;
-  --bg: #f6f7f9;
+  --ink: #161712;
+  --muted: #6E6E67;
+  --bg: #F5F5F2;
   --card: #ffffff;
-  --line: #e2e5ea;
-  --accent: #1f6b47;
+  --line: #E3E3DC;
+  --accent: #157A4A;
 }
 * { box-sizing: border-box; }
 body {
@@ -45,7 +45,7 @@ main {
   max-width: 34rem;
   padding: 2.25rem 1.75rem;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 8px;
   background: var(--card);
   text-align: center;
 }

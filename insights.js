@@ -198,7 +198,7 @@ export function screenInsights() {
     ));
   }
 
-  const heatGrid = $('div', { style: 'display:grid;grid-template-columns:repeat(7,1fr);gap:4px;' },
+  const heatGrid = $('div', { style: 'display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;max-width:630px;margin:0 auto;' },
     ...['M','T','W','T','F','S','S'].map(l => $('div', { style: 'text-align:center;font-size:10px;color:var(--muted);padding-bottom:4px;' }, l)),
     ...heatCells,
   );

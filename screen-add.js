@@ -38,7 +38,7 @@ export function screenAdd() {
       $('div', { class: 'eyebrow' }, 'From a photo'),
       $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, 'Read a Tesco, Lidl or Aldi receipt, including the gift-card balances.'),
     ),
-    $('button', { type: 'button', class: 'btn btn-primary', style: 'font-size:12px;', onClick: () => { void openReceiptScan(); } }, iconSpan('photo', 'sm'), ' Scan receipt'),
+    $('button', { type: 'button', class: 'btn btn-ghost', style: 'font-size:12px;', onClick: () => { void openReceiptScan(); } }, iconSpan('photo', 'sm'), ' Scan receipt'),
   ));
 
   // Natural-language and structured voice entry. The preview is a live parse:
@@ -124,7 +124,7 @@ export function screenAdd() {
     quickInput.value = shared;
     renderQuickPreview(shared);
     queueMicrotask(() => { if (quickInput.isConnected) quickInput.focus(); });
-    toast('Shared into the quick entry  check the preview, then Add.');
+    toast('Shared into the quick entry - check the preview, then Add.');
   }
   const addQuick = () => {
     const parsed = parseNaturalLanguage(quickInput.value);

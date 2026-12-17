@@ -14,7 +14,7 @@
  * is gone with Netlify's build command, so there is no second copy to drift, and
  * scripts/check-worker-config.mjs fails the suite if a guard file on disk is
  * missing from here or a name here has no file. Adding a guard is one line here
- * plus its entry in README.md (also checked).
+ * plus its entry in CLAUDE.md or README.md (also checked).
  *
  * Run: node scripts/run-guards.mjs      (Node 22+ - see the note below)
  */

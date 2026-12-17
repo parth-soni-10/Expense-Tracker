@@ -10,18 +10,19 @@
  * and the alternative is a browser.
  *
  * What it pins, and why each one matters:
- *   · Fuse.js ranks a query the way the search field promises - a typo ("cofee",
- *     "sainsburys") still finds the entry, and the category, the account and the
- *     amount are searchable, not just the description. The ranker is the VENDORED
- *     library (require()d out of vendor/fuse.min.js), not a stand-in, so a
- *     vendored build that behaves differently fails here;
+ *   · the local Fuse-compatible ranker ranks a query the way the search field
+ *     promises - a typo ("cofee", "sainsburys") still finds the entry, and the
+ *     category, the account and the amount are searchable, not just the
+ *     description. The ranker is the local vendored implementation
+ *     (require()d out of vendor/fuse.min.js), so a change to it fails here;
  *   · with no library the field is still live - the local matcher answers, and the
  *     filters compose with either;
  *   · a search is a ranking (the closest match first) while an empty field leaves
  *     the month's own newest-first order untouched;
  *   · every vendor path referenced by the app exists on disk and is not empty - a
  *     typo'd path is a widget that silently degrades to nothing;
- *   · the focus trap's two load-order rules and its two Escape rules (see below).
+ *   · the focus trap's two load-order rules and its two Escape rules, plus a
+ *     runtime activation/Tab-cycle check against the real vendor files.
  *
  * Run: node scripts/test-ui-libs.mjs
  * Also a step in scripts/run-guards.mjs.
@@ -29,6 +30,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
 const root = new URL('../', import.meta.url);
@@ -44,7 +46,7 @@ function ok(label, got, want) {
 }
 
 // ============================================================
-// 1. The search: app.js's own slice, against the vendored Fuse
+// 1. The search: app.js's own slice, against the local Fuse-compatible ranker
 // ============================================================
 const from = appSrc.indexOf('function fuzzyMatch(text, query) {');
 const to = appSrc.indexOf('function findPotentialDuplicate(entry) {');
@@ -85,7 +87,7 @@ function FuseExport() {
   const mod = require('../vendor/fuse.min.js');
   return mod && mod.default ? mod.default : mod;
 }
-ok('the vendored Fuse.js is require-able and is a constructor', typeof FuseExport(), 'function');
+ok('the local Fuse-compatible ranker is require-able and is a constructor', typeof FuseExport(), 'function');
 
 const ids = list => list.map(e => e.id);
 
@@ -237,6 +239,127 @@ ok('the workbook reader uses the app\'s lazy loader',
 ok('the CSV path does not touch SheetJS at all',
   /workbook = \/\\\.\(xlsx\|xlsm\)\$\/i\.test\(file\.name\)/.test(tescoSrc), true);
 
+// Runtime focus-trap check: load the REAL vendor files in a minimal fake DOM.
+// The source checks above cannot see a tabbable shim that lacks the API
+// focus-trap calls, so activate a trap and cycle Tab through two buttons.
+class FakeElement {
+  constructor(tagName, doc, attrs = {}) {
+    this.tagName = tagName.toUpperCase();
+    this.nodeName = this.tagName;
+    this.nodeType = 1;
+    this.ownerDocument = doc;
+    this.attributes = new Map(Object.entries(attrs));
+    this.children = [];
+    this.parentNode = null;
+    this.parentElement = null;
+    this.style = {};
+    this.disabled = false;
+    this.hidden = false;
+    this.type = attrs.type || '';
+    const tabAttr = this.getAttribute('tabindex');
+    const natural = this.tagName === 'BUTTON' || this.tagName === 'INPUT' || this.tagName === 'A';
+    this.tabIndex = tabAttr !== null ? Number(tabAttr) : (natural ? 0 : -1);
+  }
+  appendChild(child) { child.parentNode = this; child.parentElement = this; child.ownerDocument = this.ownerDocument; this.children.push(child); return child; }
+  getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
+  hasAttribute(name) { return this.attributes.has(name); }
+  setAttribute(name, value) { this.attributes.set(name, String(value)); }
+  removeAttribute(name) { this.attributes.delete(name); }
+  contains(node) { let p = node; while (p) { if (p === this) return true; p = p.parentNode; } return false; }
+  getRootNode() { return this.ownerDocument; }
+  matches(selector) {
+    // Candidate selectors are joined by commas; the single details selectors
+    // are not. This fake DOM has buttons and inputs, not details.
+    if (!selector.includes(',') && selector.startsWith('details')) return false;
+    if (selector.includes('button') && this.tagName === 'BUTTON') return true;
+    if (selector.includes('input') && this.tagName === 'INPUT') return true;
+    if (selector.includes('a[href]') && this.tagName === 'A' && this.hasAttribute('href')) return true;
+    if (selector.includes('[tabindex]') && this.hasAttribute('tabindex')) return true;
+    return false;
+  }
+  closest(selector) { let p = this; while (p) { if (p.matches && p.matches(selector)) return p; p = p.parentElement; } return null; }
+  querySelectorAll(selector) {
+    const out = [];
+    const walk = (el) => { for (const c of el.children) { if (c.matches(selector)) out.push(c); walk(c); } };
+    walk(this);
+    return out;
+  }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  getBoundingClientRect() { return { width: 20, height: 20, top: 0, left: 0, right: 20, bottom: 20 }; }
+  getClientRects() { return [this.getBoundingClientRect()]; }
+  focus() { if (this.ownerDocument) this.ownerDocument.activeElement = this; }
+  blur() { if (this.ownerDocument && this.ownerDocument.activeElement === this) this.ownerDocument.activeElement = this.ownerDocument.body; }
+  addEventListener() {}
+  removeEventListener() {}
+}
+class FakeDocument extends FakeElement {
+  constructor() {
+    super('#document', null);
+    this.ownerDocument = this;
+    this.listeners = new Map();
+    this.body = this.createElement('body');
+    this.body.parentNode = this;
+    this.activeElement = this.body;
+  }
+  createElement(tag) { return new FakeElement(tag, this); }
+  addEventListener(type, fn) { if (!this.listeners.has(type)) this.listeners.set(type, []); this.listeners.get(type).push(fn); }
+  removeEventListener(type, fn) { const a = this.listeners.get(type) || []; const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); }
+  dispatch(type, event) { for (const fn of [...(this.listeners.get(type) || [])]) fn(event); }
+}
+const focusDoc = new FakeDocument();
+const dialog = focusDoc.createElement('div');
+const firstBtn = focusDoc.createElement('button');
+const lastBtn = focusDoc.createElement('button');
+focusDoc.body.appendChild(dialog);
+dialog.appendChild(firstBtn);
+dialog.appendChild(lastBtn);
+const outsideBtn = focusDoc.createElement('button');
+focusDoc.body.appendChild(outsideBtn);
+const sandbox = {
+  Element: FakeElement,
+  document: focusDoc,
+  getComputedStyle: () => ({ visibility: 'visible', display: 'block' }),
+  console, setTimeout, clearTimeout, Promise,
+};
+sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(readFileSync(new URL('vendor/tabbable.umd.min.js', root), 'utf8'), sandbox);
+vm.runInContext(readFileSync(new URL('vendor/focus-trap.umd.min.js', root), 'utf8'), sandbox);
+ok('the vendored tabbable exposes the API focus-trap 8.2.2 expects',
+  ['tabbable', 'focusable', 'isFocusable', 'isTabbable', 'getTabIndex'].map(k => typeof sandbox.tabbable?.[k]),
+  Array(5).fill('function'));
+let focusTrapError = null;
+let trap = null;
+try {
+  trap = sandbox.focusTrap.createFocusTrap(dialog, {
+    escapeDeactivates: false,
+    clickOutsideDeactivates: false,
+    allowOutsideClick: true,
+    returnFocusOnDeactivate: true,
+    fallbackFocus: () => dialog,
+    tabbableOptions: { displayCheck: 'none' },
+    delayInitialFocus: false,
+  });
+  trap.activate();
+} catch (err) {
+  focusTrapError = err;
+}
+ok('createFocusTrap(...).activate() does not throw', focusTrapError, null);
+ok('activation focuses the first button inside the dialog', focusDoc.activeElement === firstBtn, true);
+const pressTab = (target, shiftKey = false) => {
+  const event = {
+    key: 'Tab', shiftKey, target, composedPath: () => [target],
+    preventDefault() { this.defaultPrevented = true; },
+    stopPropagation() {}, stopImmediatePropagation() {},
+  };
+  focusDoc.dispatch('keydown', event);
+  return !!event.defaultPrevented;
+};
+ok('Tab from the last button cycles to the first', [pressTab(lastBtn), focusDoc.activeElement === firstBtn], [true, true]);
+ok('Shift+Tab from the first button cycles to the last', [pressTab(firstBtn, true), focusDoc.activeElement === lastBtn], [true, true]);
+if (trap) trap.deactivate();
+ok('deactivation returns focus without touching the outside button', focusDoc.activeElement !== outsideBtn, true);
+
 // ============================================================
 const total = pass + fails.length;
 if (fails.length) {
@@ -244,4 +367,4 @@ if (fails.length) {
   for (const f of fails) console.error(`  ✗ ${f}`);
   process.exit(1);
 }
-console.log(`test-ui-libs: OK - ${total} assertions passed (the search ranks through the vendored Fuse, and every vendor path resolves)`);
+console.log(`test-ui-libs: OK - ${total} assertions passed (the search ranks through the local Fuse-compatible implementation, every vendor path resolves, and the focus trap activates)`);

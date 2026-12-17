@@ -13,7 +13,7 @@ falls back to native behaviour.
 | `Sortable.min.js`       | SortableJS       | 1.15.2    | MIT     | https://github.com/SortableJS/Sortable                    |
 | `flatpickr.min.js`      | flatpickr        | 4.6.13    | MIT     | https://github.com/flatpickr/flatpickr                    |
 | `flatpickr.min.css`     | flatpickr styles | 4.6.13    | MIT     | https://github.com/flatpickr/flatpickr                    |
-| `fuse.min.js`           | Fuse.js (fuzzy search) | 6.6.2 | Apache-2.0 | https://github.com/krisk/Fuse                |
+| `fuse.min.js`           | Fuse.js-compatible fuzzy search (local minimal implementation) | - | Local | - |
 | `tabbable.umd.min.js`   | tabbable         | 6.5.0     | MIT     | https://github.com/focus-trap/tabbable                    |
 | `focus-trap.umd.min.js` | focus-trap       | 8.2.2     | MIT     | https://github.com/focus-trap/focus-trap                  |
 | `xlsx.mini.min.js`      | SheetJS (workbook import) | 0.18.5 | Apache-2.0 | https://git.sheetjs.com/sheetjs/sheetjs           |
@@ -87,15 +87,17 @@ focus-trap's UMD build does **not** bundle tabbable - it calls it as a global
 throws and the modal is left untrapped. `loadVendor('tabbable')` is awaited
 before `loadVendor('focus-trap')` in `syncModalFocusTrap()`.
 
-## Versions that matter
+## Local search implementation
 
-Fuse.js is pinned at **6.6.2**, the last release that publishes a UMD browser
-build (`dist/fuse.min.js`). 7.x ships `.mjs`/`.cjs` only, which a no-build,
-`script-src 'self'` app cannot load from a `<script>` tag - so a "bump Fuse"
-edit is not a version bump, it is a rewrite of the loader.
+`fuse.min.js` is a local minimal implementation of the Fuse-style API the app
+uses, not an upstream Fuse.js release. It exposes the same constructor shape
+(`new Fuse(docs, options)` with `.search(query)`) so `app.js` can swap between
+it and the local subsequence floor. Keep its filename unchanged; `app.js`
+references it by name.
 
 ## Updating
 
-Download the same file paths from jsDelivr/unpkg (the URLs in the git
-history of this folder), or re-fetch from the project repos above. Keep the
-filenames identical - `app.js` references them by name.
+For third-party files, download the same file paths from jsDelivr/unpkg (the
+URLs in the git history of this folder), or re-fetch from the project repos
+above. Keep the filenames identical - `app.js` references them by name.
+`fuse.min.js` is maintained locally and has no upstream download.

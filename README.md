@@ -12,7 +12,7 @@ A calm, private expense tracker that runs in your browser - no app store, no acc
 - **Budget** - a monthly target, what is left, and a safe-to-spend-today figure.
 - **Balances** - bank accounts and gift cards, with transfers, split payments and payment methods you add yourself.
 - **Bills** - recurring rent, subscriptions and paydays, each marked done in one tap.
-- **Undo anything**, even after a reload.
+- **Undo most changes**, including after a reload.
 - **Your data is yours** - JSON and CSV export, a merge-restore that cannot lose entries, and recovery for a document the browser could not parse.
 - **Installable** - a home-screen app with launcher shortcuts, share-into-the-app quick entry, and fingerprint or Face ID unlock.
 - **Scan a receipt** - photograph a Tesco, Lidl or Aldi receipt; the total, date and gift-card balances are read locally for checking before anything is saved.
