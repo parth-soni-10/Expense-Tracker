@@ -35,6 +35,7 @@ functions/
 wrangler.toml
 _headers
 .assetsignore
+.wranglerignore
 
 # Local secrets for `wrangler dev` - the same file .gitignore refuses.
 .dev.vars
@@ -43,11 +44,15 @@ _headers
 scripts/
 testing/
 
-# README imagery, and the docs themselves: they carry the install steps, the
-# secret names and the hosting model. A bare name matches at any depth, so
-# README.md covers vendor/README.md too - which had its own Netlify rule for
-# exactly this reason.
-screenshots/
+# Unused README imagery, and the docs themselves: they carry the install steps,
+# the secret names and the hosting model. The manifest screenshot
+# (`screenshots/dashboard-desktop.png`) ships on purpose. A bare name matches at
+# any depth, so README.md covers vendor/README.md too - which had its own Netlify
+# rule for exactly this reason.
+screenshots/live-balances-desktop.png
+screenshots/live-balances-pencil.png
+screenshots/notifications-desktop.png
+screenshots/tesco-holiday-card.png
 README.md
 CLAUDE.md
 package.json
@@ -70,12 +75,6 @@ data*.json
 # work. The assets directory is the repository root, so an unlisted local dump
 # would be downloadable at its own URL.
 tesco_full.txt
-
-# The new Cents app: the cutover target. Its source, typed logic core and
-# tsconfig are development files while the old root app serves, so none of it
-# may be downloadable. The cutover commit removes this line together with the
-# flip to app/ as the assets directory - the two must move as one.
-app/
 
 # Standard noise
 .DS_Store

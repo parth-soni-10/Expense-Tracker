@@ -1002,6 +1002,7 @@ export function screenTesco(ctx) {
   function weekNos() { return ctx.getState().settings.tescoWeekNos || {}; }
 
   const screen = $('section', { class: 'page-section tesco-section', 'aria-label': 'Tesco Pay' });
+  screen.appendChild($('div', { class: 'page-title-row' }, $('h1', { class: 'page-title' }, 'Tesco Pay')));
 
   // ----- header stats (with month navigator KPI) -----
   // Built as live nodes and re-filled by paintStats(): a payslip figure typed
@@ -1188,7 +1189,7 @@ export function screenTesco(ctx) {
       valueEl.style.color = b.configured && b.outstanding < 0 ? 'var(--negative)' : '';
       paintLedger(b);
       if (!b.configured) {
-        sumEl.textContent = `Set the hours Tesco shows today. From there this card adds ${HOLIDAY_ACCRUAL_PCT}% of each week's hours on the Thursday that week is paid, and takes off the holiday you use.`;
+        sumEl.textContent = `Set the hours Tesco shows today. From there this card adds ${HOLIDAY_ACCRUAL_PCT}% of each week's worked hours on the Thursday that week is paid, and takes off the holiday you use.`;
         takenEl.textContent = '';
         nextEl.textContent = '';
         return;
@@ -1997,7 +1998,7 @@ export function screenTesco(ctx) {
     }
     if (sim) {
       box.appendChild($('div', { class: 'muted', style: 'font-size:11px;margin-top:8px;' },
-        `Est. PAYE ${fmt(sim.paye)} · USC ${fmt(sim.usc)} · PRSI ${fmt(sim.prsi)} · FF ${fmt(sim.pension)} → net ${fmt(sim.net)}`));
+        `Est. PAYE ${fmt(sim.paye)} · USC ${fmt(sim.usc)} · PRSI ${fmt(sim.prsi)} · Pension ${fmt(sim.pension)} → net ${fmt(sim.net)}`));
     }
     // Shown whenever the week recorded anything - its payslips' tax, a net typed
     // in its header, or both. A net typed without a payslip used to be invisible
@@ -2038,7 +2039,7 @@ export function screenTesco(ctx) {
     if (actual == null && received == null) return [];
     const vs = weekVsEstimate(w, rates);
     return [
-      actual == null ? null : $('span', { style: 'font-weight:600;font-size:12px;' }, `Tax paid ${fmt(actual)}`),
+      actual == null ? null : $('span', { style: 'font-weight:600;font-size:12px;' }, `Tax + pension paid ${fmt(actual)}`),
       received == null ? null : $('span', { class: 'tesco-derived' }, `Received ${fmt(received)}`),
       vs == null ? null
         : $('span', { class: `tesco-chip ${Math.abs(vs.delta) < 1 ? 'tesco-chip-good' : 'tesco-chip-warn'}` },
@@ -2104,7 +2105,7 @@ export function screenTesco(ctx) {
 
     // Header row: the card title beside the add-payslip button.
     card.appendChild($('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;' },
-      $('div', { class: 'tesco-card-title' }, 'Payslips - tax paid', iconSpan('wallet', 'md')),
+      $('div', { class: 'tesco-card-title' }, 'Payslips - tax and pension paid', iconSpan('wallet', 'md')),
       addBtn,
     ));
     card.appendChild(list);
@@ -2125,7 +2126,7 @@ export function screenTesco(ctx) {
       compPaye.textContent = unread('paye') ? 'PAYE could not be read' : `PAYE ${fmt(comp.paye)}`;
       compUsc.textContent = unread('usc') ? 'USC could not be read' : `USC ${fmt(comp.usc)}`;
       compPrsi.textContent = unread('prsi') ? 'PRSI could not be read' : `PRSI ${fmt(comp.prsi)}`;
-      compFf.textContent = unread('futureFund') ? 'FF could not be read' : `FF ${fmt(comp.futureFund)}`;
+      compFf.textContent = unread('futureFund') ? 'Pension could not be read' : `Pension ${fmt(comp.futureFund)}`;
       compSum.textContent = Object.keys(comp).some(unread)
         ? 'could not be read'
         : fmt(r2(comp.paye + comp.usc + comp.prsi + comp.futureFund));
@@ -2133,7 +2134,7 @@ export function screenTesco(ctx) {
     paintTotals();
     derivedRefreshers.push(paintTotals);
     card.appendChild($('div', { class: 'tesco-totals' },
-      $('span', null, 'Total tax paid'),
+      $('span', null, 'Total tax and pension paid'),
       compPaye, compUsc, compPrsi, compFf, compSum,
     ));
     return card;
@@ -2184,7 +2185,7 @@ export function screenTesco(ctx) {
         }, `Wk ${weekNo}`),
       ),
       $('div', { class: 'tesco-payslip-grid' },
-        numField('PAYE', numIn('paye'), unreadHint('paye')), numField('USC', numIn('usc'), unreadHint('usc')), numField('PRSI', numIn('prsi'), unreadHint('prsi')), numField('FF', numIn('futureFund'), unreadHint('futureFund')),
+        numField('PAYE', numIn('paye'), unreadHint('paye')), numField('USC', numIn('usc'), unreadHint('usc')), numField('PRSI', numIn('prsi'), unreadHint('prsi')), numField('Pension', numIn('futureFund'), unreadHint('futureFund')),
         // The net that landed in the bank, when the payslip states it. Optional
         // on purpose: a blank falls back to gross − tax.
         numField('Bank', numIn('bankPay', true), unreadHint('bankPay')),
@@ -2198,7 +2199,7 @@ export function screenTesco(ctx) {
         // Labelled, because a bare number after four input fields was the thing
         // that read as ambiguous: this is what the week's payslip withheld.
         $('span', { class: 'tesco-payslip-tax' },
-          $('span', { class: 'muted', style: 'font-size:11px;' }, 'Tax paid'),
+          $('span', { class: 'muted', style: 'font-size:11px;' }, 'Tax + pension paid'),
           total,
         ),
         $('button', { type: 'button', class: 'icon-btn tesco-del', title: 'Delete payslip', 'aria-label': `Delete payslip week of ${prettyDate(p.weekStart)}`, onClick: async () => {
@@ -2282,7 +2283,7 @@ export function screenTesco(ctx) {
     grid.appendChild(field('PAYE cutoff €', 'payeCutoff'));
     grid.appendChild(field('PRSI %', 'prsiRate'));
     details.appendChild($('div', { class: 'muted', style: 'font-size:11px;margin-top:8px;' },
-      `Pay week runs Sunday → Saturday; the payslip lands ${PAY_LAG_DAYS} days after the week starts (Thursday). USC bands are statutory and fixed; PRSI is exempt at €352 a week or less and its €12 credit tapers away by €424 (4.35% from 1 October 2026, 4.2% before that - set the rate above if you are estimating an older week).`));
+      `Pay week runs Sunday → Saturday; the payslip lands ${PAY_LAG_DAYS} days after the week starts (Thursday). USC bands are statutory and fixed; PRSI is exempt at €352 a week or less and its €12 credit tapers away by €424. The default rate above is 4.2% (before 1 October 2026); for weeks from 1 October 2026, change PRSI % to 4.35.`));
     details.appendChild(grid);
     return details;
   }

@@ -211,7 +211,7 @@ export function screenDashboard() {
   const upcomingRecurring = (() => {
     const now = new Date();
     const todayStr = localDateKey(now);
-    const limit = new Date(now.getTime() + 7 * 86400000).toISOString().slice(0, 10);
+    const limit = offsetDateKey(todayStr, 7);
     const rules = Array.isArray(state.settings.recurring) ? state.settings.recurring : [];
     const upcoming = [];
     for (const r of rules) {
@@ -359,7 +359,7 @@ export function screenDashboard() {
         // 44×24 hit area (WCAG 2.2 AA target size) without moving the visual
         // baseline: padding plus a matching negative margin keeps the text
         // where it sat while the tappable box grows around it.
-        $('button', { type: 'button', style: 'font-size:11px;color:var(--accent);cursor:pointer;background:none;border:none;padding:5px 6px;margin:-5px -6px;min-height:24px;display:inline-flex;align-items:center;border-radius:6px;', onClick: () => openNewRecurring() }, '+ New'),
+        $('button', { type: 'button', style: 'font-size:11px;color:var(--accent);cursor:pointer;background:none;border:none;padding:5px 6px;margin:-5px -6px;min-height:44px;display:inline-flex;align-items:center;border-radius:6px;', onClick: () => openNewRecurring() }, '+ New'),
       ),
     ),
     dueThisWeek.length > 0 ? $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;' },
@@ -588,7 +588,7 @@ export function screenDashboard() {
     $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px;' },
       $('div', null,
         $('div', { class: 'eyebrow' }, 'Bank account balances'),
-        $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Current end-of-day balances - each one the running total of its own entries.'),
+        $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Current end-of-day balances - each one the running total of entries dated today or earlier.'),
       ),
       $('a', { href: '#balances', class: 'btn-link', style: 'font-size:12px;' }, 'Manage ', iconSpan('arrow-right', 'sm')),
     ),

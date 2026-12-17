@@ -13,9 +13,10 @@
  *      long as the browser keeps it. That is invisible in the repo and invisible
  *      locally, where no such header is ever sent.
  *   2. sw.js stays network-first. The worker must answer with fetch(...) using
- *      cache: 'no-store', and use Cache Storage only as the offline fallback.
- *      A cache-first handler hands an online user the previous deploy - the
- *      failure the worker's own comment says it exists to avoid.
+ *      cache: 'no-cache' (ETag revalidation), and use Cache Storage only as the
+ *      offline fallback. A cache-first handler hands an online user the
+ *      previous deploy - the failure the worker's own comment says it exists to
+ *      avoid.
  *   3. The registration never accepts a stale worker script: /sw.js must be
  *      registered with updateViaCache 'none'. Otherwise the browser may serve
  *      its own cached copy of the script for up to 24 hours, holding back a
@@ -56,7 +57,7 @@ const fail = msg => problems.push(msg);
 
 // Line-anchored `//` comment strip, the same call check-receipt-photo makes:
 // sw.js explains its own security and freshness reasoning in comments that
-// quote the very code asserted below (`cache: 'no-store'`, `/.netlify/`), so a
+// quote the very code asserted below (`cache: 'no-cache'`, `/.netlify/`), so a
 // check against raw source can be satisfied by prose - a guard that would pass
 // while the code it guards was deleted. Whole-line stripping is safe; a block
 // comment strip is not (a `/*` sequence elsewhere can swallow real code), and
@@ -94,11 +95,13 @@ const revalidates = cc => /no-cache|no-store|max-age=0/i.test(cc);
 // public unless `.assetsignore` says otherwise - and unlike the old 404 rules,
 // saying otherwise now means the file is not uploaded at all.
 const APP_EXT = new Set(['.js', '.css', '.html', '.json', '.png', '.woff2', '.wasm', '.gz']);
-// Directories whose files the app never loads: README imagery, the guard
-// scripts, the function sources. Not uploading them is `.assetsignore`'s doing
-// like everything else, and part 5 requires each to be listed there - but none
-// of them is an app asset for part 1 to demand a cache rule for.
-const NON_APP_DIRS = new Set(['screenshots', 'scripts', 'netlify', 'testing', 'node_modules']);
+// Directories whose files the app never loads: the guard scripts and the
+// function sources. Not uploading them is `.assetsignore`'s doing like
+// everything else, and part 5 requires each to be listed there - but none of
+// them is an app asset for part 1 to demand a cache rule for. The four unused
+// README images in `screenshots/` are ignored one by one, so the manifest's
+// dashboard screenshot still classifies as a shipped app asset.
+const NON_APP_DIRS = new Set(['scripts', 'netlify', 'testing', 'node_modules']);
 
 // `.assetsignore` is read with gitignore semantics - which is what Cloudflare
 // documents for it - narrowed to the shapes this file uses: comments, blank
@@ -135,21 +138,14 @@ const ships = new Set();       // everything the deploy can serve, asserted by p
 const rootDir = fileURLToPath(root);
 (function walk(dir) {
   for (const name of readdirSync(dir)) {
-    // Dotfiles and dot-directories (.git, .github, .gitignore, .env, .DS_Store)
-    // are never served by the CDN, so they need no rule of their own; the live
-    // site 404s them - with ONE exception, because the blanket claim above was
-    // simply wrong about it. /.well-known/ is a standard, publicly served path:
-    // Digital Asset Links for an installable app package lives there and
-    // nowhere else. So it is walked like any other directory, and a file in it
-    // is held to the same standard as the rest of the deploy - which is what
-    // stops the one file whose absence fails *silently* (an unverified app
-    // opens in a browser tab with a URL bar, instead of as the installed app)
-    // from being served with the wrong content type or a week-long cache.
-    if (name.startsWith('.') && name !== '.well-known') continue;
+    // Skip git's own directory outright; other dotfiles are checked against
+    // `.assetsignore` like any other file, because Cloudflare Pages does not
+    // give every dotfile a free pass (`.wranglerignore` was downloadable).
+    if (name === '.git') continue;
     const full = join(dir, name);
-    if (statSync(full).isDirectory()) { walk(full); continue; }
     const rel = relative(rootDir, full).split(sep).join('/');
     if (ignoredByAssets(rel)) continue;
+    if (statSync(full).isDirectory()) { walk(full); continue; }
     const path = `/${rel}`;
     ships.add(path);
     if (APP_EXT.has(extname(name)) && !NON_APP_DIRS.has(rel.split('/')[0])) assets.add(path);
@@ -171,11 +167,14 @@ if (!/const CACHE = '[^']+'/.test(swCode)) {
 }
 // One check for the response strategy, because the two halves protect each
 // other: fetching first keeps a redeploy from being masked by Cache Storage,
-// and cache: 'no-store' keeps it from being masked by the browser's HTTP
-// cache. Anchored to respondWith(... so it cannot be satisfied by the
-// update-check fetch elsewhere in the file.
-if (!/respondWith\(\s*fetch\([^;]*cache:\s*'no-store'/.test(swCode)) {
-  fail("sw.js must answer requests with fetch(..., { cache: 'no-store' }) first - a cache-first handler serves the previous deploy to an online user, and without no-store the browser's own HTTP cache can answer instead.");
+// and cache: 'no-cache' makes the browser revalidate with ETag, so the HTTP
+// cache cannot answer with an old build. Anchored to respondWith(... so it
+// cannot be satisfied by the update-check fetch elsewhere in the file.
+if (!/respondWith\(\s*fetch\([^;]*cache:\s*'no-cache'/.test(swCode)) {
+  fail("sw.js must answer requests with fetch(..., { cache: 'no-cache' }) first - a cache-first handler serves the previous deploy to an online user, and without no-cache the browser's own HTTP cache can answer instead.");
+}
+if (!/event\.data\.type !== 'centsWarmShell'/.test(swCode)) {
+  fail('sw.js has no centsWarmShell message listener - the shell warm belongs after first paint, not in install.');
 }
 if (!/caches\.match\(\s*e\.request\s*\)/.test(swCode)) {
   fail('sw.js has no per-request Cache Storage fallback - the app would not boot offline at all.');

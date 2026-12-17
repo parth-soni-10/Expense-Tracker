@@ -69,10 +69,10 @@
  *      every name in that list exists - in both directions, because either half
  *      alone leaves a guard that never runs and a deploy that stays green.
  *  10. CI runs the same suite under the same runtime.
- *  11. Every env var the functions read is documented in README.md, and so is
- *      every guard the suite runs - the README is the install guide for a
- *      hand-configured deployment, and a variable that exists only in code
- *      surfaces as a runtime failure nobody can act on.
+ *  11. Every env var the functions read is documented in README.md or
+ *      CLAUDE.md, and so is every guard the suite runs - those docs are the
+ *      install guide for a hand-configured deployment, and a variable that
+ *      exists only in code surfaces as a runtime failure nobody can act on.
  *  12. netlify.toml does not come back. Cloudflare ignores it completely, so a
  *      resurrected one is worse than none: the file the guards read would stop
  *      being the file that is served.
@@ -98,8 +98,8 @@ const functionsDir = new URL('netlify/functions/', root);
 const scriptsDir = new URL('scripts/', root);
 
 // The Node the suite itself needs (ESM-by-syntax-detection for this repo's plain
-// .js modules), and the floor CI must run one of its legs on: README.md says so,
-// and the note in CLAUDE.md is where it is written down.
+// .js modules), and the floor CI must run one of its legs on: README.md or
+// CLAUDE.md says so, and the note is written down in CLAUDE.md.
 const MIN_NODE = 22;
 
 // Variables that are configuration, not credentials: they name a private repo

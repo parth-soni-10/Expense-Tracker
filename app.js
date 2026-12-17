@@ -677,8 +677,8 @@ function showPinLock() {
       } else {
         // The PIN input lives behind the "Use PIN instead" toggle here.
         message.textContent = res.reason === 'cancelled'
-          ? 'Fingerprint cancelled - tap again or use your PIN.'
-          : 'Fingerprint unavailable - use your PIN.';
+          ? 'Unlock cancelled - tap ' + label + ' again or use your PIN.'
+          : 'Unlock unavailable - use your PIN.';
       }
     });
   };
@@ -740,12 +740,12 @@ function showPinLock() {
           if (!pinOverlay) return;
           if (res.ok) {
             completeUnlock();
-            toast('Fingerprint unlock enabled.');
+            toast('Unlock with ' + label + ' enabled.');
           } else if (res.reason === 'cancelled') {
             message.textContent = 'Not enabled - use your PIN.';
             input.focus();
           } else {
-            message.textContent = 'Fingerprint is not available on this device - use your PIN.';
+            message.textContent = 'Unlock with ' + label + ' is not available on this device - use your PIN.';
             input.focus();
           }
         });
@@ -807,7 +807,7 @@ function showOnboarding() {
 
   const card = $('div', { class: 'modal onboarding', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Set up cents', style: 'max-width:420px;' },
     $('div', { class: 'serif', style: 'font-size:30px;margin-bottom:2px;' }, 'cents.'),
-    $('p', { class: 'eyebrow', style: 'margin:0 0 16px;' }, 'Set up'),
+    $('p', { class: 'eyebrow', style: 'margin:0 0 16px;' }, 'Private expense tracker'),
     dotsEl,
     titleEl, subEl, bodyEl, primaryEl, skipEl,
   );
@@ -831,6 +831,12 @@ function showOnboarding() {
     overlay.remove();
     pinOverlay = null;
     render();
+    const focusScreen = () => {
+      const screen = document.getElementById('screen');
+      if (screen) screen.focus({ preventScroll: true });
+    };
+    if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(focusScreen);
+    else setTimeout(focusScreen, 30);
     startInitSync();
     // Skipping the PIN step is a real choice with a visible consequence  no
     // PIN means no lock  so the toast names it once, where it can be read,
@@ -846,7 +852,7 @@ function showOnboarding() {
     setDots();
     if (step === 0) {
       titleEl.textContent = 'Choose your PIN';
-      subEl.textContent = 'Locks cents. on this device. Any 4-20 letters or numbers  or skip to leave it open.';
+      subEl.textContent = 'Locks cents. on this device. Your entries stay here unless you turn on sync. Use 4-20 letters or numbers, or skip to leave it open.';
       const pin = $('input', { type: 'password', maxlength: '20', autocomplete: 'new-password', placeholder: 'PIN', 'aria-label': 'New PIN', style: inputStyle, onFocus: focusRing });
       const confirm = $('input', { type: 'password', maxlength: '20', autocomplete: 'new-password', placeholder: 'Repeat PIN', 'aria-label': 'Repeat PIN', style: inputStyle, onFocus: focusRing });
       bodyEl.replaceChildren(field('New PIN', pin), field('Repeat PIN', confirm));
@@ -857,7 +863,7 @@ function showOnboarding() {
       skipEl.textContent = 'Skip - no lock';
       primaryEl.onclick = async () => {
         const value = pin.value.trim();
-        if (!value) { subEl.textContent = 'Choose a PIN, or tap "Skip  no lock".'; pin.focus(); return; }
+        if (!value) { subEl.textContent = 'Choose a PIN, or tap "Skip - no lock".'; pin.focus(); return; }
         if (!/^[a-zA-Z0-9]{4,20}$/.test(value)) { subEl.textContent = 'Use 4-20 letters or numbers.'; pin.focus(); return; }
         if (value !== confirm.value.trim()) { subEl.textContent = 'The PINs do not match.'; confirm.focus(); return; }
         try {
@@ -1227,7 +1233,7 @@ function syncModalFocusTrap() {
     });
     _modalTraps.set(top, trap);
     trap.activate();
-  } catch { /* a trap that cannot be built must not break the modal */ }
+  } catch (err) { console.error('Focus trap activation failed:', err); }
 }
 function wireModalFocusTrap() {
   const queue = () => { if (_trapSyncQueued) return; _trapSyncQueued = true; queueMicrotask(syncModalFocusTrap); };
@@ -1311,18 +1317,18 @@ function openPinSettings() {
       bioRow.replaceChildren();
       bioRow.append(
         $('span', { style: 'font-size:13px;color:var(--muted);' }, cred
-          ? 'Fingerprint unlock is on for this device.'
+          ? 'Unlock with ' + label + ' is on for this device.'
           : 'Unlock with ' + label + ' instead of the PIN.'),
         $('button', { type: 'button', class: cred ? 'btn btn-danger' : 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;', onClick: () => {
           if (cred) {
-            if (clearBiometricCredential()) { toast('Fingerprint unlock disabled.'); fill(); }
-            else { toast('Fingerprint unlock could not be turned off. Reload the page and try again.'); }
+            if (clearBiometricCredential()) { toast('Unlock with ' + label + ' disabled.'); fill(); }
+            else { toast('Unlock with ' + label + ' could not be turned off. Reload the page and try again.'); }
           } else {
             registerBiometric().then(res => {
               if (!bg.isConnected) return;
-              if (res.ok) { toast('Fingerprint unlock enabled.'); fill(); }
-              else if (res.reason === 'cancelled') { toast('Fingerprint not enabled - you can try again.'); }
-              else { toast('Fingerprint is not available on this device.'); }
+              if (res.ok) { toast('Unlock with ' + label + ' enabled.'); fill(); }
+              else if (res.reason === 'cancelled') { toast('Unlock with ' + label + ' not enabled - you can try again.'); }
+              else { toast('Unlock with ' + label + ' is not available on this device.'); }
             });
           }
         } }, cred ? 'Disable' : 'Enable'),
@@ -1382,8 +1388,8 @@ function persist() {
     }
   };
   // The first write of a tick lands synchronously  anything reading storage
-  // right after persist() still sees this change (the contract saveState makes
-  // and test-integrity pins). Further persist()s in the SAME tick  a save that
+  // right after persist() still sees this change (the contract saveState
+  // makes). Further persist()s in the SAME tick  a save that
   // writes entries and settings as two steps  coalesce into one trailing write
   // of the final document, instead of re-stringifying the whole thing per step.
   // The microtask runs before any event, navigation or paint, so no reload can
@@ -1402,9 +1408,9 @@ function persist() {
 }
 
 // ---------- the Tesco Pay screen is fetched on first visit ----------
-// tesco.js holds the screen, the roster-photo reader, the pixel pipeline and the
-// workbook importer: ~240 KB of the 770 KB a boot used to pull, parsed on the
-// lock screen for a session that may never open the tab. The engine the
+// tesco.js holds the screen and the workbook importer: ~240 KB of the 770 KB a
+// boot used to pull, parsed on the lock screen for a session that may never open
+// the tab. The engine the
 // dashboard reads is tesco-pay.js, which app.js imports statically (~21 KB of
 // arithmetic), so the tab's figures stay on the dashboard either way.
 //
@@ -1462,7 +1468,7 @@ function tescoLoadingCard() {
 // (mergeStates, the same union the cloud path uses), so it can only ever add:
 // the newest version of each entry wins, tombstones still hold, and nothing
 // already on this device is deleted. storage.js owns the rules for reading the
-// file (parseBackup) so they are pinned in scripts/test-integrity.mjs rather
+// file (parseBackup) so they are covered by scripts/test-app-rules.mjs rather
 // than checked by hand.
 let restoreInput = null;
 
@@ -1768,14 +1774,14 @@ async function requestDurableStorage() {
   } catch { /* unsupported, or refused */ }
 }
 
-/** "1.2 MB · persistent" for the Data menu: the document's own size (localStorage
+/** "1.2 MB · browser keeps this copy" for the Data menu: the document's own size (localStorage
  *  keeps UTF-16, so two bytes a character) and whether the browser has promised
  *  to keep it. */
 async function storageFootprint() {
   const chars = (readStateText() || '').length;
   let durable = false;
   try { durable = !!(navigator.storage && await navigator.storage.persisted()); } catch { /* not supported */ }
-  return `${formatBytes(chars * 2)} \u00b7 ${durable ? 'persistent' : 'best-effort'}`;
+  return `${formatBytes(chars * 2)} \u00b7 ${durable ? 'browser keeps this copy' : 'browser may clear this copy'}`;
 }
 
 // ---------- the GitHub mirror's gap ----------
@@ -3241,7 +3247,7 @@ function funIncomeRow() {
       $('div', { style: 'font-weight:600;' }, 'Fun income'),
       $('div', { class: 'muted', style: 'font-size:11px;margin-top:2px;' },
         short ? `AIB has ${fmt(balanceAt(FUN_INCOME_FROM))}, not enough to move this yet`
-          : `${fmt(pot / 100)} waiting to transfer · ${funIncomeRateOn(today())}% of income since ${friendlyDate(FUN_INCOME_START)}`),
+          : `${fmt(pot / 100)} waiting to transfer · current rate ${funIncomeRateOn(today())}% · income counted from ${friendlyDate(FUN_INCOME_START)} ${FUN_INCOME_START.slice(0, 4)}`),
     ),
     $('div', { style: 'display:flex;align-items:center;gap:10px;' },
       $('span', { style: `font-variant-numeric:tabular-nums;font-weight:600;${balance < 0 ? 'color:var(--negative);' : ''}` }, fmt(balance / 100)),
@@ -4085,7 +4091,7 @@ function refreshTescoPay() {
     trackAction(ledger.undo, 'Tesco pay to Balances');
     toast(`${ledger.note} Refreshed from Tesco Pay.`, ledger.undo, 'Undo');
   } else {
-    toast('Tesco Pay is in step  no recorded pay is missing from Balances.');
+    toast('Tesco Pay is in step - no recorded pay is missing from Balances.');
   }
   render();
 }
@@ -4124,8 +4130,8 @@ function tescoPayNote(created, updated) {
  *  anyone pressing Fill. The rules  create only where the ledger is silent,
  *  follow the recorded figure while the line is still the one this app wrote,
  *  and never bring a deleted line back  live in tesco-pay.js's
- *  `tescoPayLedgerWrites` and are pinned in scripts/test-tesco.mjs. What is here
- *  is the write itself: one entry per pay date, `Tesco pay` on
+ *  `tescoPayLedgerWrites`. What is here is the write itself: one entry per
+ *  pay date, `Tesco pay` on
  *  `TESCO_PAY_METHOD` (the bank the payslip pays into  see the constant's own
  *  note in tesco-pay.js for why it is not the Tesco card) and category misc,
  *  exactly the shape Fill has always written, plus the settings
@@ -5351,7 +5357,7 @@ function accountStatus(methodId) {
   };
   return {
     label: 'Tracking',
-    hint: 'Balance is the running total of all recorded entries for this account.',
+    hint: 'Balance is the running total of entries dated today or earlier for this account.',
   };
 }
 
@@ -5783,7 +5789,7 @@ function buildMenuLevel(id) {
     // A bank's own export, which shares nothing with the format above: the
     // mapper is one screen that makes a file SHAPE readable, and it lives in
     // its own module so a boot never parses it (the menu is the only door).
-    list.append(menuRowEl({ icon: 'download', label: 'Import bank statement', note: 'Date, description and amount  mapped once', onClick: () => { closeAppMenu(); openBankImport(); } }));
+    list.append(menuRowEl({ icon: 'download', label: 'Import bank statement', note: 'Date, description and amount - mapped once', onClick: () => { closeAppMenu(); openBankImport(); } }));
     list.append(menuRowEl({ icon: 'download', label: 'Restore from backup', note: 'Merges a .json export back in', onClick: () => { closeAppMenu(); openRestorePicker(); } }));
     // Only offered when there IS one: a document loadState could not parse is
     // parked under a quarantine key, and until now nothing could reach it.
@@ -6065,7 +6071,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
   let splitOn = false;
   const splitRows = [];
   const SLICE_METHODS = allMethods().map(m => m.id);
-  const splitToggle = $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;margin-top:8px;min-height:24px;', onClick: () => {
+  const splitToggle = $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;margin-top:8px;min-height:44px;', onClick: () => {
     splitOn = !splitOn;
     if (splitOn && splitRows.length === 0) {
       splitRows.push({ method: data.method || 'AIB', amount: String(data.amount || '') });
@@ -6490,10 +6496,10 @@ function monthNumbersCard(key, now) {
   // rule the pulse uses for its own figures.
   const paceColor = delta === null || delta === 0 ? ''
     : delta > 0 ? 'var(--negative)' : 'var(--positive)';
-  const paceText = weekNow === 0 && weekBefore === 0 ? 'nothing spent in either week'
+  const paceText = weekNow === 0 && weekBefore === 0 ? 'nothing spent in either 7-day period'
     : weekBefore === 0 ? 'nothing in the seven days before'
-    : delta === 0 ? 'level with the week before'
-    : `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}% vs the week before`;
+    : delta === 0 ? 'level with the previous 7 days'
+    : `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}% vs the previous 7 days`;
 
   const biggest = spends.length
     ? spends.reduce((a, b) => (b.amount > a.amount ? b : a))
@@ -6513,14 +6519,14 @@ function monthNumbersCard(key, now) {
     $('div', { class: 'row between', style: 'margin-bottom:16px;' },
       $('span', { class: 'eyebrow' }, 'Month in numbers'),
       // The one link this card carries goes where the rest of the numbers live.
-      $('a', { href: '#insights', class: 'muted', style: 'font-size:11px;text-decoration:none;' }, 'Full picture in Insights →'),
+      $('a', { href: '#insights', class: 'muted', style: 'font-size:11px;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;' }, 'Full picture in Insights →'),
     ),
     // auto-fit, not a fixed count: the card is a half-width column when the row
     // it lands in has a partner and a full-width strip when it closes one, and
     // the cells have to fill whichever it is (132px is the narrowest track a
     // phone's 2-up still fits inside).
     $('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:16px 18px;' },
-      cell('This week', fmt(weekNow), paceText, paceColor || null,
+      cell('Last 7 days', fmt(weekNow), paceText, paceColor || null,
         'Everything spent in the last seven days, today included.'),
       cell('Biggest buy', biggest ? fmt(biggest.amount) : '\u00b7',
         biggest ? `${biggest.details || categoryLabel(biggest.category)} · ${friendlyDate(biggest.date)}`
@@ -6611,9 +6617,9 @@ function stat(label, value, color, hint, note) {
   return $('div', null,
     $('div', { class: 'eyebrow', title: hint || null, style: hint ? 'cursor:help;' : null },
       label,
-      // The marker is decorative and the sentence lives in the title, so a
-      // reader hears the term and not "info circle".
+      // The marker is decorative; the hint is also available to screen readers.
       hint ? $('span', { 'aria-hidden': 'true', style: 'margin-left:4px;opacity:.65;' }, '\u24d8') : null,
+      hint ? $('span', { class: 'sr-only' }, ': ' + hint) : null,
     ),
     $('div', { class: 'display-num', style: `font-size:${isNarrow() ? '18px' : '22px'};margin-top:4px;${color ? `color:${color};` : ''}` }, value),
     note ? $('div', { class: 'stat-note' }, note) : null,
@@ -6633,7 +6639,7 @@ function cashWidget() {
   const hasAny = tipLines.length > 0;
 
   let tipTimeout;
-  const wrapper = $('span', { style: 'position:relative;display:inline-flex;align-items:center;gap:6px;cursor:pointer;' },
+  const wrapper = $('button', { type: 'button', style: 'position:relative;display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:0;border:none;background:transparent;color:inherit;font:inherit;' },
     $('span', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;' }, 'Cash '),
     $('span', { class: 'display-num', style: `font-size:16px;color:${total > 0 ? 'var(--accent)' : 'var(--muted)'};` }, fmt(total)),
   );
@@ -6651,7 +6657,7 @@ function cashWidget() {
     oldTip.remove();
   }
   if (hasAny) {
-    const tip = $('div', { class: 'cash-tip', style: 'position:fixed;padding:12px 16px;background:var(--ink);color:var(--bg);border-radius:10px;font-size:12px;line-height:1.7;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:200;box-shadow:0 4px 16px rgba(0,0,0,0.18);' },
+    const tip = $('div', { class: 'cash-tip', role: 'tooltip', 'aria-hidden': 'true', style: 'position:fixed;padding:12px 16px;background:var(--ink);color:var(--bg);border-radius:10px;font-size:12px;line-height:1.7;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:200;box-shadow:0 4px 16px rgba(0,0,0,0.18);' },
       ...tipLines.map(l => $('div', null, l)),
       $('div', { style: 'margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.22);font-weight:600;' }, `Total: ${fmt(total)}`),
     );
@@ -6668,10 +6674,12 @@ function cashWidget() {
       const below = r.bottom + 8;
       tip.style.top = `${below + tipH <= window.innerHeight - 8 ? below : Math.max(8, r.top - tipH - 8)}px`;
     };
-    const showTip = () => { positionTip(); tip.style.opacity = '1'; };
-    const hideTip = () => { tip.style.opacity = '0'; };
+    const showTip = () => { positionTip(); tip.style.opacity = '1'; tip.setAttribute('aria-hidden', 'false'); };
+    const hideTip = () => { tip.style.opacity = '0'; tip.setAttribute('aria-hidden', 'true'); };
     wrapper.addEventListener('mouseenter', () => { clearTimeout(tipTimeout); showTip(); });
     wrapper.addEventListener('mouseleave', () => { tipTimeout = setTimeout(hideTip, 150); });
+    wrapper.addEventListener('focus', () => { clearTimeout(tipTimeout); showTip(); });
+    wrapper.addEventListener('blur', () => { clearTimeout(tipTimeout); hideTip(); });
     // Scrolling moves the widget away from under the cursor - never leave the
     // tip floating at a stale position. The handler is module-level so a
     // re-render removes the previous one instead of stacking duplicates.
@@ -6695,7 +6703,7 @@ function voucherWidget() {
   // as "not supported" rather than "nothing recorded". A muted €0.00 says which
   // of the two it is, and stays the way into the editor.
   const over = amount > voucherLimit();
-  const wrapper = $('span', { style: 'position:relative;display:inline-flex;align-items:center;gap:6px;cursor:pointer;', title: 'Tesco paper vouchers - click to edit' },
+  const wrapper = $('button', { type: 'button', style: 'position:relative;display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:0;border:none;background:transparent;color:inherit;font:inherit;', title: 'Tesco paper vouchers - click to edit' },
     $('span', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;' }, 'Vouchers '),
     $('span', { class: 'display-num', style: `font-size:16px;color:${over ? 'var(--negative)' : 'var(--muted)'};` }, fmt(amount)),
   );
@@ -6805,7 +6813,7 @@ function openMethodManager() {
         $('div', { class: 'muted', style: 'font-size:11px;margin-top:2px;overflow-wrap:anywhere;' },
           `${isBase(method.id) ? 'Built-in' : 'Your own'} · ${usageText(method.id)}`),
       ),
-      $('button', { type: 'button', class: 'btn-link', 'aria-label': `${verb} ${method.label}`, style: `font-size:12px;min-height:32px;flex-shrink:0;${removed || isBase(method.id) ? '' : 'color:var(--negative);'}`, onClick: () => {
+      $('button', { type: 'button', class: 'btn-link', 'aria-label': `${verb} ${method.label}`, style: `font-size:12px;min-height:44px;flex-shrink:0;${removed || isBase(method.id) ? '' : 'color:var(--negative);'}`, onClick: () => {
         const before = setRemoved(method.id, !removed);
         if (removed) {
           trackAction(() => { state.settings.methodHidden = before; persist(); }, `Restored method "${method.label}"`);
@@ -6853,7 +6861,7 @@ function openMethodManager() {
       $('div', null,
         $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Payment methods'),
         $('div', { class: 'muted', style: 'font-size:11px;margin-top:4px;line-height:1.45;' },
-          'What the entry form offers and what the Balances screen lists. Removing one hides it from both  records you already saved keep it.'),
+          'What the entry form offers and what the Balances screen lists. Removing a method hides it from the entry form; accounts and gift cards also leave Balances. Records you already saved keep it.'),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ),
@@ -7925,7 +7933,7 @@ function openSyncSettings() {
 
     // Endpoint + password form
     const endpointInput = $('input', { type: 'text', value: s.endpoint, 'aria-label': 'Sync endpoint URL', placeholder: DEFAULT_SYNC_ENDPOINT, autocomplete: 'off' });
-    const passwordInput = $('input', { type: 'password', value: s.password || '', 'aria-label': 'App password', placeholder: 'the password you set on the Worker', autocomplete: 'new-password' });
+    const passwordInput = $('input', { type: 'password', value: s.password || '', 'aria-label': 'App password', placeholder: 'the app password set for this deployment', autocomplete: 'new-password' });
 
     const saveBtnLabel = $('span', null, 'Save & test');
     const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', onClick: async () => {
@@ -7957,7 +7965,7 @@ function openSyncSettings() {
         // Say so when the stored value is not quite what was typed: silently
         // keeping a different string than the one on screen is how the next
         // "the password is right and it still fails" starts.
-        toast(newPassword === typedPassword ? 'Connected.' : 'Connected. Saved without the space at the end  a password is compared exactly.');
+        toast(newPassword === typedPassword ? 'Connected.' : 'Connected. Saved without the space at the end - a password is compared exactly.');
         notifySyncChange();
         renderBody();
         render();
@@ -8511,7 +8519,7 @@ function notificationAge(ts) {
   const mins = Math.round(secs / 60);
   if (mins < 60) return `${mins}m ago`;
   const hours = Math.round(mins / 60);
-  return hours < 24 ? `${hours}h ago` : friendlyDate(new Date(ts).toISOString().slice(0, 10));
+  return hours < 24 ? `${hours}h ago` : friendlyDate(localDateKey(new Date(ts)));
 }
 
 function openNotifications() {
@@ -8893,7 +8901,7 @@ function _render() {
   // columns fit without horizontal scrolling; every other route keeps the
   // 980px reading column. The attribute drives .shell/.history-row overrides
   // and the footer width in styles.css.
-  if (route === 'history' && window.matchMedia && window.matchMedia('(min-width: 1024px)').matches) {
+  if (route === 'history' && state.entries.length > 0 && window.matchMedia && window.matchMedia('(min-width: 1024px)').matches) {
     document.body.setAttribute('data-wide', '');
   } else {
     document.body.removeAttribute('data-wide');
@@ -8901,15 +8909,17 @@ function _render() {
   // Whether this render is a route change or a repaint of the screen already up.
   // It no longer decides an animation  a route change animates nothing  only
   // where the page sits and who holds focus once it has drawn.
+  const firstRender = lastRenderedRoute === null;
   const routeChanged = route !== lastRenderedRoute;
   lastRenderedRoute = route;
+  if (routeChanged && !firstRender) document.title = 'cents. - ' + titleFor(route);
   const screen = $('main', { class: 'shell screen', id: 'screen', tabindex: '-1' });
   // ONE h1 per page. The routes that draw their own visible page title (New
-  // entry, History, Balances, Insights) own it; a route drawn without one
-  // (Dashboard, Tesco Pay) gets this hidden heading instead, and it doubles as
+  // entry, History, Balances, Insights, Tesco Pay) own it; a route drawn
+  // without one (Dashboard) gets this hidden heading instead, and it doubles as
   // the skip link's landing target. Adding it unconditionally put two h1
   // elements in the document on every route with a visible title.
-  if (!['add', 'history', 'balances', 'insights'].includes(route)) {
+  if (!['add', 'history', 'balances', 'insights', 'tesco'].includes(route)) {
     screen.appendChild($('h1', { class: 'sr-only' }, titleFor(route)));
   }
   switch (route) {
@@ -8983,9 +8993,11 @@ function _render() {
     const form = main.querySelector('[data-route-initial-focus="true"]');
     const target = form?.querySelector(`#${form.dataset.firstFocus || 'f-amount'}`);
     target?.focus({ preventScroll: true });
+  } else if (routeChanged && !firstRender) {
+    screen.focus({ preventScroll: true });
   }
 
-  main.appendChild($('footer', { style: 'max-width:var(--shell-max,980px);margin:0 auto;padding:32px 28px 64px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;border-top:1px solid var(--line);' },
+  main.appendChild($('footer', { style: 'max-width:var(--shell-max,980px);margin:0 auto;padding:32px 28px calc(96px + env(safe-area-inset-bottom, 0px));color:var(--muted);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;border-top:1px solid var(--line);' },
     $('span', null, String(state.entries.length), ` entr${state.entries.length === 1 ? 'y' : 'ies'} \u00b7 `, getSyncSettings().enabled ? 'cloud-synced' : 'stored locally'),
     $('span', { style: 'display:flex;justify-content:flex-end;flex-wrap:wrap;gap:0 8px;align-items:center;' },
       $('a', {
@@ -8996,6 +9008,10 @@ function _render() {
       }, 'Parth Soni · Portfolio'),
       $('button', { type: 'button', class: 'footer-action', onClick: () => {
         const startY = window.scrollY;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          window.scrollTo(0, 0);
+          return;
+        }
         window.scrollTo({ top: 0, behavior: 'smooth' });
         // Some embedded webviews have smooth scrolling disabled and silently
         // ignore the options form of scrollTo; jump instantly when nothing
@@ -9127,7 +9143,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const now = Date.now();
       if (now - updateToastShownAt > 15000) {
         updateToastShownAt = now;
-        toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;' }, iconSpan('cloud', 'sm'), 'Update ready  refresh to get the latest version.'));
+        toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;' }, iconSpan('cloud', 'sm'), 'Update ready - refresh to get the latest version.'));
       }
     } catch (e) {}
   }
@@ -9158,6 +9174,25 @@ window.addEventListener('DOMContentLoaded', () => {
       setInterval(() => {
         if (!document.hidden && Date.now() - lastUpdateCheck > 30000) askWorkerToCheckForUpdate();
       }, 60000);
+      // Warm the offline shell after first paint instead of during install, so
+      // activating the worker never waits on 61 cache fills.
+      let shellWarmed = false;
+      const warmShell = () => {
+        if (shellWarmed || !navigator.serviceWorker.controller) return;
+        shellWarmed = true;
+        navigator.serviceWorker.controller.postMessage({ type: 'centsWarmShell' });
+      };
+      const warmShellSoon = () => {
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(warmShell, { timeout: 4000 });
+        } else {
+          setTimeout(warmShell, 1500);
+        }
+      };
+      if (navigator.serviceWorker.controller) warmShellSoon();
+      else if (navigator.serviceWorker.addEventListener) {
+        navigator.serviceWorker.addEventListener('controllerchange', warmShellSoon, { once: true });
+      }
     } catch (e) {}
   }
   // Lock background scroll while any modal (or the pin-lock/onboarding

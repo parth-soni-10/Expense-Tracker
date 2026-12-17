@@ -315,7 +315,7 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
   okTrue('the Tesco screen appends the holiday card', /screen\.appendChild\(buildHolidayCard\(\)\);/.test(tesco));
   okTrue('the card derives from the one engine, with the live tables', /holidayBalance\(shifts\(\), holiday\(\), rates, isoLocal\(now\)\)/.test(tesco));
   okTrue('the weekly note names the rate from the constant, not a literal',
-    /HOLIDAY_ACCRUAL_PCT\}% of each week's hours/.test(tesco) && /Next: \$\{HOLIDAY_ACCRUAL_PCT\}/.test(tesco));
+    /HOLIDAY_ACCRUAL_PCT\}% of each week's worked hours/.test(tesco) && /Next: \$\{HOLIDAY_ACCRUAL_PCT\}/.test(tesco));
   okTrue('the opening figure is dated the day it is typed',
     /anchorDate: holiday\(\)\.anchorDate \|\| isoLocal\(now\)/.test(tesco));
   okTrue('the three fields are named for the reader',

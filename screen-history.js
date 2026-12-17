@@ -232,7 +232,7 @@ export function screenHistory() {
   // into the panel rows, so nothing the pills said was lost, and the screen
   // keeps one filter row instead of three.
   const methodFilterRow = $('div', { class: 'no-print', style: 'display:flex;align-items:center;gap:10px;padding:0 0 16px;border-bottom:1px solid var(--line);margin-bottom:8px;' });
-  methodFilterRow.appendChild($('span', { class: 'eyebrow', style: 'font-size:10px;' }, 'Account'));
+  methodFilterRow.appendChild($('span', { class: 'eyebrow' }, 'Account'));
   const methodHost = $('span', { style: 'display:inline-flex;' });
   methodFilterRow.appendChild(methodHost);
   const methodChoices = [{ id: 'all', label: 'All accounts', glyph: 'grid', hint: frameEntries.length }];
@@ -296,7 +296,7 @@ export function screenHistory() {
   typeFilterRow.setAttribute('data-rs-radius', '6');
   typeFilterRow.setAttribute('data-rs-stretch', '80');
   typeFilterRow.setAttribute('data-rs-squash', '2');
-  typeFilterRow.appendChild($('span', { class: 'eyebrow', style: 'align-self:center;margin-right:4px;font-size:10px;' }, 'Type'));
+  typeFilterRow.appendChild($('span', { class: 'eyebrow', style: 'align-self:center;margin-right:4px;' }, 'Type'));
   const TYPE_PILLS = [['all', 'All'], ['expense', 'Spending'], ['credit', 'Income'], ['transfer', 'Transfers'], ['note', 'Notes'], ['adjustment', 'Adjustments']];
   for (const [value, label] of TYPE_PILLS) {
     const count = typeCounts[value] || 0;

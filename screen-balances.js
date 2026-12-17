@@ -37,7 +37,7 @@ export function screenBalances() {
     $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px;' },
       $('div', null,
         $('div', { class: 'eyebrow' }, 'Account balances'),
-        $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Account balances are the running total of all recorded entries.'),
+        $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Account balances are the running total of entries dated today or earlier.'),
       ),
       accountSummary ? $('span', { class: 'muted', style: 'font-size:11px;' }, accountSummary) : null,
     ),
@@ -51,7 +51,7 @@ export function screenBalances() {
       ...renderAccountBalanceRows({
         editable: true,
         secondaryFor: (id) => accountProjectionText(id),
-        secondaryHintFor: () => 'Where this account lands in 30 days: its balance on that date  entries already recorded for a future day included  plus every recurring item scheduled on it in between, if each one lands. Ordinary spending is not projected here.',
+        secondaryHintFor: () => 'Where this account lands in 30 days: its balance on that date - entries already recorded for a future day included - plus every recurring item scheduled on it in between, if each one lands. Ordinary spending is not projected here.',
       }),
       ...(methodIsHidden('RS') ? [] : [funIncomeRow()]),
     ),

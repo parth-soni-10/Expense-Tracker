@@ -448,6 +448,7 @@
           // unstyled. This gates the HANDOFF only - it no longer gates the floor
           // clock - and it is long done before the app's own boot on every
           // measured profile.
+          if (Date.now() - st.shownAt >= HARD_BACKSTOP) return hide();
           var sheets = document.querySelectorAll('link[data-async-css]');
           for (var s = 0; s < sheets.length; s++) {
             if (sheets[s].media !== 'all') { setTimeout(check, 120); return; }
@@ -457,7 +458,6 @@
           // cannot flash. No fixed hold: whatever is last is the wait.
           var booted = window.__centsBooted || (mount && mount.children.length > 0);
           if (booted && st.logoDone && Date.now() - st.shownAt >= MIN_VISIBLE) return hide();
-          if (Date.now() - st.shownAt >= HARD_BACKSTOP) return hide();
           setTimeout(check, 60);
         }
         check();

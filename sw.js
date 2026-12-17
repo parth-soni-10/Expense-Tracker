@@ -2,11 +2,12 @@
  *
  * Install stays instant: the worker never awaits a precache, so Chrome marks
  * the app installable the moment it activates (a heavyweight addAll() here is
- * exactly the "install never appears" bug this avoids). Instead the shell is
- * warmed in the background - each entry individually caught so one failure can
- * never fail the worker - which lets the first visit still populate the cache
- * for a later offline open. The runtime cache below fills in anything the warm
- * missed, so offline boot is guaranteed after one full online visit.
+ * exactly the "install never appears" bug this avoids). Instead the page asks
+ * the worker to warm the shell after first paint via `centsWarmShell` - each
+ * entry individually caught so one failure can never fail the worker - which
+ * lets the first visit still populate the cache for a later offline open. The
+ * runtime cache below fills in anything the warm missed, so offline boot is
+ * guaranteed after one full online visit.
  *
  * Network-first: every request tries the network and only falls back to a
  * cached copy when offline. It never serves stale content while online.
@@ -102,12 +103,19 @@ const SHELL = [
 
 self.addEventListener('install', () => {
   self.skipWaiting();
-  // Fire-and-forget warm: populates the cache during this first visit without
-  // gating activation. The controlled page keeps the worker alive long enough
-  // for these to complete in practice.
-  caches.open(CACHE).then((c) => {
-    SHELL.forEach((url) => c.add(url).catch(() => {}));
-  });
+});
+
+self.addEventListener('message', (event) => {
+  if (!event.data || event.data.type !== 'centsWarmShell') return;
+  // Warm after first paint, not during install: waitUntil keeps the worker
+  // alive until the fills finish. Each entry is caught so one failure cannot
+  // fail the rest of the shell.
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    for (const url of SHELL) {
+      try { await cache.add(url); } catch (err) { /* one miss must not fail the warm */ }
+    }
+  })());
 });
 
 self.addEventListener('activate', (e) => {
@@ -138,12 +146,12 @@ self.addEventListener('fetch', (e) => {
     && !url.pathname.startsWith('/api/')
     && !url.pathname.startsWith('/.netlify/')
     && !e.request.headers.has('X-Cents-Password');
-  // `cache: 'no-store'` stops the browser's own HTTP cache from short-circuiting
-  // the network, so a redeployed build is always fetched fresh while online.
-  // The success copy below still populates the offline cache, so a later
-  // offline open gets the most recently downloaded version.
+  // `cache: 'no-cache'` forces the browser to revalidate with the server using
+  // ETag, so a redeployed build is always fetched fresh while online. The
+  // success copy below still populates the offline cache, so a later offline
+  // open gets the most recently downloaded version.
   e.respondWith(
-    fetch(e.request, { cache: 'no-store' })
+    fetch(e.request, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.ok && cacheable) {
           // Both clones are taken in THIS tick. The page consumes the response

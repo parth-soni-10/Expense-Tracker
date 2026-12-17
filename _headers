@@ -87,6 +87,12 @@ https://:version.:project.pages.dev/*
   Content-Type: image/png
   Cache-Control: no-cache, must-revalidate
 
+# The manifest screenshot, referenced by manifest.json - it must ship and be
+# typed as PNG, and it revalidates like the other images.
+/screenshots/dashboard-desktop.png
+  Content-Type: image/png
+  Cache-Control: no-cache, must-revalidate
+
 # /.well-known/ is the one dot-directory a CDN does serve, and it is the only
 # place a Digital Asset Links file can live. The content type is not optional
 # (Google's verifier rejects a file served as text/plain) and revalidating
@@ -111,12 +117,12 @@ https://:version.:project.pages.dev/*
 #     iframed (clickjacking the lock screen or a destructive action). The portal
 #     lists the dashboards it frames and this one is not among them, which is
 #     the same choice the Irish Visa Tracker makes; adding it there later means
-#     naming the portal origin here, and tools/check-embed.mjs is what notices.
-  #   * Content-Security-Policy — default-deny with allowances for the app's real
-  #     needs. script-src carries SHA-256 hashes of the four inline boot scripts
-  #     in index.html (SW register, boot-fail diagnostic, splash removal, and the
-  #     stylesheet's non-blocking apply); edit any of them and you MUST re-hash
-  #     them or the app fails to boot
+#     naming the portal origin here.
+#   * Content-Security-Policy — default-deny with allowances for the app's real
+#     needs. script-src carries SHA-256 hashes of the five inline scripts in
+#     index.html (SW register, boot-fail diagnostic, splash removal, the
+#     stylesheet's non-blocking apply, and the component loader); edit any of
+#     them and you MUST re-hash them or the app fails to boot
 #     (check-csp-hashes.mjs fails the suite otherwise).
 #     'unsafe-inline' is limited to styles, which the UI sets as attributes.
 #     connect-src allows any https endpoint because the sync proxy can be
@@ -141,4 +147,4 @@ https://:version.:project.pages.dev/*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   Permissions-Policy: camera=(self), geolocation=(), microphone=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=(), screen-wake-lock=(), browsing-topics=(), attribution-reporting=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-cctx14kqXaAcz9buKo78H7P/X/XCVUXpzTkddvAl0Fg=' 'sha256-PcEOvGll5vMYmiJ4egJehRJa5fvnbXmkeSAfQHT0Svs=' 'sha256-WPwNgpIFGjju5oV6j6rXvqImJFyVzq7VM35WgSYXj9s=' 'sha256-raRC8dlAuQD8RzeiUAGWNjHEqczkzZpw0aUzq1Tv6jY=' 'sha256-weJf2/gREXDa0z39hFCe/t6GwGYN0cb8oAzsNf19Ut0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data:; font-src 'self'; connect-src 'self' https: http://localhost:*; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-cctx14kqXaAcz9buKo78H7P/X/XCVUXpzTkddvAl0Fg=' 'sha256-PcEOvGll5vMYmiJ4egJehRJa5fvnbXmkeSAfQHT0Svs=' 'sha256-b/7iMU3YJpwXUyTxFzq1mP+b9gPOFqhqCZVjciun92I=' 'sha256-raRC8dlAuQD8RzeiUAGWNjHEqczkzZpw0aUzq1Tv6jY=' 'sha256-weJf2/gREXDa0z39hFCe/t6GwGYN0cb8oAzsNf19Ut0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data:; font-src 'self'; connect-src 'self' https: http://localhost:*; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
