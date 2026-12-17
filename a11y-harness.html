@@ -120,22 +120,28 @@ function audit(doc) {
   const labelled = new Map();
   const unlabelledFields = [];
   const noAlt = [];
+  // Anything aria-hidden is out of the accessibility tree (GlideSelect keeps
+  // its native select there), so it is not an unnamed control, a duplicate
+  // label or an unlabelled field a reader could meet.
+  const hiddenFromAT = (el) => !!el.closest('[aria-hidden="true"]');
   for (const scope of scopes(doc)) {
     for (const el of scope.querySelectorAll(NAME_SELECTORS)) {
+      if (hiddenFromAT(el)) continue;
       if (!nameOf(doc, el)) unnamed.push(describe(el));
     }
     for (const el of scope.querySelectorAll('[aria-label]')) {
+      if (hiddenFromAT(el)) continue;
       const key = el.getAttribute('aria-label');
       labelled.set(key, (labelled.get(key) || 0) + 1);
     }
     for (const el of scope.querySelectorAll('input, select, textarea')) {
-      if (el.type === 'hidden') continue;
+      if (el.type === 'hidden' || hiddenFromAT(el)) continue;
       const id = el.id;
       const has = el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.closest('label')
         || (id && doc.querySelector(`label[for="${CSS.escape(id)}"]`));
       if (!has) unlabelledFields.push(describe(el));
     }
-    for (const img of scope.querySelectorAll('img')) if (!img.hasAttribute('alt')) noAlt.push(describe(img));
+    for (const img of scope.querySelectorAll('img')) if (!img.hasAttribute('alt') && !hiddenFromAT(img)) noAlt.push(describe(img));
   }
   const dupes = [...labelled.entries()].filter(([, n]) => n > 1).map(([key, n]) => `${key} x${n}`);
   return { unnamed, dupes, unlabelledFields, noAlt, scopes: scopes(doc).length };

@@ -123,7 +123,8 @@
     this.trigger.setAttribute('aria-haspopup', 'listbox');
     this.trigger.setAttribute('aria-expanded', 'false');
     this.trigger.setAttribute('aria-controls', this.id + '-list');
-    this.trigger.setAttribute('aria-label', opts.label || labelFor(el));
+    this._nativeLabel = el.getAttribute('aria-label');
+    this.trigger.setAttribute('aria-label', opts.label || this._nativeLabel || labelFor(el));
 
     var caption = opts.caption || el.getAttribute('data-glide-caption');
     if (caption) {
@@ -150,7 +151,7 @@
     this.list.className = 'glide-select__list';
     this.list.id = this.id + '-list';
     this.list.setAttribute('role', 'listbox');
-    this.list.setAttribute('aria-label', this.trigger.getAttribute('aria-label'));
+    this.list.setAttribute('aria-labelledby', this.trigger.id);
     this.pill = document.createElement('span');
     this.pill.className = 'glide-select__pill';
     this.pill.setAttribute('aria-hidden', 'true');
@@ -171,6 +172,10 @@
     // focus". The chip is that same control, so focus moves to it first.
     if (document.activeElement === el) this.trigger.focus({ preventScroll: true });
     el.setAttribute('aria-hidden', 'true');
+    // The chip now carries the name; the hidden native control must not repeat
+    // the same aria-label in the accessibility tree (or in the app's addressed
+    // identity lookups). destroy() puts it back.
+    if (this._nativeLabel) el.removeAttribute('aria-label');
     // The app's own initial-focus calls (a form that focuses its first field,
     // the setup wizard's account step) put focus on the NATIVE control, which
     // is out of the accessibility tree - Chrome logs it as a blocked
@@ -604,6 +609,7 @@
     this.el.classList.remove(NATIVE);
     this.el.removeAttribute('aria-hidden');
     this.el.removeAttribute('tabindex');
+    if (this._nativeLabel) this.el.setAttribute('aria-label', this._nativeLabel);
     instances.delete(this.el);
   };
 
