@@ -6613,13 +6613,47 @@ function emptyStateCard({ icon = 'receipt', title, blurb, actionLabel = null, ac
   );
 }
 
+/** Read the definition of one KPI. A real dialog rather than a hover-only
+ *  title: touch screens have no hover, and Escape/backdrop/Close all dismiss
+ *  it through the same pattern every other modal in the app uses. */
+function openStatInfo(label, hint, opener) {
+  if (!hint) return;
+  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const modal = $('div', {
+    class: 'modal stat-info-modal', role: 'dialog', 'aria-modal': 'true',
+    'aria-label': `About ${label}`, tabindex: '-1', style: 'max-width:400px;',
+  });
+  const close = () => {
+    document.removeEventListener('keydown', onEsc, true);
+    bg.remove();
+    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+  };
+  const onEsc = (ev) => {
+    if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); }
+  };
+  document.addEventListener('keydown', onEsc, true);
+  modal.append(
+    $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;' },
+      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:22px;line-height:1.25;margin:0;' }, label),
+      $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
+    ),
+    $('p', { class: 'muted', style: 'font-size:14px;line-height:1.6;margin:0;overflow-wrap:anywhere;' }, hint),
+  );
+  bg.appendChild(modal);
+  document.body.appendChild(bg);
+}
+
 function stat(label, value, color, hint, note) {
+  const infoBtn = hint ? $('button', {
+    type: 'button', class: 'stat-info-btn', 'aria-label': `About ${label}`,
+    onClick: () => openStatInfo(label, hint, infoBtn),
+  }, $('span', { 'aria-hidden': 'true' }, '\u24d8')) : null;
   return $('div', null,
+    // The title stays as the no-JS hover fallback; the button opens the same
+    // hint as a readable dialog on click, tap, Enter or Space.
     $('div', { class: 'eyebrow', title: hint || null, style: hint ? 'cursor:help;' : null },
       label,
-      // The marker is decorative; the hint is also available to screen readers.
-      hint ? $('span', { 'aria-hidden': 'true', style: 'margin-left:4px;opacity:.65;' }, '\u24d8') : null,
-      hint ? $('span', { class: 'sr-only' }, ': ' + hint) : null,
+      infoBtn,
     ),
     $('div', { class: 'display-num', style: `font-size:${isNarrow() ? '18px' : '22px'};margin-top:4px;${color ? `color:${color};` : ''}` }, value),
     note ? $('div', { class: 'stat-note' }, note) : null,
@@ -8231,7 +8265,8 @@ function dashboardPulse(key, expenseSum, runningBalance) {
       if (p) { hours += p.hours; pay += p.gross; }
     }
     tescoWeek = stat('Tesco week', `${r2(hours)}h · ${fmt(r2(pay))}`,
-      hours > 0 ? 'var(--positive)' : '');
+      hours > 0 ? 'var(--positive)' : '',
+      'Hours and gross pay from rota shifts in this Sunday-to-Saturday pay week.');
   }
 
   return $('div', { class: 'card financial-pulse', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
@@ -8253,7 +8288,9 @@ function dashboardPulse(key, expenseSum, runningBalance) {
         forecast.projectedReady ? 'var(--negative)' : null,
         'Where the month lands at your current pace. Needs 7 days and 3 variable spending entries.',
         projectionNeed ? `${projectionNeed} to go` : null),
-      forecast.budget && forecast.projectedReady ? stat('Remaining', fmt(forecast.remaining)) : stat('Balance', fmt(runningBalance)),
+      forecast.budget && forecast.projectedReady
+        ? stat('Remaining', fmt(forecast.remaining), null, 'Your monthly budget minus the projected spend for this month.')
+        : stat('Balance', fmt(runningBalance), null, 'Today\u2019s total balance across your account methods, from entries dated today or earlier.'),
       monthBudget ? stat('Safe today', fmt(safeToday), remainingBudget <= 0 ? 'var(--negative)' : '', 'What is left of this month\u2019s budget, shared over the days left in it.') : null,
       stat('Avg / day', fmt(forecast.dailyAverage), 'var(--negative)', 'This month\u2019s variable spending divided by the days elapsed \u2014 fixed bills left out.'),
       monthBudget && expenseSum > 0 && forecast.projectedReady ? stat('Burn rate', (() => {
