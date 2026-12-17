@@ -566,23 +566,29 @@ export function screenHistory() {
     queueMicrotask(() => modal.focus());
   }
 
-  const tableWrap = $('div', { class: 'card history-table', style: 'overflow-x:auto;padding:0;' });
+  // The phone layout is a stack of cards with swipe wrappers between the rows,
+  // so the table role only belongs to the wide layout where rows sit directly
+  // inside it. On a phone the row/cell roles would be invalid without a table
+  // parent and the header is hidden anyway.
+  const tableMode = !isNarrow() && visible.length > 0;
+  const tableWrap = $('div', { class: 'card history-table', role: tableMode ? 'table' : null, 'aria-label': tableMode ? 'Transactions' : null, style: 'overflow-x:auto;padding:0;' });
   if (visible.length === 0) {
     tableWrap.appendChild($('div', { class: 'empty' }, emptyIcon('receipt'), searchQuery ? ' No results for this search.' : activeDay ? ` No entries on ${friendlyDate(activeDay)}.` : ' Nothing here for this filter.'));
   } else {
-    tableWrap.appendChild($('div', { role: 'row', class: 'history-head-row' },
-      $('span', { role: 'columnheader' }, $('input', { type: 'checkbox', 'data-bulk': '', 'aria-label': 'Select all visible', title: 'Select all visible', onChange: (ev) => {
+    const headRole = tableMode ? 'columnheader' : null;
+    tableWrap.appendChild($('div', { role: tableMode ? 'row' : null, class: 'history-head-row' },
+      $('span', { role: headRole }, $('input', { type: 'checkbox', 'data-bulk': '', 'aria-label': 'Select all visible', title: 'Select all visible', onChange: (ev) => {
         selected.clear();
         if (ev.target.checked) for (const e of visible) selected.add(e.id);
         tableWrap.querySelectorAll('input[data-bulk]').forEach(cb => { if (cb !== ev.target) cb.checked = ev.target.checked; });
         syncBulkBar();
       } })),
-      $('span', { role: 'columnheader' }, 'Date'),
-      $('span', { role: 'columnheader' }, 'Description'),
-      $('span', { role: 'columnheader', style: 'text-align:right;' }, 'Amount'),
-      $('span', { role: 'columnheader', style: 'text-align:right;', title: 'Balance immediately after this entry' }, 'After entry'),
-      $('span', { role: 'columnheader' }, 'Method'),
-      $('span', { role: 'columnheader', class: 'sr-only' }, 'Actions'),
+      $('span', { role: headRole }, 'Date'),
+      $('span', { role: headRole }, 'Description'),
+      $('span', { role: headRole, style: 'text-align:right;' }, 'Amount'),
+      $('span', { role: headRole, style: 'text-align:right;', title: 'Balance immediately after this entry' }, 'After entry'),
+      $('span', { role: headRole }, 'Method'),
+      $('span', { role: headRole, class: 'sr-only' }, 'Actions'),
     ));
 
     // Split-payment legs sharing a splitId render as one grouped row so a mixed
@@ -660,22 +666,23 @@ export function screenHistory() {
         host.appendChild(pill);
         return { host, pill, leg: l };
       }) : null;
-      const row = $('div', { class: `history-row ${rowType}`, role: 'row', tabindex: '0', ...(swipeable ? { 'data-swipe-row': '', 'data-swipe-label': 'Entry actions', 'data-swipe-full': 'off' } : null), 'data-id': isGroup ? item.id : e.id, 'data-tl-label': friendlyDate(e.date), 'aria-label': `${isGroup ? 'Edit split payment for' : 'Edit entry'} ${rowLabel}`, onClick: (ev) => { if (ev.target.closest('input[data-bulk]')) return; openRow(); }, onKeydown: (ev) => { if (ev.target.closest('input')) return; if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openRow(); } } },
-        $('span', { role: 'cell', class: 'history-cell-check' }, $('input', { type: 'checkbox', 'data-bulk': '', checked: selectAll.every(id => selected.has(id)) ? true : null, 'aria-label': `Select ${rowLabel}`, onClick: (ev) => ev.stopPropagation(), onChange: (ev) => {
+      const cellRole = tableMode ? 'cell' : null;
+      const row = $('div', { class: `history-row ${rowType}`, role: tableMode ? 'row' : null, tabindex: '0', ...(swipeable ? { 'data-swipe-row': '', 'data-swipe-label': 'Entry actions', 'data-swipe-full': 'off' } : null), 'data-id': isGroup ? item.id : e.id, 'data-tl-label': friendlyDate(e.date), 'aria-label': `${isGroup ? 'Edit split payment for' : 'Edit entry'} ${rowLabel}`, onClick: (ev) => { if (ev.target.closest('input[data-bulk]')) return; openRow(); }, onKeydown: (ev) => { if (ev.target.closest('input')) return; if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openRow(); } } },
+        $('span', { role: cellRole, class: 'history-cell-check' }, $('input', { type: 'checkbox', 'data-bulk': '', checked: selectAll.every(id => selected.has(id)) ? true : null, 'aria-label': `Select ${rowLabel}`, onClick: (ev) => ev.stopPropagation(), onChange: (ev) => {
           for (const id of selectAll) { if (ev.target.checked) selected.add(id); else selected.delete(id); }
           syncBulkBar();
         } })),
-        $('span', { role: 'cell', class: 'muted history-date' }, friendlyDate(e.date)),          $('div', { role: 'cell', class: 'history-details-wrap' },
+        $('span', { role: cellRole, class: 'muted history-date' }, friendlyDate(e.date)),          $('div', { role: cellRole, class: 'history-details-wrap' },
             $('div', { class: 'history-details' }, e.details || '-',            e.type === 'note' && e.audioData ? $('audio', { controls: '', preload: 'none', src: e.audioData, class: 'history-audio' }) : null,
           ),
           $('div', { class: 'history-category' }, categoryLabel(e.category)),
         ),
-        $('span', { role: 'cell', class: `display-num history-amount${isCredit ? ' is-credit' : ''}` }, isNote ? 'Note' : (isCredit ? '+' : '') + fmt(totalAmount)),
-        $('span', { role: 'cell', class: `tnum history-balance${rowBalance >= 0 ? ' is-positive' : ' is-negative'}` }, isNote ? '-' : fmt(rowBalance)),
-        $('span', { role: 'cell', class: 'history-method-wrap' }, ...(legCells
+        $('span', { role: cellRole, class: `display-num history-amount${isCredit ? ' is-credit' : ''}` }, isNote ? 'Note' : (isCredit ? '+' : '') + fmt(totalAmount)),
+        $('span', { role: cellRole, class: `tnum history-balance${rowBalance >= 0 ? ' is-positive' : ' is-negative'}` }, isNote ? '-' : fmt(rowBalance)),
+        $('span', { role: cellRole, class: 'history-method-wrap' }, ...(legCells
           ? legCells.map(cell => cell.host)
           : [$('span', { class: 'pill history-method' }, methodShort(e.method))])),
-        $('span', { role: 'cell', class: 'history-actions' },
+        $('span', { role: cellRole, class: 'history-actions' },
           $('button', { type: 'button', class: 'history-action-btn', title: isGroup ? 'Edit or delete split payment' : 'Edit or delete entry', 'aria-label': (isGroup ? `Edit or delete split ${rowLabel}` : `Edit or delete ${rowLabel}`), onClick: ev => { ev.stopPropagation(); openRow(); } }, 'Edit'),
           swipeable ? $('button', { type: 'button', class: 'history-swipe-delete', 'data-swipe-action': '', 'data-swipe-label': 'Delete', 'data-swipe-tone': 'danger', 'aria-label': `Delete ${rowLabel}`, onClick: ev => { ev.stopPropagation(); void deleteRow(); } }, 'Delete') : null,
         ),

@@ -36,6 +36,8 @@ const require = createRequire(import.meta.url);
 const root = new URL('../', import.meta.url);
 const appSrc = readFileSync(new URL('app.js', root), 'utf8');
 const tescoSrc = readFileSync(new URL('tesco.js', root), 'utf8');
+const historySrc = readFileSync(new URL('screen-history.js', root), 'utf8');
+const glideSrc = readFileSync(new URL('glide-select.js', root), 'utf8');
 
 let pass = 0;
 const fails = [];
@@ -458,6 +460,39 @@ const cssSrc = readFileSync(new URL('styles.css', root), 'utf8');
 ok('the info button has a visible focus ring and a 24px minimum target',
   /\.stat-info-btn\s*\{[^}]*min-width:\s*24px;[^}]*min-height:\s*24px;/.test(cssSrc)
   && /\.stat-info-btn:focus-visible\s*\{[^}]*outline:/.test(cssSrc), true);
+
+// Item 507 audit fixes: the four axe failures and the two small safe cleanups.
+ok('the fun-income banner carries its own contrast class',
+  /class: 'card fun-income-banner'/.test(appSrc)
+  && /\.fun-income-banner \.muted\s*\{[^}]*color:\s*color-mix\(in srgb, var\(--ink\) 30%, var\(--muted\)\)/.test(cssSrc), true);
+ok('the history table exposes a table role only in the wide layout with rows',
+  /const tableMode = !isNarrow\(\) && visible\.length > 0;/.test(historySrc)
+  && /role: tableMode \? 'table' : null, 'aria-label': tableMode \? 'Transactions' : null/.test(historySrc)
+  && /role: tableMode \? 'row' : null/.test(historySrc)
+  && /role: cellRole/.test(historySrc), true);
+ok('the Tesco row edit/delete controls meet the 24px target',
+  /\.tesco-edit, \.tesco-del\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;[^}]*min-width:\s*24px;[^}]*min-height:\s*24px;/.test(cssSrc)
+  && /\.tesco-shift-actions\s*\{[^}]*gap:\s*8px;/.test(cssSrc), true);
+ok('the holiday ledger pencil meets the 24px target at every width',
+  /\.tesco-ledger-edit\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;[^}]*min-width:\s*24px;[^}]*min-height:\s*24px;/.test(cssSrc)
+  && !/\.tesco-ledger-edit\s*\{[^}]*width:\s*20px;/.test(cssSrc), true);
+ok('the sync password toggle has a 24px target and the field leaves room for it',
+  /\.sync-password-toggle\s*\{[^}]*min-width:\s*44px;[^}]*min-height:\s*24px;/.test(cssSrc)
+  && /class: 'btn-link sync-password-toggle'/.test(appSrc)
+  && /style: 'padding-right:64px;'/.test(appSrc), true);
+ok('the Tesco ledger toggle has a fallback name even while hidden',
+  /'aria-controls': ledgerBody\.id, 'aria-expanded': 'true',[\s\S]*?\}, 'Show the holiday ledger'\);/.test(tescoSrc), true);
+ok('the onboarding step dot lists its transition properties',
+  !/transition:all/.test(appSrc) && /transition:width \.2s,background-color \.2s,opacity \.2s/.test(appSrc), true);
+ok('the split slice remove control has a 24px target',
+  /Remove slice \$\{i \+ 1\}`, onClick: \(\) => \{ if \(splitRows\.length > 1\)[\s\S]*?'×'\);/.test(appSrc)
+  && /style: 'font-size:14px;min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;'/.test(appSrc), true);
+ok('danger button text is deepened to clear its tinted background',
+  /\.btn-danger\s*\{[^}]*color:\s*color-mix\(in srgb, var\(--negative\) 82%, var\(--ink\)\)/.test(cssSrc), true);
+ok('GlideSelect does not repeat its accessible name on the hidden native select or listbox',
+  /aria-labelledby['"], this\.trigger\.id/.test(glideSrc)
+  && /if \(this\._nativeLabel\) el\.removeAttribute\('aria-label'\)/.test(glideSrc)
+  && /if \(this\._nativeLabel\) this\.el\.setAttribute\('aria-label', this\._nativeLabel\)/.test(glideSrc), true);
 
 // ============================================================
 const total = pass + fails.length;

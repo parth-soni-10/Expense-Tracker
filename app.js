@@ -819,7 +819,7 @@ function showOnboarding() {
     ['PIN', 'Budget', 'Account'].forEach((label, i) => {
       dotsEl.append($('span', {
         class: 'onboarding-dot' + (i === step ? ' active' : ''),
-        style: `width:${i === step ? '20px' : '6px'};height:6px;border-radius:999px;background:${i === step ? 'var(--accent)' : 'var(--muted)'};transition:all .2s;opacity:${i === step ? '1' : '.35'};`,
+        style: `width:${i === step ? '20px' : '6px'};height:6px;border-radius:999px;background:${i === step ? 'var(--accent)' : 'var(--muted)'};transition:width .2s,background-color .2s,opacity .2s;opacity:${i === step ? '1' : '.35'};`,
       }));
     });
   };
@@ -3263,7 +3263,7 @@ function funIncomeBanner() {
   const short = funIncomeShort(totals.pot);
   const monthKey = `fun-income-snooze:${today().slice(0, 7)}`; // e.g. 2026-12
   if (alertDismissed(monthKey)) return null;
-  return $('div', { class: 'card', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);background:color-mix(in srgb, var(--accent) 8%, transparent);` },
+  return $('div', { class: 'card fun-income-banner', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);background:color-mix(in srgb, var(--accent) 8%, transparent);` },
     iconSpan('wallet', 'md'),
     $('div', { style: 'flex:1 1 220px;min-width:0;' },
       $('div', { style: 'font-weight:600;font-size:14px;' }, `Move ${fmt(totals.pot / 100)} to Revolut Savings`),
@@ -6110,7 +6110,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
           }
         }
       };
-      const rm = $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;', 'aria-label': `Remove slice ${i + 1}`, onClick: () => { if (splitRows.length > 1) { splitRows.splice(i, 1); redrawSplit(); } } }, '×');
+      const rm = $('button', { type: 'button', class: 'btn-link', style: 'font-size:14px;min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;', 'aria-label': `Remove slice ${i + 1}`, onClick: () => { if (splitRows.length > 1) { splitRows.splice(i, 1); redrawSplit(); } } }, '×');
       splitWrap.appendChild($('div', { class: 'split-leg', style: 'display:flex;align-items:center;gap:6px;margin-bottom:8px;' }, sel, amt, splitRows.length > 1 ? rm : $('span', {})));
     });
     const add = $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;', onClick: () => { splitRows.push({ method: 'Cash', amount: '' }); redrawSplit(); } }, '+ Add slice');
@@ -7967,7 +7967,7 @@ function openSyncSettings() {
 
     // Endpoint + password form
     const endpointInput = $('input', { type: 'text', value: s.endpoint, 'aria-label': 'Sync endpoint URL', placeholder: DEFAULT_SYNC_ENDPOINT, autocomplete: 'off' });
-    const passwordInput = $('input', { type: 'password', value: s.password || '', 'aria-label': 'App password', placeholder: 'the app password set for this deployment', autocomplete: 'new-password' });
+    const passwordInput = $('input', { type: 'password', value: s.password || '', 'aria-label': 'App password', placeholder: 'the app password set for this deployment', autocomplete: 'new-password', style: 'padding-right:64px;' });
 
     const saveBtnLabel = $('span', null, 'Save & test');
     const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', onClick: async () => {
@@ -8022,7 +8022,7 @@ function openSyncSettings() {
         $('label', { class: 'eyebrow', for: 'sync-password' }, 'App password'),
         $('div', { style: 'position:relative;' },
           Object.assign(passwordInput, { id: 'sync-password' }),
-          $('button', { type: 'button', class: 'btn-link', 'aria-label': 'Toggle password visibility', style: 'position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;padding:2px 6px;color:var(--muted);', onClick: function() {
+          $('button', { type: 'button', class: 'btn-link sync-password-toggle', 'aria-label': 'Toggle password visibility', onClick: function() {
             const isHidden = passwordInput.type === 'password';
             passwordInput.type = isHidden ? 'text' : 'password';
             this.textContent = isHidden ? 'hide' : 'show';

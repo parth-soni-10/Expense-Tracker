@@ -1117,7 +1117,7 @@ export function screenTesco(ctx) {
       type: 'button', class: 'btn-link tesco-ledger-toggle',
       'aria-controls': ledgerBody.id, 'aria-expanded': 'true',
       onClick: () => setLedgerOpen(!ledgerOpen),
-    });
+    }, 'Show the holiday ledger');
     // A typed taken figure has no day of its own: it is one adjustment, not a
     // movement on a date, so its row says so rather than borrowing today's. A
     // row from another year keeps the compact day and month (the column is 62px

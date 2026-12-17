@@ -205,6 +205,9 @@ button { font-family: inherit; cursor: pointer; }
 }
 .icon-btn:hover { background: color-mix(in srgb, var(--line) 60%, transparent); }
 .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* The fun-income banner sits on an 8% accent wash, where the default muted ink
+   falls just under 4.5:1. Mixing in the ink keeps the copy readable on the wash. */
+.fun-income-banner .muted { color: color-mix(in srgb, var(--ink) 30%, var(--muted)); }
 
 /* Display font - Space Grotesk - the cents. brand voice */
 .serif {
@@ -327,7 +330,9 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 /* Destructive - real button chrome (soft red fill + border) instead of
    floating red text, so danger actions read as buttons everywhere. */
 .btn-danger {
-  color: var(--negative);
+  /* Slightly deeper than --negative so the label keeps 4.5:1 on its own tint,
+     including when the button sits on the accent-soft bulk bar. */
+  color: color-mix(in srgb, var(--negative) 82%, var(--ink));
   border: 1px solid color-mix(in srgb, var(--negative) 35%, transparent);
   background: color-mix(in srgb, var(--negative) 10%, transparent);
   border-radius: var(--radius);
@@ -2247,6 +2252,14 @@ html.modal-open { overflow: hidden; }
 
 /* Links that carry an icon glyph sit neatly next to their label */
 .btn-link { display: inline-flex; align-items: center; gap: 5px; }
+/* The password show/hide control sits over the input, so it needs a real 24px
+   target and the field needs room for its text beside it. */
+.sync-password-toggle {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 24px; padding: 4px 8px; line-height: 16px;
+  font-size: 11px; color: var(--muted);
+}
 
 /* Keyboard focus everywhere else */
 button:focus-visible, a:focus-visible, select:focus-visible, [role='button']:focus-visible {
@@ -2448,7 +2461,8 @@ p, li, .muted { text-wrap: pretty; }
   display: flex; align-items: center; gap: 8px; margin-top: 8px;
   padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius);
 }
-.tesco-shift-actions { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+.tesco-shift-actions { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.tesco-edit, .tesco-del { width: 24px; height: 24px; min-width: 24px; min-height: 24px; padding: 0; }
 /* The week's final bank pay is a week-level field, above the shift rows in the
    header. One compact input per week, not a bank cell on every shift. */
 .tesco-week-bank { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin-top: 6px; }
@@ -2529,7 +2543,7 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-ledger-caption { font-size: 11px; line-height: 1.5; margin: 0 0 6px; }
 .tesco-ledger { list-style: none; margin: 0; padding: 0; }
 .tesco-ledger-row {
-  display: grid; grid-template-columns: 76px minmax(0, 1fr) auto 22px;
+  display: grid; grid-template-columns: 76px minmax(0, 1fr) auto 24px;
   gap: 2px 10px; align-items: baseline; padding: 4px 0;
   font-size: 12px; line-height: 1.4;
 }
@@ -2550,11 +2564,10 @@ p, li, .muted { text-wrap: pretty; }
 /* The pencil gets its own 22px track so the figures stay flush right whether or
    not a row carries one, and it sits muted until pointed at: the figures are the
    row's content, the control is furniture. */
-.tesco-ledger-edit { align-self: center; padding: 0; width: 22px; height: 22px; opacity: .55; }
+.tesco-ledger-edit { align-self: center; padding: 0; width: 24px; height: 24px; min-width: 24px; min-height: 24px; opacity: .55; }
 .tesco-ledger-edit:hover, .tesco-ledger-edit:focus-visible { opacity: 1; }
 @media (max-width: 359px) {
-  .tesco-ledger-row { grid-template-columns: 62px minmax(0, 1fr) auto 20px; gap: 2px 8px; }
-  .tesco-ledger-edit { width: 20px; height: 20px; }
+  .tesco-ledger-row { grid-template-columns: 62px minmax(0, 1fr) auto 24px; gap: 2px 8px; }
 }
 
 @media (max-width: 639px) {
