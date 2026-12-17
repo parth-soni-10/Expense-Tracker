@@ -361,6 +361,105 @@ if (trap) trap.deactivate();
 ok('deactivation returns focus without touching the outside button', focusDoc.activeElement !== outsideBtn, true);
 
 // ============================================================
+// 3. KPI info buttons: a real button opens a readable dialog with the hint
+// ============================================================
+// The old ⓘ was a decorative span inside a titled div, so a click did nothing and
+// a touch screen could not hover it. The marker is a button now, and every
+// stat() call supplies the hint its dialog shows.
+const statAt = appSrc.indexOf('function stat(label, value, color, hint, note) {');
+const openInfoAt = appSrc.indexOf('function openStatInfo(label, hint, opener) {');
+ok('stat() and openStatInfo() are present in app.js', [statAt > 0, openInfoAt > 0], [true, true]);
+ok('openStatInfo() renders a dialog with the hint and Escape handling',
+  /role: 'dialog'/.test(appSrc.slice(openInfoAt, statAt))
+  && /'aria-modal': 'true'/.test(appSrc.slice(openInfoAt, statAt))
+  && /ev\.key === 'Escape'/.test(appSrc.slice(openInfoAt, statAt))
+  && /isTopModal\(bg\)/.test(appSrc.slice(openInfoAt, statAt))
+  && /class: 'muted'[^}]*},\s*hint\)/.test(appSrc.slice(openInfoAt, statAt)), true);
+const statFnSrc = statAt > 0 ? appSrc.slice(statAt, appSrc.indexOf('\n}\n', statAt) + 2) : '';
+ok('stat() renders the marker as a type=button with an accessible name',
+  /\$\('button',\s*\{[\s\S]{0,180}type: 'button'[\s\S]{0,180}'aria-label': `About \$\{label\}`/.test(statFnSrc), true);
+ok('and the button opens the dialog on activation',
+  /onClick: \(\) => openStatInfo\(label, hint, infoBtn\)/.test(statFnSrc), true);
+ok('the label keeps its native title fallback',
+  /class: 'eyebrow', title: hint \|\| null/.test(statFnSrc), true);
+ok('stat() no longer renders the old decorative-only marker',
+  /'aria-hidden': 'true', style: 'margin-left:4px;opacity:\.65;'/.test(statFnSrc), false);
+
+// Runtime check of stat()'s output: a button with aria-label, click forwarding,
+// and no button when there is no hint.
+const miniEl = (tag) => ({
+  tag, attrs: {}, children: [], append(...kids) { this.children.push(...kids); },
+  setAttribute(k, v) { this.attrs[k] = String(v); },
+});
+const mini$ = (tag, attrs = {}, ...children) => {
+  const el = miniEl(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'onClick' && typeof v === 'function') el.onClick = v;
+    else if (v != null && v !== false) el.setAttribute(k, v);
+  }
+  for (const c of children) if (c != null && c !== false) el.children.push(c);
+  return el;
+};
+let opened = [];
+const makeStat = new Function('$', 'isNarrow', 'openStatInfo', `${statFnSrc}\nreturn stat;`)(
+  mini$, () => false, (label, hint, opener) => { opened.push({ label, hint, opener }); },
+);
+const rendered = makeStat('Runway', '12 days', null, 'Days until the balance runs out.', null);
+const labelEl = rendered.children[0];
+const btn = labelEl.children[1];
+ok('the rendered marker is a real <button type="button">',
+  [btn?.tag, btn?.attrs.type], ['button', 'button']);
+ok('with the accessible name About <label>', btn?.attrs['aria-label'], 'About Runway');
+ok('and the label keeps the hint as its title', labelEl.attrs.title, 'Days until the balance runs out.');
+btn.onClick();
+ok('clicking the button opens the dialog with its label and hint',
+  opened.map(o => [o.label, o.hint]), [['Runway', 'Days until the balance runs out.']]);
+ok('and passes the button back for focus return', opened[0]?.opener === btn, true);
+const noHint = makeStat('Quiet', '€1.00', null, null, null);
+ok('a KPI with no hint renders no marker', noHint.children[0].children.length, 1);
+
+// Every stat call site must carry a hint, so no KPI renders an unclickable or
+// missing help affordance. Calls are parsed on depth-0 commas like the other
+// guards, and the declaration itself is skipped.
+const statCalls = [];
+{
+  const re = /(^|[^-\w.])stat\(/g;
+  let m;
+  while ((m = re.exec(appSrc))) {
+    const open = m.index + m[0].length - 1;
+    if (/function\s+$/.test(appSrc.slice(Math.max(0, open - 20), open))) continue;
+    let i = open + 1, depth = 1, arg = '', args = [], quote = null;
+    for (; i < appSrc.length && depth > 0; i++) {
+      const ch = appSrc[i];
+      if (quote) {
+        if (ch === '\\') { arg += ch + (appSrc[++i] ?? ''); continue; }
+        if (ch === quote) quote = null;
+        arg += ch; continue;
+      }
+      if (ch === "'" || ch === '"' || ch === '`') { quote = ch; arg += ch; continue; }
+      if (ch === '(' || ch === '[' || ch === '{') depth++;
+      else if (ch === ')' || ch === ']' || ch === '}') { depth--; if (depth === 0) break; }
+      if (ch === ',' && depth === 1) { args.push(arg.trim()); arg = ''; continue; }
+      arg += ch;
+    }
+    args.push(arg.trim());
+    statCalls.push({ line: appSrc.slice(0, open).split('\n').length, args });
+  }
+}
+ok('stat() call sites are found', statCalls.length >= 10, true);
+ok('and every one passes a hint for the info dialog',
+  statCalls.filter(c => !c.args[3]).map(c => `app.js:${c.line}`), []);
+ok('Tesco week and Remaining/Balance carry hints',
+  ['Tesco week', 'Remaining', 'Balance'].map(label => {
+    const call = statCalls.find(c => c.args[0] === `'${label}'`);
+    return !!(call && call.args[3]);
+  }), [true, true, true]);
+const cssSrc = readFileSync(new URL('styles.css', root), 'utf8');
+ok('the info button has a visible focus ring and a 24px minimum target',
+  /\.stat-info-btn\s*\{[^}]*min-width:\s*24px;[^}]*min-height:\s*24px;/.test(cssSrc)
+  && /\.stat-info-btn:focus-visible\s*\{[^}]*outline:/.test(cssSrc), true);
+
+// ============================================================
 const total = pass + fails.length;
 if (fails.length) {
   console.error(`test-ui-libs: ${fails.length} FAILED, ${pass} passed\n`);
