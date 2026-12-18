@@ -21,11 +21,11 @@ import { getSyncSettings, patchSyncSettings, isValidEndpoint, DEFAULT_SYNC_ENDPO
 const TIMEOUT_MS = 12000;
 
 // A single sync payload is kept under 6 MB: the platform this was written
-// against refused a larger body before the function ever ran, and this check is
-// what turns that into a message instead of a silent failure.
-// body ever runs, so an oversize payload can never be fixed by retrying. Catching
-// it here also avoids pushing megabytes of doomed upload over a phone's data.
-// The function's own cap stays the backstop for non-browser callers.
+// against refused a larger body before the function ever ran, so an oversize
+// payload can never be fixed by retrying. This check turns that into a message
+// instead of a silent failure, and it avoids pushing megabytes of doomed upload
+// over a phone's data. The function's own cap stays the backstop for
+// non-browser callers.
 const MAX_PUSH_BYTES = 6 * 1024 * 1024;
 
 /** Which failure class an HTTP status belongs to (see the header comment). */

@@ -8,8 +8,9 @@
      * Entries   - union by id; for a shared id the version with the
                    later mutation time wins (updatedAt > last
                    mutationHistory.at > createdAt).
-     * Settings  - scalar values (monthlyBudget, currency, coins)
-                   come from the side with the later lastLocalChangeAt;
+     * Settings  - ordinary fields (monthlyBudget, currency, coins) take
+                   the side with the later per-field settingUpdatedAt
+                   stamp, falling back to the later lastLocalChangeAt;
                    additive collections (customCategories, customMethods,
                    recurring) are unioned, and
                    methodHidden is per-key last-write-wins.
@@ -109,19 +110,6 @@ function mergeRecurring(older = [], newer = []) {
   return out;
 }
 
-/** coins: {denomination: count} - additive per-denomination counts, so union
- *  across devices keeping the max count per denomination (never a wholesale
- *  replace, which would silently drop the other device's coins). */
-function mergeCoins(a = {}, b = {}) {
-  const left = a && typeof a === 'object' && !Array.isArray(a) ? a : {};
-  const right = b && typeof b === 'object' && !Array.isArray(b) ? b : {};
-  const out = { ...left };
-  for (const [key, count] of Object.entries(right)) {
-    out[key] = Math.max(Number(out[key]) || 0, Number(count) || 0);
-  }
-  return out;
-}
-
 /** Fun income rate steps, unioned by date; a date on both sides keeps `newer`. */
 function mergeFunIncomeRates(older, newer) {
   const byDate = new Map();
@@ -148,10 +136,10 @@ function mergeSettingTimes(local = {}, cloud = {}) {
 }
 
 /** Settings keys whose own merge is finer than "newest edit wins for the whole
- *  field": id unions, per-key maps and the coin max. Everything else takes the
- *  side with the later settingUpdatedAt stamp. */
+ *  field": id unions and per-key maps. Everything else - coins included -
+ *  takes the side with the later settingUpdatedAt stamp. */
 const SETTINGS_WITH_OWN_RULE = new Set([
-  'customCategories', 'customMethods', 'methodHidden', 'recurring', 'coins',
+  'customCategories', 'customMethods', 'methodHidden', 'recurring',
   'categoryBudgets', 'tescoWeekNos', 'tescoHoliday', 'tescoGiftCard',
   'lidlGiftCard', 'tescoPayLedger', 'deletedEntryIds', 'funIncomeRates',
   'settingUpdatedAt',
@@ -171,7 +159,10 @@ function methodHiddenMap(value) {
 
 /** Merge settings. Each field takes the side whose stamp is later, falling
  *  back to the document-level fresher side where neither has a stamp;
- *  collections keep their own finer rules, and coins keep the larger count. */
+ *  collections keep their own finer rules. Coins follow the ordinary field
+ *  rule, so a count can go down (spending a coin or clearing counts) and the
+ *  newer edit wins; legacy documents with no coin stamp fall back to the
+ *  fresher document. */
 function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
   const older = cloudFresher ? localSettings : cloudSettings;
   const newer = cloudFresher ? cloudSettings : localSettings;
@@ -207,7 +198,6 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
     // other side's absence. Both removal and restore therefore sync.
     methodHidden: { ...methodHiddenMap(older.methodHidden), ...methodHiddenMap(newer.methodHidden) },
     recurring: mergeRecurring(older.recurring, newer.recurring),
-    coins: mergeCoins(localSettings.coins, cloudSettings.coins),
     // tescoVouchers follows the normal last-write-wins scalar rule (via the
     // `...newer` spread). A max-union rule here would make spending vouchers
     // un-syncable: the lower value could never win a merge against a device

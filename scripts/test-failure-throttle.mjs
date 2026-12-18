@@ -120,6 +120,27 @@ function exhaust(throttle, headers) {
   if (lifted.ok !== true) problems.push('the block outlived its window: a caller locked out forever is a denial-of-service on the owner');
 }
 
+// 7. Buckets are pruned when expired, and the map is capped.
+{
+  const realNow = Date.now;
+  let now = 1_000_000;
+  Date.now = () => now;
+  try {
+    const throttle = createFailureThrottle({ windowMs: 1000, max: 2, maxBuckets: 3 });
+    for (let i = 0; i < 5; i++) {
+      const verdict = throttle.check(new Request('https://cents.test/api/sync', { headers: { 'cf-connecting-ip': `10.0.0.${i}` } }));
+      verdict.record();
+    }
+    if (throttle.size > 3) problems.push(`the bucket map grew past its cap (size ${throttle.size})`);
+    now += 2000;
+    const fresh = throttle.check(new Request('https://cents.test/api/sync', { headers: { 'cf-connecting-ip': '10.0.0.99' } }));
+    fresh.record();
+    if (throttle.size !== 1) problems.push(`expired buckets were not pruned (size ${throttle.size}, expected 1)`);
+  } finally {
+    Date.now = realNow;
+  }
+}
+
 if (problems.length) {
   console.error(`test-failure-throttle: ${problems.length} problem(s):`);
   for (const problem of problems) console.error('  ' + problem);

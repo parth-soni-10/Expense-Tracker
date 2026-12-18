@@ -82,13 +82,14 @@ export function csvDocument(rows) {
 // mangle. Both readers of a CSV this app writes (the Tesco workbook import and
 // the entries import in storage.js) split rows here, so a file that round trips
 // through this module cannot be read two different ways.
-export function csvRows(text) {
+export function csvRows(text, delimiter = ',') {
   // Any scalar is text; nothing at all is no text, and no text has no rows.
   // Every other reader in this file coerce the same way (csvCell, csvUnquote,
   // csvDate, isRealDate), and this one is handed file bytes from three
   // different callers - a splitter that can throw on the empty case is a
   // caller that has to ask "is this even a string" before every read.
   const src = String(text == null ? '' : text);
+  const delim = typeof delimiter === 'string' && delimiter.length === 1 ? delimiter : ',';
   const rows = [];
   let row = [], field = '', quoted = false;
   for (let i = 0; i < src.length; i++) {
@@ -97,8 +98,8 @@ export function csvRows(text) {
       if (c !== '"') field += c;
       else if (src[i + 1] === '"') { field += '"'; i++; }
       else quoted = false;
-    } else if (c === '"') quoted = true;
-    else if (c === ',') { row.push(field); field = ''; }
+    }     else if (c === '"') quoted = true;
+    else if (c === delim) { row.push(field); field = ''; }
     else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
     else if (c !== '\r') field += c;
   }

@@ -7963,7 +7963,7 @@ function openSyncSettings() {
     }
     // The merge rule, said where a person setting sync up will read it.
     modal.appendChild($('p', { class: 'muted', style: 'font-size:12px;line-height:1.45;margin:0 0 18px;' },
-      'Settings merge field by field, and the newest edit wins. Coin counts keep the larger number.'));
+      'Settings merge field by field, and the newest edit wins. Coin counts merge like any other setting.'));
 
     // Endpoint + password form
     const endpointInput = $('input', { type: 'text', value: s.endpoint, 'aria-label': 'Sync endpoint URL', placeholder: DEFAULT_SYNC_ENDPOINT, autocomplete: 'off' });
