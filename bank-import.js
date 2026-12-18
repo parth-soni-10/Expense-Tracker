@@ -26,7 +26,7 @@
  *     from app.js rather than copied - a second copy of those rules is a
  *     second answer to "what is a Tesco shop", free to drift.
  */
-import { csvRows, csvDate } from './csv.js';
+import { csvRows, csvDate, isRealDate } from './csv.js';
 
 /** Refusals, worded for a person the way parseBackup's and CSV_REFUSAL's are. */
 const BANK_REFUSAL = {
@@ -80,37 +80,59 @@ const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8,
  *  serial, day-first `12/09/2026` - Irish banks are day-first) first, then the
  *  two shapes a spreadsheet turns a date into on the way out: `12 Sep 2026`
  *  and `Sep 12, 2026`. Answers an ISO day or null; it never guesses. */
-function bankDate(raw) {
+export function bankDate(raw) {
   const iso = csvDate(raw);
   if (iso) return iso;
   const s = String(raw == null ? '' : raw).trim();
+  const real = (year, month, day) => {
+    const candidate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return isRealDate(candidate) ? candidate : null;
+  };
   let m = /^(\d{1,2})\s+([A-Za-z]{3,})\.?,?\s+(\d{2,4})$/.exec(s);
   if (m && MONTHS[m[2].slice(0, 3).toLowerCase()]) {
     const year = m[3].length === 2 ? 2000 + +m[3] : +m[3];
     const month = MONTHS[m[2].slice(0, 3).toLowerCase()];
-    const day = +m[1];
-    if (day >= 1 && day <= 31) return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return real(year, month, +m[1]);
   }
   m = /^([A-Za-z]{3,})\s+(\d{1,2}),?\s+(\d{2,4})$/.exec(s);
   if (m && MONTHS[m[1].slice(0, 3).toLowerCase()]) {
     const year = m[3].length === 2 ? 2000 + +m[3] : +m[3];
     const month = MONTHS[m[1].slice(0, 3).toLowerCase()];
-    const day = +m[2];
-    if (day >= 1 && day <= 31) return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return real(year, month, +m[2]);
   }
   return null;
 }
 
 /** Some banks export a table with no header at all (and some separate on a
- *  semicolon, a few on a tab). Both are decided from the text before the split,
- *  never after - a comma inside a quoted field is not a delimiter. */
-function normalizeDelimiters(text) {
-  const hasQuotes = text.includes('"');
-  const hasComma = text.includes(',');
-  if (hasQuotes) return text;
-  if (!hasComma && text.includes(';')) return text.split(/\r?\n/).map(line => line.split(';').join(',')).join('\n');
-  if (!hasComma && !text.includes(';') && text.includes('\t')) return text.replace(/\t/g, ',');
-  return text;
+ *  semicolon, a few on a tab). The delimiter is chosen from the first record
+ *  with quoted spans ignored - a comma, semicolon or tab inside quotes is data,
+ *  not a separator - and the same delimiter is then handed to csvRows. */
+function detectDelimiter(text) {
+  const counts = { ',': 0, ';': 0, '\t': 0 };
+  let quoted = false;
+  let sawContent = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      if (quoted && text[i + 1] === '"') { i++; continue; }
+      quoted = !quoted;
+      sawContent = true;
+    } else if (quoted) {
+      sawContent = true;
+    } else if (c === ',' || c === ';' || c === '\t') {
+      counts[c]++;
+      sawContent = true;
+    } else if (c === '\n') {
+      if (sawContent) break;
+    } else if (c !== '\r') {
+      sawContent = true;
+    }
+  }
+  let best = ',';
+  for (const delim of [';', '\t']) {
+    if (counts[delim] > counts[best]) best = delim;
+  }
+  return counts[best] > 0 ? best : ',';
 }
 
 /**
@@ -119,12 +141,12 @@ function normalizeDelimiters(text) {
  * The first row is treated as a header UNLESS it already holds a date, which
  * is how a headerless export is told apart from a one-row file.
  */
-function parseBankCsv(text) {
+export function parseBankCsv(text) {
   const src = String(text == null ? '' : text);
   if (!src.trim()) return { ok: false, reason: 'empty' };
   let rows;
   try {
-    rows = csvRows(normalizeDelimiters(src));
+    rows = csvRows(src, detectDelimiter(src));
   } catch {
     return { ok: false, reason: 'unreadable' };
   }
@@ -451,7 +473,8 @@ export function openBankImport(ctx) {
         $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { parsed = null; mapping = null; drawPick(); } }, 'Choose another file'),
         $('button', {
           type: 'button', class: 'btn btn-primary',
-          style: result.entries.length ? '' : 'opacity:.5;pointer-events:none;',
+          disabled: result.entries.length === 0,
+          style: result.entries.length ? '' : 'opacity:.5;',
           onClick: () => void confirmImport(result),
         }, 'Import'),
       ),
@@ -459,6 +482,7 @@ export function openBankImport(ctx) {
   }
 
   async function confirmImport(result) {
+    if (!result || !Array.isArray(result.entries) || result.entries.length === 0) return;
     const ok = await swalConfirm({
       title: 'Import this statement?',
       text: `Add ${result.entries.length} transaction${result.entries.length === 1 ? '' : 's'} from ${fileName} to ${account}? Nothing already in your ledger is deleted, and the whole import is one undo.`,

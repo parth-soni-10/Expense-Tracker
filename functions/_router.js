@@ -74,7 +74,7 @@ const ROUTES = {
   // spelling is symmetry rather than a stranded client; check-worker-config
   // requires the pair to stay whole either way.
   '/api/feedback': feedbackFunction,
-  // The pre-rename spelling of the same four, kept for devices that stored it.
+  // The pre-rename spelling of the same three, kept for devices that stored it.
   '/.netlify/functions/sync': syncFunction,
   '/.netlify/functions/setup-token': setupTokenFunction,
   '/.netlify/functions/feedback': feedbackFunction,

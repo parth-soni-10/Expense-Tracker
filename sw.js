@@ -159,7 +159,9 @@ self.addEventListener('fetch', (e) => {
           // throws ("body already used") - which is the other way the redeploy
           // notification below goes missing without a word.
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+          // Keep the worker alive until the cache write finishes: a write not
+          // tied to waitUntil can be cut off when the handler returns.
+          e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {}));
           if (e.request.mode === 'navigate') maybeBroadcastBuildChange(e.request, res.clone());
         }
         return res;

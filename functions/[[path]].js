@@ -4,7 +4,7 @@
  * Pages is this site's only host. `functions/[[path]].js` is the catch-all
  * route, so every request arrives here, and the router it imports -
  * `_router.js` - does the work: it answers the two spellings of each of the
- * five endpoints (`/api/*`, which the app defaults to, and the pre-rename
+ * three endpoints (`/api/*`, which the app defaults to, and the pre-rename
  * `/.netlify/functions/*`, which a device set up before the rename still has
  * saved), wiring this request's bindings into the shape those functions expect,
  * and hands everything else to `env.ASSETS`.

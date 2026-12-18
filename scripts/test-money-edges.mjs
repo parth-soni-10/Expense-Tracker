@@ -162,7 +162,7 @@ const okTrue = (label, condition) => condition ? pass++ : fails.push(label);
 {
   const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   okTrue('the sync screen states the settings and coin rule in one line',
-    /Settings merge field by field, and the newest edit wins\. Coin counts keep the larger number\./.test(appSrc));
+    /Settings merge field by field, and the newest edit wins\. Coin counts merge like any other setting\./.test(appSrc));
   okTrue('the import screen says an import only adds rows',
     /An import adds rows\. It never removes one\./.test(appSrc));
 }

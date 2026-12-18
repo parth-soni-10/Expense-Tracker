@@ -48,13 +48,26 @@ export function safeEqual(a, b) {
  * Netlify's header left the damper inert on the host this app actually runs
  * on, without anything failing.
  */
-export function createFailureThrottle({ windowMs = 5 * 60 * 1000, max = 15 } = {}) {
+export function createFailureThrottle({ windowMs = 5 * 60 * 1000, max = 15, maxBuckets = 1000 } = {}) {
   const log = new Map();
+  // Drop buckets whose newest failure is outside the window, and cap the map
+  // so a stream of one-off addresses cannot grow it without bound.
+  const prune = (now) => {
+    for (const [ip, arr] of log) {
+      if (!arr.length || now - arr[arr.length - 1] >= windowMs) log.delete(ip);
+    }
+  };
   return {
+    get size() { return log.size; },
     check(request) {
       const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-nf-client-connection-ip');
       if (!ip) return { ok: true, record: () => {} };
       const now = Date.now();
+      prune(now);
+      if (!log.has(ip) && log.size >= maxBuckets) {
+        const oldest = log.keys().next().value;
+        if (oldest !== undefined) log.delete(oldest);
+      }
       const arr = (log.get(ip) || []).filter(t => now - t < windowMs);
       if (arr.length >= max) {
         const retryAfterSeconds = Math.max(1, Math.ceil((windowMs - (now - arr[0])) / 1000));

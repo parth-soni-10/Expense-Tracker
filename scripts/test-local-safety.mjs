@@ -143,7 +143,7 @@ const KEY = STATE_KEY;
 }
 
 // ============================================================
-// 5. Settings merge per field; coins keep the larger count (item 229)
+// 5. Settings merge per field; coins follow the same newest-edit rule
 // ============================================================
 {
   const doc = (settings, at) => ({ schemaVersion: 2, entries: [], settings, lastLocalChangeAt: at, tesco: {} });
@@ -163,16 +163,24 @@ const KEY = STATE_KEY;
     mergeStates(doc({ monthlyBudget: 900, currency: '€' }, '2026-12-01T10:00:00.000Z'),
       doc({ monthlyBudget: 500, currency: '$' }, '2026-12-02T10:00:00.000Z')).settings.currency, '$');
 
-  const coins = mergeStates(
+  const coinsDown = mergeStates(
+    doc({ coins: { '1': 3, '2': 1 }, settingUpdatedAt: { coins: '2026-12-01T10:00:00.000Z' } }, '2026-12-01T10:00:00.000Z'),
+    doc({ coins: { '1': 5 }, settingUpdatedAt: { coins: '2026-12-02T10:00:00.000Z' } }, '2026-12-02T10:00:00.000Z')).settings.coins;
+  ok('a newer coin edit wins even when the count goes down', coinsDown, { '1': 5 });
+  const coinsCleared = mergeStates(
+    doc({ coins: { '1': 0, '2': 0 }, settingUpdatedAt: { coins: '2026-12-03T10:00:00.000Z' } }, '2026-12-03T10:00:00.000Z'),
+    doc({ coins: { '1': 5, '2': 2 }, settingUpdatedAt: { coins: '2026-12-02T10:00:00.000Z' } }, '2026-12-02T10:00:00.000Z')).settings.coins;
+  ok('clearing the counts on one device wins over older counts on the other', coinsCleared, { '1': 0, '2': 0 });
+  const coinsLegacy = mergeStates(
     doc({ coins: { '1': 3, '2': 1 } }, '2026-12-01T10:00:00.000Z'),
     doc({ coins: { '1': 5 } }, '2026-12-02T10:00:00.000Z')).settings.coins;
-  ok('coins keep the larger count, so earned coins are never lost', [coins['1'], coins['2']], [5, 1]);
+  ok('legacy documents with no coin stamp fall back to the fresher document', coinsLegacy, { '1': 5 });
 
   const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   okTrue('the app stamps per-field settings edits before each write',
     /function stampSettingChanges\(\)/.test(appSrc) && /times\[key\] = stamp;/.test(appSrc));
   okTrue('the sync screen states the rule in one line',
-    /Settings merge field by field, and the newest edit wins\. Coin counts keep the larger number\./.test(appSrc));
+    /Settings merge field by field, and the newest edit wins\. Coin counts merge like any other setting\./.test(appSrc));
   okTrue('the import screen says an import only adds rows',
     /An import adds rows\. It never removes one\./.test(appSrc));
   const storageSrc = readFileSync(new URL('../storage.js', import.meta.url), 'utf8');

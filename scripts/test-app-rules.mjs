@@ -31,6 +31,7 @@ import { parseBackup, migrateProfileStorage, STATE_KEY } from '../storage.js';
 // The real parser, from the module the app parses amounts with.
 import { parseAmount, parseSignedAmount } from '../money.js';
 import { reasonForStatus } from '../sync.js';
+import { parseBankCsv, bankDate } from '../bank-import.js';
 
 let pass = 0;
 const fails = [];
@@ -150,6 +151,8 @@ const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   const swSrc = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   okTrue('the worker never caches /api/', /!url\.pathname\.startsWith\('\/api\/'\)/.test(swSrc));
   okTrue('an update refreshes the cached root too', /c\.put\(new Request\('\/'\), forRoot\)/.test(swSrc));
+  okTrue('the cache write is tied to waitUntil',
+    /e\.waitUntil\(caches\.open\(CACHE\)\.then\(\(c\) => c\.put\(e\.request, copy\)\)/.test(swSrc));
 }
 
 // ============================================================
@@ -205,6 +208,42 @@ const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
     /let componentsLoadedRendered = false;/.test(appSrc)
     && /function renderAfterComponents\(\) \{[\s\S]{0,300}?if \(componentsLoadedRendered\) return;[\s\S]{0,300}?render\(\);/.test(appSrc)
     && /window\.addEventListener\('cents:components', renderAfterComponents, \{ once: true \}\);/.test(appSrc));
+}
+
+// ============================================================
+// 10. Bank import: quoted delimiters, real calendar days, a real disabled Import
+// ============================================================
+{
+  const semi = parseBankCsv('Date;Description;Amount\n2026-02-28;"Coffee, shop";-3.50\n');
+  ok('a quoted semicolon file keeps its semicolon delimiter',
+    [semi.ok, semi.columns, semi.rows], [true, ['Date', 'Description', 'Amount'], [['2026-02-28', 'Coffee, shop', '-3.50']]]);
+  const tab = parseBankCsv('Date\tDescription\tAmount\n2026-02-28\t"Coffee\tlarge"\t-3.50\n');
+  ok('a quoted tab file keeps its tab delimiter and the tab inside the field',
+    [tab.ok, tab.columns, tab.rows], [true, ['Date', 'Description', 'Amount'], [['2026-02-28', 'Coffee\tlarge', '-3.50']]]);
+  const comma = parseBankCsv('Date,Description,Amount\n2026-02-28,"Cafe; bar",-3.50\n');
+  ok('a quoted semicolon does not steal a comma file',
+    [comma.ok, comma.rows], [true, [['2026-02-28', 'Cafe; bar', '-3.50']]]);
+
+  ok('an impossible named month date is refused', [bankDate('31 Feb 2026'), bankDate('Feb 31, 2026')], [null, null]);
+  ok('a non-leap 29 February is refused', bankDate('29 Feb 2026'), null);
+  ok('a leap 29 February is accepted', bankDate('29 Feb 2028'), '2028-02-29');
+  ok('an impossible numeric date is refused', [bankDate('2026-02-31'), bankDate('31/02/2026')], [null, null]);
+  ok('a real named month date is accepted', bankDate('12 Sep 2026'), '2026-09-12');
+
+  const bankSrc = readFileSync(new URL('../bank-import.js', import.meta.url), 'utf8');
+  okTrue('the Import button sets the real disabled attribute when there is nothing to import',
+    /disabled: result\.entries\.length === 0/.test(bankSrc));
+  okTrue('and confirmImport refuses an empty result',
+    /if \(!result \|\| !Array\.isArray\(result\.entries\) \|\| result\.entries\.length === 0\) return;/.test(bankSrc));
+
+  const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  ok('the manifest does not lock the app to portrait', 'orientation' in manifest, false);
+
+  const fnSrc = readFileSync(new URL('../functions/[[path]].js', import.meta.url), 'utf8');
+  okTrue('the Pages Function comment names three endpoints, not five',
+    /three endpoints/.test(fnSrc) && !/five endpoints/.test(fnSrc));
+  const syncSrc = readFileSync(new URL('../sync.js', import.meta.url), 'utf8');
+  okTrue('sync.js has no leftover half-sentence comment', !/^\/\/ body ever runs/m.test(syncSrc));
 }
 
 if (fails.length) {

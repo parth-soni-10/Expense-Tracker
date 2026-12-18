@@ -725,6 +725,7 @@ check('the honeypot answers like a success and writes nothing',
 check('an empty message is refused', (await fb('POST', { message: '   ' })).status === 400);
 check('a 2001-character message is refused', (await fb('POST', { message: 'x'.repeat(2001) })).status === 400);
 check('a body over 4 KB is refused', (await fb('POST', { message: 'x'.repeat(5000) })).status === 413);
+check('the 4 KB body cap counts bytes, not characters', (await fb('POST', { message: '€'.repeat(1500) })).status === 413);
 check('malformed JSON is a 400, not a 500', (await fb('POST', '{not json')).status === 400);
 check('GET is not a write path', (await fb('GET')).status === 405);
 

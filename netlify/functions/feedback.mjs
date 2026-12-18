@@ -76,7 +76,7 @@ export default async (request, _context) => {
   let body;
   try {
     const raw = await request.text();
-    if (raw.length > MAX_BODY_BYTES) return reply({ error: 'Payload too large' }, 413);
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return reply({ error: 'Payload too large' }, 413);
     body = JSON.parse(raw);
   } catch {
     return reply({ error: 'Invalid feedback' }, 400);
