@@ -43,7 +43,7 @@ import {
   weekStartOf, payDateOf, weekNumberOf, payslipWeekNumberOf,
   nextWeekStart, buildPayWeeks, weekBankWrite, monthSummary, lifetimeTotals, payslipTotal,
   weekVsEstimate, rawHours,
-  HOLIDAY_ACCRUAL_PCT, HOLIDAY_DEFAULT, holidayBalance,
+  HOLIDAY_ACCRUAL_PCT, HOLIDAY_DEFAULT, holidayBalance, holidayIncome,
 } from './tesco-pay.js';
 
 
@@ -1089,6 +1089,12 @@ export function screenTesco(ctx) {
     // leaves the reader to decide whether that is 2.40 or 2.04.
     const hoursText = (v) => `${r2(Number(v) || 0).toFixed(2)}h`;
     const valueEl = $('div', { class: 'display-num', style: 'font-size:28px;line-height:1.1;margin-top:2px;' });
+    const incomeValueEl = $('div', { class: 'display-num', style: 'font-size:28px;line-height:1.1;margin-top:2px;' });
+    const incomeNoteEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:4px;' });
+    const incomeBtn = $('button', {
+      type: 'button', class: 'btn-link', style: 'font-size:12px;margin-top:4px;padding:0;',
+      onClick: () => { if (typeof ctx.openSettings === 'function') ctx.openSettings(); },
+    }, 'Set base pay');
     const sumEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:4px;' });
     const takenEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' });
     const nextEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:6px;' });
@@ -1188,6 +1194,29 @@ export function screenTesco(ctx) {
       // it is the one state worth colouring, so it cannot be read as a typo.
       valueEl.style.color = b.configured && b.outstanding < 0 ? 'var(--negative)' : '';
       paintLedger(b);
+      // Income KPI beside the hours: holiday hours x the user's own base pay,
+      // with the currency from settings. No base pay means a prompt, never a
+      // guessed number.
+      const settings = ctx.getState().settings || {};
+      const cur = typeof settings.currency === 'string' && settings.currency.trim() ? settings.currency.trim() : '€';
+      const pay = Number.isFinite(+settings.basePay) && +settings.basePay > 0 ? r2(+settings.basePay) : 0;
+      if (!b.configured) {
+        incomeValueEl.textContent = '-';
+        incomeValueEl.style.color = '';
+        incomeNoteEl.textContent = 'Set your holiday hours first.';
+        incomeBtn.style.display = 'none';
+      } else if (!pay) {
+        incomeValueEl.textContent = 'Not set';
+        incomeValueEl.style.color = '';
+        incomeNoteEl.textContent = 'Set your base pay in Settings to see holiday income.';
+        incomeBtn.style.display = '';
+      } else {
+        const income = holidayIncome(b.outstanding, pay);
+        incomeValueEl.textContent = income == null ? '-' : `${income < 0 ? '\u2212' : ''}${cur}${Math.abs(income).toFixed(2)}`;
+        incomeValueEl.style.color = b.outstanding < 0 ? 'var(--negative)' : '';
+        incomeNoteEl.textContent = `${hoursText(b.outstanding)} \u00d7 ${cur}${pay.toFixed(2)}/hour`;
+        incomeBtn.style.display = 'none';
+      }
       if (!b.configured) {
         sumEl.textContent = `Set the hours Tesco shows today. From there this card adds ${HOLIDAY_ACCRUAL_PCT}% of each week's worked hours on the Thursday that week is paid, and takes off the holiday you use.`;
         takenEl.textContent = '';
@@ -1375,9 +1404,22 @@ export function screenTesco(ctx) {
     const field = (label, input) => $('label', { style: 'display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);flex:1 1 120px;min-width:0;' },
       $('span', null, label), input);
 
+    const kpiRow = $('div', { class: 'tesco-holiday-kpis' },
+      $('div', { class: 'tesco-kpi' },
+        $('div', { style: 'font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;' }, 'Holiday hours'),
+        valueEl,
+      ),
+      $('div', { class: 'tesco-kpi' },
+        $('div', { style: 'font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;' }, 'Income'),
+        incomeValueEl,
+        incomeNoteEl,
+        incomeBtn,
+      ),
+    );
+
     return $('div', { class: 'card' },
       $('div', { class: 'tesco-card-title' }, 'Holiday hours', iconSpan('clock', 'md')),
-      valueEl,
+      kpiRow,
       sumEl,
       takenEl,
       nextEl,

@@ -17,7 +17,7 @@ import {
   holidayBalance, iconSpan, isBudgetIncomeEntry, isBudgetSpendingEntry, isNarrow, isTiny,
   isoLocal, localDateKey, methodById, methodIsHidden, methodLabel, methodShort, monthKey,
   monthLabel, monthNumbersCard, monthSummary, offsetDateKey, openBudgetDetails, openEdit, openNewRecurring,
-  openRecurringManager, openSplitEditor, openVoucherEditor, paidRecurring, paintFigure,
+  openRecurringManager, openSettings, openSplitEditor, openVoucherEditor, paidRecurring, paintFigure,
   parseAmount, payRecurringOn, persist, recurringMenuButton, recurringSuggestionCard,
   refreshTescoPay, render, renderAccountBalanceRows, renderBalanceEditorRow, resync, roundMoney, setAlertDismissed,
   skipRecurring, state, tescoReceivedByDate, tescoThursdayIncome, thursdaysInMonth, toast,
@@ -44,6 +44,7 @@ function dashboardSidebar() {
       group('Money', link('Add entry', '#add'), link('History', '#history'), link('Balances', '#balances')),
       group('Plan', jump('Recurring', 'dash-recurring'), jump('Accounts', 'dash-accounts')),
       group('Work', link('Tesco Pay', '#tesco'), link('Insights', '#insights')),
+      group('Settings', $('button', { type: 'button', class: 'dash-side-link', onClick: () => openSettings() }, 'Currency & base pay')),
     ),
   );
 }

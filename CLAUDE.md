@@ -150,7 +150,7 @@ sync-merge.js     mergeStates() - union of local + cloud state
 seed.js           category/method/settings defaults (edit here for forward-compat)
 index.html        boot scripts (SW, diagnostics, stylesheet apply) - 4 inline scripts, CSP-hashed
 styles.css        design system (CSS variables: --ink, --line, --radius, emerald accent)
-sw.js             service worker (network-first, same-origin cache only, cache 'cents-v51';
+sw.js             service worker (network-first, same-origin cache only, cache 'cents-v52';
                   the build baseline a redeploy is detected against lives in 'cents-build')
 wrangler.toml     assets + function routes, the KV binding, [vars], the secrets to set
 _headers          the header policy, CSP script hashes included

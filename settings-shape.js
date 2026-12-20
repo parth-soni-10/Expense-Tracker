@@ -20,6 +20,9 @@ export const VOUCHER_LIMIT_MAX = 1000;
 export const SETTINGS_FIELDS = Object.freeze({
   monthlyBudget: Object.freeze({ default: 1100, seed: true }),
   currency: Object.freeze({ default: '€', seed: true }),
+  // Hourly base pay used for the Tesco holiday Income KPI. 0 means "not set"
+  // and shows a prompt in Settings instead of a made-up figure.
+  basePay: Object.freeze({ default: 0, seed: true }),
   // The euro tally above which the vouchers notice appears. 7.5 is the number
   // this was hard-coded to before the setting existed, so an untouched document
   // behaves exactly as it did.

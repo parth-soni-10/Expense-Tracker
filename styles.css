@@ -2351,6 +2351,12 @@ p, li, .muted { text-wrap: pretty; }
   display: flex; align-items: center; gap: 8px;
   font-size: 13px; font-weight: 600; margin-bottom: 12px;
 }
+.tesco-holiday-kpis {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start;
+}
+.tesco-kpi { min-width: 0; }
+.tesco-kpi > .display-num { overflow-wrap: anywhere; }
+.tesco-kpi > .btn-link { color: var(--accent); text-decoration: underline; }
 /* The title IS the control for a folded card: the whole heading is one button,
    so the accessible name comes from the visible text and there is no second
    hit target to aim at. The chevron sits at the far end of the row and is the

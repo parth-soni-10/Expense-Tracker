@@ -111,7 +111,7 @@ const sample = [
   const data = readFileSync(new URL('../dashboard-data.js', import.meta.url), 'utf8');
 
   okTrue('the sidebar has grouped sections', /class: 'dash-sidebar'/.test(screen) && /dash-side-group/.test(screen)
-    && ['Overview', 'Money', 'Plan', 'Work'].every((g) => screen.includes(`group('${g}'`)));
+    && ['Overview', 'Money', 'Plan', 'Work', 'Settings'].every((g) => screen.includes(`group('${g}'`)));
   okTrue('three summary cards sit across the top, with one dark card',
     /class: 'dash-summary-grid'/.test(screen)
     && (screen.match(/class: 'card dash-summary-card/g) || []).length === 3

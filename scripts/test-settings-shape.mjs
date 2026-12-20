@@ -67,7 +67,7 @@ const seedSchema = Object.entries(SETTINGS_FIELDS).filter(([, field]) => field.s
   // Every field present in the incoming copy is normalized into the output
   // (none is silently dropped, and no key outside the schema appears).
   const sample = {
-    monthlyBudget: 900, currency: '€', tescoVoucherLimit: 12.5, tescoVouchers: 15,
+    monthlyBudget: 900, currency: '€', basePay: 14.44, tescoVoucherLimit: 12.5, tescoVouchers: 15,
     cashBase: 42.5, coinsManual: false, categoryBudgets: { gro: 240 }, funIncomeRates: [{ from: '2026-01-01', pct: 3 }],
     customCategories: [{ id: 'fixcat', label: 'Fixture category' }],
     customMethods: [{ id: 'fxm', label: 'Fixture method' }],
