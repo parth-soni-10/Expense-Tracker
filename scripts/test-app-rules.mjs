@@ -31,7 +31,7 @@ import { parseBackup, migrateProfileStorage, STATE_KEY } from '../storage.js';
 // The real parser, from the module the app parses amounts with.
 import { parseAmount, parseSignedAmount } from '../money.js';
 import { reasonForStatus } from '../sync.js';
-import { parseBankCsv, bankDate } from '../bank-import.js';
+import { parseBankCsv, bankDate, bankImportSummary } from '../bank-import.js';
 
 let pass = 0;
 const fails = [];
@@ -235,6 +235,20 @@ const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
     /disabled: result\.entries\.length === 0/.test(bankSrc));
   okTrue('and confirmImport refuses an empty result',
     /if \(!result \|\| !Array\.isArray\(result\.entries\) \|\| result\.entries\.length === 0\) return;/.test(bankSrc));
+
+  const noSkips = { kept: 2, duplicates: 0, noDate: 0, badAmount: 0, empty: 0 };
+  ok('the bank import preview has no skip line when nothing was skipped', bankImportSummary(noSkips), '');
+  ok('the bank import preview counts every kind of skipped row',
+    bankImportSummary({ kept: 1, duplicates: 2, noDate: 1, badAmount: 0, empty: 0 }),
+    '3 rows skipped - 1 with no readable date, 2 already in your ledger.');
+  ok('a single skipped row is worded for one row',
+    bankImportSummary({ kept: 1, duplicates: 0, noDate: 0, badAmount: 0, empty: 1 }),
+    '1 row skipped - 1 with no amount.');
+  const drawPreviewSrc = bankSrc.slice(bankSrc.indexOf('function drawPreview()'), bankSrc.indexOf('async function confirmImport'));
+  okTrue('the bank import preview passes only real children to replaceChildren, never a bare null',
+    /previewEl\.replaceChildren\(\.\.\.children\);/.test(drawPreviewSrc)
+    && !/\?[^\n]*: null/.test(drawPreviewSrc)
+    && !/replaceChildren\([^)]*: null/.test(drawPreviewSrc));
 
   const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
   ok('the manifest does not lock the app to portrait', 'orientation' in manifest, false);
