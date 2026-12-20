@@ -243,10 +243,10 @@ button { font-family: inherit; cursor: pointer; }
 
 /* Labels - Inter 12/16 medium */
 .eyebrow {
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
   font-weight: 500;
 }
@@ -369,7 +369,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    visual language with one definition. */
 .quick-detect-chip {
   display: inline-flex; align-items: center; gap: 5px;
-  font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600;
+  font-size: 12px; letter-spacing: 0.06em; text-transform: none; font-weight: 600;
   padding: 4px 10px; border-radius: 999px;
   border: 1px solid var(--line); color: var(--muted);
   transition: border-color 0.15s, color 0.15s, background 0.15s;
@@ -386,11 +386,11 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    ============================================================ */
 .pill {
   display: inline-flex; align-items: center; gap: 4px;
-  font-size: 11px; padding: 5px 12px; border-radius: 999px;
+  font-size: 12px; padding: 5px 12px; border-radius: 999px;
   border: 1px solid var(--line);
   color: var(--muted);
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
   font-weight: 600;
   background: var(--card);
   transition: transform 0.14s var(--ease-out), background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.2s;
@@ -459,7 +459,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   display: inline-flex; align-items: center; gap: 8px;
   font-size: 14px; color: var(--muted);
   padding: 9px 16px;
-  border-radius: 999px;
+  border-radius: 6px;
   font-weight: 600; letter-spacing: 0.01em;
   cursor: pointer;
   white-space: nowrap;
@@ -545,7 +545,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
      is the same accent-soft the active link used to paint itself with, and the
      capsule radius is the link's own. */
   --gn-fill: var(--accent-soft);
-  --gn-radius: 999px;
+  --gn-radius: 6px;
 }
 .header-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; margin-left: auto; }
 /* The header row is the SAME box the content sits in. It used to run the full
@@ -795,8 +795,12 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    Toast
    ============================================================ */
 .toast-host {
-  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-  z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: center;
+  /* Inline in the screen's own flow, above the content: a toast pushes the
+     content down instead of covering it, and on a phone it cannot sit over
+     the bottom tab bar or a card. render() carries a live host across a
+     repaint; toastHost() re-inserts it into the current screen. */
+  display: flex; flex-direction: column; gap: 8px; align-items: center;
+  width: 100%; margin: 0 0 20px;
 }
 .toast {
   /* Solid ink pill: no backdrop-filter and no translucency. The last blur in
@@ -854,7 +858,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   box-shadow: var(--shadow-xl);
   color: var(--ink);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: border-color .15s, transform .12s;
@@ -863,17 +867,10 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .notif-trigger:active { transform: scale(0.97); }
 .notif-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .notif-trigger-count {
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #FFFFFF;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  color: inherit;
+  display: inline;
 }
 
 /* The sheet's rows. The dismiss control is a 24px target at the row's end and
@@ -888,11 +885,11 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   border-top: 1px solid var(--line);
 }
 .notif-row-age {
-  font-size: 10px;
+  font-size: 12px;
   flex-shrink: 0;
   min-width: 56px;
   padding-top: 2px;
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.06em;
 }
 .notif-row-text {
@@ -936,8 +933,8 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   color: var(--ink);
 }
 .undo-menu-title {
-  font-size: 9px;
-  text-transform: uppercase;
+  font-size: 12px;
+  text-transform: none;
   letter-spacing: 0.1em;
   color: var(--muted);
   margin: 0 0 6px 0;
@@ -966,7 +963,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .undo-menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .undo-menu-undo {
   flex-shrink: 0;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
@@ -1001,24 +998,24 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .budget-card-caption { font-size: 12px; margin-top: 3px; }
 .budget-card-share { text-align: right; }
 .budget-card-pct { font-size: 18px; font-weight: 650; }
-.budget-card-of { font-size: 11px; margin-top: 2px; }
+.budget-card-of { font-size: 12px; margin-top: 2px; }
 .budget-meter { position: relative; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 16px; }
 .budget-meter-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
 .budget-meter-fill.is-hot { background: var(--negative); }
 .budget-meter-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); opacity: .45; z-index: 2; }
-.budget-meter-labels { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 11.5px; color: var(--muted); }
+.budget-meter-labels { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .budget-card-foot { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 
 /* ── Budget details modal ── */
 .budget-details { max-width: 560px; }
 .budget-details-meter { height: 8px; margin-top: 22px; }
 .budget-detail-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0 4px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.budget-detail-stat .eyebrow { font-size: 10px; }
+.budget-detail-stat .eyebrow { font-size: 12px; }
 .budget-cat-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 18px 0 12px; }
 .budget-cat-list { display: flex; flex-direction: column; gap: 14px; }
 .budget-cat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13px; }
 .budget-cat-name { font-weight: 500; }
-.budget-cat-count { font-size: 11px; margin-left: 8px; }
+.budget-cat-count { font-size: 12px; margin-left: 8px; }
 .budget-cat-meter { height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 6px; }
 .budget-cat-fill { height: 100%; border-radius: 99px; background: var(--accent); }
 .budget-cat-fill.is-over { background: var(--negative); }
@@ -1147,9 +1144,9 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   gap: 18px;
   padding: 15px 24px;
   border-left: 3px solid transparent; /* matches .history-row so header labels line up with the data rows */
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.15em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--muted);
   border-bottom: 1px solid var(--line);
   min-width: 1310px;
@@ -1158,7 +1155,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .history-date { font-size: 13px; }
 .history-details { font-size: 14px; display: flex; align-items: center; gap: 6px; }
 .history-audio { width: 130px; height: 28px; }
-.history-category { font-size: 11px; color: var(--muted); }
+.history-category { font-size: 12px; color: var(--muted); }
 .history-amount { text-align: right; font-size: 15px; color: var(--negative); }
 .history-amount.is-credit { color: var(--positive); }
 .history-row.note-row .history-amount { color: var(--muted); }
@@ -1174,7 +1171,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .split-leg {
   display: inline-flex; align-items: center; gap: 4px;
   border: 1px solid var(--line); background: var(--card);
-  border-radius: 6px; padding: 2px 7px; font-size: 11px;
+  border-radius: 6px; padding: 2px 7px; font-size: 12px;
   color: var(--ink); cursor: pointer; white-space: nowrap;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -1192,7 +1189,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   --it-focus: var(--bg-deep);
   --it-danger: var(--negative);
 }
-.leg-inline .it-control { font-size: 11px; }
+.leg-inline .it-control { font-size: 12px; }
 .leg-inline .it-editor { border-radius: 8px; }
 .history-actions { display: flex; justify-content: flex-end; align-items: center; gap: 5px; min-width: 0; }
 
@@ -1245,7 +1242,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   transform: translateX(-50%);
   background: var(--ink); color: var(--bg);
   padding: 5px 10px; border-radius: 8px;
-  font-size: 11px; white-space: nowrap;
+  font-size: 12px; white-space: nowrap;
   pointer-events: none; opacity: 0;
   transition: opacity 0.15s;
   z-index: 10;
@@ -1297,7 +1294,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   }
   .bottom-tab {
     display: flex; flex-direction: column; align-items: center; gap: 3px;
-    padding: 6px 10px; border-radius: 14px;
+    padding: 6px 10px; border-radius: 6px;
     /* `flex: 1` below cannot actually shrink a flex item past its min-content
        width, and its min-content is the longest label word - so six tabs once
        the Tesco tab is switched on came to 323px inside a 277px dock and the
@@ -1305,7 +1302,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
        `min-width: 0` unlocks; the label's own ellipsis guard is what keeps a
        tab from spilling if a seventh is ever added. */
     min-width: 0;
-    font-size: 10px; font-weight: 600;
+    font-size: 12px; font-weight: 600;
     color: var(--muted);
     background: transparent; border: none;
     cursor: pointer;
@@ -1332,8 +1329,8 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    - a label trimmed to "Balanc…" still reads, a tab hanging off the screen edge
    cannot be tapped at all. Measured from 320px up with all six tabs on. */
 @media (max-width: 479px) {
-  .bottom-tab-bar { left: 8px; right: 8px; }
-  .bottom-tab { padding: 6px 4px; font-size: 9px; }
+  .bottom-tab-bar { left: 4px; right: 4px; }
+  .bottom-tab { padding: 6px 2px; font-size: 12px; }
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -1531,12 +1528,12 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 }
 
 @media (max-width: 639px) {
-  .toast-host { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); left: 14px; right: 14px; transform: none; }
-  .toast { font-size: 14px; padding: 13px 16px; text-align: center; border-radius: 18px; }
+  .toast-host { margin-bottom: 18px; }
+  .toast { width: 100%; font-size: 14px; padding: 13px 16px; text-align: center; border-radius: 18px; }
 }
 
 @media (max-width: 479px) {
-  .eyebrow { font-size: 12px; letter-spacing: 0.06em; }
+  .eyebrow { font-size: 13px; letter-spacing: 0; }
   .pill-cat { font-size: 13px; line-height: 16px; font-weight: 500; height: var(--filter-h); padding: 0 12px; border-radius: var(--filter-radius); }
 }
 
@@ -1562,15 +1559,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   background: var(--accent-soft);
   border-radius: 999px;
   padding: 6px 12px;
-  font-size: 10px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700;
-}
-/* The quiet badge ("New" on the getting-started card) used --muted on the
-   accent tint, which measures 4.49:1 at 10px bold - under the 4.5:1 a 10px
-   line needs. Six points darker clears it (4.70:1) and is not visible as a
-   different grey. */
-.pulse-status.is-quiet {
-  color: #6B6B64;
-  border-color: #6B6B64;
+  font-size: 12px; letter-spacing: 0; text-transform: none; font-weight: 600;
 }
 .pulse-grid {
   display: grid;
@@ -1583,7 +1572,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   gap: 16px; padding-top: 16px; border-top: 1px solid var(--line);
 }
 @media (min-width: 640px) { .pulse-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.stat-note { margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--muted); }
+.stat-note { margin-top: 3px; font-size: 12px; line-height: 1.35; color: var(--muted); }
 .stat-info-btn {
   display: inline-flex; align-items: center; justify-content: center;
   width: 24px; height: 24px; min-width: 24px; min-height: 24px;
@@ -1593,6 +1582,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   opacity: .65; cursor: pointer;
   transition: background .15s, opacity .15s, color .15s;
 }
+.stat-info-btn svg, .stat-info-btn .icon.sm svg { width: 15px; height: 15px; display: block; }
 .stat-info-btn:hover { background: var(--bg-deep); color: var(--ink); opacity: 1; }
 .stat-info-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; opacity: 1; }
 .pulse-footnote { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; }
@@ -1604,7 +1594,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   background: transparent;
   color: var(--accent);
   padding: 6px 8px;
-  font-size: 11px; line-height: 1;
+  font-size: 12px; line-height: 1;
   cursor: pointer;
   transition: background .18s, border-color .18s, color .18s, transform .18s;
 }
@@ -1622,7 +1612,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    the line, 202px of nowrap text behind the account name, then pushed the row
    22px past its own card at a 320px viewport. Wrapping only where the row is
    stacked - above 640px there is room to keep it on one line beside the name. */
-.balance-row-meta { font-size: 10px; white-space: nowrap; }
+.balance-row-meta { font-size: 12px; white-space: nowrap; }
 
 .history-row:focus-visible,
 .history-action-btn:focus-visible,
@@ -1685,7 +1675,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    than inline: the inline padding used to outrank the mobile rule below, so
    these chips stayed 22×19 on phones - under the 24×24 WCAG 2.2 AA target. */
 .balance-row-actions { display: flex; align-items: center; gap: 4px; }
-.balance-row-actions .btn-link { font-size: 11px; padding: 6px 8px; }
+.balance-row-actions .btn-link { font-size: 12px; padding: 6px 8px; }
 
 @media (max-width: 639px) {
   .pulse-heading { gap: 10px; }
@@ -1711,7 +1701,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   .balance-editor-controls .btn-link { padding: 8px 10px; font-size: 12px; }
   .balance-row-meta { white-space: normal; }
   /* The due-this-week strip chips trigger a money action - keep them tappable */
-  button[aria-label^="Mark "] { padding: 8px 12px; font-size: 11px; }
+  button[aria-label^="Mark "] { padding: 8px 12px; font-size: 12px; }
 }
 @media (max-width: 479px) {
   .balance-editor-row { display: block !important; }
@@ -1725,7 +1715,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   .pulse-heading { display: block; }
   .pulse-status { display: inline-flex; margin-top: 12px; }
   .pulse-grid { gap: 8px; }
-  .pulse-grid .eyebrow { letter-spacing: .08em; }
+  .pulse-grid .eyebrow { letter-spacing: 0; }
 }
 
 /* ── Micro-interactions ── */
@@ -1936,7 +1926,7 @@ body .flatpickr-time .numInputWrapper span.arrowDown:after { border-color: var(-
 /* ============================================================
    Calendar, stacked chart, rich empty states
    ============================================================ */
-.cal-dow { text-align: center; font-size: 10px; color: var(--muted); padding-bottom: 6px; text-transform: uppercase; letter-spacing: .08em; }
+.cal-dow { text-align: center; font-size: 12px; color: var(--muted); padding-bottom: 6px; text-transform: none; letter-spacing: .08em; }
 .cal-cell { aspect-ratio: 1; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; }
 /* The month grid keeps a calendar's measure. The History route widens the shell
    to 1,780px for the table below it, and seven `1fr` cells carrying a square
@@ -1949,7 +1939,7 @@ body .flatpickr-time .numInputWrapper span.arrowDown:after { border-color: var(-
    every cap here. */
 .cal-inner { max-width: 630px; margin: 0 auto; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.cal-legend { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 10px; color: var(--muted); }
+.cal-legend { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--muted); }
 @media (min-width: 640px) { .cal-cell { max-height: 76px; } }
 .cal-empty { visibility: hidden; }
 .cal-day {
@@ -1971,7 +1961,7 @@ body .flatpickr-time .numInputWrapper span.arrowDown:after { border-color: var(-
 
 .empty-state { animation: screenIn .22s cubic-bezier(.2,.8,.2,1) both; }
 
-@media (max-width: 639px) { .cal-day { font-size: 11px; } }
+@media (max-width: 639px) { .cal-day { font-size: 12px; } }
 
 /* ============================================================
    Animated drill-down menu
@@ -2142,7 +2132,7 @@ html.modal-open { overflow: hidden; }
 }
 .menu-row-main .menu-row-label { flex: 0 0 auto; }
 .menu-row-note {
-  font-size: 11.5px; font-weight: 400; line-height: 1.4;
+  font-size: 12px; font-weight: 400; line-height: 1.4;
   color: var(--muted);
 }
 
@@ -2171,7 +2161,7 @@ html.modal-open { overflow: hidden; }
    default - it is what the label and value above it mean. */
 .menu-info-note {
   flex-basis: 100%;
-  font-size: 11.5px; line-height: 1.5;
+  font-size: 12px; line-height: 1.5;
   color: var(--muted);
 }
 
@@ -2225,23 +2215,9 @@ html.modal-open { overflow: hidden; }
 .icon.md svg { width: 14px; height: 14px; }
 
 /* Signed-number chips - soft tinted pills for balances that can go either way */
-.signed-chip {
-  display: inline-flex; align-items: center;
-  padding: 3px 10px; border-radius: 999px;
-  font-size: 12px; font-weight: 600;
-  border: 1px solid transparent;
-  vertical-align: middle;
-}
-.signed-chip.is-positive {
-  color: var(--positive);
-  background: color-mix(in srgb, var(--positive) 9%, transparent);
-  border-color: color-mix(in srgb, var(--positive) 30%, transparent);
-}
-.signed-chip.is-negative {
-  color: var(--negative);
-  background: color-mix(in srgb, var(--negative) 9%, transparent);
-  border-color: color-mix(in srgb, var(--negative) 30%, transparent);
-}
+.hero-balance { font-weight: 600; vertical-align: middle; }
+.hero-balance.is-positive { color: var(--positive); }
+.hero-balance.is-negative { color: var(--negative); }
 
 /* Empty-state motif - soft accent blob behind the illustrated icon */
 .empty-state { position: relative; overflow: hidden; }
@@ -2258,7 +2234,7 @@ html.modal-open { overflow: hidden; }
   position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 44px; min-height: 24px; padding: 4px 8px; line-height: 16px;
-  font-size: 11px; color: var(--muted);
+  font-size: 12px; color: var(--muted);
 }
 
 /* Keyboard focus everywhere else */
@@ -2324,7 +2300,7 @@ p, li, .muted { text-wrap: pretty; }
   .history-details-wrap { grid-column: 2; grid-row: 2; min-width: 0; }
   .history-details { flex-wrap: wrap; }
   .history-amount { grid-column: 3; grid-row: 1; }
-  .history-balance { grid-column: 3; grid-row: 2; font-size: 11px; }
+  .history-balance { grid-column: 3; grid-row: 2; font-size: 12px; }
   .history-method-wrap { grid-column: 2; grid-row: 3; }
   .history-actions { grid-column: 3; grid-row: 3; }
   .history-audio { width: 100%; }
@@ -2366,7 +2342,7 @@ p, li, .muted { text-wrap: pretty; }
 }
 .tesco-fold-btn::after {
   content: '▾'; margin-left: auto;
-  font-size: 11px; line-height: 1; color: var(--muted);
+  font-size: 12px; line-height: 1; color: var(--muted);
   transition: transform .16s ease;
 }
 .tesco-fold-btn[aria-expanded='false']::after { transform: rotate(-90deg); }
@@ -2415,7 +2391,7 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-in-num { width: 84px; }
 .tesco-in-date { width: 148px; }
 .tesco-chip {
-  font-size: 10px; padding: 2px 6px; border-radius: 99px;
+  font-size: 12px; padding: 2px 6px; border-radius: 99px;
   border: 1px solid var(--line); color: var(--muted); white-space: nowrap;
 }
 .tesco-chip-good { border-color: var(--accent); color: var(--accent); }
@@ -2427,7 +2403,7 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-week-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 /* The sheet's week-number column, editable in place: 3 digits, no spinner. */
 .tesco-weekno {
-  width: 42px; padding: 4px 4px; text-align: center; font: inherit; font-size: 11px;
+  width: 42px; padding: 4px 4px; text-align: center; font: inherit; font-size: 12px;
   font-variant-numeric: tabular-nums; color: var(--ink);
   background: transparent; border: 1px solid var(--line); border-radius: 6px;
 }
@@ -2466,7 +2442,7 @@ p, li, .muted { text-wrap: pretty; }
 /* The week's final bank pay is a week-level field, above the shift rows in the
    header. One compact input per week, not a bank cell on every shift. */
 .tesco-week-bank { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin-top: 6px; }
-.tesco-week-bank-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.tesco-week-bank-label { font-size: 12px; text-transform: none; letter-spacing: 0.04em; color: var(--muted); }
 .tesco-week-bank-in {
   width: 88px; height: 24px; padding: 0 6px; font-size: 12px;
   text-align: right; font-variant-numeric: tabular-nums;
@@ -2483,7 +2459,7 @@ p, li, .muted { text-wrap: pretty; }
    squeezing one under its own width. */
 .tesco-edit-sheet { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .tesco-edit-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.tesco-edit-field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); flex: 1 1 116px; min-width: 0; }
+.tesco-edit-field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); flex: 1 1 116px; min-width: 0; }
 .tesco-edit-field .tesco-in { width: 100%; }
 .tesco-edit-field-wide { flex: 1 1 100%; }
 .tesco-edit-bad { border-color: var(--negative); }
@@ -2497,8 +2473,8 @@ p, li, .muted { text-wrap: pretty; }
    and the number is what ties this row to the payslip it transcribes. */
 .tesco-payslip-wk { font-variant-numeric: tabular-nums; }
 .tesco-payslip-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.tesco-numfield { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
-.tesco-derived { font-size: 11px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.tesco-numfield { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.tesco-derived { font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
 /* The label line is a row so a derived figure can sit beside its label ("Sunday
    × = €21.66/h") instead of on a line of its own under the input - that extra
    line made the cell taller than the one beside it, and the grid's rows were
@@ -2540,7 +2516,7 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-ledger-wrap { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .tesco-ledger-toggle { font-size: 12px; }
 .tesco-ledger-body { margin-top: 6px; }
-.tesco-ledger-caption { font-size: 11px; line-height: 1.5; margin: 0 0 6px; }
+.tesco-ledger-caption { font-size: 12px; line-height: 1.5; margin: 0 0 6px; }
 .tesco-ledger { list-style: none; margin: 0; padding: 0; }
 .tesco-ledger-row {
   display: grid; grid-template-columns: 76px minmax(0, 1fr) auto 24px;
@@ -2552,14 +2528,14 @@ p, li, .muted { text-wrap: pretty; }
 /* A movement from another year: the year sits under the day it belongs to, not
    beside it - the date column is 62px at 320px, where "Thu 30 Jul 2025" would
    run into the movement text beside it. */
-.tesco-ledger-year { display: block; font-size: 10px; line-height: 1.2; opacity: .8; }
+.tesco-ledger-year { display: block; font-size: 12px; line-height: 1.2; opacity: .8; }
 .tesco-ledger-what { min-width: 0; }
 .tesco-ledger-figure { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-variant-numeric: tabular-nums; }
 .tesco-ledger-delta { font-weight: 600; }
 .tesco-ledger-row.is-credit .tesco-ledger-delta { color: var(--positive); }
 .tesco-ledger-row.is-weekOff .tesco-ledger-delta,
 .tesco-ledger-row.is-typed .tesco-ledger-delta { color: var(--negative); }
-.tesco-ledger-balance { font-size: 11px; color: var(--muted); }
+.tesco-ledger-balance { font-size: 12px; color: var(--muted); }
 .tesco-ledger-row:last-child .tesco-ledger-balance { color: var(--ink); }
 /* The pencil gets its own 22px track so the figures stay flush right whether or
    not a row carries one, and it sits muted until pointed at: the figures are the
@@ -2580,7 +2556,7 @@ p, li, .muted { text-wrap: pretty; }
      tighten the fixed columns so the row never overflows its card on a narrow
      phone. The gap is 5px, not 6: a badge row needs the extra pixel of headroom
      at 320px for the delete button to stay fully inside the card. */
-  .tesco-shiftrow { gap: 5px; font-size: 11.5px; }
+  .tesco-shiftrow { gap: 5px; font-size: 12px; }
   .tesco-shift-day { width: 26px; }
   .tesco-shift-time { min-width: 68px; }
   .tesco-shift-tail { gap: 5px; }

@@ -37,9 +37,9 @@ export function screenBalances() {
     $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px;' },
       $('div', null,
         $('div', { class: 'eyebrow' }, 'Account balances'),
-        $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Account balances are the running total of entries dated today or earlier.'),
+        $('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;' }, 'Account balances are the running total of entries dated today or earlier.'),
       ),
-      accountSummary ? $('span', { class: 'muted', style: 'font-size:11px;' }, accountSummary) : null,
+      accountSummary ? $('span', { class: 'muted', style: 'font-size:12px;' }, accountSummary) : null,
     ),
     $('div', { style: 'display:flex;flex-direction:column;gap:2px;' },
       // Each account's own forward projection: the schedule carries the method
@@ -64,7 +64,7 @@ export function screenBalances() {
   if (visibleGiftCards.length) {
     c.appendChild($('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
       $('div', { class: 'eyebrow', style: 'margin-bottom:4px;' }, 'Gift card balances'),
-      $('div', { class: 'muted', style: 'font-size:11px;margin-bottom:8px;' }, 'Load, spend, or set the card’s balance to what it actually holds.'),
+      $('div', { class: 'muted', style: 'font-size:12px;margin-bottom:8px;' }, 'Load, spend, or set the card’s balance to what it actually holds.'),
       $('div', { style: 'display:flex;flex-direction:column;gap:2px;' },
         ...visibleGiftCards.map(id => {
           const method = methodById(id);
@@ -91,7 +91,7 @@ export function screenBalances() {
     $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;' },
       $('div', { style: 'min-width:0;' },
         $('div', { class: 'eyebrow' }, 'Paper vouchers'),
-        $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'Tesco paper vouchers on hand. Never counted as money in any balance.'),
+        $('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;' }, 'Tesco paper vouchers on hand. Never counted as money in any balance.'),
       ),
       $('div', { style: 'display:flex;align-items:center;gap:10px;flex-shrink:0;' },
         $('span', { class: 'display-num', style: `font-size:16px;color:${vouchers > 0 ? 'var(--accent)' : 'var(--muted)'};` }, fmt(vouchers)),

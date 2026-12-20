@@ -37,7 +37,9 @@ const root = new URL('../', import.meta.url);
 const appSrc = readFileSync(new URL('app.js', root), 'utf8');
 const tescoSrc = readFileSync(new URL('tesco.js', root), 'utf8');
 const historySrc = readFileSync(new URL('screen-history.js', root), 'utf8');
+const screenDashSrc = readFileSync(new URL('screen-dashboard.js', root), 'utf8');
 const glideSrc = readFileSync(new URL('glide-select.js', root), 'utf8');
+const cssSrc = readFileSync(new URL('styles.css', root), 'utf8');
 
 let pass = 0;
 const fails = [];
@@ -403,8 +405,13 @@ const mini$ = (tag, attrs = {}, ...children) => {
   return el;
 };
 let opened = [];
-const makeStat = new Function('$', 'isNarrow', 'openStatInfo', `${statFnSrc}\nreturn stat;`)(
-  mini$, () => false, (label, hint, opener) => { opened.push({ label, hint, opener }); },
+const iconCalls = [];
+const fakeIconSpan = (name, cls = '') => {
+  iconCalls.push([name, cls]);
+  return mini$('span', { class: `icon${cls ? ' ' + cls : ''}`, 'aria-hidden': 'true' });
+};
+const makeStat = new Function('$', 'isNarrow', 'openStatInfo', 'iconSpan', `${statFnSrc}\nreturn stat;`)(
+  mini$, () => false, (label, hint, opener) => { opened.push({ label, hint, opener }); }, fakeIconSpan,
 );
 const rendered = makeStat('Runway', '12 days', null, 'Days until the balance runs out.', null);
 const labelEl = rendered.children[0];
@@ -417,6 +424,12 @@ btn.onClick();
 ok('clicking the button opens the dialog with its label and hint',
   opened.map(o => [o.label, o.hint]), [['Runway', 'Days until the balance runs out.']]);
 ok('and passes the button back for focus return', opened[0]?.opener === btn, true);
+ok('the KPI marker uses the nav line-icon set, not a literal info character',
+  iconCalls[0]?.[0] === 'info' && iconCalls[0]?.[1] === 'sm'
+  && /iconSpan\('info', 'sm'\)/.test(statFnSrc) && !/\\u24d8|ⓘ/.test(statFnSrc), true);
+ok('ICONS.info draws a 1.9-stroke circled i like the nav icons',
+  /info:\s*'<svg[^']*stroke-width="1\.9"[^']*><circle cx="12" cy="12" r="9"\/>/.test(appSrc)
+  && /\.stat-info-btn \.icon\.sm svg\s*\{[^}]*width:\s*15px;[^}]*height:\s*15px;/.test(cssSrc), true);
 const noHint = makeStat('Quiet', '€1.00', null, null, null);
 ok('a KPI with no hint renders no marker', noHint.children[0].children.length, 1);
 
@@ -456,7 +469,6 @@ ok('Tesco week and Remaining/Balance carry hints',
     const call = statCalls.find(c => c.args[0] === `'${label}'`);
     return !!(call && call.args[3]);
   }), [true, true, true]);
-const cssSrc = readFileSync(new URL('styles.css', root), 'utf8');
 ok('the info button has a visible focus ring and a 24px minimum target',
   /\.stat-info-btn\s*\{[^}]*min-width:\s*24px;[^}]*min-height:\s*24px;/.test(cssSrc)
   && /\.stat-info-btn:focus-visible\s*\{[^}]*outline:/.test(cssSrc), true);
@@ -482,8 +494,49 @@ ok('the sync password toggle has a 24px target and the field leaves room for it'
   && /style: 'padding-right:64px;'/.test(appSrc), true);
 ok('the Tesco ledger toggle has a fallback name even while hidden',
   /'aria-controls': ledgerBody\.id, 'aria-expanded': 'true',[\s\S]*?\}, 'Show the holiday ledger'\);/.test(tescoSrc), true);
-ok('the onboarding step dot lists its transition properties',
-  !/transition:all/.test(appSrc) && /transition:width \.2s,background-color \.2s,opacity \.2s/.test(appSrc), true);
+const onboardAt = appSrc.indexOf('function showOnboarding() {');
+const onboardEnd = appSrc.indexOf('function lockApp() {');
+const onboardSrc = onboardAt >= 0 && onboardEnd > onboardAt ? appSrc.slice(onboardAt, onboardEnd) : '';
+ok('first-run setup is one optional sheet with a visible Set up later',
+  ['Set up later', 'Save setup', 'New PIN (optional)', 'Monthly budget (optional)'].every(s => onboardSrc.includes(s))
+  && !/onboarding-dot|step ===|'Account'|"Account"/.test(onboardSrc), true);
+ok('and saving a PIN still hashes and stores it, while Set up later writes no PIN',
+  /setPrivacyPin\(await hashPin\(pinValue, salt\), salt, 'pbkdf2'\)/.test(onboardSrc)
+  && /forgetPinLock\(\)/.test(onboardSrc)
+  && /laterEl\.onclick = finish/.test(onboardSrc)
+  && /state\.settings\.onboarded = true/.test(onboardSrc), true);
+ok('the nav uses a 6px radius, not a capsule',
+  /\.nav-link\s*\{[^}]*border-radius:\s*6px;/.test(cssSrc) && /--gn-radius:\s*6px;/.test(cssSrc), true);
+ok('the hero balance is plain text, not a pill',
+  /class: `hero-balance \$\{/.test(screenDashSrc) && !/signed-chip/.test(screenDashSrc)
+  && /\.hero-balance\s*\{[^}]*font-weight:\s*600;/.test(cssSrc)
+  && !/\.hero-balance[^{]*\{[^}]*border-radius/.test(cssSrc), true);
+ok('the getting-started card has no NEW badge',
+  !/pulse-status is-quiet/.test(appSrc) && !/\.pulse-status\.is-quiet/.test(cssSrc), true);
+ok('the notification count is a plain numeral, not a badge pill',
+  /\.notif-trigger-count\s*\{[^}]*font-size:\s*12px;[^}]*font-weight:\s*700;[^}]*color:\s*inherit;[^}]*display:\s*inline;/.test(cssSrc)
+  && !/\.notif-trigger-count\s*\{[^}]*border-radius/.test(cssSrc)
+  && !/\.notif-trigger-count\s*\{[^}]*background/.test(cssSrc), true);
+const tinyFiles = ['styles.css', 'app.js', 'screen-dashboard.js', 'screen-history.js', 'screen-balances.js',
+  'screen-add.js', 'insights.js', 'tesco.js', 'bank-import.js', 'receipt-ocr.js', 'analytics-chart.css',
+  'filter-disclosure.css', 'timeline-calendar.css', 'number-input.css', 'inline-menu.css',
+  'transaction-list.css', 'glide-select.css', 'slide-commit.css'];
+const tinyDecls = [];
+for (const file of tinyFiles) {
+  const src = readFileSync(new URL(file, root), 'utf8');
+  for (const m of src.matchAll(/font-size\s*:\s*([0-9.]+)px/g)) {
+    if (parseFloat(m[1]) < 12) tinyDecls.push(`${file}: ${m[0]}`);
+  }
+}
+ok('no shipped stylesheet or module declares visible text under 12px', tinyDecls, []);
+ok('the eyebrow label is sentence case at 13px',
+  /\.eyebrow\s*\{[^}]*font-size:\s*13px;[^}]*letter-spacing:\s*0;[^}]*text-transform:\s*none;/.test(cssSrc), true);
+ok('the toast host is inline in the screen flow, not fixed over the page',
+  /\.toast-host\s*\{[^}]*display:\s*flex;[^}]*width:\s*100%;/.test(cssSrc)
+  && !/\.toast-host\s*\{[^}]*position:\s*fixed/.test(cssSrc)
+  && /function toastHost\(\)/.test(appSrc)
+  && /screen\.insertBefore\(host, screen\.firstChild\)/.test(appSrc)
+  && /keptToastHost/.test(appSrc), true);
 ok('the split slice remove control has a 24px target',
   /Remove slice \$\{i \+ 1\}`, onClick: \(\) => \{ if \(splitRows\.length > 1\)[\s\S]*?'×'\);/.test(appSrc)
   && /style: 'font-size:14px;min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;'/.test(appSrc), true);

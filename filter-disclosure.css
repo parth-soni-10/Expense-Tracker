@@ -168,10 +168,10 @@
 .fd-head {
   padding: 7px 10px 5px;
   color: var(--fd-muted, var(--muted, #6e6e67));
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .fd-item {
@@ -237,7 +237,7 @@
 
 .fd-hint {
   color: var(--fd-muted, var(--muted, #6e6e67));
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }

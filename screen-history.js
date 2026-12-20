@@ -196,9 +196,9 @@ export function screenHistory() {
     const inputStyle = 'font:inherit;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 10px;';
     c.appendChild($('div', { class: 'no-print', style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px;' },
       $('span', { class: 'eyebrow' }, 'Range'),
-      $('label', { style: 'font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;' }, 'From',
+      $('label', { style: 'font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;' }, 'From',
         $('input', { type: 'date', value: rangeFrom, 'aria-label': 'Range from', style: inputStyle, onChange: (e) => update({ range: { from: e.target.value || rangeFrom, to: rangeTo } }) })),
-      $('label', { style: 'font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;' }, 'To',
+      $('label', { style: 'font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;' }, 'To',
         $('input', { type: 'date', value: rangeTo, 'aria-label': 'Range to', style: inputStyle, onChange: (e) => update({ range: { from: rangeFrom, to: e.target.value || rangeTo } }) })),
       $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;', onClick: () => update({ range: null }) }, 'Clear'),
     ));
@@ -769,7 +769,7 @@ function calendarCard(activeMonth, activeDay, onDayChange) {
     $('div', { class: 'row between', style: 'margin-bottom:14px;' },
       $('div', null,
         $('div', { class: 'eyebrow' }, 'Calendar'),
-        $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, activeDay ? `Showing ${friendlyDate(activeDay)}.` : 'Tap a day to filter the entries below.'),
+        $('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;' }, activeDay ? `Showing ${friendlyDate(activeDay)}.` : 'Tap a day to filter the entries below.'),
       ),
       activeDay ? $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;', onClick: () => onDayChange('') }, 'Clear') : null,
     ),

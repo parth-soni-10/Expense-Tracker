@@ -49,7 +49,7 @@ export function screenAdd() {
   // parser resolves it, so the input teaches itself as you type.
   const detectRow = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;' });
   const detectParts = ['Amount', 'Category', 'Account', 'Date'].map(name => {
-    const el = $('span', { class: 'quick-detect-chip', 'aria-hidden': 'true', style: 'display:inline-flex;align-items:center;gap:5px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);transition:border-color .15s,color .15s,background .15s;' }, name);
+    const el = $('span', { class: 'quick-detect-chip', 'aria-hidden': 'true', style: 'display:inline-flex;align-items:center;gap:5px;font-size:12px;letter-spacing:0;text-transform:none;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);transition:border-color .15s,color .15s,background .15s;' }, name);
     detectRow.append(el);
     return { name, el };
   });
@@ -66,7 +66,7 @@ export function screenAdd() {
       d.el.style.borderColor = good ? 'var(--accent)' : 'var(--line)';
       d.el.style.background = good ? 'var(--accent-soft)' : 'transparent';
       d.el.innerHTML = '';
-      d.el.append(good ? iconSpan('check-circle', 'sm') : $('span', { 'aria-hidden': 'true', style: 'font-size:9px;line-height:1;' }, '·'), $('span', {}, ' ' + d.name));
+      d.el.append(good ? iconSpan('check-circle', 'sm') : $('span', { 'aria-hidden': 'true', style: 'font-size:12px;line-height:1;' }, '·'), $('span', {}, ' ' + d.name));
     }
   };
   const renderQuickPreview = (text) => {

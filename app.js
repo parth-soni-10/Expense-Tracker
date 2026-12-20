@@ -769,12 +769,13 @@ function showPinLock() {
 }
 
 // ---------- first-run onboarding ----------
-// A short three-step setup shown on a genuinely fresh install (no entries, no
-// checkpoints, no PIN). It offers a PIN, a monthly budget, and one main account
-// with its opening balance  but every step, the PIN included, can be skipped,
-// and skipping the PIN leaves the app unlocked rather than a built-in
-// credential holding it shut. Onboarding is marked complete either way; it
-// never blocks access.
+// One optional setup sheet on a genuinely fresh install (no entries, no PIN).
+// It offers a PIN and a monthly budget on one screen, with a visible "Set up
+// later" button that closes it without writing either setting. Every field is
+// optional: leaving the PIN blank leaves the app unlocked, and both choices can
+// be made later (menu -> Privacy & security for the PIN, the dashboard for the
+// budget). The old third step (main account) never wrote a setting, so it is
+// not carried as a dead field. Onboarding is marked complete either way.
 function needsOnboarding() {
   if (state.settings.onboarded) return false;
   if (state.entries.length > 0) return false;
@@ -787,9 +788,6 @@ function showOnboarding() {
   pinUnlocked = true; // the dashboard renders behind the overlay; no lock screen on first boot
   resetIdleLock();
 
-  // No inline outline:none  the stylesheet's :focus-visible ring is the focus
-  // indicator, and an inline reset would outrank it (it is still the border
-  // colour that shifts on mouse focus).
   const inputStyle = 'width:100%;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;padding:12px 14px;font-size:15px;transition:border-color .15s;box-sizing:border-box;';
   const focusRing = (e) => { e.target.style.borderColor = 'var(--accent)'; };
   const field = (label, input) => $('div', { style: 'margin-bottom:14px;' },
@@ -797,34 +795,34 @@ function showOnboarding() {
     input,
   );
 
-  // A dialog heading is h2: the route's own heading is the page's one h1.
-  const titleEl = $('h2', { style: 'font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0 0 6px;' });
-  const subEl = $('p', { class: 'muted', style: 'font-size:13px;line-height:1.5;margin:0 0 20px;min-height:20px;' });
+  const titleEl = $('h2', { style: 'font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0 0 6px;' }, 'Set up cents');
+  const subEl = $('p', { class: 'muted', style: 'font-size:13px;line-height:1.5;margin:0 0 20px;min-height:20px;' },
+    'Optional. Set a PIN or a monthly budget now, or choose "Set up later". You can change both any time.');
   const bodyEl = $('div', { style: 'margin-bottom:22px;' });
-  const primaryEl = $('button', { type: 'button', class: 'btn btn-primary', style: 'width:100%;' });
-  const skipEl = $('button', { type: 'button', class: 'btn-link', style: 'margin-top:12px;width:100%;text-align:center;' });
-  const dotsEl = $('div', { class: 'onboarding-dots', style: 'display:flex;gap:6px;justify-content:center;margin-bottom:20px;', 'aria-hidden': 'true' });
+  const primaryEl = $('button', { type: 'button', class: 'btn btn-primary', style: 'width:100%;' }, 'Save setup');
+  const laterEl = $('button', { type: 'button', class: 'btn btn-ghost', style: 'width:100%;margin-top:10px;' }, 'Set up later');
+
+  const pin = $('input', { type: 'password', maxlength:20, autocomplete: 'new-password', placeholder: 'PIN', 'aria-label': 'New PIN', style: inputStyle, onFocus: focusRing });
+  const confirm = $('input', { type: 'password', maxlength:20, autocomplete: 'new-password', placeholder: 'Repeat PIN', 'aria-label': 'Repeat PIN', style: inputStyle, onFocus: focusRing });
+  const currency = state.settings.currency || '€';
+  const budget = $('input', { type: 'text', inputmode: 'decimal', placeholder: String(+state.settings.monthlyBudget || ''), 'aria-label': 'Monthly budget', autocomplete: 'off', style: inputStyle, onFocus: focusRing });
+  budget.style.paddingLeft = '34px';
+  bodyEl.replaceChildren(
+    field('New PIN (optional)', pin),
+    field('Repeat PIN', confirm),
+    field('Monthly budget (optional)', $('div', { style: 'position:relative;' },
+      $('span', { style: 'position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:15px;color:var(--muted);' }, currency),
+      budget,
+    )),
+  );
 
   const card = $('div', { class: 'modal onboarding', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Set up cents', style: 'max-width:420px;' },
     $('div', { class: 'serif', style: 'font-size:30px;margin-bottom:2px;' }, 'cents.'),
     $('p', { class: 'eyebrow', style: 'margin:0 0 16px;' }, 'Private expense tracker'),
-    dotsEl,
-    titleEl, subEl, bodyEl, primaryEl, skipEl,
+    titleEl, subEl, bodyEl, primaryEl, laterEl,
   );
   const overlay = $('div', { class: 'modal-bg onboarding-bg', style: 'z-index:10001;background:rgba(0,0,0,.82);' }, card);
 
-  let step = 0;
-  const setDots = () => {
-    dotsEl.replaceChildren();
-    ['PIN', 'Budget', 'Account'].forEach((label, i) => {
-      dotsEl.append($('span', {
-        class: 'onboarding-dot' + (i === step ? ' active' : ''),
-        style: `width:${i === step ? '20px' : '6px'};height:6px;border-radius:999px;background:${i === step ? 'var(--accent)' : 'var(--muted)'};transition:width .2s,background-color .2s,opacity .2s;opacity:${i === step ? '1' : '.35'};`,
-      }));
-    });
-  };
-
-  const advance = () => { step += 1; draw(); };
   const finish = () => {
     state.settings.onboarded = true;
     persist();
@@ -838,9 +836,7 @@ function showOnboarding() {
     if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(focusScreen);
     else setTimeout(focusScreen, 30);
     startInitSync();
-    // Skipping the PIN step is a real choice with a visible consequence  no
-    // PIN means no lock  so the toast names it once, where it can be read,
-    // instead of leaving the user to discover it on the next reload.
+    resetIdleLock();
     toast(hasPinLock()
       ? 'cents. is ready. Add an expense any time.'
       : 'cents. is ready. No PIN is set, so cents. opens without a lock \u2014 set one any time in \u2630 \u2192 Privacy & security.');
@@ -848,79 +844,39 @@ function showOnboarding() {
     if (pendingSetupLinkToast) { toast(pendingSetupLinkToast); pendingSetupLinkToast = null; }
     if (pendingSetupLink) queueMicrotask(confirmPendingSetupLink);
   };
-  const draw = () => {
-    setDots();
-    if (step === 0) {
-      titleEl.textContent = 'Choose your PIN';
-      subEl.textContent = 'Locks cents. on this device. Your entries stay here unless you turn on sync. Use 4-20 letters or numbers, or skip to leave it open.';
-      const pin = $('input', { type: 'password', maxlength: '20', autocomplete: 'new-password', placeholder: 'PIN', 'aria-label': 'New PIN', style: inputStyle, onFocus: focusRing });
-      const confirm = $('input', { type: 'password', maxlength: '20', autocomplete: 'new-password', placeholder: 'Repeat PIN', 'aria-label': 'Repeat PIN', style: inputStyle, onFocus: focusRing });
-      bodyEl.replaceChildren(field('New PIN', pin), field('Repeat PIN', confirm));
-      primaryEl.textContent = 'Continue';
-      // Skipping leaves NO PIN, and therefore no lock. There is no default to
-      // fall back to, which is why the button says what it does rather than
-      // naming a credential the app used to ship.
-      skipEl.textContent = 'Skip - no lock';
-      primaryEl.onclick = async () => {
-        const value = pin.value.trim();
-        if (!value) { subEl.textContent = 'Choose a PIN, or tap "Skip - no lock".'; pin.focus(); return; }
-        if (!/^[a-zA-Z0-9]{4,20}$/.test(value)) { subEl.textContent = 'Use 4-20 letters or numbers.'; pin.focus(); return; }
-        if (value !== confirm.value.trim()) { subEl.textContent = 'The PINs do not match.'; confirm.focus(); return; }
-        try {
-          if (!globalThis.crypto?.getRandomValues) throw new Error('no crypto');
-          const salt = globalThis.crypto.randomUUID?.() || Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
-          if (!setPrivacyPin(await hashPin(value, salt), salt, 'pbkdf2')) { subEl.textContent = 'The PIN could not be saved on this device. Try again, or skip and set one later.'; return; }
-          forgetPinLock();
-          if (state.settings?.pinHash) delete state.settings.pinHash;
-          advance();
-        } catch {
-          subEl.textContent = 'PIN security is unavailable in this browser - you can skip the PIN.';
-        }
-      };
-      skipEl.onclick = advance;
-      queueMicrotask(() => pin.focus());
-    } else if (step === 1) {
-      titleEl.textContent = 'Monthly budget';
-      subEl.textContent = 'A soft limit to measure your spending against.';
-      const currency = state.settings.currency || '€';
-      const budget = $('input', { type: 'text', inputmode: 'decimal', placeholder: String(+state.settings.monthlyBudget || ''), 'aria-label': 'Monthly budget', autocomplete: 'off', style: inputStyle, onFocus: focusRing });
-      bodyEl.replaceChildren(field('Budget per month', $('div', { style: 'position:relative;' },
-        $('span', { style: `position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:15px;color:var(--muted);` }, currency),
-        budget,
-      )));
-      // Keep the input's own padding, add left room for the currency prefix.
-      budget.style.paddingLeft = '34px';
-      primaryEl.textContent = 'Continue';
-      skipEl.textContent = 'Skip';
-      primaryEl.onclick = () => {
-        // parseAmount, not parseFloat: "12,50" is twelve euro fifty, and a
-        // third decimal is not a cent figure the document accepts.
-        const value = parseAmount(budget.value);
-        if (Number.isFinite(value) && value >= 0) {
-          state.settings.monthlyBudget = Math.min(value, MAX_ENTRY_AMOUNT);
-          persist();
-        }
-        advance();
-      };
-      skipEl.onclick = advance;
-      budget.addEventListener('keydown', e => { if (e.key === 'Enter') primaryEl.onclick(); });
-      queueMicrotask(() => budget.focus());
-    } else {
-      titleEl.textContent = 'Your main account';
-      subEl.textContent = 'Where most of your money lives. Pick the account your entries use.';
-      const select = $('select', { 'aria-label': 'Main account', 'data-glide': true, 'data-glide-menu-width': '200', style: inputStyle });
-      ACCOUNT_METHOD_IDS.forEach(id => select.append($('option', { value: id }, methodLabel(id))));
-      bodyEl.replaceChildren(field('Account', select));
-      primaryEl.textContent = 'Done';
-      skipEl.textContent = 'Skip for now';
-      primaryEl.onclick = () => { finish(); };
-      skipEl.onclick = finish;
-      queueMicrotask(() => select.focus());
+
+  const save = async () => {
+    const pinValue = pin.value.trim();
+    const pinConfirm = confirm.value.trim();
+    if (pinValue || pinConfirm) {
+      if (!pinValue) { subEl.textContent = 'Enter a PIN, or leave both PIN boxes blank to skip it.'; pin.focus(); return; }
+      if (!/^[a-zA-Z0-9]{4,20}$/.test(pinValue)) { subEl.textContent = 'Use 4-20 letters or numbers.'; pin.focus(); return; }
+      if (pinValue !== pinConfirm) { subEl.textContent = 'The PINs do not match.'; confirm.focus(); return; }
+      try {
+        if (!globalThis.crypto?.getRandomValues) throw new Error('no crypto');
+        const salt = globalThis.crypto.randomUUID?.() || Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
+        if (!setPrivacyPin(await hashPin(pinValue, salt), salt, 'pbkdf2')) { subEl.textContent = 'The PIN could not be saved on this device. Try again, or choose "Set up later".'; return; }
+        forgetPinLock();
+        if (state.settings?.pinHash) delete state.settings.pinHash;
+      } catch {
+        subEl.textContent = 'PIN security is unavailable in this browser - leave the PIN boxes blank to set up later.';
+        return;
+      }
     }
+    if (budget.value.trim()) {
+      const value = parseAmount(budget.value);
+      if (!Number.isFinite(value) || value < 0) { subEl.textContent = 'Enter a non-negative monthly budget, or leave it blank.'; budget.focus(); return; }
+      state.settings.monthlyBudget = Math.min(value, MAX_ENTRY_AMOUNT);
+    }
+    finish();
   };
 
+  primaryEl.onclick = save;
+  laterEl.onclick = finish;
+  for (const input of [pin, confirm, budget]) input.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+
   document.body.appendChild(overlay);
-  draw();
+  queueMicrotask(() => pin.focus());
 }
 
 function lockApp() {
@@ -1817,7 +1773,7 @@ function mirrorRowEl() {
   const value = $('span', { class: 'display-num', style: 'font-size:12px;' }, 'Checking\u2026');
   const note = $('span', { class: 'menu-info-note' });
   const row = $('div', { class: 'menu-info mirror-line' },
-    $('span', { class: 'muted', style: 'font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;' }, 'GitHub mirror'),
+    $('span', { class: 'muted', style: 'font-size:12px;letter-spacing:0;text-transform:none;font-weight:600;' }, 'GitHub mirror'),
     value,
     note,
   );
@@ -2755,7 +2711,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
       // sum of the entries after a reload, a sync or a restore.
       const current = currentBalance();
       const balanceInput = $('input', { type: 'text', inputmode: 'text', value: String(current.toFixed(2)), 'aria-label': `${label} balance`, autocomplete: 'off', style: `width:${isNarrow() ? '96px' : '116px'};padding:6px 8px;border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:12px;` });
-      const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:11px;', onClick: saveBalance }, 'Save');
+      const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:12px;', onClick: saveBalance }, 'Save');
       function saveBalance() {
         // parseAmount rounds to cents, which would silently turn 12.345 into
         // 12.35 on a balance. Refuse the third decimal instead, in the same
@@ -2813,10 +2769,10 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
             $('span', { style: 'font-weight:500;white-space:nowrap;' }, label),
             $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;' },
               balanceInput, saveBtn,
-              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:11px;', onClick: () => { mode = null; draw(); } }, 'Cancel'),
+              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:12px;', onClick: () => { mode = null; draw(); } }, 'Cancel'),
             ),
           ),
-          $('div', { class: 'muted balance-editor-help', style: 'font-size:10px;line-height:1.35;' }, `Corrects this balance to the figure you type. The difference from ${fmt(current)} is recorded as one entry dated today.`),
+          $('div', { class: 'muted balance-editor-help', style: 'font-size:12px;line-height:1.35;' }, `Corrects this balance to the figure you type. The difference from ${fmt(current)} is recorded as one entry dated today.`),
         ),
       );
       queueMicrotask(() => { balanceInput.focus(); balanceInput.select(); });
@@ -2827,9 +2783,9 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
       let loadDirection = mode === 'out' ? 'out' : 'in'; // 'in' = load/top-up, 'out' = withdraw/spend
       const loadAmount = $('input', { type: 'text', inputmode: 'decimal', value: '', placeholder: '0.00', 'aria-label': `${label} load amount`, autocomplete: 'off', style: `width:${isNarrow() ? '86px' : '104px'};padding:6px 8px;border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:12px;transition:border-color .15s,color .15s;` });
       const loadDate = $('input', { type: 'date', value: today(), max: today(), 'aria-label': `${label} load date`, style: `width:${isNarrow() ? '124px' : '138px'};padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius);font-size:12px;` });
-      const dirIn = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'true', 'aria-label': `Load onto ${label}`, style: 'height:24px;padding:0 10px;font-size:10px;border-radius:6px;cursor:pointer;', onClick: () => { loadDirection = 'in'; syncDirection(); } }, 'Load');
-      const dirOut = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'false', 'aria-label': `${outLabel} from ${label}`, style: 'height:24px;padding:0 10px;font-size:10px;border-radius:6px;cursor:pointer;', onClick: () => { loadDirection = 'out'; syncDirection(); } }, outLabel);
-      const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:11px;', onClick: loadSave }, iconSpan('plus', 'sm'), 'Load');
+      const dirIn = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'true', 'aria-label': `Load onto ${label}`, style: 'height:24px;padding:0 10px;font-size:12px;border-radius:6px;cursor:pointer;', onClick: () => { loadDirection = 'in'; syncDirection(); } }, 'Load');
+      const dirOut = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'false', 'aria-label': `${outLabel} from ${label}`, style: 'height:24px;padding:0 10px;font-size:12px;border-radius:6px;cursor:pointer;', onClick: () => { loadDirection = 'out'; syncDirection(); } }, outLabel);
+      const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:12px;', onClick: loadSave }, iconSpan('plus', 'sm'), 'Load');
       function loadSave() {
         const raw = String(loadAmount.value).trim();
         const isDebit = loadDirection === 'out';
@@ -2900,10 +2856,10 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
             ),
             $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;' },
               loadAmount, loadDate, saveBtn,
-              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:11px;', onClick: () => { mode = null; draw(); } }, 'Cancel'),
+              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:12px;', onClick: () => { mode = null; draw(); } }, 'Cancel'),
             ),
           ),
-          $('div', { class: 'muted balance-editor-help', style: 'font-size:10px;line-height:1.35;' }, isGiftCard ? 'Tops up this card, or records spend against it.' : 'Adds money to this account, or withdraws from it.'),
+          $('div', { class: 'muted balance-editor-help', style: 'font-size:12px;line-height:1.35;' }, isGiftCard ? 'Tops up this card, or records spend against it.' : 'Adds money to this account, or withdraws from it.'),
         ),
       );
       queueMicrotask(() => loadAmount.focus());
@@ -2959,7 +2915,7 @@ function renderAccountBalanceRows({ editable = false, secondaryFor = () => '', s
     rows.push($('div', { class: 'balance-editor-row account-group-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line);font-size:13px;background:var(--accent-soft);' },
       $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
         $('span', { style: 'font-weight:600;white-space:nowrap;' }, group.label),
-        $('span', { style: 'font-size:10px;background:var(--accent-soft);color:var(--accent);padding:2px 7px;border-radius:var(--radius);border:1px solid var(--line);' }, 'Total'),
+        $('span', { style: 'font-size:12px;background:var(--accent-soft);color:var(--accent);padding:2px 7px;border-radius:var(--radius);border:1px solid var(--line);' }, 'Total'),
       ),
       $('div', { style: 'text-align:right;' },
         $('div', { class: 'display-num', style: `font-size:14px;color:${total >= 0 ? 'var(--positive)' : 'var(--negative)'};` }, fmt(total)),
@@ -3245,7 +3201,7 @@ function funIncomeRow() {
   return $('div', { class: 'balance-editor-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 14px;border-bottom:1px solid var(--line);font-size:13px;' },
     $('div', { style: 'min-width:0;' },
       $('div', { style: 'font-weight:600;' }, 'Fun income'),
-      $('div', { class: 'muted', style: 'font-size:11px;margin-top:2px;' },
+      $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' },
         short ? `AIB has ${fmt(balanceAt(FUN_INCOME_FROM))}, not enough to move this yet`
           : `${fmt(pot / 100)} waiting to transfer · current rate ${funIncomeRateOn(today())}% · income counted from ${friendlyDate(FUN_INCOME_START)} ${FUN_INCOME_START.slice(0, 4)}`),
     ),
@@ -3546,10 +3502,10 @@ function openGiftCardHistoryModal(methodId) {
     const color = item.isLoad ? 'var(--positive)' : 'var(--negative)';
     list.appendChild($('div', { style: `display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px;` },
       $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
-        $('span', { style: 'font-size:11px;color:var(--muted);white-space:nowrap;' }, friendlyDate(item.date)),
+        $('span', { style: 'font-size:12px;color:var(--muted);white-space:nowrap;' }, friendlyDate(item.date)),
         $('div', { style: 'min-width:0;' },
           $('div', { style: 'font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' }, item.details || '-'),
-          $('div', { class: 'display-num', style: `font-size:11px;color:${color};` }, `${sign}${fmt(item.entryAmount)}`),
+          $('div', { class: 'display-num', style: `font-size:12px;color:${color};` }, `${sign}${fmt(item.entryAmount)}`),
         ),
       ),
       $('div', { class: 'display-num', style: `font-size:12px;text-align:right;color:${item.runningBalance >= 0 ? 'inherit' : 'var(--negative)'};` }, fmt(item.runningBalance)),
@@ -5659,6 +5615,7 @@ const ICONS = {
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
   medal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
   alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>',
   mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
@@ -5699,7 +5656,7 @@ function menuRowEl({ icon, label, note = null, cls = '', onClick = null, chevron
 // A static info row (status display, not clickable).
 function menuInfoRow(label, value) {
   return $('div', { class: 'menu-info' },
-    $('span', { class: 'muted', style: 'font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;' }, label),
+    $('span', { class: 'muted', style: 'font-size:12px;letter-spacing:0;text-transform:none;font-weight:600;' }, label),
     $('span', { class: 'display-num', style: 'font-size:12px;' }, value),
   );
 }
@@ -6071,7 +6028,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
   let splitOn = false;
   const splitRows = [];
   const SLICE_METHODS = allMethods().map(m => m.id);
-  const splitToggle = $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;margin-top:8px;min-height:44px;', onClick: () => {
+  const splitToggle = $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;margin-top:8px;min-height:44px;', onClick: () => {
     splitOn = !splitOn;
     if (splitOn && splitRows.length === 0) {
       splitRows.push({ method: data.method || 'AIB', amount: String(data.amount || '') });
@@ -6113,7 +6070,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
       const rm = $('button', { type: 'button', class: 'btn-link', style: 'font-size:14px;min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;', 'aria-label': `Remove slice ${i + 1}`, onClick: () => { if (splitRows.length > 1) { splitRows.splice(i, 1); redrawSplit(); } } }, '×');
       splitWrap.appendChild($('div', { class: 'split-leg', style: 'display:flex;align-items:center;gap:6px;margin-bottom:8px;' }, sel, amt, splitRows.length > 1 ? rm : $('span', {})));
     });
-    const add = $('button', { type: 'button', class: 'btn-link', style: 'font-size:11px;', onClick: () => { splitRows.push({ method: 'Cash', amount: '' }); redrawSplit(); } }, '+ Add slice');
+    const add = $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;', onClick: () => { splitRows.push({ method: 'Cash', amount: '' }); redrawSplit(); } }, '+ Add slice');
     splitWrap.appendChild($('div', { style: 'text-align:right;' }, add));
   }
   function syncSplit() {
@@ -6512,14 +6469,14 @@ function monthNumbersCard(key, now) {
 
   const cell = (label, value, sub, color, hint) => $('div', { style: 'min-width:0;' },
     stat(label, value, color, hint),
-    sub ? $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;line-height:1.35;overflow-wrap:anywhere;' }, sub) : null,
+    sub ? $('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;line-height:1.35;overflow-wrap:anywhere;' }, sub) : null,
   );
 
   return $('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
     $('div', { class: 'row between', style: 'margin-bottom:16px;' },
       $('span', { class: 'eyebrow' }, 'Month in numbers'),
       // The one link this card carries goes where the rest of the numbers live.
-      $('a', { href: '#insights', class: 'muted', style: 'font-size:11px;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;' }, 'Full picture in Insights →'),
+      $('a', { href: '#insights', class: 'muted', style: 'font-size:12px;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;' }, 'Full picture in Insights →'),
     ),
     // auto-fit, not a fixed count: the card is a half-width column when the row
     // it lands in has a partner and a full-width strip when it closes one, and
@@ -6645,9 +6602,9 @@ function openStatInfo(label, hint, opener) {
 
 function stat(label, value, color, hint, note) {
   const infoBtn = hint ? $('button', {
-    type: 'button', class: 'stat-info-btn', 'aria-label': `About ${label}`,
+    type: 'button', class: 'stat-info-btn', 'aria-label': `About ${label}`, title: `About ${label}`,
     onClick: () => openStatInfo(label, hint, infoBtn),
-  }, $('span', { 'aria-hidden': 'true' }, '\u24d8')) : null;
+  }, iconSpan('info', 'sm')) : null;
   return $('div', null,
     // The title stays as the no-JS hover fallback; the button opens the same
     // hint as a readable dialog on click, tap, Enter or Space.
@@ -6790,7 +6747,7 @@ function openMethodManager() {
   const isRemoved = (id) => (state.settings.methodHidden || {})[id] === true;
 
   const nameInput = $('input', { type: 'text', placeholder: 'e.g. Credit Union, Apple Pay', 'aria-label': 'New method name', autocomplete: 'off', maxlength: '40', style: 'flex:1;min-width:0;' });
-  const addError = $('div', { class: 'muted', style: 'font-size:11px;margin-top:4px;min-height:14px;' }, '');
+  const addError = $('div', { class: 'muted', style: 'font-size:12px;margin-top:4px;min-height:14px;' }, '');
   function addMethod() {
     const raw = nameInput.value.trim();
     if (!raw) { addError.textContent = 'Enter a name for the method.'; nameInput.focus(); return; }
@@ -6844,7 +6801,7 @@ function openMethodManager() {
     return $('div', { style: 'display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background-color:color-mix(in srgb, var(--card) 92%, transparent);' },
       $('div', { style: `min-width:0;flex:1;${removed ? 'opacity:0.6;' : ''}` },
         $('div', { style: 'font-size:13px;font-weight:500;line-height:1.35;overflow-wrap:anywhere;' }, method.label),
-        $('div', { class: 'muted', style: 'font-size:11px;margin-top:2px;overflow-wrap:anywhere;' },
+        $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;overflow-wrap:anywhere;' },
           `${isBase(method.id) ? 'Built-in' : 'Your own'} · ${usageText(method.id)}`),
       ),
       $('button', { type: 'button', class: 'btn-link', 'aria-label': `${verb} ${method.label}`, style: `font-size:12px;min-height:44px;flex-shrink:0;${removed || isBase(method.id) ? '' : 'color:var(--negative);'}`, onClick: () => {
@@ -6870,7 +6827,7 @@ function openMethodManager() {
     funSlot.appendChild($('button', { type: 'button', class: 'btn btn-ghost', style: 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;', onClick: () => openFunIncomeSettings(drawFunSlot) },
       $('span', { style: 'display:flex;flex-direction:column;min-width:0;' },
         $('span', { style: 'font-weight:600;' }, 'Fun income'),
-        $('span', { class: 'muted', style: 'font-size:11px;margin-top:2px;' }, `${pct}% of income set aside for Revolut Savings`)),
+        $('span', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, `${pct}% of income set aside for Revolut Savings`)),
       $('span', { class: 'muted', style: 'font-size:12px;flex-shrink:0;' }, 'Change'),
     ));
   };
@@ -6894,7 +6851,7 @@ function openMethodManager() {
     $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;' },
       $('div', null,
         $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Payment methods'),
-        $('div', { class: 'muted', style: 'font-size:11px;margin-top:4px;line-height:1.45;' },
+        $('div', { class: 'muted', style: 'font-size:12px;margin-top:4px;line-height:1.45;' },
           'What the entry form offers and what the Balances screen lists. Removing a method hides it from the entry form; accounts and gift cards also leave Balances. Records you already saved keep it.'),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
@@ -6940,7 +6897,7 @@ function openRecurringManager() {
         $('span', { style: `display:inline-block;width:7px;height:7px;border-radius:50%;background:${overdue ? 'var(--negative)' : dueSoon ? 'var(--accent)' : 'var(--muted)'};flex-shrink:0;margin-top:${narrow ? '6px' : '0'};` }),
         $('div', { style: 'min-width:0;flex:1;' },
           $('div', { style: `font-weight:500;font-size:${narrow ? '14px' : '13px'};line-height:1.35;${narrow ? '' : 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'}` }, r.details),
-          $('div', { class: 'muted', style: `font-size:11px;margin-top:${narrow ? '4px' : '2px'};line-height:1.45;${narrow ? '' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'}` },
+          $('div', { class: 'muted', style: `font-size:12px;margin-top:${narrow ? '4px' : '2px'};line-height:1.45;${narrow ? '' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'}` },
             `${r.method} · ${freqLabel(r)} · next ${friendlyDate(r.nextDate)}${overdue ? ` (${Math.abs(d)}d overdue)` : d === 0 ? ' (today)' : dueSoon ? ` (in ${d}d)` : ''}`,
           ),
         ),
@@ -6992,7 +6949,7 @@ function openRecurringManager() {
     refreshCornerDock();
   };
 
-  const countEl = $('span', { class: 'pill', style: 'border-color:transparent;font-size:10px;flex-shrink:0;' });
+  const countEl = $('span', { class: 'pill', style: 'border-color:transparent;font-size:12px;flex-shrink:0;' });
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-shrink:0;' },
     $('div', { style: 'display:flex;align-items:center;gap:10px;' },
@@ -7755,7 +7712,7 @@ function openLegEditor(leg) {
     $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;' },
       $('div', null,
         $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Edit slice'),
-        $('div', { class: 'muted', style: 'font-size:11px;' }, 'Adjust just this part of the split. Undoable.'),
+        $('div', { class: 'muted', style: 'font-size:12px;' }, 'Adjust just this part of the split. Undoable.'),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ),
@@ -7817,7 +7774,7 @@ function openSplitEditor(legs) {
       appendMethodOptions(sel, methodPickerIds(r.method), r.method);
       sel.value = r.method;
       const amt = $('input', { type: 'text', inputmode: 'decimal', value: r.amount, 'aria-label': `Slice amount ${i + 1}`, autocomplete: 'off', style: 'width:110px;text-align:right;', oninput: (ev) => { r.amount = ev.target.value; updateTotal(); } });
-      const rm = $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 9px;font-size:11px;', 'aria-label': `Remove slice ${i + 1}`, onClick: () => { if (rows.length <= 1) return; rows = rows.filter(x => x !== r); redraw(); updateTotal(); } }, 'Remove');
+      const rm = $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 9px;font-size:12px;', 'aria-label': `Remove slice ${i + 1}`, onClick: () => { if (rows.length <= 1) return; rows = rows.filter(x => x !== r); redraw(); updateTotal(); } }, 'Remove');
       listWrap.appendChild($('div', { class: 'split-leg', style: 'display:flex;align-items:center;gap:8px;min-width:0;' }, sel, amt, rows.length > 1 ? rm : null));
     });
   }
@@ -7827,7 +7784,7 @@ function openSplitEditor(legs) {
     $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;' },
       $('div', null,
         $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin:0;' }, isCredit ? 'Split income' : 'Split payment'),
-        $('div', { class: 'muted', style: 'font-size:11px;' }, 'Pay across several methods at once. Undoable.'),
+        $('div', { class: 'muted', style: 'font-size:12px;' }, 'Pay across several methods at once. Undoable.'),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ),
@@ -8080,8 +8037,8 @@ function openSyncSettings() {
       // setup token minted on demand by the Worker  never the raw
       // password  so nothing secret sits in the address bar or access logs.
       if (s.password) {
-        const linkInput = $('input', { type: 'text', readonly: true, value: '', placeholder: 'Tap Copy to generate a link', 'aria-label': 'Sync setup link', style: 'font-size:11px;font-family:"IBM Plex Mono",Menlo,monospace;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius);width:100%;min-width:0;color:var(--muted);background:var(--bg-deep);' });
-        const copyBtn = $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 10px;font-size:11px;flex-shrink:0;', onClick: async () => {
+        const linkInput = $('input', { type: 'text', readonly: true, value: '', placeholder: 'Tap Copy to generate a link', 'aria-label': 'Sync setup link', style: 'font-size:12px;font-family:"IBM Plex Mono",Menlo,monospace;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius);width:100%;min-width:0;color:var(--muted);background:var(--bg-deep);' });
+        const copyBtn = $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 10px;font-size:12px;flex-shrink:0;', onClick: async () => {
           if (copyBtn.disabled) return;
           copyBtn.disabled = true;
           const originalLabel = copyBtn.textContent;
@@ -8168,7 +8125,7 @@ function getStartedCard() {
   },
     $('span', {
       'aria-hidden': 'true',
-      style: `width:22px;height:22px;flex-shrink:0;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;border:1px solid var(--line);color:var(--muted);`,
+      style: `width:22px;height:22px;flex-shrink:0;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border:1px solid var(--line);color:var(--muted);`,
     }, String(index)),
     $('div', { style: 'flex:1;min-width:0;' },
       $('div', { style: 'font-size:13px;font-weight:600;' }, text),
@@ -8185,7 +8142,6 @@ function getStartedCard() {
         ),
         $('div', { class: 'muted', style: 'font-size:13px;margin-top:4px;' }, 'Three things and this screen fills itself in.'),
       ),
-      $('span', { class: 'pulse-status is-quiet' }, 'New'),
     ),
     step(1, 'Add your first entry', 'Quick entry takes an amount and a note.',
       $('a', { href: '#add', class: 'btn btn-primary', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, 'Add entry')),
@@ -8455,7 +8411,7 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
     ),
     $('div', { class: 'budget-cat-heading' },
       $('span', { class: 'eyebrow' }, 'By category'),
-      $('span', { class: 'muted', style: 'font-size:11px;' }, `${cats.length} categor${cats.length === 1 ? 'y' : 'ies'}`),
+      $('span', { class: 'muted', style: 'font-size:12px;' }, `${cats.length} categor${cats.length === 1 ? 'y' : 'ies'}`),
     ),
     cats.length
       ? $('div', { class: 'budget-cat-list' }, ...catRows)
@@ -8572,7 +8528,7 @@ function openNotifications() {
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
 
-  const sub = $('div', { class: 'muted', style: 'font-size:11px;margin-top:4px;line-height:1.45;' });
+  const sub = $('div', { class: 'muted', style: 'font-size:12px;margin-top:4px;line-height:1.45;' });
   const list = $('div', { class: 'notif-list' });
   // Clear all is offered only while there is something to clear - a control
   // that would do nothing is a control that has to be reasoned about.
@@ -8654,12 +8610,23 @@ const MAX_TOASTS = 3;
 // durationMs is optional and only for a notice that has to be read rather than
 // glimpsed (see the mirror gap's own toast): everything else keeps the defaults,
 // which is what keeps a toast from becoming a banner nobody dismisses.
+function toastHost() {
+  let host = document.querySelector('.toast-host');
+  if (!host) host = $('div', { class: 'toast-host' });
+  const screen = document.getElementById('screen');
+  if (screen) {
+    if (host.parentNode !== screen) screen.insertBefore(host, screen.firstChild);
+  } else if (!host.isConnected) {
+    document.body.appendChild(host);
+  }
+  return host;
+}
+
 function toast(text, undoFn, undoLabel, durationMs) {
   // The same message that appears for a moment is kept for the Notifications
   // sheet (see noteNotification), so this is the one place a notice is raised.
   noteNotification(text);
-  let host = document.querySelector('.toast-host');
-  if (!host) { host = $('div', { class: 'toast-host' }); document.body.appendChild(host); }
+  const host = toastHost();
   // Snapshot the undo at creation: an explicit undoFn wins, otherwise capture
   // the currently-tracked action so an old toast never undoes a newer one.
   const tracked = _undoStack[0];
@@ -8921,6 +8888,11 @@ function _render() {
   // financial UI behind it or briefly exposes the header/navigation.
   const locked = hasPinLock() && !pinUnlocked;
   const scrollY = window.scrollY;
+  // Keep an inline toast alive across a repaint: it lives in the screen's own
+  // flow, so a re-render removes the screen host with the old screen unless it
+  // is carried over here.
+  const keptToastHost = main.querySelector('.toast-host');
+  if (keptToastHost) keptToastHost.remove();
   main.innerHTML = '';
   // inert (not aria-hidden): if focus ever lands inside the locked mount the
   // browser would otherwise warn about hiding a focused element, and inert
@@ -8991,6 +8963,7 @@ function _render() {
     default:         screen.appendChild(screenDashboard());
   }
   main.appendChild(screen);
+  if (keptToastHost) screen.insertBefore(keptToastHost, screen.firstChild);
 
   // Bottom tab bar on mobile
   const route2 = currentRoute();

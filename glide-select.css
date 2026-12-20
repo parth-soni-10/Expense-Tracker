@@ -288,7 +288,7 @@
   max-width: 45%;
   overflow: hidden;
   color: var(--gs-text);
-  font-size: calc(var(--gs-font) - 2px);
+  font-size: calc(var(--gs-font) - 1px);
   opacity: 0.55;
   white-space: nowrap;
   text-overflow: ellipsis;

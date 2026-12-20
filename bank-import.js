@@ -383,8 +383,8 @@ export function openBankImport(ctx) {
       $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;' },
         $('div', null,
           $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:26px;margin:0;' }, 'Import bank statement'),
-          $('div', { class: 'muted', style: 'font-size:11px;' }, 'An import adds rows. It never removes one.'),
-          $('div', { class: 'muted', style: 'font-size:11px;' }, parsed ? fileName : 'A CSV your bank exported. Nothing is written until you say so.'),
+          $('div', { class: 'muted', style: 'font-size:12px;' }, 'An import adds rows. It never removes one.'),
+          $('div', { class: 'muted', style: 'font-size:12px;' }, parsed ? fileName : 'A CSV your bank exported. Nothing is written until you say so.'),
         ),
         $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
       ),
@@ -500,7 +500,7 @@ export function openBankImport(ctx) {
   const modeBtn = (label, active, onClick) => $('button', {
     type: 'button',
     'aria-pressed': active ? 'true' : 'false',
-    style: `font-size:11px;padding:5px 10px;border-radius:999px;cursor:pointer;font-family:inherit;`
+    style: `font-size:12px;padding:5px 10px;border-radius:999px;cursor:pointer;font-family:inherit;`
       + `border:1px solid ${active ? 'var(--accent)' : 'var(--line)'};`
       + `background:${active ? 'var(--accent-soft)' : 'transparent'};`
       + `color:${active ? 'var(--accent)' : 'var(--muted)'};`,

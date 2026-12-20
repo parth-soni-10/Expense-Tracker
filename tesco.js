@@ -1018,7 +1018,7 @@ export function screenTesco(ctx) {
   const navLeft = $('button', { type: 'button', class: 'btn btn-ghost tesco-month-nav', 'aria-label': 'Previous month', style: 'padding:2px 8px;font-size:14px;', onClick: () => changeMonth(-1) }, '←');
   const navRight = $('button', { type: 'button', class: 'btn btn-ghost tesco-month-nav', 'aria-label': 'Next month', style: 'padding:2px 8px;font-size:14px;', onClick: () => changeMonth(1) }, '→');
   // Mode indicator (Current/History) - updated by paintStats
-  const statsModeEl = $('span', { class: 'muted', style: 'font-size:11px;' });
+  const statsModeEl = $('span', { class: 'muted', style: 'font-size:12px;' });
 
   function monthKeyStr(y, m) { return `${y}-${String(m + 1).padStart(2, '0')}`; }
   function monthLabelStr(y, m) { return new Date(Date.UTC(y, m, 1)).toLocaleString('en-IE', { month: 'long', year: 'numeric', timeZone: 'UTC' }); }
@@ -1069,7 +1069,7 @@ export function screenTesco(ctx) {
   screen.appendChild(statsCard);
   function statCell(label, value) {
     return $('div', { class: 'tesco-stat' },
-      $('div', { style: 'font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;' }, label),
+      $('div', { style: 'font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;' }, label),
       value,
     );
   }
@@ -1294,7 +1294,7 @@ export function screenTesco(ctx) {
 
       const field = (f) => $('label', { class: 'tesco-edit-field' },
         $('span', null, f.label),
-        f.note ? $('span', { class: 'muted', style: 'font-size:10px;line-height:1.4;' }, f.note) : null,
+        f.note ? $('span', { class: 'muted', style: 'font-size:12px;line-height:1.4;' }, f.note) : null,
         f.input,
       );
       for (const f of fields) f.input.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); save(); } });
@@ -1372,7 +1372,7 @@ export function screenTesco(ctx) {
         if (n !== null) write({ taken: n });
       },
     });
-    const field = (label, input) => $('label', { style: 'display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);flex:1 1 120px;min-width:0;' },
+    const field = (label, input) => $('label', { style: 'display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);flex:1 1 120px;min-width:0;' },
       $('span', null, label), input);
 
     return $('div', { class: 'card' },
@@ -1386,7 +1386,7 @@ export function screenTesco(ctx) {
         field('As of', dateIn),
         field('Taken (typed)', takenIn),
       ),
-      $('div', { class: 'muted', style: 'font-size:11px;line-height:1.5;margin-top:2px;' },
+      $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:2px;' },
         `A week off written on this tab comes off automatically on the day it starts. Type anything else Tesco has recorded as taken - the two are added together.`),
       $('div', { class: 'tesco-ledger-wrap' }, ledgerToggle, ledgerBody),
     );
@@ -1975,14 +1975,14 @@ export function screenTesco(ctx) {
     const head = $('div', { class: 'tesco-week-head' },
       $('div', {},
         $('div', { style: 'font-weight:600;font-size:13px;' }, `Week of ${prettyDate(w.weekStart)}`),
-        $('div', { class: 'muted', style: 'font-size:11px;margin-top:2px;display:flex;align-items:center;gap:4px;' },
+        $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;display:flex;align-items:center;gap:4px;' },
           // Same words and the same full date as the payslips card below, so one
           // figure isn't called "Payslip 24 Sep" here and "Pay date" there.
           `Pay date ${prettyDateLong(payDateOf(w.weekStart))} · wk`, weekNo),
       ),
       $('div', { style: 'text-align:right;' },
         $('div', { class: 'tesco-week-gross' }, w.gross > 0 ? fmt(w.gross) : '-'),
-        $('div', { class: 'muted', style: 'font-size:11px;' }, w.rawHours && w.rawHours !== w.hours ? `${w.hours}h (${w.rawHours}h worked)` : `${w.hours}h`),
+        $('div', { class: 'muted', style: 'font-size:12px;' }, w.rawHours && w.rawHours !== w.hours ? `${w.hours}h (${w.rawHours}h worked)` : `${w.hours}h`),
         bankIn ? $('label', { class: 'tesco-week-bank' },
           $('span', { class: 'tesco-week-bank-label' }, 'Bank'),
           bankIn,
@@ -1997,7 +1997,7 @@ export function screenTesco(ctx) {
       box.appendChild(list);
     }
     if (sim) {
-      box.appendChild($('div', { class: 'muted', style: 'font-size:11px;margin-top:8px;' },
+      box.appendChild($('div', { class: 'muted', style: 'font-size:12px;margin-top:8px;' },
         `Est. PAYE ${fmt(sim.paye)} · USC ${fmt(sim.usc)} · PRSI ${fmt(sim.prsi)} · Pension ${fmt(sim.pension)} → net ${fmt(sim.net)}`));
     }
     // Shown whenever the week recorded anything - its payslips' tax, a net typed
@@ -2061,7 +2061,7 @@ export function screenTesco(ctx) {
       // Badge the *computed* rate type: a Sunday shift is special even when the
       // stored flag was never set by hand.
       p && p.special ? $('span', { class: 'tesco-chip' }, 'special') : null,
-      $('span', { class: 'muted', style: 'font-size:11px;' }, `${p ? p.hours : '?'}h`),
+      $('span', { class: 'muted', style: 'font-size:12px;' }, `${p ? p.hours : '?'}h`),
       // The row's tail: the shift's gross and its two buttons, as ONE group.
       // The group wraps whole to its own line when the row runs out of room,
       // which keeps the buttons on screen at a phone width.
@@ -2195,11 +2195,11 @@ export function screenTesco(ctx) {
         // weekday is the point of it: the money lands on the Thursday. Named and
         // dated in full for that reason - a bare "24 Sep" left it unclear which
         // year the row belonged to and which day to look for it on a statement.
-        $('span', { class: 'muted', style: 'font-size:11px;' }, `Pay date ${prettyDateLong(payDateOf(ws))}`),
+        $('span', { class: 'muted', style: 'font-size:12px;' }, `Pay date ${prettyDateLong(payDateOf(ws))}`),
         // Labelled, because a bare number after four input fields was the thing
         // that read as ambiguous: this is what the week's payslip withheld.
         $('span', { class: 'tesco-payslip-tax' },
-          $('span', { class: 'muted', style: 'font-size:11px;' }, 'Tax + pension paid'),
+          $('span', { class: 'muted', style: 'font-size:12px;' }, 'Tax + pension paid'),
           total,
         ),
         $('button', { type: 'button', class: 'icon-btn tesco-del', title: 'Delete payslip', 'aria-label': `Delete payslip week of ${prettyDate(p.weekStart)}`, onClick: async () => {
@@ -2282,7 +2282,7 @@ export function screenTesco(ctx) {
     grid.appendChild(field('PAYE credit €', 'payeCredit'));
     grid.appendChild(field('PAYE cutoff €', 'payeCutoff'));
     grid.appendChild(field('PRSI %', 'prsiRate'));
-    details.appendChild($('div', { class: 'muted', style: 'font-size:11px;margin-top:8px;' },
+    details.appendChild($('div', { class: 'muted', style: 'font-size:12px;margin-top:8px;' },
       `Pay week runs Sunday → Saturday; the payslip lands ${PAY_LAG_DAYS} days after the week starts (Thursday). USC bands are statutory and fixed; PRSI is exempt at €352 a week or less and its €12 credit tapers away by €424. The default rate above is 4.2% (before 1 October 2026); for weeks from 1 October 2026, change PRSI % to 4.35.`));
     details.appendChild(grid);
     return details;
