@@ -332,7 +332,7 @@ function buildBankEntries({ rows, mapping, method, guessCategory = () => 'misc',
 
 /** "118 ready, 22 skipped - 20 had no date we could read, 2 are already here."
  *  Returns '' when nothing was skipped, so the preview stays clean. */
-function bankImportSummary(result) {
+export function bankImportSummary(result) {
   const skip = result.noDate + result.badAmount + result.empty + result.duplicates;
   if (!skip) return '';
   const parts = [];
@@ -457,18 +457,26 @@ export function openBankImport(ctx) {
     }
     const summary = bankImportSummary(result);
     const shown = result.entries.slice(0, 5);
-    previewEl.replaceChildren(
+    // replaceChildren() turns a null argument into the text "null", so only
+    // real children are passed - an empty summary or empty list is left out.
+    const children = [
       $('div', { style: 'font-size:13px;margin-top:14px;font-weight:600;' },
         result.entries.length ? `${result.entries.length} transaction${result.entries.length === 1 ? '' : 's'} ready` : 'Nothing to import yet'),
-      summary ? $('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;' }, summary) : null,
-      shown.length ? $('div', { style: 'margin-top:8px;display:flex;flex-direction:column;gap:4px;' },
+    ];
+    if (summary) {
+      children.push($('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;' }, summary));
+    }
+    if (shown.length) {
+      children.push($('div', { style: 'margin-top:8px;display:flex;flex-direction:column;gap:4px;' },
         ...shown.map(e => $('div', { style: 'display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0;border-bottom:1px solid var(--line);' },
           $('span', { style: 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' },
             `${friendlyDate(e.date)} · ${e.details}`),
           $('span', { class: 'tnum', style: `flex-shrink:0;color:${e.type === 'credit' ? 'var(--positive)' : 'var(--negative)'};` },
             `${e.type === 'credit' ? '+' : '-'}${fmt(e.amount)}`),
         )),
-      ) : null,
+      ));
+    }
+    children.push(
       $('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap;' },
         $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { parsed = null; mapping = null; drawPick(); } }, 'Choose another file'),
         $('button', {
@@ -479,6 +487,7 @@ export function openBankImport(ctx) {
         }, 'Import'),
       ),
     );
+    previewEl.replaceChildren(...children);
   }
 
   async function confirmImport(result) {
