@@ -191,22 +191,22 @@ export function screenInsights() {
             location.hash = `history?month=${heatKey}&day=${ds}`;
           }
         },
-        style: `border-radius:5px;aspect-ratio:1;background:${color};cursor:pointer;font-size:9px;display:flex;align-items:center;justify-content:center;${val === 0 ? 'opacity:0.5;' : ''}${ds === today() ? 'box-shadow:0 0 0 1.5px var(--ink);' : ''}`,
+        style: `border-radius:5px;aspect-ratio:1;background:${color};cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;${val === 0 ? 'opacity:0.5;' : ''}${ds === today() ? 'box-shadow:0 0 0 1.5px var(--ink);' : ''}`,
       },
-        val > 0 ? $('span', { style: `color:${heatDigitInk(intensity)};font-weight:600;font-size:8px;` }, String(d)) : null,
+        val > 0 ? $('span', { style: `color:${heatDigitInk(intensity)};font-weight:600;font-size:12px;` }, String(d)) : null,
       ),
     ));
   }
 
   const heatGrid = $('div', { style: 'display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;max-width:630px;margin:0 auto;' },
-    ...['M','T','W','T','F','S','S'].map(l => $('div', { style: 'text-align:center;font-size:10px;color:var(--muted);padding-bottom:4px;' }, l)),
+    ...['M','T','W','T','F','S','S'].map(l => $('div', { style: 'text-align:center;font-size:12px;color:var(--muted);padding-bottom:4px;' }, l)),
     ...heatCells,
   );
   wireChartTips(heatGrid, '.heat-cell[data-tip]');
   c.appendChild($('div', { class: 'card', style: 'padding:24px 16px;margin-bottom:24px;' },
     $('div', { class: 'eyebrow', style: 'margin-bottom:12px;' }, `Spending heatmap · ${monthLabel(heatKey)}`),
     heatGrid,
-    $('div', { style: 'margin-top:8px;font-size:10px;color:var(--muted);display:flex;align-items:center;gap:4px;' },
+    $('div', { style: 'margin-top:8px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;' },
       $('span', null, 'Less'),
       ...[0, 0.25, 0.5, 0.75, 1].map(i => $('span', { style: `display:inline-block;width:12px;height:12px;border-radius:3px;background:${i===0?'var(--line)':heatColor(i)};` })),
       $('span', null, 'More'),
@@ -291,13 +291,13 @@ export function screenInsights() {
     });
     c.appendChild($('div', { class: 'card', style: 'padding:24px 16px;margin-bottom:24px;overflow:hidden;' },
       $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px;' },
-        $('div', null,        $('div', { class: 'eyebrow' }, 'Account balance history'), $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, 'What each account held at the end of the month, from the ledger.')),
-        $('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;' }, ...balanceHistory.methods.map((m, i) => $('span', { class: 'muted', style: 'font-size:11px;display:flex;align-items:center;gap:5px;' }, $('span', { style: `width:7px;height:7px;border-radius:50%;background:${palette[i]};` }), methodShort(m.id)))),
+        $('div', null,        $('div', { class: 'eyebrow' }, 'Account balance history'), $('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;' }, 'What each account held at the end of the month, from the ledger.')),
+        $('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;' }, ...balanceHistory.methods.map((m, i) => $('span', { class: 'muted', style: 'font-size:12px;display:flex;align-items:center;gap:5px;' }, $('span', { style: `width:7px;height:7px;border-radius:50%;background:${palette[i]};` }), methodShort(m.id)))),
       ),
       $('svg', { viewBox: `0 0 ${chartW} ${chartH}`, role: 'img', 'aria-label': 'Account balance history chart', style: 'width:100%;height:auto;min-height:150px;overflow:visible;' },
         $('line', { x1: padX, y1: yAt(0), x2: chartW - padX / 2, y2: yAt(0), style: 'stroke:var(--line);stroke-width:1;' }),
         ...lines,
-        ...balanceHistory.points.map((point, i) => $('text', { x: xAt(i), y: chartH - 2, 'text-anchor': i === 0 ? 'start' : i === balanceHistory.points.length - 1 ? 'end' : 'middle', style: 'fill:var(--muted);font-size:9px;' }, monthLabel(point.key).split(' ')[0].slice(0, 3))),
+        ...balanceHistory.points.map((point, i) => $('text', { x: xAt(i), y: chartH - 2, 'text-anchor': i === 0 ? 'start' : i === balanceHistory.points.length - 1 ? 'end' : 'middle', style: 'fill:var(--muted);font-size:12px;' }, monthLabel(point.key).split(' ')[0].slice(0, 3))),
       ),
     ));
   }
@@ -314,10 +314,10 @@ export function screenInsights() {
   const duplicateSets = duplicateGroups();
   if (duplicateSets.length) {
     c.appendChild($('div', { class: 'card', style: 'padding:24px 16px;margin-bottom:24px;' },
-      $('div', { class: 'row between', style: 'margin-bottom:12px;' }, $('div', { class: 'eyebrow' }, `Possible duplicates · ${duplicateSets.reduce((sum, group) => sum + group.length - 1, 0)}`), $('span', { class: 'muted', style: 'font-size:11px;' }, 'Keep the first, remove extras')),
+      $('div', { class: 'row between', style: 'margin-bottom:12px;' }, $('div', { class: 'eyebrow' }, `Possible duplicates · ${duplicateSets.reduce((sum, group) => sum + group.length - 1, 0)}`), $('span', { class: 'muted', style: 'font-size:12px;' }, 'Keep the first, remove extras')),
       $('div', { style: 'display:flex;flex-direction:column;gap:10px;' }, ...duplicateSets.flatMap(group => group.slice(1).map(entry => $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;' },
-        $('div', { style: 'min-width:0;' }, $('div', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, entry.details), $('div', { class: 'muted', style: 'font-size:11px;margin-top:3px;' }, `${friendlyDate(entry.date)} · ${methodShort(entry.method)} · ${fmt(entry.amount)}`)),
-        $('button', { type: 'button', class: 'btn btn-danger', style: 'padding:5px 10px;font-size:11px;flex-shrink:0;', onClick: () => removeDuplicateEntry(entry.id) }, 'Delete duplicate'),
+        $('div', { style: 'min-width:0;' }, $('div', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, entry.details), $('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;' }, `${friendlyDate(entry.date)} · ${methodShort(entry.method)} · ${fmt(entry.amount)}`)),
+        $('button', { type: 'button', class: 'btn btn-danger', style: 'padding:5px 10px;font-size:12px;flex-shrink:0;', onClick: () => removeDuplicateEntry(entry.id) }, 'Delete duplicate'),
       )))),
     ));
   }
@@ -480,7 +480,7 @@ function donutChart(rows, onPick = null) {
       $('svg', { viewBox: `0 0 ${W} ${H}`, width: '150', height: '150', 'aria-label': 'Category share donut', style: 'transform:rotate(-90deg);' }, ...segments),
       $('div', { style: 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;' },
         $('span', { class: 'display-num', style: 'font-size:20px;' }, fmt(total)),
-        $('span', { class: 'muted', style: 'font-size:10px;' }, 'spent'),
+        $('span', { class: 'muted', style: 'font-size:12px;' }, 'spent'),
       ),
     ),
     $('div', { style: 'display:flex;flex-direction:column;gap:8px;flex:1;min-width:150px;' }, ...legend),
@@ -518,7 +518,7 @@ function monthOverMonthChart() {
     const x = xAt(i);
     if (m.exp > 0) rects.push($('rect', { x, y: yAt(m.exp), width: bw, height: H - padB - yAt(m.exp), rx: 2, style: 'fill:var(--chart-bar);' }));
     if (m.inc > 0) rects.push($('rect', { x: x + bw + 4, y: yAt(m.inc), width: bw, height: H - padB - yAt(m.inc), rx: 2, style: 'fill:var(--positive);' }));
-    labels.push($('text', { x: x + bw + 2, y: H - 8, 'text-anchor': 'middle', style: 'fill:var(--muted);font-size:9px;' }, monthLabel(m.key).split(' ')[0].slice(0, 3)));
+    labels.push($('text', { x: x + bw + 2, y: H - 8, 'text-anchor': 'middle', style: 'fill:var(--muted);font-size:12px;' }, monthLabel(m.key).split(' ')[0].slice(0, 3)));
     // A month is one target, not two: a bw-wide bar is ~10px, which is not a
     // hover target on a phone, and a month's two figures belong together anyway.
     // Appended last so it sits over the bars it covers, and painted rather than
@@ -537,8 +537,8 @@ function monthOverMonthChart() {
   });
   const chart = $('div', null,
     $('div', { style: 'display:flex;gap:14px;justify-content:flex-end;margin-bottom:10px;' },
-      $('span', { class: 'muted', style: 'font-size:11px;display:flex;align-items:center;gap:5px;' }, $('span', { style: 'width:8px;height:8px;border-radius:2px;background:var(--chart-bar);' }), 'Spending'),
-      $('span', { class: 'muted', style: 'font-size:11px;display:flex;align-items:center;gap:5px;' }, $('span', { style: 'width:8px;height:8px;border-radius:2px;background:var(--positive);' }), 'Income'),
+      $('span', { class: 'muted', style: 'font-size:12px;display:flex;align-items:center;gap:5px;' }, $('span', { style: 'width:8px;height:8px;border-radius:2px;background:var(--chart-bar);' }), 'Spending'),
+      $('span', { class: 'muted', style: 'font-size:12px;display:flex;align-items:center;gap:5px;' }, $('span', { style: 'width:8px;height:8px;border-radius:2px;background:var(--positive);' }), 'Income'),
     ),
     $('svg', { viewBox: `0 0 ${W} ${H}`, 'aria-label': 'Monthly spending vs income, last 12 months', style: 'width:100%;height:auto;' }, ...rects, ...labels, ...hits),
   );
@@ -576,10 +576,10 @@ function stackedAreaChart() {
     const back = stack.slice().reverse().map((s, i) => `L ${xAt(months.length - 1 - i).toFixed(1)} ${yAt(s.bottom).toFixed(1)}`).join(' ');
     return $('path', { d: `${fwd} ${back} Z`, style: `fill:${DONUT_PALETTE[ci % DONUT_PALETTE.length]};opacity:0.85;` });
   });
-  const labels = months.map((key, i) => $('text', { x: xAt(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === months.length - 1 ? 'end' : 'middle', style: 'fill:var(--muted);font-size:9px;' }, monthLabel(key).split(' ')[0].slice(0, 3)));
+  const labels = months.map((key, i) => $('text', { x: xAt(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === months.length - 1 ? 'end' : 'middle', style: 'fill:var(--muted);font-size:12px;' }, monthLabel(key).split(' ')[0].slice(0, 3)));
   return $('div', { class: 'chart-fade' },
     $('div', { style: 'display:flex;gap:14px;flex-wrap:wrap;justify-content:flex-end;margin-bottom:10px;' },
-      ...topCats.map((cat, ci) => $('span', { class: 'muted', style: 'font-size:11px;display:flex;align-items:center;gap:5px;' }, $('span', { style: `width:8px;height:8px;border-radius:2px;background:${DONUT_PALETTE[ci % DONUT_PALETTE.length]};flex-shrink:0;` }), categoryLabel(cat))),
+      ...topCats.map((cat, ci) => $('span', { class: 'muted', style: 'font-size:12px;display:flex;align-items:center;gap:5px;' }, $('span', { style: `width:8px;height:8px;border-radius:2px;background:${DONUT_PALETTE[ci % DONUT_PALETTE.length]};flex-shrink:0;` }), categoryLabel(cat))),
     ),
     $('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Category mix over the last 12 months', style: 'width:100%;height:auto;' }, ...layers, ...labels),
   );

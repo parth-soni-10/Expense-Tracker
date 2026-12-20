@@ -151,8 +151,8 @@ if (!/function hasPinLock\(\) \{\n  if \(pinLockCache === null\) pinLockCache = 
 if (!/if \(hasPinLock\(\)\) \{ showPinLock\(\); return; \}\n  completeUnlock\(\);/.test(appSrc)) {
   fail('the boot gate lost its no-PIN branch - with no credential the session must open, or sync and the undo offer wait behind a lock nobody can answer.');
 }
-if (!appSrc.includes("'Skip - no lock'")) {
-  fail('setup no longer offers a PIN-less start - skipping used to keep a default that no longer exists.');
+if (!appSrc.includes("'Set up later'")) {
+  fail('setup no longer offers "Set up later" - skipping must stay a visible choice, not a forced PIN step.');
 }
 if (/if \(!pinUnlocked \|\| !hasPinLock\(\)\) return;/.test(appSrc) === false) {
   fail('resetIdleLock no longer checks for a PIN - a no-PIN session would arm a lock timer that can never show a lock screen.');

@@ -55,7 +55,7 @@
   table { border-collapse: collapse; width: 100%; max-width: 1200px; }
   th, td { text-align: left; padding: 5px 12px 5px 0; border-bottom: 1px solid #222621;
            vertical-align: top; }
-  th { color: #8C928A; font-weight: 500; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+  th { color: #8C928A; font-weight: 500; font-size: 12px; letter-spacing: .1em; text-transform: none; }
   tr.bad td { color: #F2909B; }
   tr.ok td.n { color: #5BD08D; }
   tr.skipped td { color: #6E6E67; }
@@ -63,7 +63,7 @@
   details { margin: 2px 0 8px; }
   summary { cursor: pointer; color: #D8B26A; }
   pre { margin: 6px 0 0; padding: 8px 10px; background: #171A17; border-radius: 6px;
-        white-space: pre-wrap; word-break: break-all; font-size: 11px; color: #B9C0B7; }
+        white-space: pre-wrap; word-break: break-all; font-size: 12px; color: #B9C0B7; }
   /* The frame must be VISIBLE in the viewport, not parked off-screen: the app
      defers its render to an animation frame (see render() in app.js), and Chrome
      does not run frames for an iframe that is off-screen - the harness would then
@@ -232,8 +232,8 @@ async function resetFrame() {
    fields then count as duplicates of the menu's, which is how a fresh device used
    to report two "problems" that no user could ever see.
 
-   It is walked out the way a user walks it out - the overlay's own skip control
-   advances a step and, on the last one, finishes - so the audit runs against the
+   It is walked out the way a user walks it out - the overlay's own "Set up
+   later" control closes the one optional sheet - so the audit runs against the
    app as a returning user has it.
 
    Deliberately NON-DESTRUCTIVE: this page is served from the app's own origin, so
@@ -242,7 +242,8 @@ async function resetFrame() {
 async function dismissOnboarding() {
   if (!doc().querySelector('.onboarding-bg')) return 'absent';
   for (let i = 0; i < 5 && doc().querySelector('.onboarding-bg'); i++) {
-    const skip = doc().querySelector('.onboarding-bg .btn-link');
+    const skip = [...doc().querySelectorAll('.onboarding-bg button')]
+      .find(b => /set up later/i.test(b.textContent || ''));
     if (!skip) break;
     skip.click();
     await wait(340);

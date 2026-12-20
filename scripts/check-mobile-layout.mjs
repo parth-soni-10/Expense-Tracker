@@ -267,7 +267,7 @@ ok('and no inline nowrap is left on it',
   /font-size:10px;white-space:nowrap/.test(app), false);
 const metaRule = ruleBody(css, '.balance-row-meta');
 ok('the meta line declares its own type',
-  /font-size\s*:\s*10px/.test(metaRule ?? '') && /white-space\s*:\s*nowrap/.test(metaRule ?? ''), true);
+  /font-size\s*:\s*12px/.test(metaRule ?? '') && /white-space\s*:\s*nowrap/.test(metaRule ?? ''), true);
 ok('and can wrap on a phone, where the row is stacked and has no room',
   /\.balance-row-meta\s*\{\s*white-space\s*:\s*normal/.test(mediaBody(css, 'max-width: 639px', '.balance-row-meta') ?? ''), true);
 

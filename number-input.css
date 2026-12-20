@@ -105,7 +105,7 @@
   border-radius: 3px;
   background: var(--ni-step-bg, transparent);
   color: var(--ni-step-fg, currentColor);
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1;
   cursor: pointer;
   opacity: .72;

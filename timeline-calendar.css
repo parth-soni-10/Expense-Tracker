@@ -54,10 +54,10 @@
 }
 
 .tlc-caption {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: .14em;
-  text-transform: uppercase;
+  text-transform: none;
   opacity: .5;
   white-space: nowrap;
 }
@@ -82,7 +82,7 @@
   padding: 1px 8px;
   border: 1px solid var(--tlc-line, color-mix(in srgb, currentColor 16%, transparent));
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
   opacity: .55;
@@ -187,7 +187,7 @@
 
 .tlc-item-count {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   opacity: .55;
 }
