@@ -48,6 +48,7 @@ const BOOT_MODULES = [
   '/screen-add.js',
   '/screen-history.js',
   '/screen-dashboard.js',
+  '/dashboard-data.js',
 ];
 // Modules that must NOT be in the boot closure: the ones the lazy paths own.
 const DEFERRED_MODULES = ['/tesco.js', '/insights.js'];

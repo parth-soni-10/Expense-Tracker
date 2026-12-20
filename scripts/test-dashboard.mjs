@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+/**
+ * Dashboard redesign - the new pieces, pinned.
+ *
+ * The arithmetic (cash flow periods and the monthly pace ring) lives in
+ * dashboard-data.js so it can be run directly here. The DOM wiring is pinned
+ * from the screen source the way the other screen guards do it, because
+ * screen-dashboard.js reaches back into app.js and cannot be imported in Node.
+ *
+ * Run: node scripts/test-dashboard.mjs
+ * Also a step in scripts/run-guards.mjs.
+ */
+import { readFileSync } from 'node:fs';
+import {
+  CASH_FLOW_PERIODS, cashFlowBuckets, cashFlowTotals, hasCashFlow, cashFlowMax, paceState,
+} from '../dashboard-data.js';
+
+let pass = 0;
+const fails = [];
+const ok = (name, actual, expected) => {
+  const a = JSON.stringify(actual);
+  const e = JSON.stringify(expected);
+  if (a === e) { pass++; return; }
+  fails.push(`${name}\n      expected ${e}\n      actual   ${a}`);
+};
+const okTrue = (name, value) => ok(name, !!value, true);
+
+const entry = (date, type, amount, extra = {}) => ({ date, type, amount, ...extra });
+
+// ============================================================
+// 1. Period switches and their real buckets
+// ============================================================
+{
+  ok('the switch offers 6 weeks, 6 months and 12 months',
+    CASH_FLOW_PERIODS.map((p) => p.id), ['6w', '6m', '12m']);
+  ok('each option has a readable label',
+    CASH_FLOW_PERIODS.every((p) => typeof p.label === 'string' && p.label.length > 0), true);
+}
+
+const sample = [
+  entry('2026-12-05', 'expense', 10.5),
+  entry('2026-12-10', 'credit', 100),
+  entry('2026-12-15', 'expense', 50, { transferId: 't1' }),
+  entry('2026-12-21', 'expense', 5),
+  entry('2026-12-03', 'note', 0),
+  entry('2026-11-30', 'expense', 4.25),
+  entry('2026-07-01', 'credit', 20),
+  entry('2026-06-30', 'expense', 99),
+];
+
+{
+  const buckets = cashFlowBuckets(sample, '6m', '2026-12-20');
+  ok('6 months ends with today\'s month', buckets.map((b) => b.label), ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+  ok('a month sums its own income and spending', [buckets[0].income, buckets[5].income, buckets[5].spending], [20, 100, 10.5]);
+  ok('a transfer, a note and a future row do not become cash flow', buckets.reduce((s, b) => s + b.spending, 0), 14.75);
+  ok('the 6-month window leaves the month before it out', buckets.some((b) => b.spending === 99 || b.income === 99), false);
+  ok('each bucket carries its own net (income minus spending)', buckets[5].net, 89.5);
+  ok('totals add every bucket', cashFlowTotals(buckets), { income: 120, spending: 14.75, net: 105.25 });
+  ok('a populated chart reports data and its highest bar', [hasCashFlow(buckets), cashFlowMax(buckets)], [true, 100]);
+}
+
+{
+  const buckets = cashFlowBuckets(sample, '12m', '2026-12-20');
+  ok('12 months spans the year ending with today\'s month', [buckets.length, buckets[0].label, buckets[11].label], [12, 'Jan 26', 'Dec 26']);
+  ok('12 months includes June\'s spending', buckets.find((b) => b.key === '2026-06').spending, 99);
+  ok('12 months totals match the same ledger', cashFlowTotals(buckets), { income: 120, spending: 113.75, net: 6.25 });
+}
+
+{
+  const buckets = cashFlowBuckets(sample, '6w', '2026-12-20');
+  ok('6 weeks is six rolling 7-day windows', [buckets.length, buckets[0].start, buckets[5].end], [6, '2026-11-09', '2026-12-20']);
+  ok('the week starting 30 Nov sums 30 Nov and 5 Dec spending', buckets.find((b) => b.key === 'w:2026-11-30').spending, 14.75);
+  ok('a spending-only week reports zero income', buckets.find((b) => b.key === 'w:2026-11-30').income, 0);
+  ok('the week containing 10 Dec carries its income', buckets.find((b) => b.key === 'w:2026-12-07').income, 100);
+  ok('the 6-week totals match the same ledger', cashFlowTotals(buckets), { income: 100, spending: 14.75, net: 85.25 });
+}
+
+{
+  const empty = cashFlowBuckets([], '6m', '2026-12-20');
+  ok('an empty ledger gives six zero buckets', [empty.length, hasCashFlow(empty), cashFlowMax(empty)], [6, false, 0]);
+  ok('the empty totals are real zeroes', cashFlowTotals(empty), { income: 0, spending: 0, net: 0 });
+  ok('no clock and junk entries never throw', cashFlowBuckets(null, '6m', 'not-a-date'), []);
+  ok('a custom classifier is honoured', cashFlowTotals(cashFlowBuckets(
+    [entry('2026-12-01', 'expense', 10), entry('2026-12-01', 'credit', 20)],
+    '6m', '2026-12-20', { isIncome: () => false, isSpending: (e) => e.amount === 10 },
+  )), { income: 0, spending: 10, net: -10 });
+}
+
+// ============================================================
+// 2. The monthly pace ring
+// ============================================================
+{
+  const half = paceState({ spent: 450, budget: 900, day: 15, totalDays: 30 });
+  ok('half the budget spent is half the ring', [half.hasBudget, half.pct, half.clampedPct, half.over], [true, 50, 50, false]);
+  ok('remaining and days left are the real figures', [half.remaining, half.daysLeft, half.elapsedPct], [450, 16, 50]);
+  const over = paceState({ spent: 1100, budget: 900, day: 30, totalDays: 30 });
+  ok('over budget caps the ring at 100 and says so', [over.clampedPct, over.over, over.remaining], [100, true, -200]);
+  const none = paceState({ spent: 200, budget: 0, day: 10, totalDays: 30 });
+  ok('no budget is an honest empty state, not a fake percentage', [none.hasBudget, none.pct, none.clampedPct, none.over], [false, 0, 0, false]);
+  ok('a broken clock still returns finite figures',
+    Object.values(paceState({ spent: 'x', budget: 'y', day: 0, totalDays: 0 })).every((v) => typeof v === 'boolean' || Number.isFinite(v)), true);
+}
+
+// ============================================================
+// 3. The screen wires the new pieces and keeps the old features
+// ============================================================
+{
+  const screen = readFileSync(new URL('../screen-dashboard.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const data = readFileSync(new URL('../dashboard-data.js', import.meta.url), 'utf8');
+
+  okTrue('the sidebar has grouped sections', /class: 'dash-sidebar'/.test(screen) && /dash-side-group/.test(screen)
+    && ['Overview', 'Money', 'Plan', 'Work'].every((g) => screen.includes(`group('${g}'`)));
+  okTrue('three summary cards sit across the top, with one dark card',
+    /class: 'dash-summary-grid'/.test(screen)
+    && (screen.match(/class: 'card dash-summary-card/g) || []).length === 3
+    && (screen.match(/dash-summary-card is-dark/g) || []).length === 1);
+  okTrue('cash flow reads the real period helper and offers a switch',
+    /cashFlowBuckets\(state\.entries, period, today\(\)/.test(screen)
+    && /data-cashflow-period/.test(screen)
+    && /aria-pressed/.test(screen));
+  okTrue('the rate ring and category bars sit in one pace card',
+    /paceState\(\{ spent: expenseSum, budget, day: now\.getDate\(\), totalDays \}\)/.test(screen)
+    && /class: 'card dash-pace-card'/.test(screen)
+    && /dash-pace-ring/.test(screen)
+    && /dash-pace-cats/.test(screen)
+    && /cats\.map\(\(\[cat, val\]\) => catRow\(cat, val\)\)/.test(screen));
+  okTrue('recent transactions keep the TransactionList and its edit hand-off',
+    /id: 'dash-recent'/.test(screen) && /globalThis\.TransactionList\.mount\(recentListHost/.test(screen)
+    && /openEdit\(item\.id\)/.test(screen));
+  okTrue('the budget details modal opens from the pace card', /openBudgetDetails\(\{ key, budget, spent: expenseSum/.test(screen));
+  okTrue('existing dashboard features are still in the screen',
+    ['dashboardPulse(', 'recurringSuggestionCard(', 'openRecurringManager', 'openNewRecurring', 'payRecurringOn(',
+      'skipRecurring(', 'autoFillAll(', 'refreshTescoPay', 'renderAccountBalanceRows(', 'monthNumbersCard(',
+      'renderBalanceEditorRow(', 'openVoucherEditor', 'openSplitEditor(', 'catRow(', 'setAlertDismissed(']
+      .every((token) => screen.includes(token)));
+  okTrue('the voucher pill still sits beside Cash', /cashWidget\(\),\s*voucherWidget\(\),/.test(screen));
+  okTrue('the topbar keeps the budget field and New entry action',
+    /id: 'budget-input'/.test(screen) && /href: '#add', class: 'btn btn-primary'/.test(screen));
+  okTrue('the dashboard route carries its own shell width attribute',
+    /route === 'dashboard'/.test(app) && /setAttribute\('data-dashboard'/.test(app));
+  okTrue('the new styles are flat, light and free of gradients or glass',
+    /\.dash-summary-card\.is-dark\s*\{/.test(css)
+    && /\.dash-pace-ring\s*\{/.test(css)
+    && /\.cf-bar\.is-income\s*\{/.test(css)
+    && /\.dash-sidebar\s*\{\s*display:\s*none;/.test(css)
+    && !/linear-gradient|radial-gradient|backdrop-filter|perspective\s*:/.test(
+      css.slice(css.indexOf('Dashboard - sidebar workspace'), css.indexOf('Screen swap')),
+    ));
+  okTrue('the helpers stay pure (no DOM, no storage)', !/\bdocument\.|\blocalStorage\b|\bwindow\./.test(data));
+}
+
+const total = pass + fails.length;
+if (fails.length) {
+  console.error(`test-dashboard: ${fails.length} FAILED, ${pass} passed\n`);
+  for (const failure of fails) console.error(`  ✗ ${failure}`);
+  process.exit(1);
+}
+console.log(`test-dashboard: OK - ${total} assertions (cash flow buckets, pace ring, and the redesigned screen wiring)`);

@@ -16,13 +16,101 @@ import {
   entriesForMonth, fillThursday, fmt, friendlyDate, funIncomeBanner, getSyncSettings,
   holidayBalance, iconSpan, isBudgetIncomeEntry, isBudgetSpendingEntry, isNarrow, isTiny,
   isoLocal, localDateKey, methodById, methodIsHidden, methodLabel, methodShort, monthKey,
-  monthLabel, monthNumbersCard, monthSummary, offsetDateKey, openEdit, openNewRecurring,
+  monthLabel, monthNumbersCard, monthSummary, offsetDateKey, openBudgetDetails, openEdit, openNewRecurring,
   openRecurringManager, openSplitEditor, openVoucherEditor, paidRecurring, paintFigure,
   parseAmount, payRecurringOn, persist, recurringMenuButton, recurringSuggestionCard,
   refreshTescoPay, render, renderAccountBalanceRows, renderBalanceEditorRow, resync, roundMoney, setAlertDismissed,
   skipRecurring, state, tescoReceivedByDate, tescoThursdayIncome, thursdaysInMonth, toast,
   today, upcomingOccurrences, voucherAmount, voucherLimit, voucherWidget,
 } from './app.js';
+import { CASH_FLOW_PERIODS, cashFlowBuckets, cashFlowMax, cashFlowTotals, hasCashFlow, paceState } from './dashboard-data.js';
+
+function dashboardSidebar() {
+  const jump = (label, id) => $('button', { type: 'button', class: 'dash-side-link', onClick: () => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  } }, label);
+  const link = (label, href, active = false) => $('a', {
+    href, class: 'dash-side-link' + (active ? ' is-active' : ''),
+    'aria-current': active ? 'page' : null,
+  }, label);
+  const group = (title, ...items) => $('div', { class: 'dash-side-group' },
+    $('span', { class: 'dash-side-heading' }, title), ...items);
+  return $('aside', { class: 'dash-sidebar', 'aria-label': 'Dashboard sidebar' },
+    $('nav', { class: 'dash-side-nav', 'aria-label': 'Dashboard sections' },
+      group('Overview', link('Overview', '#dashboard', true), jump('Cash flow', 'dash-cashflow'), jump('Monthly pace', 'dash-pace'), jump('Recent', 'dash-recent')),
+      group('Money', link('Add entry', '#add'), link('History', '#history'), link('Balances', '#balances')),
+      group('Plan', jump('Recurring', 'dash-recurring'), jump('Accounts', 'dash-accounts')),
+      group('Work', link('Tesco Pay', '#tesco'), link('Insights', '#insights')),
+    ),
+  );
+}
+
+function buildCashFlowCard() {
+  let period = '6m';
+  const buttons = CASH_FLOW_PERIODS.map((p) => {
+    const btn = $('button', {
+      type: 'button', class: 'dash-period-btn', 'data-cashflow-period': p.id,
+      'aria-pressed': p.id === period ? 'true' : 'false',
+      onClick: () => {
+        period = p.id;
+        for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.cashflowPeriod === period ? 'true' : 'false');
+        paint();
+      },
+    }, p.label);
+    return btn;
+  });
+  const chartHost = $('div', { class: 'dash-cf-chart' });
+  const summaryEl = $('div', { class: 'muted dash-cf-summary', style: 'font-size:12px;margin-top:12px;line-height:1.5;' });
+  const legend = (label, cls) => $('span', { class: 'dash-cf-legend-item' },
+    $('span', { class: 'dash-cf-dot ' + cls }), label);
+
+  function paint() {
+    const buckets = cashFlowBuckets(state.entries, period, today(), {
+      isIncome: isBudgetIncomeEntry, isSpending: isBudgetSpendingEntry,
+    });
+    const totals = cashFlowTotals(buckets);
+    const hasData = hasCashFlow(buckets);
+    summaryEl.textContent = hasData ? `Income ${fmt(totals.income)} · Spending ${fmt(totals.spending)}` : '';
+    if (!hasData) {
+      chartHost.replaceChildren($('div', { class: 'empty', style: 'padding:28px 12px;' },
+        emptyIcon('chart'), ' No income or spending in this period.'));
+      return;
+    }
+    const max = cashFlowMax(buckets) || 1;
+    const plot = $('div', {
+      class: 'cf-plot', role: 'img',
+      'aria-label': `Cash flow by ${period === '6w' ? 'week' : 'month'} from ${buckets[0].label} to ${buckets[buckets.length - 1].label}. Income ${fmt(totals.income)}, spending ${fmt(totals.spending)}.`,
+    }, ...buckets.map((b) => $('div', { class: 'cf-col' },
+      $('div', { class: 'cf-bars' },
+        $('div', { class: 'cf-bar is-income', style: `height:${(b.income / max) * 100}%`, title: `${b.label}: income ${fmt(b.income)}` }),
+        $('div', { class: 'cf-bar is-spending', style: `height:${(b.spending / max) * 100}%`, title: `${b.label}: spending ${fmt(b.spending)}` }),
+      ),
+      $('div', { class: 'cf-label' }, b.label),
+    )));
+    const table = $('table', { class: 'sr-only' },
+      $('caption', null, 'Cash flow by period'),
+      $('tr', null, $('th', null, 'Period'), $('th', null, 'Income'), $('th', null, 'Spending')),
+      ...buckets.map((b) => $('tr', null, $('th', null, b.label), $('td', null, fmt(b.income)), $('td', null, fmt(b.spending)))),
+    );
+    chartHost.replaceChildren(plot, table);
+  }
+  paint();
+  return $('div', { class: 'card dash-cashflow', id: 'dash-cashflow' },
+    $('div', { class: 'dash-card-head' },
+      $('div', null,
+        $('div', { class: 'eyebrow' }, 'Cash flow'),
+        $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, 'Income and spending by period'),
+      ),
+      $('div', { class: 'dash-periods', role: 'group', 'aria-label': 'Cash flow period' }, ...buttons),
+    ),
+    $('div', { class: 'dash-cf-legend' }, legend('Income', 'is-income'), legend('Spending', 'is-spending')),
+    chartHost,
+    summaryEl,
+  );
+}
 
 export function screenDashboard() {
   const now = new Date();
@@ -68,6 +156,9 @@ export function screenDashboard() {
     .slice(0, 5);
 
   const screen = $('section', { class: 'page-section dashboard-section', 'aria-label': 'Dashboard' });
+  const layout = $('div', { class: 'dash-layout' }, dashboardSidebar(), $('div', { class: 'dash-main' }));
+  const main = layout.lastElementChild;
+  screen.appendChild(layout);
 
   // Net worth sparkline card (if enough data) - points already computed above.
   // A point is the balance at an ENTRY's date, so the last one equals today's
@@ -94,7 +185,7 @@ export function screenDashboard() {
     // space this card used to be. Below 640px the same flex box stacks, so the
     // trend sits under the figure at the card's own width (a phone's width is
     // the viewBox's, so nothing is letterboxed there at all).
-    screen.appendChild($('div', { class: 'card dashboard-full net-worth-strip', style: `padding:${isNarrow() ? '14px 16px' : '18px 16px'};margin-bottom:24px;` },
+    main.appendChild($('div', { class: 'card dashboard-full net-worth-strip', style: `padding:${isNarrow() ? '14px 16px' : '18px 16px'};margin-bottom:24px;` },
       $('div', { class: 'net-worth-head' },
         $('div', { class: 'eyebrow' }, 'Net worth'),
         netWorthEl,
@@ -128,29 +219,20 @@ export function screenDashboard() {
       )
     : null;
 
-  // Hero - the monthly total and the balance
-  // Both hero figures count when they change (see paintFigure): the month's total
-  // and the running balance are the two numbers the whole screen is about, and
-  // the moment they change is the moment the reader comes back to look at them.
+  // Top bar - month, budget control, New entry and the balance context. The
+  // monthly total itself now lives in the first summary card, where the two
+  // hero figures already count when they change (see paintFigure).
   const heroTotalEl = $('span', { class: 'serif' });
   paintFigure(heroTotalEl, 'dashboard-month-total', expenseSum);
   const heroBalanceEl = $('span', { class: 'display-num', style: `font-size:13px;color:${runningBalance >= 0 ? 'var(--positive)' : 'var(--negative)'};` });
   paintFigure(heroBalanceEl, 'dashboard-balance', runningBalance);
-  screen.appendChild($('div', { class: 'page-title-row dashboard-hero' },
-    $('div', null,
+  const topbar = $('div', { class: 'dash-topbar' },
+    $('div', { class: 'dash-topbar-head' },
       $('div', { class: 'eyebrow' }, monthLabel(key)),
-      $('p', { class: 'dashboard-total', style: `font-size:${isTiny() ? '32px' : isNarrow() ? '42px' : '54px'};` },
-        heroTotalEl,
-        $('span', { class: 'dashboard-budget', style: `font-size:${isNarrow() ? '14px' : '18px'};` }, budget ? `/ ${fmt(budget)}` : ''),
-      ),
-      $('p', { class: 'dashboard-context', style: `font-size:${isNarrow() ? '13px' : '15px'};gap:${isNarrow() ? '10px' : '18px'};` },
-        $('span', null, 'Balance '), $('span', { class: `hero-balance ${runningBalance >= 0 ? 'is-positive' : 'is-negative'}` }, heroBalanceEl),
-        cashWidget(),
-        voucherWidget(),
-      ),
+      $('h2', { class: 'dash-title' }, 'Overview'),
     ),
-    $('div', { class: 'dashboard-actions' },
-      $('label', { class: 'eyebrow', for: 'budget-input' }, 'Budget'),
+    $('div', { class: 'dash-topbar-actions' },
+      $('label', { class: 'eyebrow', for: 'budget-input', style: 'margin:0;' }, 'Budget'),
       $('input', { id: 'budget-input', type: 'text', inputmode: 'decimal', 'data-number-input': '', value: String(budget || ''), placeholder: '-', 'aria-label': 'Monthly budget in euros', autocomplete: 'off', style: `width:${isNarrow() ? '72px' : '92px'};border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;padding:7px 10px;font-size:13px;text-align:right;transition:border-color .15s;`, onFocus: (e) => e.target.style.borderColor = 'var(--accent)', onBlur: (e) => {
         e.target.style.borderColor = 'var(--line)';
         if (!commitBudget(e.target.value)) { e.target.value = String(budget || ''); toast('Enter a non-negative number.'); }
@@ -161,7 +243,36 @@ export function screenDashboard() {
       ),
       resyncBtn,
     ),
-  ));
+    $('p', { class: 'dash-context' },
+      $('span', null, 'Balance '), $('span', { class: `hero-balance ${runningBalance >= 0 ? 'is-positive' : 'is-negative'}` }, heroBalanceEl),
+      cashWidget(),
+      voucherWidget(),
+    ),
+  );
+
+  // Three summary cards across the top; the third is the one dark accent card.
+  const monthNet = roundMoney(expenseSum - incomeSum);
+  const summaryGrid = $('div', { class: 'dash-summary-grid' },
+    $('div', { class: 'card dash-summary-card' },
+      $('div', { class: 'eyebrow' }, 'Spent this month'),
+      $('div', { class: 'dash-summary-value' },
+        heroTotalEl,
+        budget ? $('span', { class: 'dash-summary-budget' }, `/ ${fmt(budget)}`) : null,
+      ),
+      $('div', { class: 'muted dash-summary-note' }, budget ? `of ${fmt(budget)} monthly budget` : 'No monthly budget set'),
+    ),
+    $('div', { class: 'card dash-summary-card' },
+      $('div', { class: 'eyebrow' }, 'Income this month'),
+      $('div', { class: 'dash-summary-value' }, fmt(incomeSum)),
+      $('div', { class: 'muted dash-summary-note' }, incomeOnly.length ? `${incomeOnly.length} income entr${incomeOnly.length === 1 ? 'y' : 'ies'} this month` : 'No income logged this month'),
+    ),
+    $('div', { class: 'card dash-summary-card is-dark' },
+      $('div', { class: 'eyebrow' }, 'Net this month'),
+      $('div', { class: 'dash-summary-value' }, fmt(monthNet)),
+      $('div', { class: 'dash-summary-note' }, 'spending minus income'),
+    ),
+  );
+  const cashFlowCard = buildCashFlowCard();
 
   // Gift-card low-balance notice - when a Tesco/Lidl card's current balance
   // drops below €5 it shows here on the home screen with a tap-through to the
@@ -197,7 +308,7 @@ export function screenDashboard() {
       ...lowGiftVisible.map(card =>
         $('a', { href: `#balances?load=${card.id}`, class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;' }, `Top up ${card.label}`)),
     );
-    screen.appendChild(giftCard);
+    main.appendChild(giftCard);
     attachSwipeDismiss(giftCard, () => {
       const ids = lowGiftVisible.map(c => `gift-low:${c.id}`);
       ids.forEach(id => setAlertDismissed(id, true));
@@ -238,7 +349,7 @@ export function screenDashboard() {
         toast('Snoozed for 24 hours', () => { setAlertDismissed('upcoming-recurring', false); render(); }, 'Undo');
       } }, 'Snooze 24h'),
     );
-    screen.appendChild(recurringCard);
+    main.appendChild(recurringCard);
     attachSwipeDismiss(recurringCard, () => {
       setAlertDismissed('upcoming-recurring', true);
       toast('Notification dismissed', () => { setAlertDismissed('upcoming-recurring', false); render(); }, 'Undo');
@@ -260,7 +371,7 @@ export function screenDashboard() {
       ),
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;', onClick: () => openVoucherEditor() }, 'Update'),
     );
-    screen.appendChild(voucherCard);
+    main.appendChild(voucherCard);
     attachSwipeDismiss(voucherCard, () => {
       setAlertDismissed('voucher-notice', true);
       toast('Notification dismissed', () => { setAlertDismissed('voucher-notice', false); render(); }, 'Undo');
@@ -270,7 +381,7 @@ export function screenDashboard() {
   // Fun income - the reminder for the pot, shown from the 1st until it is moved.
   if (!methodIsHidden('RS')) {
     const funBanner = funIncomeBanner();
-    if (funBanner) screen.appendChild(funBanner);
+    if (funBanner) main.appendChild(funBanner);
   }
 
   // Milestone chips - personality that rewards consistency.
@@ -278,22 +389,20 @@ export function screenDashboard() {
   const chips = [];
   if (ms.entryCount > 0) chips.push($('span', { class: 'pill', title: 'Total entries logged' }, iconSpan('book', 'sm'), `${ms.entryCount} entr${ms.entryCount === 1 ? 'y' : 'ies'} logged`));
   if (ms.monthsUnderBudget >= 1) chips.push($('span', { class: 'pill', title: 'Months where spending stayed within budget' }, iconSpan('medal', 'sm'), `${ms.monthsUnderBudget} month${ms.monthsUnderBudget === 1 ? '' : 's'} under budget`));
-  if (chips.length) screen.appendChild($('div', { class: 'dashboard-full', style: 'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;' }, ...chips));
+  if (chips.length) main.appendChild($('div', { class: 'dashboard-full', style: 'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;' }, ...chips));
 
   // Pulse - the single "how am I doing?" glance: headline number, key figures,
   // and a tap-through to Insights for the full picture.
-  screen.appendChild(dashboardPulse(key, expenseSum, runningBalance));
+  main.appendChild(dashboardPulse(key, expenseSum, runningBalance));
 
   // A pattern the ledger has already proven, offered once. It sits directly
   // under the pulse because it is the one thing on this screen that changes
   // the NEXT month rather than describing this one.
   const patternCard = recurringSuggestionCard();
-  if (patternCard) screen.appendChild(patternCard);
+  if (patternCard) main.appendChild(patternCard);
 
-  // Budget card - spent against the monthly budget, with a details modal.
-  if (budget > 0) {
-    screen.appendChild(dashboardBudgetCard({ key, budget, spent: expenseSum, income: incomeSum, pct, cats }));
-  }
+  // The budget card's figures moved into the Monthly pace card below; its
+  // details modal opens from that card's Budget details button.
 
   // Tesco Pay - the pay-month snapshot from the #tesco tab, one tap away.
   // Only rendered once there are shifts, so it never clutters the dashboard
@@ -314,7 +423,7 @@ export function screenDashboard() {
     // The card is a link and a control, so it is a div holding both: a button
     // inside an anchor is invalid HTML and its click would navigate instead of
     // running. The whole left side is still one tap to the tab.
-    screen.appendChild($('div', { class: 'card', style: 'display:flex;align-items:center;gap:12px;margin-bottom:24px;' },
+    main.appendChild($('div', { class: 'card', style: 'display:flex;align-items:center;gap:12px;margin-bottom:24px;' },
       $('a', { href: '#tesco', style: 'display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-decoration:none;color:inherit;' },
         iconSpan('briefcase', 'md'),
         $('div', { style: 'flex:1;min-width:0;' },
@@ -348,7 +457,7 @@ export function screenDashboard() {
   // Compact "due this week" strip: everything due within 7 days (including
   // overdue) as one-tap mark-paid chips, each undoable.
   const dueThisWeek = allRecurring.filter(r => daysUntil(r.nextDate) <= 7);
-  const recCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
+  const recCard = $('div', { class: 'card', id: 'dash-recurring', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
     $('div', { class: 'row between', style: 'margin-bottom:16px;' },
       $('div', { style: 'display:flex;align-items:center;gap:10px;' },
         $('span', { class: 'eyebrow' }, `Recurring · ${allRecurring.length}`),
@@ -404,7 +513,7 @@ export function screenDashboard() {
         }),
       ),
   );
-  screen.appendChild(recCard);
+  main.appendChild(recCard);
 
   // Upcoming strip - the next 30 days of scheduled recurring charges, each
   // payable one-tap without waiting for the due date.
@@ -412,7 +521,7 @@ export function screenDashboard() {
   for (const r of allRecurring) for (const date of upcomingOccurrences(r)) upcoming.push({ rec: r, date });
   upcoming.sort((a, b) => a.date.localeCompare(b.date));
   if (upcoming.length) {
-    screen.appendChild($('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
+    main.appendChild($('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
       $('div', { class: 'row between', style: 'margin-bottom:8px;' },
         $('span', { class: 'eyebrow' }, 'Upcoming · next 30 days'),
         $('span', { class: 'muted', style: 'font-size:12px;' }, 'Pre-pay a scheduled charge any day it falls due.'),
@@ -435,12 +544,8 @@ export function screenDashboard() {
     ));
   }
 
-  // Category breakdown + recent
-  const grid = $('div', { class: 'dashboard-grid' });
-  // Responsive: 2-col on >=760px (set inline because we want it to ship without extra CSS)
-  if (typeof window !== 'undefined' && window.matchMedia('(min-width: 640px)').matches) {
-    grid.style.gridTemplateColumns = 'minmax(0, 2fr) minmax(0, 3fr)';
-  }
+  // Monthly pace + category bars beside the recent transactions list.
+  const grid = $('div', { class: 'dash-split' });
 
   // Per-category budget targets: optional monthly caps per category, edited
   // inline in this card. When a target is set, the bar fills toward the target
@@ -521,17 +626,65 @@ export function screenDashboard() {
     );
   };
 
-  const catCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};` },
-    $('div', { class: 'row between', style: 'margin-bottom:16px;' },
-      $('span', { class: 'eyebrow' }, 'By category'),
-      $('span', { class: 'muted', style: 'font-size:12px;' }, 'this month'),
+  const totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysLeft = Math.max(1, totalDays - now.getDate() + 1);
+  const pace = paceState({ spent: expenseSum, budget, day: now.getDate(), totalDays });
+  const RING_R = 42;
+  const RING_C = 2 * Math.PI * RING_R;
+  const ringOffset = RING_C * (1 - pace.clampedPct / 100);
+  const ring = $('div', { class: 'dash-pace-ring' },
+    $('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': pace.hasBudget ? `${Math.round(pace.pct)}% of the monthly budget spent` : 'No monthly budget set' },
+      $('circle', { class: 'dash-ring-track', cx: '60', cy: '60', r: String(RING_R), fill: 'none' }),
+      pace.hasBudget ? $('circle', {
+        class: 'dash-ring-fill' + (pace.over ? ' is-over' : ''), cx: '60', cy: '60', r: String(RING_R), fill: 'none',
+        transform: 'rotate(-90 60 60)', 'stroke-dasharray': `${RING_C} ${RING_C}`, 'stroke-dashoffset': String(ringOffset),
+      }) : null,
     ),
-    catCallout,
-    cats.length === 0
-      ? $('div', { class: 'empty' }, emptyIcon('receipt'), ' Nothing logged yet.')
-      : $('div', { style: 'display:flex;flex-direction:column;gap:14px;' },
-          ...cats.map(([cat, val]) => catRow(cat, val)),
+    $('div', { class: 'dash-pace-ring-center' },
+      $('div', { class: 'dash-pace-ring-pct display-num' }, pace.hasBudget ? `${Math.round(pace.pct)}%` : '—'),
+      $('div', { class: 'muted', style: 'font-size:12px;' }, pace.hasBudget ? 'of budget' : 'No budget'),
+    ),
+  );
+  const paceCopy = pace.hasBudget
+    ? `${pace.over ? `${fmt(-pace.remaining)} over budget` : `${fmt(pace.remaining)} left`} · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`
+    : 'Set a monthly budget in the field above to see your pace.';
+  const budgetDetailsBtn = pace.hasBudget
+    ? $('button', {
+      type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;',
+      'aria-label': `Open ${monthLabel(key)} budget details`,
+      onClick: (ev) => openBudgetDetails({ key, budget, spent: expenseSum, income: incomeSum, cats, daysLeft, totalDays, opener: ev.currentTarget }),
+    }, 'Budget details')
+    : null;
+  const paceCard = $('div', { class: 'card dash-pace-card', id: 'dash-pace' },
+    $('div', { class: 'dash-card-head' },
+      $('div', null,
+        $('div', { class: 'eyebrow' }, 'Monthly pace'),
+        $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, monthLabel(key)),
+      ),
+      budgetDetailsBtn,
+    ),
+    $('div', { class: 'dash-pace-body' },
+      $('div', { class: 'dash-pace-ring-col' },
+        ring,
+        $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;text-align:center;' }, paceCopy),
+      ),
+      $('div', { class: 'dash-pace-cats' },
+        $('div', { class: 'row between', style: 'margin-bottom:12px;align-items:baseline;gap:8px;' },
+          $('span', { class: 'eyebrow', style: 'margin:0;' }, 'By category'),
+          $('span', { class: 'muted', style: 'font-size:12px;' }, 'this month'),
         ),
+        catCallout,
+        cats.length === 0
+          ? $('div', { class: 'empty', style: 'padding:20px 8px;' }, emptyIcon('receipt'), ' Nothing logged yet.')
+          : $('div', { style: 'display:flex;flex-direction:column;gap:14px;' },
+              ...cats.map(([cat, val]) => catRow(cat, val)),
+            ),
+      ),
+    ),
+    $('div', { class: 'budget-card-foot' },
+      $('span', null, 'Income ', $('span', { style: 'color:var(--positive);font-weight:600;' }, fmt(incomeSum))),
+      $('span', null, 'Net ', $('span', { style: 'color:var(--ink);' }, fmt(monthNet))),
+    ),
   );
 
   // The five rows are a Transaction List: one compact line each, and the row
@@ -540,7 +693,7 @@ export function screenDashboard() {
   // editor), so this screen reads the ledger and does not grow a second place
   // to write it.
   const recentListHost = $('div', { class: 'recent-list' });
-  const recentCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px' : '24px'};` },
+  const recentCard = $('div', { class: 'card dash-recent-card', id: 'dash-recent', style: `padding:${isNarrow() ? '18px' : '24px'};` },
     $('div', { class: 'row between', style: 'margin-bottom:16px;' },
       $('span', { class: 'eyebrow' }, 'Recent'),
       $('a', { href: '#history', class: 'btn-link' }, 'See all ', iconSpan('arrow-right', 'sm')),
@@ -578,13 +731,13 @@ export function screenDashboard() {
     });
   }
 
-  grid.append(catCard, recentCard);
-  screen.appendChild(grid);
+  grid.append(paceCard, recentCard);
+  main.appendChild(grid);
 
   // All tracked balances share one inline editor: money in, money out, and a
   // correction that writes the difference as an entry dated today.
   const secondaryFor = (id) => accountStatus(id).label;
-  const accountsCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px' : '24px'};margin-top:24px;` },
+  const accountsCard = $('div', { class: 'card', id: 'dash-accounts', style: `padding:${isNarrow() ? '18px' : '24px'};margin-top:24px;` },
     $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px;' },
       $('div', null,
         $('div', { class: 'eyebrow' }, 'Bank account balances'),
@@ -596,7 +749,7 @@ export function screenDashboard() {
       ...renderAccountBalanceRows({ secondaryFor }),
     ),
   );
-  screen.appendChild(accountsCard);
+  main.appendChild(accountsCard);
 
   // Only a gift card with a history or a reconciliation earns a row here: three
   // untouched €0.00 cards were the first thing a fresh install showed. The
@@ -624,7 +777,7 @@ export function screenDashboard() {
        }),
       ),
     );
-    screen.appendChild(gcCard);
+    main.appendChild(gcCard);
   }
 
   // Tesco pay - Thursdays tracker.
@@ -712,14 +865,17 @@ export function screenDashboard() {
           }),
         ),
   );
-  if (payTracker.shown) screen.appendChild(payCard);
+  if (payTracker.shown) main.appendChild(payCard);
 
   // The four numbers, LAST on purpose: they are the card that closes the final
   // row, so the pairings above resolve first and this one fills what is left 
   // with a partner on a full ledger, full width when it would otherwise sit
   // alone. closeOddDashboardRows is the backstop for every other run.
-  screen.appendChild(monthNumbersCard(key, now));
-  closeOddDashboardRows(screen);
+  main.appendChild(monthNumbersCard(key, now));
+  // The workspace order: top bar, the three summary cards, cash flow, then the
+  // pace/recent pair. Everything else follows in its existing order.
+  main.prepend(topbar, summaryGrid, cashFlowCard, grid);
+  closeOddDashboardRows(main);
 
   return screen;
 }

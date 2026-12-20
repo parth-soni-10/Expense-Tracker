@@ -8915,6 +8915,10 @@ function _render() {
   } else {
     document.body.removeAttribute('data-wide');
   }
+  // The redesigned dashboard carries a desktop sidebar and a wider workspace;
+  // the attribute drives the shell width and the two-column layout in CSS.
+  if (route === 'dashboard') document.body.setAttribute('data-dashboard', '');
+  else document.body.removeAttribute('data-dashboard');
   // Whether this render is a route change or a repaint of the screen already up.
   // It no longer decides an animation  a route change animates nothing  only
   // where the page sits and who holds focus once it has drawn.
@@ -9277,7 +9281,7 @@ export {
   autoFillAll, cashWidget, catBarGradient, cents, closeAppMenu, closeOddDashboardRows,
   computeBalance, computeMilestones, dashboardBudgetCard, dashboardPulse, daysUntil,
   fillThursday, funIncomeBanner, getSyncSettings, holidayBalance, isTiny, isoLocal,
-  localDateKey, monthNumbersCard, monthSummary, openNewRecurring, openRecurringManager,
+  localDateKey, monthNumbersCard, monthSummary, openBudgetDetails, openNewRecurring, openRecurringManager,
   paidRecurring, paintFigure, payRecurringOn, recurringMenuButton, recurringSuggestionCard,
   refreshTescoPay, resync, setAlertDismissed, skipRecurring, tescoReceivedByDate,
   tescoThursdayIncome, thursdaysInMonth, upcomingOccurrences, voucherLimit, voucherWidget,

@@ -1,0 +1,162 @@
+/* ============================================================
+   dashboard-data.js - pure arithmetic behind the dashboard's
+   new pieces: the cash flow periods and the monthly pace ring.
+
+   No DOM and no storage, so the numbers the dashboard draws are
+   tested directly in Node (scripts/test-dashboard.mjs) and the
+   screen only formats their answers.
+   ============================================================ */
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAY_MS = 86400000;
+
+export const CASH_FLOW_PERIODS = Object.freeze([
+  Object.freeze({ id: '6w', label: '6 weeks', unit: 'week' }),
+  Object.freeze({ id: '6m', label: '6 months', unit: 'month' }),
+  Object.freeze({ id: '12m', label: '12 months', unit: 'month' }),
+]);
+
+const pad2 = (n) => String(n).padStart(2, '0');
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const centsOf = (n) => Math.round((Number(n) || 0) * 100);
+const isoOf = (ms) => {
+  const d = new Date(ms);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+};
+function isoMs(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return null;
+  const ms = Date.parse(`${iso}T00:00:00Z`);
+  return Number.isFinite(ms) && isoOf(ms) === iso ? ms : null;
+}
+
+/**
+ * Income and spending for each period of the chosen switch, oldest first.
+ *
+ * `6w` is six rolling 7-day windows ending on `todayIso`; `6m` and `12m` are
+ * calendar months ending with today's month. Rows dated after today are not
+ * cash flow yet and are left out. Transfers, notes and balance adjustments
+ * follow the same predicates the rest of the ledger uses: the caller may pass
+ * `isIncome` / `isSpending`, and the fallback leaves out transfers and notes.
+ */
+export function cashFlowBuckets(entries, periodId = '6m', todayIso, opts = {}) {
+  const todayMs = isoMs(todayIso);
+  if (todayMs == null) return [];
+  const today = isoOf(todayMs);
+  const list = Array.isArray(entries) ? entries : [];
+  const isIncome = typeof opts.isIncome === 'function'
+    ? opts.isIncome
+    : (entry) => entry && entry.type === 'credit' && !entry.transferId;
+  const isSpending = typeof opts.isSpending === 'function'
+    ? opts.isSpending
+    : (entry) => entry && entry.type === 'expense' && !entry.transferId;
+
+  const buckets = [];
+  if (periodId === '6w') {
+    const first = todayMs - 41 * DAY_MS;
+    for (let i = 0; i < 6; i++) {
+      const startMs = first + i * 7 * DAY_MS;
+      const endMs = startMs + 6 * DAY_MS;
+      const start = isoOf(startMs);
+      const end = isoOf(endMs);
+      const d = new Date(startMs);
+      buckets.push({
+        key: `w:${start}`,
+        label: `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`,
+        start,
+        end,
+        income: 0,
+        spending: 0,
+        net: 0,
+      });
+    }
+  } else {
+    const months = periodId === '12m' ? 12 : 6;
+    const td = new Date(todayMs);
+    const endTotal = td.getUTCFullYear() * 12 + td.getUTCMonth();
+    for (let i = months - 1; i >= 0; i--) {
+      const total = endTotal - i;
+      const year = Math.floor(total / 12);
+      const month = total - year * 12;
+      const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+      const start = `${year}-${pad2(month + 1)}-01`;
+      const end = `${year}-${pad2(month + 1)}-${pad2(lastDay)}`;
+      buckets.push({
+        key: `${year}-${pad2(month + 1)}`,
+        label: months === 12 ? `${MONTHS[month]} ${String(year).slice(2)}` : MONTHS[month],
+        start,
+        end,
+        income: 0,
+        spending: 0,
+        net: 0,
+      });
+    }
+  }
+
+  const incomeC = new Map(buckets.map((b) => [b.key, 0]));
+  const spendingC = new Map(buckets.map((b) => [b.key, 0]));
+  for (const entry of list) {
+    if (!entry || entry.type === 'note' || entry.transferId) continue;
+    const date = String(entry.date || '');
+    if (isoMs(date) == null || date > today) continue;
+    const bucket = buckets.find((b) => date >= b.start && date <= b.end);
+    if (!bucket) continue;
+    const amount = Number(entry.amount);
+    if (!Number.isFinite(amount)) continue;
+    if (isSpending(entry)) spendingC.set(bucket.key, (spendingC.get(bucket.key) || 0) + centsOf(amount));
+    else if (isIncome(entry)) incomeC.set(bucket.key, (incomeC.get(bucket.key) || 0) + centsOf(amount));
+  }
+  for (const bucket of buckets) {
+    const income = (incomeC.get(bucket.key) || 0) / 100;
+    const spending = (spendingC.get(bucket.key) || 0) / 100;
+    bucket.income = round2(income);
+    bucket.spending = round2(spending);
+    bucket.net = round2(income - spending);
+  }
+  return buckets;
+}
+
+export function cashFlowTotals(buckets) {
+  let incomeC = 0;
+  let spendingC = 0;
+  for (const b of Array.isArray(buckets) ? buckets : []) {
+    incomeC += centsOf(b.income);
+    spendingC += centsOf(b.spending);
+  }
+  return {
+    income: incomeC / 100,
+    spending: spendingC / 100,
+    net: round2((incomeC - spendingC) / 100),
+  };
+}
+
+export function hasCashFlow(buckets) {
+  return (Array.isArray(buckets) ? buckets : []).some((b) => b.income > 0 || b.spending > 0);
+}
+
+export function cashFlowMax(buckets) {
+  let max = 0;
+  for (const b of Array.isArray(buckets) ? buckets : []) {
+    max = Math.max(max, Number(b.income) || 0, Number(b.spending) || 0);
+  }
+  return max;
+}
+
+/** Where the month stands against its budget, and how far through it is. */
+export function paceState({ spent = 0, budget = 0, day = 1, totalDays = 1 } = {}) {
+  const spentN = Number(spent) || 0;
+  const budgetN = Number(budget) || 0;
+  const total = Number(totalDays) > 0 ? Number(totalDays) : 0;
+  const dayN = Number(day) > 0 ? Number(day) : 0;
+  const hasBudget = budgetN > 0;
+  const pct = hasBudget ? (spentN / budgetN) * 100 : 0;
+  const remaining = budgetN - spentN;
+  return {
+    hasBudget,
+    pct,
+    clampedPct: Math.min(100, Math.max(0, pct)),
+    over: hasBudget && spentN > budgetN,
+    remaining: round2(remaining),
+    elapsedPct: total > 0 ? Math.min(100, Math.max(0, (dayN / total) * 100)) : 0,
+    daysLeft: total > 0 ? Math.max(1, total - dayN + 1) : 0,
+  };
+}

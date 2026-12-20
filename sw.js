@@ -79,6 +79,7 @@ const SHELL = [
   '/screen-add.js',
   '/screen-history.js',
   '/screen-dashboard.js',
+  '/dashboard-data.js',
   '/tesco.js',
   // The Insights screen and its Year in review modal - the same shape as the
   // Tesco screen: fetched on the first visit to #insights, so a cold offline
