@@ -302,6 +302,10 @@ const SETTING_CHECKS = Object.freeze({
   currency(value) {
     return typeof value === 'string' && value.length >= 1 && value.length <= 8;
   },
+  basePay(value) {
+    return Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= MAX_AMOUNT
+      && roundMoney(Number(value)) === Number(value);
+  },
   tescoVoucherLimit(value) {
     const limit = Number(value);
     return Number.isFinite(limit) && limit >= 1 && limit <= 1000 && roundMoney(limit) === limit;

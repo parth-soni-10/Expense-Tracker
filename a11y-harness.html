@@ -294,7 +294,7 @@ async function go(route) {
 const MODAL_OPENERS = [
   'openRecurringManager', 'openMethodManager', 'openPinSettings',
   'openSyncSettings', 'openBankImport',
-  'openExportCsvDialog', 'openVoucherEditor',
+  'openExportCsvDialog', 'openVoucherEditor', 'openSettings',
 ];
 
 /* The surfaces: every route, then every place a screen opens something. */
@@ -355,6 +355,7 @@ const STEPS = [
       await until(() => doc().querySelector('.modal[aria-label="Import bank statement"]'), { timeout: 4000 });
       return true;
     } },
+  { name: 'modal · settings', open: async () => { await openByText('', '.menu-trigger'); return openByText('Settings', '.menu-row'); } },
   { name: 'modal · recurring & bills', open: async () => { await openByText('', '.menu-trigger'); return openByText('Recurring', '.menu-row'); } },
   { name: 'modal · payment methods', open: async () => { await openByText('', '.menu-trigger'); return openByText('Payment methods', '.menu-row'); } },
   { name: 'modal · tesco vouchers', open: async () => { await openByText('', '.menu-trigger'); return openByText('Tesco vouchers', '.menu-row'); } },

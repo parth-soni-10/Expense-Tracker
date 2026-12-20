@@ -675,6 +675,19 @@ export const HOLIDAY_ACCRUAL_PCT = 8;
  *  yet. `anchorDate` empty is what "not set up" reads as (see holidayBalance). */
 export const HOLIDAY_DEFAULT = Object.freeze({ anchorDate: '', anchorHours: 0, taken: 0 });
 
+/**
+ * Holiday income: the holiday hours the card shows multiplied by the user's
+ * hourly base pay. Returns null when no base pay is set (0 or invalid), so the
+ * caller shows a prompt instead of a made-up money figure. The currency is not
+ * part of this calculation - the card prefixes the currency from settings.
+ */
+export function holidayIncome(hours, basePay) {
+  const h = Number(hours);
+  const pay = Number(basePay);
+  if (!Number.isFinite(h) || !Number.isFinite(pay) || pay <= 0) return null;
+  return r2(h * pay);
+}
+
 function isoAddDays(iso, days) {
   const d = isoToUtcMidnight(iso);
   d.setUTCDate(d.getUTCDate() + days);

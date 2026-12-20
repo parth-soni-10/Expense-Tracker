@@ -5693,6 +5693,7 @@ function buildMenuLevel(id) {
     // threshold is looked for, and the modal already owns the figure it
     // qualifies, so the two can never be edited apart.
     list.append(menuRowEl({ icon: 'wallet', label: 'Tesco vouchers', note: 'Amount on hand and alert threshold', onClick: () => { closeAppMenu(); openVoucherEditor(); } }));
+    list.append(menuRowEl({ icon: 'wallet', label: 'Settings', note: 'Currency and base pay', onClick: () => { closeAppMenu(); openSettings(); } }));
     if (canInstallApp()) {
       list.append(menuRowEl({ icon: 'download', label: 'Install app', onClick: () => { closeAppMenu(); promptInstall(); } }));
     }
@@ -7239,6 +7240,74 @@ function openCashEditor() {
   ));
 
   queueMicrotask(() => modal.querySelector('button')?.focus());
+}
+
+// ---------- modal: Settings (currency and base pay) ----------
+// Currency is the symbol shown beside money figures the user sets (the holiday
+// Income KPI); base pay is the user's own hourly rate for that KPI. Leaving base
+// pay blank saves 0, which the card reads as "not set" and prompts for.
+function openSettings() {
+  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings', tabindex: '-1', style: 'max-width:420px;' });
+  bg.appendChild(modal);
+  stackModal(bg);
+  const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); render(); };
+  const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
+  document.addEventListener('keydown', onEsc, true);
+  const savedPay = Number(state.settings.basePay);
+  const curInput = $('input', {
+    type: 'text', value: typeof state.settings.currency === 'string' ? state.settings.currency : '€', maxlength: '8',
+    'aria-label': 'Currency symbol', autocomplete: 'off',
+    style: 'width:84px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:center;padding:8px 10px;transition:border-color .15s;',
+    onFocus: (e) => e.target.select(),
+  });
+  const payInput = $('input', {
+    type: 'text', inputmode: 'decimal', value: Number.isFinite(savedPay) && savedPay > 0 ? savedPay.toFixed(2) : '', placeholder: '0.00',
+    'aria-label': 'Base pay per hour', autocomplete: 'off',
+    style: 'width:120px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:8px 10px;transition:border-color .15s;',
+    onFocus: (e) => e.target.select(),
+    onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
+  });
+  const suffixEl = $('span', { style: 'font-size:13px;color:var(--muted);' }, `${curInput.value.trim() || '€'}/hour`);
+  curInput.addEventListener('input', () => { suffixEl.textContent = `${curInput.value.trim() || '€'}/hour`; });
+  const errorEl = $('div', { style: 'font-size:12px;line-height:1.5;color:var(--negative);min-height:17px;margin-top:8px;', hidden: true });
+  const field = (label, ...content) => $('label', { style: 'display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);' },
+    $('span', null, label), ...content);
+
+  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, 'Settings'),
+    $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
+  ));
+  modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:16px;' },
+    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Currency and base pay are used for the holiday income figure on Tesco Pay.'),
+    field('Currency symbol', curInput),
+    field('Base pay per hour', $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, payInput, suffixEl)),
+    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Leave base pay blank if it is not set. Holiday income is holiday hours multiplied by this rate.'),
+    errorEl,
+  ));
+  modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
+    $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
+    $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
+      const cur = curInput.value.trim();
+      if (!cur) { errorEl.hidden = false; errorEl.textContent = 'Enter a currency symbol.'; curInput.focus(); return; }
+      if (cur.length > 8) { errorEl.hidden = false; errorEl.textContent = 'Currency symbol can be up to 8 characters.'; curInput.focus(); return; }
+      const raw = payInput.value.trim();
+      const pay = raw === '' ? 0 : roundMoney(Number(raw));
+      if (!Number.isFinite(pay) || pay < 0 || pay > MAX_ENTRY_AMOUNT) {
+        errorEl.hidden = false;
+        errorEl.textContent = `Enter a base pay between 0 and ${MAX_ENTRY_AMOUNT}.`;
+        payInput.focus();
+        return;
+      }
+      errorEl.hidden = true;
+      state.settings.currency = cur;
+      state.settings.basePay = pay;
+      persist();
+      toast('Settings saved.');
+      close();
+    } }, 'Save'),
+  ));
+  queueMicrotask(() => curInput.focus());
 }
 
 // ---------- modal: Tesco paper vouchers ----------
@@ -8949,7 +9018,7 @@ function _render() {
           getState: () => state, $, iconSpan, toast, persist, render, trackAction, swalConfirm, fmt, stackModal, isTopModal, loadVendor,
           // Which of its cards are folded, read and written by app.js (see
           // foldGet): tesco.js itself never touches browser storage.
-          foldGet, foldSet,
+          foldGet, foldSet, openSettings,
           // The ledger's half of a Tesco commit: recording a week's pay writes
           // its Balances entry in the same undo step (see the function above).
           recordTescoPayToLedger,
@@ -9281,7 +9350,7 @@ export {
   autoFillAll, cashWidget, catBarGradient, cents, closeAppMenu, closeOddDashboardRows,
   computeBalance, computeMilestones, dashboardBudgetCard, dashboardPulse, daysUntil,
   fillThursday, funIncomeBanner, getSyncSettings, holidayBalance, isTiny, isoLocal,
-  localDateKey, monthNumbersCard, monthSummary, openBudgetDetails, openNewRecurring, openRecurringManager,
+  localDateKey, monthNumbersCard, monthSummary, openBudgetDetails, openNewRecurring, openRecurringManager, openSettings,
   paidRecurring, paintFigure, payRecurringOn, recurringMenuButton, recurringSuggestionCard,
   refreshTescoPay, resync, setAlertDismissed, skipRecurring, tescoReceivedByDate,
   tescoThursdayIncome, thursdaysInMonth, upcomingOccurrences, voucherLimit, voucherWidget,

@@ -30,7 +30,7 @@
  */
 import { readFileSync } from 'node:fs';
 import {
-  holidayBalance, HOLIDAY_ACCRUAL_PCT, HOLIDAY_DEFAULT,
+  holidayBalance, holidayIncome, HOLIDAY_ACCRUAL_PCT, HOLIDAY_DEFAULT,
   payDateOf, weekStartOf, r2,
 } from '../tesco-pay.js';
 import { validateState } from '../storage.js';
@@ -303,6 +303,20 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
 }
 
 // ============================================================
+// 9b. Holiday income: the card's hours x the user's own base pay
+// ============================================================
+{
+  ok('hours times base pay is the holiday income', holidayIncome(10, 15.5), 155);
+  ok('the amount is rounded to cents', holidayIncome(7.25, 14.44), 104.69);
+  ok('zero hours with a rate is zero income, not unset', holidayIncome(0, 15), 0);
+  ok('a negative balance gives a negative income (hours taken ahead)', holidayIncome(-2.5, 16), -40);
+  ok('no base pay is null, so the card shows a prompt instead of a number',
+    [holidayIncome(10, 0), holidayIncome(10, null), holidayIncome(10, -5), holidayIncome(10, 'nope')],
+    [null, null, null, null]);
+  ok('junk hours are null too', holidayIncome(undefined, 15), null);
+}
+
+// ============================================================
 // 10. The wiring: the card is on the Tesco screen, and the dashboard refreshes
 // ============================================================
 {
@@ -313,6 +327,23 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
     + '\n' + readFileSync(new URL('../screen-dashboard.js', import.meta.url), 'utf8');
 
   okTrue('the Tesco screen appends the holiday card', /screen\.appendChild\(buildHolidayCard\(\)\);/.test(tesco));
+  okTrue('the holiday card shows a second Income KPI beside the hours',
+    /class: 'tesco-holiday-kpis'/.test(tesco) && /'Income'/.test(tesco) && /holidayIncome\(b\.outstanding, pay\)/.test(tesco));
+  okTrue('the Income KPI reads currency and base pay from settings, not constants',
+    /settings\.currency/.test(tesco) && /settings\.basePay/.test(tesco)
+    && !/basePay\s*[:=]\s*\d/.test(tesco));
+  okTrue('no base pay shows a clear prompt that opens Settings',
+    /incomeValueEl\.textContent = 'Not set'/.test(tesco) && /ctx\.openSettings\(\)/.test(tesco)
+    && /Set your base pay in Settings to see holiday income\./.test(tesco));
+  okTrue('the settings modal saves currency and base pay',
+    /function openSettings\(\)/.test(app) && /state\.settings\.basePay = pay/.test(app)
+    && /state\.settings\.currency = cur/.test(app));
+  okTrue('the menu and sidebar both open Settings',
+    /label: 'Settings', note: 'Currency and base pay'/.test(app) && /onClick: \(\) => openSettings\(\)/.test(app));
+  okTrue('the schema, normalizer and sync check all know basePay',
+    /basePay: Object\.freeze\(\{ default: 0, seed: true \}\)/.test(readFileSync(new URL('../settings-shape.js', import.meta.url), 'utf8'))
+    && /basePay: Number\.isFinite/.test(readFileSync(new URL('../storage.js', import.meta.url), 'utf8'))
+    && /basePay\(value\)/.test(readFileSync(new URL('../netlify/functions/sync.mjs', import.meta.url), 'utf8')));
   okTrue('the card derives from the one engine, with the live tables', /holidayBalance\(shifts\(\), holiday\(\), rates, isoLocal\(now\)\)/.test(tesco));
   okTrue('the weekly note names the rate from the constant, not a literal',
     /HOLIDAY_ACCRUAL_PCT\}% of each week's worked hours/.test(tesco) && /Next: \$\{HOLIDAY_ACCRUAL_PCT\}/.test(tesco));

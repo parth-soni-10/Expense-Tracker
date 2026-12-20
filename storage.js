@@ -890,6 +890,9 @@ export function validateState(s) {
     currency: typeof safeSettings.currency === 'string' && safeSettings.currency.trim().length >= 1
       ? safeSettings.currency.trim().slice(0, 8)
       : SEED_SETTINGS.currency,
+    basePay: Number.isFinite(+safeSettings.basePay) && +safeSettings.basePay >= 0
+      ? Math.min(Math.round(+safeSettings.basePay * 100) / 100, MAX_ENTRY_AMOUNT)
+      : SEED_SETTINGS.basePay,
     tescoVoucherLimit: normalizeVoucherLimit(safeSettings.tescoVoucherLimit),
     tescoVouchers: normalizeVoucherAmount(safeSettings.tescoVouchers),
     cashBase: normalizeCashBase(safeSettings.cashBase),
