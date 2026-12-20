@@ -55,6 +55,7 @@ const GUARDS = [
   'test-settings-shape.mjs',   // one description of the settings shape, and every editor agrees with it
   'test-money-edges.mjs',      // a 24-hour same-time shift, the form's real cap, cents over floats
   'test-receipt.mjs',          // receipt parser: totals, day-first dates and per-card balance blocks
+  'test-dashboard.mjs',        // dashboard redesign: cash flow buckets, pace ring, and the screen still keeps every feature
 ];
 
 const root = fileURLToPath(new URL('../', import.meta.url));

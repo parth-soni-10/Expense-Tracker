@@ -613,58 +613,79 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .page-section > .card:last-child, .dashboard-section > .card:last-child { margin-bottom: 0 !important; }
 
 /* ============================================================
-   Dashboard - two columns once there is room for them
+   Dashboard - sidebar workspace
    ============================================================
-   The dashboard was one 980px column of thirteen cards: measured at 3072px
-   tall on a 900px viewport, which is three and a half screens of scrolling for
-   a glance. Above 960px it becomes two columns; the cards that ARE the top of
-   the page (the hero, the pulse, and any alert) and the ones whose contents
-   are a grid of their own span both, and the rest pair up. Reading order is
-   row-major - DOM order and the order the eye follows stay the same.
-   The column gap is the page gap, and each card keeps its own bottom margin,
-   so the vertical rhythm is identical to the single-column layout. */
-@media (min-width: 960px) {
-  .dashboard-section {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--page-gap);
-    row-gap: var(--page-gap);
-    /* Stretch, not start: the shorter card in a row has to REACH the row's
-       bottom, or the white gap under it (measured at 51px beside the budget
-       card, 62px beside balances) reads as a hole in the grid rather than as a
-       card that simply had less to say. The taller card still sizes the row, so
-       the page gets no longer - only the ragged edge goes. */
-    align-items: stretch;
-  }
-  .dashboard-section > .dashboard-hero,
-  .dashboard-section > .financial-pulse,
-  .dashboard-section > .card[role='alert'],
-  .dashboard-section > .dashboard-full,
-  .dashboard-section > .dashboard-grid { grid-column: 1 / -1; }
-  /* An item whose own margins are inline still has to hold a row; the rows
-     are sized by their tallest cell, and a 0-height row would collapse the
-     rhythm the single-column layout had. */
-  .dashboard-section > * { min-width: 0; }
-  /* Grid items do not collapse margins, and this screen carries BOTH
-     conventions: cards that declare margin-bottom (budget, recurring,
-     upcoming) and cards that declare margin-top (balances, gift cards). A row
-     that mixed them put its two cards 24px out of alignment - measured on the
-     balances/month-numbers pair: one top at 1212, the other at 1188 - and
-     stacked the two margins into a 48px gap where the single-column layout
-     below 960px collapses them to 24px. So the row's rhythm is row-gap and
-     nothing else: every child's vertical margin off (an author !important also
-     beats an inline style), which makes a row exactly as tall as its tallest
-     card and lets stretch land both cards on the same top and the same bottom. */
-  .dashboard-section > .card,
-  .dashboard-section > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+   Above 1024px the dashboard is a narrow section sidebar beside a wider
+   workspace; below it the sidebar hides and the existing header/bottom tabs
+   carry navigation. Everything is flat cards on the paper background, with
+   the third summary card as the one dark accent. */
+body[data-dashboard] { --shell-max: 980px; }
+@media (min-width: 1024px) {
+  body[data-dashboard] { --shell-max: 1320px; }
+  body[data-dashboard] main.shell { max-width: 1320px; }
 }
-/* The two-card row (category share + recent) keeps its own rule: its columns
-   were an inline style, which is the one thing a media query cannot override
-   - the phone rule below this would have been dead text. */
-.dashboard-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: stretch; }
-@media (min-width: 640px) {
-  .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dash-layout { display: block; min-width: 0; }
+.dash-main { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
+.dash-main > * { min-width: 0; margin-top: 0 !important; margin-bottom: 0 !important; }
+.dash-sidebar { display: none; }
+@media (min-width: 1024px) {
+  .dash-layout { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .dash-sidebar { display: block; min-width: 0; }
+  .dash-side-nav { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 20px; }
 }
+.dash-side-group { display: flex; flex-direction: column; gap: 2px; }
+.dash-side-heading { font-size: 12px; font-weight: 600; color: var(--muted); padding: 0 10px 4px; }
+.dash-side-link { display: flex; align-items: center; width: 100%; min-height: 36px; padding: 8px 10px; border: none; border-radius: var(--radius); background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; }
+.dash-side-link:hover { background: var(--bg-deep); color: var(--ink); }
+.dash-side-link.is-active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.dash-side-link:focus-visible, .dash-period-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dash-topbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+.dash-title { margin: 4px 0 0; font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif; font-size: 32px; line-height: 1.05; letter-spacing: -0.02em; font-weight: 600; }
+.dash-topbar-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.dash-context { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; flex-basis: 100%; margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.dash-summary-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@media (min-width: 760px) { .dash-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.dash-summary-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 18px 20px; }
+.dash-summary-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: clamp(24px, 3vw, 32px); line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; min-width: 0; overflow-wrap: anywhere; }
+.dash-summary-budget { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.dash-summary-note { font-size: 12px; line-height: 1.4; }
+.dash-summary-card.is-dark { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.dash-summary-card.is-dark .eyebrow, .dash-summary-card.is-dark .dash-summary-note { color: var(--bg); opacity: .72; }
+.dash-summary-card.is-dark .dash-summary-value { color: var(--bg); }
+.dash-card-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 14px; }
+.dash-cashflow { padding: 20px; min-width: 0; }
+.dash-periods { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.dash-period-btn { border: none; border-radius: 4px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; padding: 6px 10px; min-height: 32px; cursor: pointer; }
+.dash-period-btn[aria-pressed="true"] { background: var(--card); color: var(--ink); }
+.dash-cf-legend { display: flex; align-items: center; gap: 16px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.dash-cf-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.dash-cf-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
+.dash-cf-dot.is-income { background: var(--accent); }
+.dash-cf-dot.is-spending { background: var(--ink); opacity: .65; }
+.dash-cf-chart { min-width: 0; overflow: hidden; }
+.cf-plot { display: flex; align-items: stretch; gap: 8px; height: 190px; padding-top: 8px; border-bottom: 1px solid var(--line); }
+.cf-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.cf-bars { display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 156px; min-height: 0; }
+.cf-bar { flex: 1 1 0; min-width: 2px; max-width: 20px; border-radius: 2px 2px 0 0; }
+.cf-bar.is-income { background: var(--accent); }
+.cf-bar.is-spending { background: var(--ink); opacity: .65; }
+.cf-label { font-size: 12px; line-height: 1.3; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-cf-summary { min-height: 18px; }
+.dash-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--page-gap); align-items: stretch; }
+@media (min-width: 1100px) { .dash-split { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); } }
+.dash-pace-card, .dash-recent-card { min-width: 0; }
+.dash-pace-card { padding: 20px; }
+.dash-pace-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+@media (min-width: 640px) { .dash-pace-body { grid-template-columns: 180px minmax(0, 1fr); align-items: start; } }
+.dash-pace-ring-col { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+.dash-pace-ring { position: relative; width: 136px; height: 136px; flex: 0 0 auto; }
+.dash-pace-ring svg { display: block; width: 100%; height: 100%; }
+.dash-ring-track { stroke: var(--line); stroke-width: 10; }
+.dash-ring-fill { stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset .5s var(--ease-out); }
+.dash-ring-fill.is-over { stroke: var(--negative); }
+.dash-pace-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
+.dash-pace-ring-pct { font-size: 24px; line-height: 1.1; font-weight: 600; }
+.dash-pace-cats { min-width: 0; }
 .recent-list { --tl-ink: var(--ink); --tl-muted: var(--muted); --tl-line: var(--line); --tl-hover: var(--bg-deep); --tl-in: var(--positive); --tl-out: var(--negative); }
 
 /* ── Screen swap ──
