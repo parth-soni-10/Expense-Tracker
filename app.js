@@ -9309,6 +9309,9 @@ window.addEventListener('DOMContentLoaded', () => {
   // Tell the inline boot splash to step aside the moment the app is in
   // control - the lock/onboarding overlays mount on <body>, not #app, so
   // "mount has children" can't be the signal. Set before anything renders.
+  // Also clear the "did not start" alarm: the app is running now, so a slow
+  // start must never leave that panel over the working app.
+  if (typeof window.__centsClearBootFail === 'function') window.__centsClearBootFail();
   window.__centsBooted = true;
   // The component scripts are fetched from this moment, not before app.js: see
   // index.html. The event is the signal; the flag above covers a listener that
@@ -9489,3 +9492,4 @@ window.__cents = {
   syncPull, syncPush,
   registerBiometric, unlockWithBiometric,
 };
+if (typeof window.__centsClearBootFail === 'function') window.__centsClearBootFail();

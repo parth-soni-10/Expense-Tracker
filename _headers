@@ -119,10 +119,11 @@ https://:version.:project.pages.dev/*
 #     the same choice the Irish Visa Tracker makes; adding it there later means
 #     naming the portal origin here.
 #   * Content-Security-Policy — default-deny with allowances for the app's real
-#     needs. script-src carries SHA-256 hashes of the five inline scripts in
+#     needs. script-src carries SHA-256 hashes of the six inline scripts in
 #     index.html (SW register, boot-fail diagnostic, splash removal, the
-#     stylesheet's non-blocking apply, and the component loader); edit any of
-#     them and you MUST re-hash them or the app fails to boot
+#     stylesheet's non-blocking apply, the component loader, and the module
+#     script's load/error signal); edit any of them and you MUST re-hash them
+#     or the app fails to boot
 #     (check-csp-hashes.mjs fails the suite otherwise).
 #     'unsafe-inline' is limited to styles, which the UI sets as attributes.
 #     connect-src allows any https endpoint because the sync proxy can be
@@ -147,4 +148,4 @@ https://:version.:project.pages.dev/*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   Permissions-Policy: camera=(self), geolocation=(), microphone=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=(), screen-wake-lock=(), browsing-topics=(), attribution-reporting=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-cctx14kqXaAcz9buKo78H7P/X/XCVUXpzTkddvAl0Fg=' 'sha256-PcEOvGll5vMYmiJ4egJehRJa5fvnbXmkeSAfQHT0Svs=' 'sha256-b/7iMU3YJpwXUyTxFzq1mP+b9gPOFqhqCZVjciun92I=' 'sha256-raRC8dlAuQD8RzeiUAGWNjHEqczkzZpw0aUzq1Tv6jY=' 'sha256-weJf2/gREXDa0z39hFCe/t6GwGYN0cb8oAzsNf19Ut0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data:; font-src 'self'; connect-src 'self' https: http://localhost:*; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-cctx14kqXaAcz9buKo78H7P/X/XCVUXpzTkddvAl0Fg=' 'sha256-8ba62m9NGLK93PPNaiUFLEw7p49VIMAcAc4fOHkaoD4=' 'sha256-b/7iMU3YJpwXUyTxFzq1mP+b9gPOFqhqCZVjciun92I=' 'sha256-raRC8dlAuQD8RzeiUAGWNjHEqczkzZpw0aUzq1Tv6jY=' 'sha256-weJf2/gREXDa0z39hFCe/t6GwGYN0cb8oAzsNf19Ut0=' 'sha256-Tu0OM/ZWNFfxnaQ6Td1+I726dh93uqjTqa23+fpjBpQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data:; font-src 'self'; connect-src 'self' https: http://localhost:*; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'

@@ -125,6 +125,10 @@
     (function () {
       // Capture the most recent error so we can show it inline if the module fails.
       window.__centsLastError = '';
+      // Set by the module script's own load/error listener at the foot of the
+      // page: 'pending' while app.js is still downloading, 'loaded' once it
+      // ran, 'failed' when the request or the module itself failed.
+      window.__centsScriptState = 'pending';
       window.addEventListener('error', function (ev) {
         try {
           var src = ev.filename || ev.sourceURL || '(unknown source)';
@@ -151,7 +155,7 @@
       // 2.5s for the dual-signal check to elapse.
       var isFileProtocol = location.protocol === 'file:';
       var waitMs = isFileProtocol ? 250 : 2500;
-      setTimeout(function () {
+      function bootCheck() {
         // Runtime error during render: app.js loaded, partial render happened, but a screen or
         // a later step threw. In this case the header is visible (`mount.children.length > 0`)
         // but the body is blank, and clicks keep retriggering `render()` → same throw → still
@@ -160,6 +164,7 @@
         if (window.__cents && window.__centsLastError) {
           var errPanel = document.getElementById('boot-fail');
           if (errPanel && errPanel.hidden) {
+            errPanel.dataset.kind = 'render';
             errPanel.removeAttribute('hidden');
             errPanel.innerHTML = '<div class="bf-card">' +
               '<div class="bf-mark">cents.</div>' +
@@ -175,16 +180,18 @@
           console.error('cents: render error', window.__centsLastError);
           return;
         }
-        // Two signals must hold before we conclude boot failure:
-        //   (a) app.js never set window.__cents, AND
-        //   (b) the app mount is still empty (render() never ran either).
-        // Either alone is a false positive risk on slow networks.
-        if (window.__cents) return;
+        // Once the app really starts (window.__cents is set or the mount has
+        // children), any earlier alarm is a false one: clear it.
+        if (window.__cents) { clearBootFail(); return; }
         var mount = document.getElementById('app');
-        if (mount && mount.children && mount.children.length > 0) return;
+        if (mount && mount.children && mount.children.length > 0) { clearBootFail(); return; }
+        // A slow download is not a failure. While app.js is still in flight,
+        // wait for its load/error signal instead of guessing from elapsed time.
+        if (!isFileProtocol && window.__centsScriptState === 'pending') return;
         var panel = document.getElementById('boot-fail');
         if (!panel) return;
         panel.hidden = false;
+        panel.dataset.kind = 'boot';
         // One message per case, in words a person can act on: the file:// case
         // means the page was opened from the computer instead of its web
         // address, the http(s) case means the page did not finish loading.
@@ -214,7 +221,19 @@
             steps +
           '</div>';
         titleAsHeading(panel);
-      }, waitMs);
+      }
+      // Hide the "did not start" alarm only: a render error is still shown.
+      function clearBootFail() {
+        var panel = document.getElementById('boot-fail');
+        if (!panel || panel.hidden) return;
+        if (panel.dataset.kind === 'render') return;
+        panel.hidden = true;
+        panel.innerHTML = '';
+        delete panel.dataset.kind;
+      }
+      window.__centsBootCheck = bootCheck;
+      window.__centsClearBootFail = clearBootFail;
+      setTimeout(bootCheck, waitMs);
       // The panel replaces the page, so its title is the document's one h1.
       // Built here rather than written into the HTML string, so the shipped
       // page carries no heading of its own: the app draws the h1.
@@ -530,5 +549,30 @@
     })();
   </script>
   <script type="module" src="app.js"></script>
+  <script>
+    // The module script's own load/error events are the signal the boot guard
+    // waits for: a slow download stays 'pending' (no alarm while the bytes are
+    // still in flight), 'loaded' means app.js ran but did not start the app,
+    // and 'failed' is a genuine failed script.
+    (function () {
+      var mod = document.querySelector('script[type="module"][src="app.js"]');
+      if (!mod) {
+        window.__centsScriptState = 'failed';
+        if (window.__centsBootCheck) window.__centsBootCheck();
+        return;
+      }
+      mod.addEventListener('load', function () {
+        window.__centsScriptState = 'loaded';
+        // Give the module a moment to hand over to the app, then check.
+        setTimeout(function () {
+          if (window.__centsBootCheck) window.__centsBootCheck();
+        }, 400);
+      });
+      mod.addEventListener('error', function () {
+        window.__centsScriptState = 'failed';
+        if (window.__centsBootCheck) window.__centsBootCheck();
+      });
+    })();
+  </script>
 </body>
 </html>
