@@ -108,7 +108,7 @@ const VALID_TYPES = new Set(['expense', 'credit', 'transfer', 'note']);
 const BASE_METHODS = METHODS.map(method => method.id);
 const BASE_CATEGORIES = new Set(['gro', 'travel', 'misc', 'rent', 'GC']);
 const BALANCE_METHODS = ['AIB', 'Revolut', 'RS', 'TG', 'LG', 'AG'];
-const VALID_COIN_KEYS = new Set(['50', '20', '10', '5', '2', '1', '0.5', '0.2', '0.1', '0.05']);
+const VALID_COIN_KEYS = new Set(['5', '2', '1', '0.5', '0.2', '0.1', '0.05']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // The Tesco Pay tab's own bounds (storage.js). A payload above them would be
 // trimmed by the client on the next load, so it is refused here instead of
@@ -314,6 +314,18 @@ const SETTING_CHECKS = Object.freeze({
     const vouchers = Number(value);
     return Number.isFinite(vouchers) && vouchers >= 0 && vouchers <= MAX_AMOUNT
       && roundMoney(vouchers) === vouchers;
+  },
+  tescoVoucherCounts(value) {
+    if (!plainSettingObject(value)) return false;
+    for (const [key, raw] of Object.entries(value)) {
+      if (key === '15' || key === '25') {
+        if (!Number.isInteger(Number(raw)) || Number(raw) < 0 || Number(raw) > MAX_AMOUNT) return false;
+      } else if (key === 'custom') {
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n < 0 || n > MAX_AMOUNT || roundMoney(n) !== n) return false;
+      } else return false;
+    }
+    return true;
   },
   cashBase(value) {
     const n = Number(value);

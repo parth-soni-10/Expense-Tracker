@@ -23,7 +23,7 @@ import {
   skipRecurring, state, tescoReceivedByDate, tescoThursdayIncome, thursdaysInMonth, toast,
   today, upcomingOccurrences, voucherAmount, voucherLimit, voucherWidget,
 } from './app.js';
-import { CASH_FLOW_PERIODS, cashFlowBuckets, cashFlowMax, cashFlowTotals, hasCashFlow, paceState } from './dashboard-data.js';
+import { CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowMax, cashFlowTotals, hasCashFlow, paceState } from './dashboard-data.js';
 
 function dashboardSidebar({ budget = 0, spent = 0 } = {}) {
   const entryCount = state.entries.length;
@@ -171,6 +171,15 @@ function buildCashFlowCard() {
   const summaryEl = $('div', { class: 'muted dash-cf-summary', style: 'font-size:12px;margin-top:12px;line-height:1.5;' });
   const legend = (label, cls) => $('span', { class: 'dash-cf-legend-item' },
     $('span', { class: 'dash-cf-dot ' + cls }), label);
+  // Dashed average legend, repainted with the selected period's figures.
+  const avgLabelEl = $('span', { class: 'dash-cf-avg-label' });
+  const avgIncomeVal = $('span', { class: 'dash-cf-avg-val' });
+  const avgSpendVal = $('span', { class: 'dash-cf-avg-val' });
+  const avgLegend = $('div', { class: 'dash-cf-avg' },
+    avgLabelEl,
+    $('span', { class: 'dash-cf-avg-item' }, $('span', { class: 'dash-cf-dash is-income' }), 'Income ', avgIncomeVal),
+    $('span', { class: 'dash-cf-avg-item' }, $('span', { class: 'dash-cf-dash is-spending' }), 'Spending ', avgSpendVal),
+  );
 
   function paint() {
     const buckets = cashFlowBuckets(state.entries, period, today(), {
@@ -178,23 +187,34 @@ function buildCashFlowCard() {
     });
     const totals = cashFlowTotals(buckets);
     const hasData = hasCashFlow(buckets);
+    const avg = cashFlowAverages(buckets);
+    const unit = period === '6w' ? 'week' : 'month';
     summaryEl.textContent = hasData ? `Income ${fmt(totals.income)} · Spending ${fmt(totals.spending)}` : '';
+    avgLabelEl.textContent = `Dashed = average per ${unit}`;
+    avgIncomeVal.textContent = fmt(avg.income);
+    avgSpendVal.textContent = fmt(avg.spending);
+    avgLegend.hidden = !hasData;
     if (!hasData) {
       chartHost.replaceChildren($('div', { class: 'empty', style: 'padding:28px 12px;' },
         emptyIcon('chart'), ' No income or spending in this period.'));
       return;
     }
     const max = cashFlowMax(buckets) || 1;
+    // Average lines use the bar scale: the plot has 8px top padding above the
+    // 156px bar area, so a value sits at 8 + 156 * (1 - value / max).
+    const avgLine = (value, cls) => value > 0
+      ? $('div', { class: `cf-avg-line ${cls}`, 'aria-hidden': 'true', style: `top:${(8 + 156 * (1 - value / max)).toFixed(1)}px` })
+      : null;
     const plot = $('div', {
       class: 'cf-plot', 'data-grow-key': 'cashflow', role: 'img',
-      'aria-label': `Cash flow by ${period === '6w' ? 'week' : 'month'} from ${buckets[0].label} to ${buckets[buckets.length - 1].label}. Income ${fmt(totals.income)}, spending ${fmt(totals.spending)}.`,
+      'aria-label': `Cash flow by ${unit} from ${buckets[0].label} to ${buckets[buckets.length - 1].label}. Income ${fmt(totals.income)}, spending ${fmt(totals.spending)}. Average income ${fmt(avg.income)}, average spending ${fmt(avg.spending)} per ${unit}.`,
     }, ...buckets.map((b) => $('div', { class: 'cf-col' },
       $('div', { class: 'cf-bars' },
         $('div', { class: 'cf-bar is-income', 'data-grow': 'bar', style: `height:${(b.income / max) * 100}%`, title: `${b.label}: income ${fmt(b.income)}` }),
         $('div', { class: 'cf-bar is-spending', 'data-grow': 'bar', style: `height:${(b.spending / max) * 100}%`, title: `${b.label}: spending ${fmt(b.spending)}` }),
       ),
       $('div', { class: 'cf-label' }, b.label),
-    )));
+    )), avgLine(avg.income, 'is-income'), avgLine(avg.spending, 'is-spending'));
     const table = $('table', { class: 'sr-only' },
       $('caption', null, 'Cash flow by period'),
       $('tr', null, $('th', null, 'Period'), $('th', null, 'Income'), $('th', null, 'Spending')),
@@ -212,6 +232,7 @@ function buildCashFlowCard() {
       $('div', { class: 'dash-periods', role: 'group', 'aria-label': 'Cash flow period' }, ...buttons),
     ),
     $('div', { class: 'dash-cf-legend' }, legend('Income', 'is-income'), legend('Spending', 'is-spending')),
+    avgLegend,
     chartHost,
     summaryEl,
   );
@@ -332,7 +353,7 @@ export function screenDashboard() {
   // hero figures already count when they change (see paintFigure).
   const heroTotalEl = $('span', { class: 'serif' });
   paintFigure(heroTotalEl, 'dashboard-month-total', expenseSum);
-  const heroBalanceEl = $('span', { class: 'display-num', style: `font-size:13px;color:${runningBalance >= 0 ? 'var(--positive)' : 'var(--negative)'};` });
+  const heroBalanceEl = $('span', { class: 'display-num dash-context-value', style: `color:${runningBalance < 0 ? 'var(--negative)' : runningBalance === 0 ? 'var(--muted)' : 'var(--ink)'};` });
   paintFigure(heroBalanceEl, 'dashboard-balance', runningBalance);
   const topbar = $('div', { class: 'dash-topbar' },
     $('div', { class: 'dash-topbar-head' },
@@ -351,8 +372,11 @@ export function screenDashboard() {
       ),
       resyncBtn,
     ),
-    $('p', { class: 'dash-context' },
-      $('span', null, 'Balance '), $('span', { class: `hero-balance ${runningBalance >= 0 ? 'is-positive' : 'is-negative'}` }, heroBalanceEl),
+    $('div', { class: 'dash-context' },
+      $('div', { class: 'dash-context-item' },
+        $('span', { class: 'dash-context-label' }, 'Balance'),
+        $('span', { class: `hero-balance ${runningBalance >= 0 ? 'is-positive' : 'is-negative'}` }, heroBalanceEl),
+      ),
       cashWidget(),
       voucherWidget(),
     ),

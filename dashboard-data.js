@@ -141,6 +141,19 @@ export function cashFlowMax(buckets) {
   return max;
 }
 
+/** The dashed average lines: income and spending per bucket (per week for the
+ *  6-week view, per month for 6 or 12 months), from the same totals the chart
+ *  already sums. Zero buckets give zero averages; a non-array gives zeroes. */
+export function cashFlowAverages(buckets) {
+  const list = Array.isArray(buckets) ? buckets : [];
+  if (!list.length) return { income: 0, spending: 0 };
+  const totals = cashFlowTotals(list);
+  return {
+    income: round2(totals.income / list.length),
+    spending: round2(totals.spending / list.length),
+  };
+}
+
 /** Where the month stands against its budget, and how far through it is. */
 export function paceState({ spent = 0, budget = 0, day = 1, totalDays = 1 } = {}) {
   const spentN = Number(spent) || 0;

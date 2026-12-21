@@ -157,6 +157,26 @@ const okTrue = (label, condition) => condition ? pass++ : fails.push(label);
 }
 
 // ============================================================
+// g. Cash rows without €50/€20/€10 and voucher stamp counts
+// ============================================================
+{
+  const doc = validateState({ schemaVersion: 2, entries: [], settings: { coins: { '50': 2, '20': 3, '10': 1, '5': 4, '2': 1, '0.5': 2 } }, tesco: {} });
+  ok('cash counts drop the €50, €20 and €10 rows and keep the rest', doc.settings.coins, { '5': 4, '2': 1, '0.5': 2 });
+  const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  okTrue('the cash breakdown has no €50, €20 or €10 denominations',
+    !/\{ val: 50,/.test(appSrc) && !/\{ val: 20,/.test(appSrc) && !/\{ val: 10,/.test(appSrc)
+    && /\{ val: 5,\s+label: '€5' \}/.test(appSrc) && /\{ val: 0\.05, label: '5c' \}/.test(appSrc));
+  const vdoc = validateState({ schemaVersion: 2, entries: [], settings: { tescoVouchers: 3.2, tescoVoucherCounts: { '15': 3, '25': 5, custom: 1.5, junk: 4 } }, tesco: {} });
+  ok('voucher counts keep 15c, 25c and custom and drop unknown keys', vdoc.settings.tescoVoucherCounts, { '15': 3, '25': 5, custom: 1.5 });
+  ok('3 x 15c + 5 x 25c + €1.50 comes to €3.20', Math.round((3 * 0.15 + 5 * 0.25 + 1.5) * 100) / 100, vdoc.settings.tescoVouchers);
+  okTrue('the vouchers editor renders 15c and 25c counters, a custom amount and a euro total',
+    /VOUCHER_DENOMS = \[/.test(appSrc)
+    && /key: '15', cents: 15, label: '15c'/.test(appSrc) && /key: '25', cents: 25, label: '25c'/.test(appSrc)
+    && /Custom voucher amount in euros/.test(appSrc) && /Total vouchers/.test(appSrc)
+    && /state\.settings\.tescoVoucherCounts = \{/.test(appSrc));
+}
+
+// ============================================================
 // e. The sync text and the import line (item 229's wording)
 // ============================================================
 {

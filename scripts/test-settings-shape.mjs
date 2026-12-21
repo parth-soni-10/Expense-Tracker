@@ -68,6 +68,7 @@ const seedSchema = Object.entries(SETTINGS_FIELDS).filter(([, field]) => field.s
   // (none is silently dropped, and no key outside the schema appears).
   const sample = {
     monthlyBudget: 900, currency: '€', basePay: 14.44, tescoVoucherLimit: 12.5, tescoVouchers: 15,
+    tescoVoucherCounts: { '15': 3, '25': 5, custom: 1.5 },
     cashBase: 42.5, coinsManual: false, categoryBudgets: { gro: 240 }, funIncomeRates: [{ from: '2026-01-01', pct: 3 }],
     customCategories: [{ id: 'fixcat', label: 'Fixture category' }],
     customMethods: [{ id: 'fxm', label: 'Fixture method' }],
