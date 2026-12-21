@@ -264,6 +264,7 @@ export function screenDashboard() {
   const screen = $('section', { class: 'page-section dashboard-section', 'aria-label': 'Dashboard' });
   const layout = $('div', { class: 'dash-layout' }, dashboardSidebar({ budget, spent: expenseSum }), $('div', { class: 'dash-main' }));
   const main = layout.lastElementChild;
+  const notices = [];
   screen.appendChild(layout);
 
   // Net worth sparkline card (if enough data) - points already computed above.
@@ -271,6 +272,7 @@ export function screenDashboard() {
   // total only when the last account entry IS today. The figure is today's
   // total, and the trend gets a final point at today so the line lands on the
   // number it labels and the up/down colour judges the real direction.
+  let netWorthCard = null;
   if (points.length >= 2) {
     const trend = points.at(-1).date < today()
       ? [...points, { date: today(), balance: runningBalance }]
@@ -291,13 +293,13 @@ export function screenDashboard() {
     // space this card used to be. Below 640px the same flex box stacks, so the
     // trend sits under the figure at the card's own width (a phone's width is
     // the viewBox's, so nothing is letterboxed there at all).
-    main.appendChild($('div', { class: 'card dashboard-full net-worth-strip', style: `padding:${isNarrow() ? '14px 16px' : '18px 16px'};margin-bottom:24px;` },
+    netWorthCard = $('div', { class: 'card net-worth-strip', style: `padding:${isNarrow() ? '14px 16px' : '18px 16px'};margin-bottom:24px;` },
       $('div', { class: 'net-worth-head' },
         $('div', { class: 'eyebrow' }, 'Net worth'),
         netWorthEl,
       ),
       sparkHost,
-    ));
+    );
     /* The trend is the design system's analytics-chart, not a second sparkline
        drawn by hand: one series, a tooltip per point, and the same line the other
        sites use. It colours by direction  the one thing this card's trend was
@@ -414,7 +416,7 @@ export function screenDashboard() {
       ...lowGiftVisible.map(card =>
         $('a', { href: `#balances?load=${card.id}`, class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;' }, `Top up ${card.label}`)),
     );
-    main.appendChild(giftCard);
+    notices.push(giftCard);
     attachSwipeDismiss(giftCard, () => {
       const ids = lowGiftVisible.map(c => `gift-low:${c.id}`);
       ids.forEach(id => setAlertDismissed(id, true));
@@ -455,7 +457,7 @@ export function screenDashboard() {
         toast('Snoozed for 24 hours', () => { setAlertDismissed('upcoming-recurring', false); render(); }, 'Undo');
       } }, 'Snooze 24h'),
     );
-    main.appendChild(recurringCard);
+    notices.push(recurringCard);
     attachSwipeDismiss(recurringCard, () => {
       setAlertDismissed('upcoming-recurring', true);
       toast('Notification dismissed', () => { setAlertDismissed('upcoming-recurring', false); render(); }, 'Undo');
@@ -477,7 +479,7 @@ export function screenDashboard() {
       ),
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;flex-shrink:0;', onClick: () => openVoucherEditor() }, 'Update'),
     );
-    main.appendChild(voucherCard);
+    notices.push(voucherCard);
     attachSwipeDismiss(voucherCard, () => {
       setAlertDismissed('voucher-notice', true);
       toast('Notification dismissed', () => { setAlertDismissed('voucher-notice', false); render(); }, 'Undo');
@@ -487,7 +489,7 @@ export function screenDashboard() {
   // Fun income - the reminder for the pot, shown from the 1st until it is moved.
   if (!methodIsHidden('RS')) {
     const funBanner = funIncomeBanner();
-    if (funBanner) main.appendChild(funBanner);
+    if (funBanner) notices.push(funBanner);
   }
 
   // Milestone chips - personality that rewards consistency.
@@ -495,17 +497,16 @@ export function screenDashboard() {
   const chips = [];
   if (ms.entryCount > 0) chips.push($('span', { class: 'pill', title: 'Total entries logged' }, iconSpan('book', 'sm'), `${ms.entryCount} entr${ms.entryCount === 1 ? 'y' : 'ies'} logged`));
   if (ms.monthsUnderBudget >= 1) chips.push($('span', { class: 'pill', title: 'Months where spending stayed within budget' }, iconSpan('medal', 'sm'), `${ms.monthsUnderBudget} month${ms.monthsUnderBudget === 1 ? '' : 's'} under budget`));
-  if (chips.length) main.appendChild($('div', { class: 'dashboard-full', style: 'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;' }, ...chips));
+  const chipsRow = chips.length ? $('div', { class: 'dash-chips' }, ...chips) : null;
 
   // Pulse - the single "how am I doing?" glance: headline number, key figures,
   // and a tap-through to Insights for the full picture.
-  main.appendChild(dashboardPulse(key, expenseSum, runningBalance));
+  const pulseCard = dashboardPulse(key, expenseSum, runningBalance);
 
   // A pattern the ledger has already proven, offered once. It sits directly
   // under the pulse because it is the one thing on this screen that changes
   // the NEXT month rather than describing this one.
   const patternCard = recurringSuggestionCard();
-  if (patternCard) main.appendChild(patternCard);
 
   // The budget card's figures moved into the Monthly pace card below; its
   // details modal opens from that card's Budget details button.
@@ -514,6 +515,7 @@ export function screenDashboard() {
   // Only rendered once there are shifts, so it never clutters the dashboard
   // for anyone who isn't on a Tesco rota.
   const tescoShifts = (state.tesco && state.tesco.shifts) || [];
+  let tescoCard = null;
   if (tescoShifts.length) {
     const tescoRates = { ...TESCO_RATE_DEFAULTS, ...(state.settings.tescoRates || {}) };
     // Both figures are nets (see monthSummary): what the month's hours should pay
@@ -529,7 +531,7 @@ export function screenDashboard() {
     // The card is a link and a control, so it is a div holding both: a button
     // inside an anchor is invalid HTML and its click would navigate instead of
     // running. The whole left side is still one tap to the tab.
-    main.appendChild($('div', { class: 'card', style: 'display:flex;align-items:center;gap:12px;margin-bottom:24px;' },
+    tescoCard = $('div', { class: 'card', style: 'display:flex;align-items:center;gap:12px;margin-bottom:24px;' },
       $('a', { href: '#tesco', style: 'display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-decoration:none;color:inherit;' },
         iconSpan('briefcase', 'md'),
         $('div', { style: 'flex:1;min-width:0;' },
@@ -550,7 +552,7 @@ export function screenDashboard() {
         title: 'Recompute this card from Tesco Pay, and write any recorded pay to Balances',
         onClick: refreshTescoPay,
       }, iconSpan('refresh', 'sm'), 'Refresh'),
-    ));
+    );
   }
 
   // Recurring transactions - always show card so "+ New" is accessible
@@ -619,15 +621,16 @@ export function screenDashboard() {
         }),
       ),
   );
-  if (!isEmptyLedger) main.appendChild(recCard);
+
 
   // Upcoming strip - the next 30 days of scheduled recurring charges, each
   // payable one-tap without waiting for the due date.
   const upcoming = [];
   for (const r of allRecurring) for (const date of upcomingOccurrences(r)) upcoming.push({ rec: r, date });
   upcoming.sort((a, b) => a.date.localeCompare(b.date));
+  let upcomingCard = null;
   if (upcoming.length) {
-    main.appendChild($('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
+    upcomingCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
       $('div', { class: 'row between', style: 'margin-bottom:8px;' },
         $('span', { class: 'eyebrow' }, 'Upcoming · next 30 days'),
         $('span', { class: 'muted', style: 'font-size:12px;' }, 'Pre-pay a scheduled charge any day it falls due.'),
@@ -647,11 +650,10 @@ export function screenDashboard() {
         )),
       ),
       upcoming.length > 6 ? $('div', { class: 'muted', style: 'font-size:12px;margin-top:8px;' }, `…and ${upcoming.length - 6} more in the next 30 days.`) : null,
-    ));
+    );
   }
 
-  // Monthly pace + category bars beside the recent transactions list.
-  const grid = $('div', { class: 'dash-split' });
+  // Monthly pace + category bars; the recent transactions list is built below.
 
   // Per-category budget targets: optional monthly caps per category, edited
   // inline in this card. When a target is set, the bar fills toward the target
@@ -833,10 +835,6 @@ export function screenDashboard() {
     });
   }
 
-  if (!isEmptyLedger) {
-    grid.append(paceCard, recentCard);
-    main.appendChild(grid);
-  }
 
   // All tracked balances share one inline editor: money in, money out, and a
   // correction that writes the difference as an entry dated today.
@@ -853,14 +851,14 @@ export function screenDashboard() {
       ...renderAccountBalanceRows({ secondaryFor }),
     ),
   );
-  main.appendChild(accountsCard);
 
   // Only a gift card with a history or a reconciliation earns a row here: three
   // untouched €0.00 cards were the first thing a fresh install showed. The
   // Balances screen keeps every card, editable, so nothing is unreachable.
   const activeGiftCards = GIFT_CARD_IDS.filter(id => giftCardUsed(id) && !methodIsHidden(id));
+  let gcCard = null;
   if (activeGiftCards.length) {
-    const gcCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px' : '24px'};margin-top:24px;` },
+    gcCard = $('div', { class: 'card', style: `padding:${isNarrow() ? '18px' : '24px'};margin-top:24px;` },
       $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px;' },
         $('div', null,
           $('div', { class: 'eyebrow' }, 'Gift card balances'),
@@ -881,7 +879,6 @@ export function screenDashboard() {
        }),
       ),
     );
-    main.appendChild(gcCard);
   }
 
   // Tesco pay - Thursdays tracker.
@@ -969,17 +966,44 @@ export function screenDashboard() {
           }),
         ),
   );
-  if (payTracker.shown) main.appendChild(payCard);
 
-  // The four numbers, LAST on purpose: they are the card that closes the final
-  // row, so the pairings above resolve first and this one fills what is left 
-  // with a partner on a full ledger, full width when it would otherwise sit
-  // alone. closeOddDashboardRows is the backstop for every other run.
-  main.appendChild(monthNumbersCard(key, now));
-  // The workspace order: top bar, the three summary cards, cash flow, then the
-  // pace/recent pair. Everything else follows in its existing order.
-  if (isEmptyLedger) main.prepend(topbar, summaryGrid);
-  else main.prepend(topbar, summaryGrid, cashFlowCard, grid);
+
+  // The four numbers close the story: the month's savings rate, biggest buy,
+  // last seven days and no-spend days.
+  const numbersCard = monthNumbersCard(key, now);
+
+  // The homepage story in reading order: money in and out first, then what is
+  // left, then where this month's spending went, then recent activity, bills
+  // and the balances behind it. A section with no cards is skipped, so a fresh
+  // ledger never shows an empty heading.
+  const section = (title, ...kids) => {
+    const cards = kids.filter(Boolean);
+    if (!cards.length) return null;
+    return $('section', { class: 'dash-section', 'aria-label': title },
+      $('h3', { class: 'dash-section-title' }, title),
+      ...cards,
+    );
+  };
+  const story = isEmptyLedger
+    ? [
+        topbar,
+        section('Money in & out', summaryGrid),
+        section('Needs attention', ...notices),
+        pulseCard,
+        section('Month in numbers', numbersCard),
+        section('Balances & pay', accountsCard, payTracker.shown ? payCard : null),
+      ]
+    : [
+        topbar,
+        section('Money in & out', summaryGrid, cashFlowCard),
+        section('Needs attention', ...notices),
+        section("What's left", pulseCard, netWorthCard, numbersCard, chipsRow),
+        section('Spending breakdown', paceCard),
+        section('Recent activity', recentCard),
+        section('Bills & recurring', patternCard, recCard, upcomingCard),
+        section('Balances & pay', accountsCard, gcCard, payTracker.shown ? payCard : null, tescoCard),
+      ];
+  for (const node of story) if (node) main.appendChild(node);
   closeOddDashboardRows(main);
 
   return screen;

@@ -161,8 +161,28 @@ const sample = [
     && !/\$\('div', \{ class: 'eyebrow' \}, 'Pulse'\)/.test(app.slice(app.indexOf('function getStartedCard()'), app.indexOf('function dashboardPulse('))));
   okTrue('an empty ledger hides the placeholder cards Getting started covers',
     /const isEmptyLedger = state\.entries\.length === 0;/.test(screen)
-    && /if \(!isEmptyLedger\) main\.appendChild\(recCard\);/.test(screen)
-    && /if \(isEmptyLedger\) main\.prepend\(topbar, summaryGrid\);/.test(screen));
+    && /const story = isEmptyLedger\s*\? \[[^\]]*\]\s*: \[/.test(screen)
+    && !/isEmptyLedger\) main\.appendChild\(/.test(screen)
+    && !/isEmptyLedger\) main\.prepend\(/.test(screen));
+  {
+    const head = screen.indexOf('  const story = isEmptyLedger');
+    const story = screen.slice(screen.indexOf('    : [', head));
+    const at = (needle) => story.indexOf(needle);
+    const order = [
+      "section('Money in & out', summaryGrid, cashFlowCard)",
+      "section('Needs attention', ...notices)",
+      "section(\"What's left\", pulseCard, netWorthCard, numbersCard, chipsRow)",
+      "section('Spending breakdown', paceCard)",
+      "section('Recent activity', recentCard)",
+      "section('Bills & recurring', patternCard, recCard, upcomingCard)",
+      "section('Balances & pay', accountsCard, gcCard, payTracker.shown ? payCard : null, tescoCard)",
+    ];
+    okTrue('the homepage story runs money in and out, what is left, spending breakdown, recent activity, bills, balances',
+      order.every((s, i) => at(s) > -1 && (i === 0 || at(s) > at(order[i - 1]))), true);
+  }
+  okTrue('section headings have their own spacing and type, not a card eyebrow',
+    /\.dash-section\s*\{[^}]*display:\s*flex;[^}]*gap:\s*var\(--space-4\)/.test(css)
+    && /\.dash-section-title\s*\{[^}]*font-size:\s*16px/.test(css));
   okTrue('the sidebar has a brand row, collapse toggle, search, summary card and profile',
     ['dash-side-brand', 'dash-side-toggle', 'dash-side-search', 'dash-side-card', 'dash-side-profile', 'dash-side-avatar', 'dash-side-count', "iconSpan(icon, 'dash-side-icon')"]
       .every((token) => screen.includes(token))
