@@ -16,7 +16,7 @@ import {
   entriesForMonth, fillThursday, fmt, friendlyDate, funIncomeBanner, getSyncSettings,
   holidayBalance, iconSpan, isBudgetIncomeEntry, isBudgetSpendingEntry, isNarrow, isTiny,
   isoLocal, localDateKey, methodById, methodIsHidden, methodLabel, methodShort, monthKey,
-  monthLabel, monthNumbersCard, monthSummary, offsetDateKey, openBudgetDetails, openEdit, openNewRecurring,
+  monthLabel, monthNumbersCard, monthSummary, offsetDateKey, openAppMenu, openBudgetDetails, openEdit, openNewRecurring,
   openRecurringManager, openSettings, openSplitEditor, openVoucherEditor, paidRecurring, paintFigure, withViewTransition,
   parseAmount, payRecurringOn, persist, recurringMenuButton, recurringSuggestionCard,
   refreshTescoPay, render, renderAccountBalanceRows, renderBalanceEditorRow, resync, roundMoney, setAlertDismissed,
@@ -25,7 +25,11 @@ import {
 } from './app.js';
 import { CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowMax, cashFlowTotals, hasCashFlow, paceState } from './dashboard-data.js';
 
-function dashboardSidebar({ budget = 0, spent = 0 } = {}) {
+// A jump to a dashboard section from another page lands on the dashboard and
+// then scrolls to the card. The dashboard build reads this once it has drawn.
+let pendingSideJump = null;
+
+export function dashboardSidebar({ budget = 0, spent = 0, route = 'dashboard' } = {}) {
   const entryCount = state.entries.length;
   const recurringCount = (Array.isArray(state.settings.recurring) ? state.settings.recurring : []).length;
   const item = (icon, label, el, { count = null, active = false } = {}) => {
@@ -41,10 +45,18 @@ function dashboardSidebar({ budget = 0, spent = 0 } = {}) {
   };
   const jump = (icon, label, id, opts) => item(icon, label, $('button', { type: 'button', onClick: () => {
     const target = document.getElementById(id);
-    if (!target) return;
-    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    if (target) {
+      const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      return;
+    }
+    // On any other page the section is not on screen: open the dashboard and
+    // let that build scroll to the card.
+    pendingSideJump = id;
+    if (currentHash() === '#dashboard') render();
+    else location.hash = '#dashboard';
   } }), opts);
+  const currentHash = () => (location.hash || '#dashboard');
   const link = (icon, label, href, opts = {}) => item(icon, label, $('a', {
     href, 'aria-current': opts.active ? 'page' : null,
   }), opts);
@@ -72,24 +84,27 @@ function dashboardSidebar({ budget = 0, spent = 0 } = {}) {
 
   const groups = [
     group('Overview',
-      link('home', 'Overview', '#dashboard', { active: true }),
+      link('home', 'Overview', '#dashboard', { active: route === 'dashboard' }),
       jump('activity', 'Cash flow', 'dash-cashflow'),
       jump('target', 'Monthly pace', 'dash-pace'),
       jump('list', 'Recent', 'dash-recent')),
     group('Money',
-      link('plus', 'New entry', '#add'),
-      link('clock', 'History', '#history', { count: entryCount > 0 ? entryCount : null }),
-      link('wallet', 'Balances', '#balances')),
+      link('plus', 'New entry', '#add', { active: route === 'add' }),
+      link('clock', 'History', '#history', { count: entryCount > 0 ? entryCount : null, active: route === 'history' }),
+      link('wallet', 'Balances', '#balances', { active: route === 'balances' })),
     group('Plan',
       jump('refresh', 'Recurring', 'dash-recurring', { count: recurringCount > 0 ? recurringCount : null }),
       jump('landmark', 'Accounts', 'dash-accounts')),
     group('Work',
-      link('briefcase', 'Tesco Pay', '#tesco'),
-      link('chart', 'Insights', '#insights')),
+      link('briefcase', 'Tesco Pay', '#tesco', { active: route === 'tesco' }),
+      link('chart', 'Insights', '#insights', { active: route === 'insights' })),
     group('Settings',
-      item('gear', 'Currency & base pay', $('button', { type: 'button', onClick: () => openSettings() }))),
+      item('gear', 'Currency & base pay', $('button', { type: 'button', onClick: () => openSettings() })),
+      // The header's menu button is hidden on desktop where the sidebar is up,
+      // so the same menu (privacy, sync, data, feedback) opens from here.
+      item('list', 'Menu', $('button', { type: 'button', 'aria-haspopup': 'dialog', 'aria-label': 'Open menu', onClick: () => openAppMenu() }))),
   ];
-  const nav = $('nav', { class: 'dash-side-nav', 'aria-label': 'Dashboard sections' }, ...groups);
+  const nav = $('nav', { class: 'dash-side-nav', 'aria-label': 'App sections' }, ...groups);
 
   const filter = (raw) => {
     const q = raw.trim().toLowerCase();
@@ -283,7 +298,7 @@ export function screenDashboard() {
     .slice(0, 5);
 
   const screen = $('section', { class: 'page-section dashboard-section', 'aria-label': 'Dashboard' });
-  const layout = $('div', { class: 'dash-layout' }, dashboardSidebar({ budget, spent: expenseSum }), $('div', { class: 'dash-main' }));
+  const layout = $('div', { class: 'dash-layout' }, dashboardSidebar({ budget, spent: expenseSum, route: 'dashboard' }), $('div', { class: 'dash-main' }));
   const main = layout.lastElementChild;
   const notices = [];
   screen.appendChild(layout);
@@ -1029,6 +1044,18 @@ export function screenDashboard() {
       ];
   for (const node of story) if (node) main.appendChild(node);
   closeOddDashboardRows(main);
+
+  if (pendingSideJump) {
+    const jumpId = pendingSideJump;
+    pendingSideJump = null;
+    // Runs after _render() has put this screen in the document.
+    requestAnimationFrame(() => {
+      const el = document.getElementById(jumpId);
+      if (!el) return;
+      const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    });
+  }
 
   return screen;
 }

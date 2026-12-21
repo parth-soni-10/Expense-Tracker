@@ -666,6 +666,22 @@ body[data-dashboard] .app-header { padding-bottom: 16px; margin-bottom: 18px; }
   body[data-dashboard] { --shell-max: 1560px; }
   body[data-dashboard] main.shell { max-width: 1560px; padding: 24px 32px 64px; }
 }
+/* The same sidebar and wide workspace on every other page from 1024px up.
+   Below 1024px none of these rules apply, so phone and tablet stay as they
+   were: no sidebar, horizontal nav and the menu button. */
+.page-main { min-width: 0; }
+@media (min-width: 1024px) {
+  body[data-sidebar]:not([data-dashboard]) { --shell-max: 1560px; }
+  body[data-sidebar]:not([data-dashboard]) main.shell { max-width: 1560px; padding: 24px 32px 64px; }
+  body[data-sidebar]:not([data-dashboard]) .app-header {
+    padding-bottom: 16px; margin-bottom: 18px;
+    padding-left: max(32px, calc((100% - var(--shell-max, 980px)) / 2 + 32px));
+    padding-right: max(32px, calc((100% - var(--shell-max, 980px)) / 2 + 32px));
+  }
+  /* The sidebar carries the destinations and opens the menu from its Settings
+     group, so the header's menu button is hidden on desktop. */
+  body[data-sidebar] .menu-trigger { display: none; }
+}
 .dash-layout { display: block; min-width: 0; }
 .dash-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .dash-main > * { min-width: 0; margin-top: 0 !important; margin-bottom: 0 !important; }
@@ -673,7 +689,9 @@ body[data-dashboard] .app-header { padding-bottom: 16px; margin-bottom: 18px; }
 @media (min-width: 1024px) {
   .dash-layout { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 24px; align-items: start; }
   .dash-layout.is-collapsed { grid-template-columns: 64px minmax(0, 1fr); }
-  .dash-sidebar { display: block; min-width: 0; }
+  /* Stretch the aside to the full column height so the inner panel can stay
+     sticky while a long page scrolls past it. */
+  .dash-sidebar { display: block; min-width: 0; align-self: stretch; }
   .dash-side-inner {
     position: sticky; top: 76px; display: flex; flex-direction: column; gap: 8px;
     max-height: calc(100vh - 96px); overflow-y: auto;
@@ -1369,6 +1387,28 @@ body[data-dashboard] .app-header { padding-bottom: 16px; margin-bottom: 18px; }
 @media (min-width: 1440px) {
   body[data-wide] .history-row,
   body[data-wide] .history-head-row {
+    grid-template-columns: 48px minmax(110px, 130px) minmax(280px, 1.4fr) minmax(120px, 0.8fr) minmax(130px, 0.9fr) minmax(228px, 1fr) minmax(200px, 0.9fr);
+    gap: 22px;
+    padding: 15px 28px;
+    min-width: 1304px;
+  }
+}
+/* With the desktop sidebar beside it the workspace is 260px narrower, so the
+   full seven-column history row needs about a 1,700px window. Between 1024px
+   and 1699px the tighter columns keep every column inside the card with no
+   sideways scrolling, and from 1,700px the full row comes back. */
+@media (min-width: 1024px) {
+  body[data-sidebar][data-wide] .history-row,
+  body[data-sidebar][data-wide] .history-head-row {
+    grid-template-columns: 28px 78px minmax(164px, 1.5fr) 104px 100px minmax(228px, 1fr) 100px;
+    gap: 12px;
+    padding: 15px 14px;
+    min-width: 0;
+  }
+}
+@media (min-width: 1700px) {
+  body[data-sidebar][data-wide] .history-row,
+  body[data-sidebar][data-wide] .history-head-row {
     grid-template-columns: 48px minmax(110px, 130px) minmax(280px, 1.4fr) minmax(120px, 0.8fr) minmax(130px, 0.9fr) minmax(228px, 1fr) minmax(200px, 0.9fr);
     gap: 22px;
     padding: 15px 28px;

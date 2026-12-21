@@ -18,7 +18,7 @@ import { mergeStates } from './sync-merge.js';
 import { screenBalances } from './screen-balances.js';
 import { screenAdd } from './screen-add.js';
 import { screenHistory } from './screen-history.js';
-import { screenDashboard } from './screen-dashboard.js';
+import { screenDashboard, dashboardSidebar } from './screen-dashboard.js';
 // The Tesco Pay ENGINE only: what the dashboard's Tesco line needs. The screen,
 // the roster reader, the photo pipeline and the workbook importer live in
 // tesco.js and are fetched on the first visit to #tesco (see tescoScreen()).
@@ -9089,6 +9089,10 @@ function _render() {
   // the attribute drives the shell width and the two-column layout in CSS.
   if (route === 'dashboard') document.body.setAttribute('data-dashboard', '');
   else document.body.removeAttribute('data-dashboard');
+  // Every route carries the desktop sidebar, so every route sets this. Its CSS
+  // only applies from 1024px, where the sidebar is shown; phone and tablet stay
+  // exactly as they were.
+  document.body.setAttribute('data-sidebar', '');
   // Whether this render is a route change or a repaint of the screen already up.
   // It no longer decides an animation  a route change animates nothing  only
   // where the page sits and who holds focus once it has drawn.
@@ -9105,14 +9109,15 @@ function _render() {
   if (!['add', 'history', 'balances', 'insights', 'tesco'].includes(route)) {
     screen.appendChild($('h1', { class: 'sr-only' }, titleFor(route)));
   }
+  let view;
   switch (route) {
-    case 'add':      screen.appendChild(screenAdd()); break;
-    case 'history':  screen.appendChild(screenHistory()); break;
-    case 'balances': screen.appendChild(screenBalances()); break;
+    case 'add':      view = screenAdd(); break;
+    case 'history':  view = screenHistory(); break;
+    case 'balances': view = screenBalances(); break;
     case 'tesco': {
       const tesco = tescoScreen();
       if (tesco) {
-        screen.appendChild(tesco.screenTesco({
+        view = tesco.screenTesco({
           // loadVendor is handed over too: the workbook import in the Tesco data
           // card is the one thing in tesco.js that fetches a library of its own
           // (SheetJS).
@@ -9123,18 +9128,32 @@ function _render() {
           // The ledger's half of a Tesco commit: recording a week's pay writes
           // its Balances entry in the same undo step (see the function above).
           recordTescoPayToLedger,
-        }));
+        });
       } else {
-        screen.appendChild(tescoLoadingCard());
+        view = tescoLoadingCard();
       }
       break;
     }
     case 'insights': {
       const insights = insightsScreen();
-      screen.appendChild(insights ? insights.screenInsights() : insightsLoadingCard());
+      view = insights ? insights.screenInsights() : insightsLoadingCard();
       break;
     }
-    default:         screen.appendChild(screenDashboard());
+    default:         view = screenDashboard();
+  }
+  if (route === 'dashboard') {
+    screen.appendChild(view);
+  } else {
+    // Every other page gets the same desktop sidebar. Below 1024px the
+    // sidebar is display:none and .dash-layout is block, so the phone and
+    // tablet layout is unchanged. The month figures feed the sidebar's
+    // "This month" card from the same ledger rules the dashboard uses.
+    const sideMonth = entriesForMonth(monthKey(localDateKey(new Date()))).filter(isBudgetSpendingEntry);
+    const sideSpent = sideMonth.reduce((sum, e) => sum + e.amount, 0);
+    screen.appendChild($('div', { class: 'dash-layout' },
+      dashboardSidebar({ budget: +state.settings.monthlyBudget || 0, spent: sideSpent, route }),
+      $('div', { class: 'page-main' }, view),
+    ));
   }
   main.appendChild(screen);
   if (keptToastHost) screen.insertBefore(keptToastHost, screen.firstChild);
@@ -9451,6 +9470,7 @@ export {
   openLegEditor, openSplitEditor, parseAmount, persist, roundMoney, saveSplitLeg,
   searchEntries, tombstoneIds, trackAction, untombstoneIds,
   // screen-dashboard.js (the #dashboard screen moved out of this file)
+  openAppMenu,
   MAX_ENTRY_AMOUNT, TESCO_RATE_DEFAULTS, WEEKDAY_FORMATTER, accountStatus, alertDismissed, attachSwipeDismiss,
   autoFillAll, cashWidget, catBarGradient, cents, closeAppMenu, closeOddDashboardRows,
   computeBalance, computeMilestones, dashboardBudgetCard, dashboardPulse, daysUntil,

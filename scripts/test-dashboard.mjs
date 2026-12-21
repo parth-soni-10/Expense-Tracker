@@ -207,6 +207,30 @@ const sample = [
   okTrue('notifications sit in the top bar, not floating over cards',
     /id: 'header-notif' \}, notificationTrigger\(\)/.test(app)
     && /function renderCornerDock\(\) \{\s*const undoMenu = renderUndoMenu\(\);\s*if \(!undoMenu\) return null;/.test(app));
+
+  // ── The desktop sidebar on every page ──
+  okTrue('every non-dashboard route is wrapped in the sidebar layout',
+    /if \(route === 'dashboard'\) \{\s*screen\.appendChild\(view\);\s*\} else \{/.test(app)
+    && /screen\.appendChild\(\$\('div', \{ class: 'dash-layout' \},\s*dashboardSidebar\(\{ budget: \+state\.settings\.monthlyBudget \|\| 0, spent: sideSpent, route \}\),\s*\$\('div', \{ class: 'page-main' \}, view\),/.test(app)
+    && /setAttribute\('data-sidebar'/.test(app));
+  okTrue('the sidebar marks the current route active and links every page',
+    ['dashboard', 'add', 'history', 'balances', 'tesco', 'insights'].every((r) =>
+      new RegExp(`active: route === '${r}'`).test(screen))
+    && /export function dashboardSidebar\(\{ budget = 0, spent = 0, route = 'dashboard' \} = \{\}\)/.test(screen));
+  okTrue('a section jump from another page opens the dashboard and scrolls to the card',
+    /pendingSideJump = id;/.test(screen)
+    && /location\.hash = '#dashboard';/.test(screen)
+    && /if \(pendingSideJump\)/.test(screen)
+    && /getElementById\(jumpId\)/.test(screen));
+  okTrue('the header menu button is hidden on desktop and the sidebar opens the same menu',
+    /@media \(min-width: 1024px\) \{[\s\S]*?body\[data-sidebar\] \.menu-trigger \{ display: none; \}/.test(css)
+    && /item\('list', 'Menu', \$\('button', \{[^}]*onClick: \(\) => openAppMenu\(\)/.test(screen)
+    && /openAppMenu,/.test(app));
+  okTrue('the desktop sidebar styles apply only from 1024px up, so phone and tablet stay as they were',
+    /@media \(min-width: 1024px\) \{\s*body\[data-sidebar\]:not\(\[data-dashboard\]\) \{ --shell-max: 1560px; \}/.test(css)
+    && /\.dash-sidebar \{ display: none; \}/.test(css)
+    && /\.page-main \{ min-width: 0; \}/.test(css)
+    && /\.dash-sidebar \{ display: block; min-width: 0; align-self: stretch; \}/.test(css));
 }
 
 const total = pass + fails.length;
