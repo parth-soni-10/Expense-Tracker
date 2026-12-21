@@ -149,6 +149,27 @@ const sample = [
       css.slice(css.indexOf('Dashboard - sidebar workspace'), css.indexOf('Screen swap')),
     ));
   okTrue('the helpers stay pure (no DOM, no storage)', !/\bdocument\.|\blocalStorage\b|\bwindow\./.test(data));
+
+  // ── Homepage cleanup and the sidebar reference ──
+  okTrue('the desktop top bar hides the horizontal nav row',
+    /@media \(min-width: 1024px\) \{\s*\.app-header \.nav \{ display: none; \}/.test(css));
+  okTrue('the pace card no longer repeats the Income and Net footer',
+    !/budget-card-foot/.test(screen.slice(screen.indexOf("class: 'card dash-pace-card'"), screen.indexOf('// The five rows'))));
+  okTrue('Getting started points at the header New entry button instead of a fourth button',
+    /Use the \+ New entry button at the top of this page\./.test(app)
+    && !/'Add entry'/.test(app.slice(app.indexOf('function getStartedCard()'), app.indexOf('function dashboardPulse(')))
+    && !/\$\('div', \{ class: 'eyebrow' \}, 'Pulse'\)/.test(app.slice(app.indexOf('function getStartedCard()'), app.indexOf('function dashboardPulse('))));
+  okTrue('an empty ledger hides the placeholder cards Getting started covers',
+    /const isEmptyLedger = state\.entries\.length === 0;/.test(screen)
+    && /if \(!isEmptyLedger\) main\.appendChild\(recCard\);/.test(screen)
+    && /if \(isEmptyLedger\) main\.prepend\(topbar, summaryGrid\);/.test(screen));
+  okTrue('the sidebar has a brand row, collapse toggle, search, summary card and profile',
+    ['dash-side-brand', 'dash-side-toggle', 'dash-side-search', 'dash-side-card', 'dash-side-profile', 'dash-side-avatar', 'dash-side-count', "iconSpan(icon, 'dash-side-icon')"]
+      .every((token) => screen.includes(token))
+    && /\.dash-side-link\.is-active \{[^}]*background: var\(--accent\)/.test(css));
+  okTrue('notifications sit in the top bar, not floating over cards',
+    /id: 'header-notif' \}, notificationTrigger\(\)/.test(app)
+    && /function renderCornerDock\(\) \{\s*const undoMenu = renderUndoMenu\(\);\s*if \(!undoMenu\) return null;/.test(app));
 }
 
 const total = pass + fails.length;

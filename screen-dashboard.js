@@ -25,26 +25,128 @@ import {
 } from './app.js';
 import { CASH_FLOW_PERIODS, cashFlowBuckets, cashFlowMax, cashFlowTotals, hasCashFlow, paceState } from './dashboard-data.js';
 
-function dashboardSidebar() {
-  const jump = (label, id) => $('button', { type: 'button', class: 'dash-side-link', onClick: () => {
+function dashboardSidebar({ budget = 0, spent = 0 } = {}) {
+  const entryCount = state.entries.length;
+  const recurringCount = (Array.isArray(state.settings.recurring) ? state.settings.recurring : []).length;
+  const item = (icon, label, el, { count = null, active = false } = {}) => {
+    el.classList.add('dash-side-link', 'dash-side-item');
+    if (active) el.classList.add('is-active');
+    el.dataset.label = label.toLowerCase();
+    el.append(
+      iconSpan(icon, 'dash-side-icon'),
+      $('span', { class: 'dash-side-label' }, label),
+      ...(count != null ? [$('span', { class: 'dash-side-count' }, String(count))] : []),
+    );
+    return el;
+  };
+  const jump = (icon, label, id, opts) => item(icon, label, $('button', { type: 'button', onClick: () => {
     const target = document.getElementById(id);
     if (!target) return;
     const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-  } }, label);
-  const link = (label, href, active = false) => $('a', {
-    href, class: 'dash-side-link' + (active ? ' is-active' : ''),
-    'aria-current': active ? 'page' : null,
-  }, label);
+  } }), opts);
+  const link = (icon, label, href, opts = {}) => item(icon, label, $('a', {
+    href, 'aria-current': opts.active ? 'page' : null,
+  }), opts);
   const group = (title, ...items) => $('div', { class: 'dash-side-group' },
     $('span', { class: 'dash-side-heading' }, title), ...items);
+
+  const toggle = $('button', {
+    type: 'button', class: 'dash-side-toggle', title: 'Collapse sidebar',
+    'aria-label': 'Collapse sidebar', 'aria-expanded': 'true',
+    onClick: () => {
+      const layout = toggle.closest('.dash-layout');
+      if (!layout) return;
+      const collapsed = layout.classList.toggle('is-collapsed');
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      toggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      toggle.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    },
+  }, iconSpan('chevron-left', 'sm'));
+
+  const search = $('input', {
+    type: 'search', class: 'dash-side-search-input', placeholder: 'Search or jump to\u2026',
+    'aria-label': 'Search sidebar', autocomplete: 'off',
+  });
+  const searchWrap = $('div', { class: 'dash-side-search' }, iconSpan('search', 'sm'), search);
+
+  const groups = [
+    group('Overview',
+      link('home', 'Overview', '#dashboard', { active: true }),
+      jump('activity', 'Cash flow', 'dash-cashflow'),
+      jump('target', 'Monthly pace', 'dash-pace'),
+      jump('list', 'Recent', 'dash-recent')),
+    group('Money',
+      link('plus', 'New entry', '#add'),
+      link('clock', 'History', '#history', { count: entryCount > 0 ? entryCount : null }),
+      link('wallet', 'Balances', '#balances')),
+    group('Plan',
+      jump('refresh', 'Recurring', 'dash-recurring', { count: recurringCount > 0 ? recurringCount : null }),
+      jump('landmark', 'Accounts', 'dash-accounts')),
+    group('Work',
+      link('briefcase', 'Tesco Pay', '#tesco'),
+      link('chart', 'Insights', '#insights')),
+    group('Settings',
+      item('gear', 'Currency & base pay', $('button', { type: 'button', onClick: () => openSettings() }))),
+  ];
+  const nav = $('nav', { class: 'dash-side-nav', 'aria-label': 'Dashboard sections' }, ...groups);
+
+  const filter = (raw) => {
+    const q = raw.trim().toLowerCase();
+    for (const g of groups) {
+      let shown = 0;
+      for (const el of g.querySelectorAll('.dash-side-item')) {
+        const match = !q || (el.dataset.label || '').includes(q);
+        el.hidden = !match;
+        if (match) shown += 1;
+      }
+      g.hidden = shown === 0;
+    }
+  };
+  search.addEventListener('input', () => filter(search.value));
+  search.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { search.value = ''; filter(''); }
+    else if (e.key === 'Enter') {
+      const first = nav.querySelector('.dash-side-item:not([hidden])');
+      if (first) { e.preventDefault(); first.click(); }
+    }
+  });
+
+  const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
+  const summaryCard = budget > 0 && entryCount > 0
+    ? $('div', { class: 'dash-side-card' },
+        $('div', { class: 'dash-side-card-top' },
+          $('span', { class: 'dash-side-card-label' }, 'This month'),
+          $('span', { class: 'dash-side-card-pct' }, `${pct}%`),
+        ),
+        $('div', { class: 'dash-side-card-figure' }, fmt(spent), $('span', { class: 'dash-side-card-of' }, ` of ${fmt(budget)}`)),
+        $('div', { class: 'dash-side-bar', 'aria-hidden': 'true' },
+          $('span', { class: 'dash-side-bar-fill' + (pct >= 100 ? ' is-over' : ''), style: `width:${pct}%` }),
+        ),
+      )
+    : null;
+
   return $('aside', { class: 'dash-sidebar', 'aria-label': 'Dashboard sidebar' },
-    $('nav', { class: 'dash-side-nav', 'aria-label': 'Dashboard sections' },
-      group('Overview', link('Overview', '#dashboard', true), jump('Cash flow', 'dash-cashflow'), jump('Monthly pace', 'dash-pace'), jump('Recent', 'dash-recent')),
-      group('Money', link('Add entry', '#add'), link('History', '#history'), link('Balances', '#balances')),
-      group('Plan', jump('Recurring', 'dash-recurring'), jump('Accounts', 'dash-accounts')),
-      group('Work', link('Tesco Pay', '#tesco'), link('Insights', '#insights')),
-      group('Settings', $('button', { type: 'button', class: 'dash-side-link', onClick: () => openSettings() }, 'Currency & base pay')),
+    $('div', { class: 'dash-side-inner' },
+      $('div', { class: 'dash-side-brand' },
+        $('a', { href: '#dashboard', class: 'dash-side-logo', 'aria-label': 'cents. Dashboard' },
+          $('span', { class: 'dash-side-mark', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 6.5A7 7 0 1 0 17 17.5"/><line x1="2.5" y1="8" x2="12" y2="8"/><line x1="2.5" y1="16" x2="12" y2="16"/></svg>' }),
+          $('span', { class: 'dash-side-wordmark' }, 'cents.'),
+        ),
+        toggle,
+      ),
+      searchWrap,
+      nav,
+      $('div', { class: 'dash-side-foot' },
+        summaryCard,
+        $('div', { class: 'dash-side-profile' },
+          $('span', { class: 'dash-side-avatar', 'aria-hidden': 'true' }, 'PS'),
+          $('span', { class: 'dash-side-profile-text' },
+            $('span', { class: 'dash-side-profile-name' }, 'Parth Soni'),
+            $('span', { class: 'dash-side-profile-role' }, 'Personal ledger'),
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -119,6 +221,7 @@ export function screenDashboard() {
   const now = new Date();
   const key = monthKey(localDateKey(now));
   const monthEntries = entriesForMonth(key);
+  const isEmptyLedger = state.entries.length === 0;
   const budget = +state.settings.monthlyBudget || 0;
   const { balance: runningBalance, points } = computeBalance();
   let budgetSaveTimer = null;
@@ -159,7 +262,7 @@ export function screenDashboard() {
     .slice(0, 5);
 
   const screen = $('section', { class: 'page-section dashboard-section', 'aria-label': 'Dashboard' });
-  const layout = $('div', { class: 'dash-layout' }, dashboardSidebar(), $('div', { class: 'dash-main' }));
+  const layout = $('div', { class: 'dash-layout' }, dashboardSidebar({ budget, spent: expenseSum }), $('div', { class: 'dash-main' }));
   const main = layout.lastElementChild;
   screen.appendChild(layout);
 
@@ -516,7 +619,7 @@ export function screenDashboard() {
         }),
       ),
   );
-  main.appendChild(recCard);
+  if (!isEmptyLedger) main.appendChild(recCard);
 
   // Upcoming strip - the next 30 days of scheduled recurring charges, each
   // payable one-tap without waiting for the due date.
@@ -684,10 +787,6 @@ export function screenDashboard() {
             ),
       ),
     ),
-    $('div', { class: 'budget-card-foot' },
-      $('span', null, 'Income ', $('span', { style: 'color:var(--positive);font-weight:600;' }, fmt(incomeSum))),
-      $('span', null, 'Net ', $('span', { style: 'color:var(--ink);' }, fmt(monthNet))),
-    ),
   );
 
   // The five rows are a Transaction List: one compact line each, and the row
@@ -734,8 +833,10 @@ export function screenDashboard() {
     });
   }
 
-  grid.append(paceCard, recentCard);
-  main.appendChild(grid);
+  if (!isEmptyLedger) {
+    grid.append(paceCard, recentCard);
+    main.appendChild(grid);
+  }
 
   // All tracked balances share one inline editor: money in, money out, and a
   // correction that writes the difference as an entry dated today.
@@ -877,7 +978,8 @@ export function screenDashboard() {
   main.appendChild(monthNumbersCard(key, now));
   // The workspace order: top bar, the three summary cards, cash flow, then the
   // pace/recent pair. Everything else follows in its existing order.
-  main.prepend(topbar, summaryGrid, cashFlowCard, grid);
+  if (isEmptyLedger) main.prepend(topbar, summaryGrid);
+  else main.prepend(topbar, summaryGrid, cashFlowCard, grid);
   closeOddDashboardRows(main);
 
   return screen;
