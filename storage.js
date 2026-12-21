@@ -552,7 +552,7 @@ function normalizeSettingTimes(raw) {
 
 function normalizeCoins(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const allowed = new Set(['50', '20', '10', '5', '2', '1', '0.5', '0.2', '0.1', '0.05']);
+  const allowed = new Set(['5', '2', '1', '0.5', '0.2', '0.1', '0.05']);
   return Object.fromEntries(Object.entries(raw)
     .filter(([key, value]) => allowed.has(key) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= MAX_ENTRY_AMOUNT)
     .map(([key, value]) => [key, Number(value)]));
@@ -617,6 +617,23 @@ function normalizeVoucherLimit(raw) {
 function normalizeVoucherAmount(raw) {
   const n = Math.round(Number(raw) * 100) / 100;
   return Number.isFinite(n) && n >= 0 && n <= MAX_ENTRY_AMOUNT ? n : 0;
+}
+
+/** The 15c/25c stamp counts and the custom euro amount behind the voucher
+ *  total. Unknown keys are dropped; a count is a whole number in range and the
+ *  custom amount is 0..1M with 2dp. */
+function normalizeVoucherCounts(raw) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const out = {};
+  for (const key of ['15', '25']) {
+    const n = Number(src[key]);
+    if (Number.isInteger(n) && n >= 0 && n <= MAX_ENTRY_AMOUNT) out[key] = n;
+  }
+  const custom = Number(src.custom);
+  if (Number.isFinite(custom) && custom >= 0 && custom <= MAX_ENTRY_AMOUNT) {
+    out.custom = Math.round(custom * 100) / 100;
+  }
+  return out;
 }
 
 /** An active gift card (Tesco or Lidl): the four digits on its face and the
@@ -895,6 +912,7 @@ export function validateState(s) {
       : SEED_SETTINGS.basePay,
     tescoVoucherLimit: normalizeVoucherLimit(safeSettings.tescoVoucherLimit),
     tescoVouchers: normalizeVoucherAmount(safeSettings.tescoVouchers),
+    tescoVoucherCounts: normalizeVoucherCounts(safeSettings.tescoVoucherCounts),
     cashBase: normalizeCashBase(safeSettings.cashBase),
     coinsManual: normalizeCoinsManual(safeSettings.coinsManual),
     categoryBudgets: normalizeCategoryBudgets(rawSettings.categoryBudgets, CATEGORIES_OK),

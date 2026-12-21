@@ -29,6 +29,24 @@ import {
   wireFlatpickr, isBudgetSpendingEntry, isBudgetIncomeEntry,
 } from './app.js';
 
+// Account balance history chart helpers. A tidy tick step (1, 2, 2.5, 5 x 10^n)
+// keeps the euro y-axis to a few readable lines, and the label rounds to whole
+// euros so it fits beside the plot on a phone.
+function niceAxisStep(raw) {
+  if (!Number.isFinite(raw) || raw <= 0) return 1;
+  const exp = Math.floor(Math.log10(raw));
+  const f = raw / Math.pow(10, exp);
+  const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+  return nice * Math.pow(10, exp);
+}
+function axisEuroLabel(value) {
+  const abs = Math.abs(value);
+  const sign = value < 0 ? '−' : '';
+  if (abs >= 100000) return `${sign}€${Math.round(abs / 1000)}k`;
+  if (abs >= 10000) return `${sign}€${(abs / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return `${sign}€${Math.round(abs).toLocaleString('en-IE')}`;
+}
+
 export function screenInsights() {
   const params = new URLSearchParams((location.hash.split('?')[1]) || '');
   const fromParam = params.get('from') || '';
@@ -279,27 +297,80 @@ export function screenInsights() {
   // Account balance history
   const balanceHistory = accountBalanceHistory();
   if (balanceHistory.points.length > 0) {
-    const chartW = 640, chartH = 170, padX = 42, padY = 18;
-    const values = balanceHistory.points.flatMap(p => balanceHistory.methods.map(m => p.balances[m.id]));
-    const minValue = Math.min(0, ...values), maxValue = Math.max(1, ...values), range = maxValue - minValue || 1;
-    const xAt = i => padX + (balanceHistory.points.length === 1 ? 0 : i * ((chartW - padX * 1.5) / (balanceHistory.points.length - 1)));
-    const yAt = value => chartH - padY - ((value - minValue) / range) * (chartH - padY * 2);
-    const palette = ['var(--chart-line)', 'var(--muted)', 'var(--ink)'];
-    const lines = balanceHistory.methods.map((method, index) => {
-      const d = balanceHistory.points.map((point, i) => `${i ? 'L' : 'M'} ${xAt(i)} ${yAt(point.balances[method.id])}`).join(' ');
-      return $('path', { d, style: `fill:none;stroke:${palette[index]};stroke-width:2;stroke-linecap:round;stroke-linejoin:round;` });
+    const isPhone = typeof window !== 'undefined' && window.innerWidth < 640;
+    const viewportW = typeof window !== 'undefined' ? window.innerWidth : 860;
+    // Draw at roughly the width it will render at, so the 12px axis labels do
+    // not get scaled down to an unreadable size on a phone (or stretched huge
+    // on a wide desktop). The shell tops out at 980px, so 860 covers desktop.
+    const chartW = Math.max(280, Math.min(860, Math.floor(viewportW - (isPhone ? 56 : 140))));
+    const chartH = 212, padL = 54, padR = 14, padT = 16, padB = 30;
+    const plotW = chartW - padL - padR, plotH = chartH - padT - padB;
+    const points = balanceHistory.points;
+    const methods = balanceHistory.methods;
+    const values = points.flatMap(p => methods.map(m => p.balances[m.id]));
+    let minValue = Math.min(0, ...values), maxValue = Math.max(0, ...values);
+    if (minValue === maxValue) maxValue = minValue + 1;
+    const step = niceAxisStep((maxValue - minValue) / 4);
+    const axisMin = Math.floor(minValue / step) * step;
+    const axisMax = Math.ceil(maxValue / step) * step;
+    const ticks = [];
+    for (let v = axisMin; v <= axisMax + step / 2; v += step) ticks.push(Math.round(v * 1000) / 1000);
+    const xAt = i => padL + (points.length === 1 ? plotW / 2 : i * (plotW / (points.length - 1)));
+    const yAt = value => padT + plotH - ((value - axisMin) / (axisMax - axisMin)) * plotH;
+    // Distinct hues per account, shared with the legend dots below.
+    const palette = ['#157A4A', '#2E6FAD', '#C98A1B'];
+    const series = methods.map((method, index) => {
+      const color = palette[index % palette.length];
+      const coords = points.map((point, i) => ({ x: xAt(i), y: yAt(point.balances[method.id]) }));
+      const d = coords.map((p, i) => `${i ? 'L' : 'M'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      return {
+        method, color, coords,
+        line: $('path', { d, style: `fill:none;stroke:${color};stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;` }),
+        dots: coords.map(c => $('circle', { class: 'abh-dot', cx: c.x.toFixed(1), cy: c.y.toFixed(1), r: '3', style: `fill:${color};stroke:var(--card);stroke-width:1.5;` })),
+      };
     });
-    c.appendChild($('div', { class: 'card', style: 'padding:24px 16px;margin-bottom:24px;overflow:hidden;' },
+    const grid = ticks.flatMap(t => [
+      $('line', { x1: padL, y1: yAt(t), x2: chartW - padR, y2: yAt(t), style: `stroke:var(--line);stroke-width:1;${t === 0 ? '' : 'opacity:.65;'}` }),
+      $('text', { x: padL - 8, y: yAt(t) + 4, 'text-anchor': 'end', style: 'fill:var(--muted);font-size:12px;' }, axisEuroLabel(t)),
+    ]);
+    const labelEvery = Math.max(1, Math.ceil(points.length / (isPhone ? 6 : 12)));
+    const xLabels = points.map((point, i) => (i % labelEvery === 0 || i === points.length - 1)
+      ? $('text', { x: xAt(i), y: chartH - 8, 'text-anchor': i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle', style: 'fill:var(--muted);font-size:12px;' }, monthLabel(point.key).split(' ')[0].slice(0, 3))
+      : null);
+    // One hover/tap target per month, over the lines, naming every account.
+    const hits = points.map((point, i) => {
+      const left = i === 0 ? padL : (xAt(i - 1) + xAt(i)) / 2;
+      const right = i === points.length - 1 ? chartW - padR : (xAt(i) + xAt(i + 1)) / 2;
+      return $('rect', {
+        class: 'abh-hit', x: left.toFixed(1), y: padT, width: Math.max(1, right - left).toFixed(1), height: plotH, fill: 'transparent',
+        'data-chart-tip': `${monthLabel(point.key)} · ` + methods.map(m => `${methodShort(m.id)} ${fmt(point.balances[m.id])}`).join(' · '),
+      });
+    });
+    const last = points[points.length - 1];
+    const chartCard = $('div', { class: 'card', style: 'padding:24px 16px;margin-bottom:24px;overflow:hidden;' },
       $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px;' },
-        $('div', null,        $('div', { class: 'eyebrow' }, 'Account balance history'), $('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;' }, 'What each account held at the end of the month, from the ledger.')),
-        $('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;' }, ...balanceHistory.methods.map((m, i) => $('span', { class: 'muted', style: 'font-size:12px;display:flex;align-items:center;gap:5px;' }, $('span', { style: `width:7px;height:7px;border-radius:50%;background:${palette[i]};` }), methodShort(m.id)))),
+        $('div', null, $('div', { class: 'eyebrow' }, 'Account balance history'), $('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;' }, 'What each account held at the end of the month, from the ledger.')),
+        $('div', { class: 'abh-legend' }, ...methods.map((m, i) => $('span', { class: 'abh-legend-item' }, $('span', { class: 'abh-legend-dot', style: `background:${palette[i % palette.length]};` }), methodShort(m.id)))),
       ),
-      $('svg', { viewBox: `0 0 ${chartW} ${chartH}`, role: 'img', 'aria-label': 'Account balance history chart', style: 'width:100%;height:auto;min-height:150px;overflow:visible;' },
-        $('line', { x1: padX, y1: yAt(0), x2: chartW - padX / 2, y2: yAt(0), style: 'stroke:var(--line);stroke-width:1;' }),
-        ...lines,
-        ...balanceHistory.points.map((point, i) => $('text', { x: xAt(i), y: chartH - 2, 'text-anchor': i === 0 ? 'start' : i === balanceHistory.points.length - 1 ? 'end' : 'middle', style: 'fill:var(--muted);font-size:12px;' }, monthLabel(point.key).split(' ')[0].slice(0, 3))),
+      $('svg', {
+        viewBox: `0 0 ${chartW} ${chartH}`, role: 'img',
+        'aria-label': `Account balance history from ${monthLabel(points[0].key)} to ${monthLabel(last.key)}: ${methods.map(m => `${methodShort(m.id)} ${fmt(last.balances[m.id])}`).join(', ')}.`,
+        style: 'display:block;width:100%;height:auto;overflow:visible;',
+      },
+        ...grid,
+        ...series.map(ser => ser.line),
+        ...series.flatMap(ser => ser.dots),
+        ...xLabels,
+        ...hits,
       ),
-    ));
+      $('table', { class: 'sr-only' },
+        $('caption', null, 'Account balance history'),
+        $('tr', null, $('th', null, 'Month'), ...methods.map(m => $('th', null, methodShort(m.id)))),
+        ...points.map(point => $('tr', null, $('th', null, monthLabel(point.key)), ...methods.map(m => $('td', null, fmt(point.balances[m.id]))))),
+      ),
+    );
+    wireChartTips(chartCard, '[data-chart-tip]');
+    c.appendChild(chartCard);
   }
 
   // Monthly review assistant

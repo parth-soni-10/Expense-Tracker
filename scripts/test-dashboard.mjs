@@ -12,7 +12,7 @@
  */
 import { readFileSync } from 'node:fs';
 import {
-  CASH_FLOW_PERIODS, cashFlowBuckets, cashFlowTotals, hasCashFlow, cashFlowMax, paceState,
+  CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowTotals, hasCashFlow, cashFlowMax, paceState,
 } from '../dashboard-data.js';
 
 let pass = 0;
@@ -57,6 +57,9 @@ const sample = [
   ok('each bucket carries its own net (income minus spending)', buckets[5].net, 89.5);
   ok('totals add every bucket', cashFlowTotals(buckets), { income: 120, spending: 14.75, net: 105.25 });
   ok('a populated chart reports data and its highest bar', [hasCashFlow(buckets), cashFlowMax(buckets)], [true, 100]);
+  ok('the average lines are per bucket over the selected period', cashFlowAverages(buckets), { income: 20, spending: 2.46 });
+  ok('an empty ledger gives zero averages', cashFlowAverages([]), { income: 0, spending: 0 });
+  ok('a non-array is safe for the averages', cashFlowAverages(null), { income: 0, spending: 0 });
 }
 
 {
@@ -181,8 +184,22 @@ const sample = [
       order.every((s, i) => at(s) > -1 && (i === 0 || at(s) > at(order[i - 1]))), true);
   }
   okTrue('section headings have their own spacing and type, not a card eyebrow',
-    /\.dash-section\s*\{[^}]*display:\s*flex;[^}]*gap:\s*var\(--space-4\)/.test(css)
+    /\.dash-section\s*\{[^}]*display:\s*flex;[^}]*gap:\s*var\(--space-3\)/.test(css)
     && /\.dash-section-title\s*\{[^}]*font-size:\s*16px/.test(css));
+  okTrue('the cash flow chart draws dashed average lines with a period legend',
+    /cashFlowAverages\(buckets\)/.test(screen)
+    && /class: `cf-avg-line \$\{cls\}`/.test(screen)
+    && /Dashed = average per \$\{unit\}/.test(screen)
+    && /\.cf-avg-line\s*\{[^}]*border-top:\s*2px dashed/.test(css));
+  okTrue('the balance, cash and voucher figures share one summary chip style',
+    /class: 'dash-context'/.test(screen)
+    && /class: 'dash-context-item dash-context-btn'/.test(app)
+    && /dash-context-label/.test(app) && /dash-context-value/.test(app)
+    && /\.dash-context-item\s*\{[^}]*border:\s*1px solid var\(--line\)/.test(css));
+  okTrue('the dashboard shell is wider and tighter than the reading column',
+    /body\[data-dashboard\]\s*\{\s*--shell-max:\s*1560px;\s*\}/.test(css)
+    && /body\[data-dashboard\]\s+\.app-header\s*\{[^}]*margin-bottom:\s*18px/.test(css)
+    && /\.dash-side-inner\s*\{[^}]*max-height:\s*calc\(100vh - 96px\)/.test(css));
   okTrue('the sidebar has a brand row, collapse toggle, search, summary card and profile',
     ['dash-side-brand', 'dash-side-toggle', 'dash-side-search', 'dash-side-card', 'dash-side-profile', 'dash-side-avatar', 'dash-side-count', "iconSpan(icon, 'dash-side-icon')"]
       .every((token) => screen.includes(token))

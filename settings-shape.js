@@ -29,6 +29,10 @@ export const SETTINGS_FIELDS = Object.freeze({
   tescoVoucherLimit: Object.freeze({ default: VOUCHER_LIMIT_DEFAULT, seed: true }),
   // Euro amount of Tesco paper vouchers on hand - never part of any balance.
   tescoVouchers: Object.freeze({ default: 0, seed: true }),
+  // The stamp counts behind that total: { '15': n, '25': m, custom: euros }.
+  // Kept so the vouchers editor shows the same stamps after a reload; the
+  // euro total above stays the one figure every other reader uses.
+  tescoVoucherCounts: Object.freeze({ default: () => ({}) }),
   // Cash-on-hand ledger: `cashBase` is the starting cash balance and cash
   // entries (method 'Cash') move it each save. `coins` holds the physical
   // denomination breakdown; `coinsManual` is false once a cash entry has auto-

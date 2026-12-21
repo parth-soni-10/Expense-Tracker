@@ -338,7 +338,7 @@ ok('and the hero draws it beside Cash',
 ok('and zero is a reading of it, not a reason to hide the control',
   !/if \(amount <= 0\) return null/.test(voucherWidgetSrc), true);
 ok('it is drawn at €0.00 in the muted ink, as Cash is',
-  /color:\$\{over \? 'var\(--negative\)' : 'var\(--muted\)'\}/.test(voucherWidgetSrc), true);
+  /color:\$\{over \? 'var\(--negative\)' : amount > 0 \? 'var\(--ink\)' : 'var\(--muted\)'\}/.test(voucherWidgetSrc), true);
 
 // ---- 10. the fun income banner gives its text a full phone row ----------
 // The banner is icon + text + two buttons in one wrapping flex row. With the

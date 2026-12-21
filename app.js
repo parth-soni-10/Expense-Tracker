@@ -3521,10 +3521,10 @@ function openGiftCardHistoryModal(methodId) {
 }
 
 // ---------- cash / coins ----------
+// Notes are not counted here: Parth counts cash as coins and €5 notes, so the
+// €50, €20 and €10 rows are gone (and storage drops any stored counts for
+// them). Five euro down to five cent, largest first for coinsForAmount().
 const COINS = [
-  { val: 50,   label: '€50' },
-  { val: 20,   label: '€20' },
-  { val: 10,   label: '€10' },
   { val: 5,    label: '€5' },
   { val: 2,    label: '€2' },
   { val: 1,    label: '€1' },
@@ -3687,6 +3687,33 @@ function voucherLimit() {
 function voucherAmount() {
   const n = Number(state.settings.tescoVouchers);
   return Number.isFinite(n) && n > 0 ? roundMoney(n) : 0;
+}
+
+// Tesco paper vouchers come as 15c and 25c stamps, in any combination, plus an
+// optional custom euro amount. The counts live in `settings.tescoVoucherCounts`
+// so the editor shows the same stamps after a reload; `tescoVouchers` stays the
+// euro total every other reader (pill, notice, threshold) already uses.
+const VOUCHER_DENOMS = [
+  { key: '15', cents: 15, label: '15c' },
+  { key: '25', cents: 25, label: '25c' },
+];
+function voucherCounts() {
+  const raw = state.settings.tescoVoucherCounts && typeof state.settings.tescoVoucherCounts === 'object'
+    ? state.settings.tescoVoucherCounts : {};
+  const out = {};
+  for (const d of VOUCHER_DENOMS) {
+    const n = Number(raw[d.key]);
+    out[d.key] = Number.isInteger(n) && n >= 0 ? n : 0;
+  }
+  const custom = Number(raw.custom);
+  out.custom = Number.isFinite(custom) && custom > 0 ? roundMoney(Math.min(custom, MAX_ENTRY_AMOUNT)) : 0;
+  return out;
+}
+function voucherTotalFromCounts(counts) {
+  let total = 0;
+  for (const d of VOUCHER_DENOMS) total += (Number(counts && counts[d.key]) || 0) * (d.cents / 100);
+  total += Number(counts && counts.custom) || 0;
+  return roundMoney(total);
 }
 
 // ---------- recurring transactions ----------
@@ -6646,9 +6673,9 @@ function cashWidget() {
   const hasAny = tipLines.length > 0;
 
   let tipTimeout;
-  const wrapper = $('button', { type: 'button', style: 'position:relative;display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:0;border:none;background:transparent;color:inherit;font:inherit;' },
-    $('span', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;' }, 'Cash '),
-    $('span', { class: 'display-num', style: `font-size:16px;color:${total > 0 ? 'var(--accent)' : 'var(--muted)'};` }, fmt(total)),
+  const wrapper = $('button', { type: 'button', class: 'dash-context-item dash-context-btn', title: 'Open the cash breakdown' },
+    $('span', { class: 'dash-context-label' }, 'Cash'),
+    $('span', { class: 'display-num dash-context-value', style: `color:${total > 0 ? 'var(--ink)' : 'var(--muted)'};` }, fmt(total)),
   );
 
   // The breakdown tooltip is body-attached and fixed-positioned so the hero's
@@ -6710,9 +6737,9 @@ function voucherWidget() {
   // as "not supported" rather than "nothing recorded". A muted €0.00 says which
   // of the two it is, and stays the way into the editor.
   const over = amount > voucherLimit();
-  const wrapper = $('button', { type: 'button', style: 'position:relative;display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:0;border:none;background:transparent;color:inherit;font:inherit;', title: 'Tesco paper vouchers - click to edit' },
-    $('span', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;' }, 'Vouchers '),
-    $('span', { class: 'display-num', style: `font-size:16px;color:${over ? 'var(--negative)' : 'var(--muted)'};` }, fmt(amount)),
+  const wrapper = $('button', { type: 'button', class: 'dash-context-item dash-context-btn', title: 'Tesco paper vouchers - click to edit' },
+    $('span', { class: 'dash-context-label' }, 'Vouchers'),
+    $('span', { class: 'display-num dash-context-value', style: `color:${over ? 'var(--negative)' : amount > 0 ? 'var(--ink)' : 'var(--muted)'};` }, fmt(amount)),
   );
   wrapper.addEventListener('click', () => openVoucherEditor());
   return wrapper;
@@ -7326,11 +7353,20 @@ function openSettings() {
 }
 
 // ---------- modal: Tesco paper vouchers ----------
-// An amount editor (editable input + ±€1 steppers - paper vouchers carry a
-// euro value). Saving never touches any balance; the only side effect is a
-  // toast when the amount crosses above the alert threshold (voucherLimit()).
+// Vouchers are 15c and 25c stamps plus an optional custom euro amount. The
+// counters mirror the cash breakdown (minus, count, plus, subtotal); the euro
+// total is what the pill, the notice and the threshold all read. Saving never
+// touches any balance; the only side effect is a toast when the amount crosses
+// above the alert threshold (voucherLimit()).
 function openVoucherEditor() {
-  let amount = voucherAmount();
+  const counts = voucherCounts();
+  // A document saved before the counters existed only has a euro total. Show
+  // it in the custom field so the figure the user already had stays on screen.
+  if (!counts['15'] && !counts['25'] && !counts.custom) {
+    const legacy = voucherAmount();
+    if (legacy > 0) counts.custom = legacy;
+  }
+  let amount = voucherTotalFromCounts(counts);
 
   const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tesco paper vouchers', tabindex: '-1', style: 'max-width:420px;' });
@@ -7341,7 +7377,6 @@ function openVoucherEditor() {
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
 
-  const input = $('input', { type: 'text', inputmode: 'decimal', value: amount ? amount.toFixed(2) : '', 'aria-label': 'Voucher amount in euros', autocomplete: 'off', style: 'width:110px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:center;padding:8px 10px;transition:border-color .15s;', onFocus: (e) => e.target.select(), onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
   // The alert threshold, editable in the same box as the tally it qualifies.
   // Typed here first and read by the warning line, so the number the screen
   // quotes is the number on screen before it is saved.
@@ -7356,24 +7391,56 @@ function openVoucherEditor() {
     const draft = Number(typed);
     return typed && Number.isFinite(draft) ? roundMoney(draft) : voucherLimit();
   };
+  const totalEl = $('span', { class: 'display-num', style: 'font-size:22px;' }, fmt(amount));
+  const rowRefreshers = [];
   const warnEl = $('div', { style: 'font-size:12px;color:var(--negative);text-align:center;', hidden: amount <= limitDraft() }, `You have ${fmt(amount)} of vouchers - that's above the ${fmt(limitDraft())} limit.`);
-  const refresh = () => {
+  const refresh = (before = null) => {
+    amount = voucherTotalFromCounts(counts);
+    totalEl.textContent = fmt(amount);
+    for (const fn of rowRefreshers) fn();
     warnEl.hidden = amount <= limitDraft();
     warnEl.textContent = `You have ${fmt(amount)} of vouchers - that's above the ${fmt(limitDraft())} limit.`;
-  };
-  const step = (delta) => {
-    const prev = amount;
-    amount = Math.max(0, roundMoney(amount + delta));
-    input.value = amount ? amount.toFixed(2) : '';
-    refresh();
     // Notify the moment the amount crosses above the threshold, read as it is
     // typed beside it - the warning line and this toast say the same number.
-    if (prev <= limitDraft() && amount > limitDraft()) {
+    if (before != null && before <= limitDraft() && amount > limitDraft()) {
       toast(`Heads up: you now have ${fmt(amount)} of Tesco paper vouchers.`);
     }
   };
-  const decr = $('button', { type: 'button', style: 'width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:transparent;cursor:pointer;font-size:16px;display:inline-flex;align-items:center;justify-content:center;', 'aria-label': 'Less voucher value', onClick: () => step(-1) }, '−');
-  const incr = $('button', { type: 'button', style: 'width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:transparent;cursor:pointer;font-size:16px;display:inline-flex;align-items:center;justify-content:center;', 'aria-label': 'More voucher value', onClick: () => step(1) }, '+');
+  const stepBtn = (label, text, onClick) => $('button', { type: 'button', style: 'width:32px;height:32px;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer;font-size:15px;display:inline-flex;align-items:center;justify-content:center;', 'aria-label': label, onClick }, text);
+  const rows = VOUCHER_DENOMS.map(d => {
+    const key = d.key;
+    const countEl = $('span', { style: 'min-width:24px;text-align:center;font-weight:500;' }, String(counts[key]));
+    const subEl = $('span', { class: 'muted', style: 'font-size:12px;width:62px;text-align:right;' }, fmt(roundMoney(counts[key] * d.cents / 100)));
+    rowRefreshers.push(() => {
+      countEl.textContent = String(counts[key]);
+      subEl.textContent = fmt(roundMoney(counts[key] * d.cents / 100));
+    });
+    const decr = stepBtn(`One fewer ${d.label} voucher`, '−', () => {
+      const before = amount;
+      if (counts[key] > 0) { counts[key]--; refresh(before); }
+    });
+    const incr = stepBtn(`One more ${d.label} voucher`, '+', () => {
+      const before = amount;
+      counts[key]++;
+      refresh(before);
+    });
+    return $('div', { style: 'display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);' },
+      $('span', { style: 'font-size:14px;font-weight:500;width:50px;' }, d.label),
+      $('div', { style: 'display:flex;align-items:center;gap:10px;' }, decr, countEl, incr),
+      subEl,
+    );
+  });
+  // One custom amount is enough: any euro figure the stamps cannot make. The
+  // row refresher writes it back only while the box is not focused, so typing
+  // "1." is not rewritten to "1.00" under the caret.
+  const customInput = $('input', { type: 'text', inputmode: 'decimal', value: counts.custom ? counts.custom.toFixed(2) : '', placeholder: '0.00', 'aria-label': 'Custom voucher amount in euros', autocomplete: 'off', style: 'width:110px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:8px 10px;transition:border-color .15s;', onFocus: (e) => e.target.select(), onInput: (e) => {
+    const parsed = parseAmount(e.target.value);
+    counts.custom = Number.isFinite(parsed) && parsed > 0 ? roundMoney(Math.min(parsed, MAX_ENTRY_AMOUNT)) : 0;
+    refresh();
+  }, onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
+  rowRefreshers.push(() => {
+    if (document.activeElement !== customInput) customInput.value = counts.custom ? counts.custom.toFixed(2) : '';
+  });
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
     $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, 'Tesco paper vouchers'),
@@ -7381,7 +7448,19 @@ function openVoucherEditor() {
   ));
   modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-bottom:12px;' },
     $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Total euro value of paper vouchers on hand. This is only a reminder - it never affects your balance.'),
-    $('div', { style: 'display:flex;align-items:center;justify-content:center;gap:14px;padding:16px 0;' }, decr, input, incr),
+    $('div', { style: 'display:flex;flex-direction:column;' }, ...rows,
+      $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0 2px;' },
+        $('span', { style: 'font-size:14px;font-weight:500;' }, 'Custom amount'),
+        $('div', { style: 'display:flex;align-items:center;gap:6px;' },
+          customInput,
+          $('span', { class: 'muted', style: 'font-size:12px;' }, 'euros'),
+        ),
+      ),
+    ),
+    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--line);' },
+      $('span', { class: 'eyebrow' }, 'Total vouchers'),
+      totalEl,
+    ),
     warnEl,
     $('div', { style: 'display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px;' },
       $('span', { style: 'font-size:12px;color:var(--muted);' }, 'Warn me above'),
@@ -7393,7 +7472,15 @@ function openVoucherEditor() {
   modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
-      const parsed = roundMoney(Number(input.value));
+      const rawCustom = customInput.value.trim();
+      const customParsed = rawCustom === '' ? 0 : parseAmount(rawCustom);
+      if (!Number.isFinite(customParsed) || customParsed < 0 || customParsed > MAX_ENTRY_AMOUNT) {
+        toast(`Enter a custom amount between 0 and ${MAX_ENTRY_AMOUNT}.`);
+        customInput.focus();
+        return;
+      }
+      counts.custom = roundMoney(customParsed);
+      const parsed = voucherTotalFromCounts(counts);
       if (!Number.isFinite(parsed) || parsed < 0) { toast('Enter a non-negative amount.'); return; }
       // Refused here rather than saved and quietly normalized later: the load
       // validator would replace a bad threshold with the seed, so the save would
@@ -7407,6 +7494,7 @@ function openVoucherEditor() {
         return;
       }
       limitMsg.hidden = true;
+      state.settings.tescoVoucherCounts = { '15': counts['15'], '25': counts['25'], custom: counts.custom };
       state.settings.tescoVouchers = parsed;
       state.settings.tescoVoucherLimit = limit;
       persist();
@@ -7415,7 +7503,7 @@ function openVoucherEditor() {
     } }, 'Save'),
   ));
 
-  queueMicrotask(() => input.focus());
+  queueMicrotask(() => modal.querySelector('button')?.focus());
 }
 
 // Every entry that leaves the Add screen goes through here, and so does every
