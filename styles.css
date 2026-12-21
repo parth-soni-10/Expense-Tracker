@@ -4,6 +4,68 @@
    Space Grotesk + IBM Plex Mono. Flat surfaces, one accent.
    ============================================================ */
 
+/* ============================================================
+   Design tokens - type, spacing, radius, colour and motion
+   One block, built from the values the ledger already uses.
+   ============================================================ */
+:root {
+  color-scheme: light;
+
+  /* Colour - light only, flat surfaces, one emerald accent */
+  --bg: #F5F5F2;
+  --bg-deep: #ECECE7;
+  --card: #FFFFFF;
+  --ink: #161712;
+  --muted: #6E6E67;
+  --line: #E3E3DC;
+  --accent: #157A4A;
+  --accent-soft: #E9F2EC;
+  --accent-fade: rgba(21, 122, 74, 0.12);
+  --positive: #157A4A;
+  --negative: #C0392B;
+  --chart-line: #157A4A;
+  --chart-bar: #157A4A;
+  --hairline-a: rgba(21, 122, 74, 0.30);
+  --bar-soft: var(--line);
+
+  /* Type scale */
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-base: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --text-3xl: 32px;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+
+  /* Radius */
+  --radius: 6px;
+  --radius-card: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-pill: 999px;
+
+  /* Motion - calm and quick: hovers 0.15s, presses 0.12s, reveals 0.5s */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 0.12s;
+  --dur-base: 0.15s;
+  --dur-slow: 0.2s;
+  --dur-page: 0.22s;
+  --dur-grow: 0.5s;
+  --dur-reveal: 0.5s;
+  --dur-spin: 1.2s;
+  --reveal-distance: 12px;
+}
+
 /* Self-hosted fonts (latin subset) - no Google Fonts request, so no third-
    party connection on load. Space Grotesk ships as a single variable font
    covering weights 300-700; IBM Plex Mono is two static weights (400/500).
@@ -48,34 +110,9 @@
   src: url('fonts/ibm-plex-mono-500-latin.woff2') format('woff2');
 }
 :root {
-  /* One palette, and the browser is told so. Without this a visitor whose OS is
-     in dark mode gets dark native scrollbars, a dark date picker and dark
-     autofill inside a paper-white app - the theme switch gone, its ghost left
-     behind. index.html's `color-scheme` meta says the same thing to the canvas
-     before this sheet loads; this is the declaration computed style can read. */
-  color-scheme: light;
-  --bg: #F5F5F2;
-  --bg-deep: #ECECE7;
-  --card: #FFFFFF;
-  --ink: #161712;
-  --muted: #6E6E67;
-  --line: #E3E3DC;
-  --accent: #157A4A;
-  --accent-soft: #E9F2EC;
-  --accent-fade: rgba(21, 122, 74, 0.12);
-  --positive: #157A4A;
-  --negative: #C0392B;
-
-  /* Chart tokens - emerald lines, emerald bars */
-  --chart-line: #157A4A;
-  --chart-bar: #157A4A;
-
   /* Filter controls - 28px height, 13/16px medium, 6px radius */
   --filter-h: 28px;
   --filter-radius: 6px;
-
-  /* Hairline stops - emerald tint used sparingly for focus rings */
-  --hairline-a: rgba(21, 122, 74, 0.30);
 
   /* Shadows - near-flat, hairline + tiny lift only */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
@@ -84,19 +121,8 @@
   --shadow-xl: 0 16px 40px rgba(0, 0, 0, 0.12);
   --ring: 0 0 0 1px var(--hairline-a);
 
-  --radius: 6px;
-  --radius-lg: 10px;
-  --radius-xl: 12px;
-  --radius-card: 8px;
-
-  /* Insight bar fill - neutral hairline tone */
-  --bar-soft: var(--line);
-
-  --page-gap: 24px;
+  --page-gap: var(--space-6);
   --page-title-gap: 28px;
-
-  /* Motion tokens - calm, professional micro-interactions */
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /* Slide Commit - the sheet that replaced the confirm dialog on destructive
      actions. Six hooks, so the component never has to guess at this palette;
@@ -166,7 +192,7 @@ button, a, [role='button'], select, input[type='checkbox'], input[type='radio'],
   box-shadow: var(--shadow-lg);
   cursor: pointer;
   transform: translateY(-200%);
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform var(--dur-base) cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* Only offered when there is a screen to skip to. While the lock screen is up
    the app chrome is not mounted and `#screen` does not exist, so the link
@@ -183,7 +209,7 @@ body:has(#screen) .skip-link { display: block; }
 }
 body {
   font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, sans-serif;
-  font-size: 15px;
+  font-size: var(--text-base);
   line-height: 1.5;
   min-height: 100dvh;
   position: relative;
@@ -201,7 +227,7 @@ button { font-family: inherit; cursor: pointer; }
   display: inline-flex; align-items: center; justify-content: center;
   padding: 2px; border: none; border-radius: 6px;
   background: transparent; color: var(--muted); line-height: 1;
-  transition: background-color 0.12s var(--ease-out), color 0.12s var(--ease-out);
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .icon-btn:hover { background: color-mix(in srgb, var(--line) 60%, transparent); }
 .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -226,7 +252,7 @@ button { font-family: inherit; cursor: pointer; }
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.1px;
   font-weight: 500;
-  font-size: 18px;
+  font-size: var(--text-lg);
   line-height: 24px;
 }
 .tnum { font-variant-numeric: tabular-nums; font-family: 'IBM Plex Mono', 'Space Grotesk', monospace; font-weight: 500; letter-spacing: -0.1px; }
@@ -236,14 +262,14 @@ button { font-family: inherit; cursor: pointer; }
    bouncy curve (1.56 overshoot) wobbled on every pill/button and read as
    sluggish on lower-end GPUs - professional UIs use tight, controlled motion. */
 .btn, .pill, .nav-link, .btn-link {
-  transition: transform 0.14s var(--ease-out), background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.2s;
+  transition: transform var(--dur-base) var(--ease-out), background var(--dur-base), color var(--dur-base), border-color var(--dur-base), box-shadow var(--dur-slow);
 }
 .btn:active, .pill:active { transform: scale(0.96); }
 .btn-primary:active { transform: scale(0.97); }
 
 /* Labels - Inter 12/16 medium */
 .eyebrow {
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 18px;
   letter-spacing: 0;
   text-transform: none;
@@ -260,9 +286,9 @@ button { font-family: inherit; cursor: pointer; }
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  padding: 18px 16px;
+  padding: 18px var(--space-4);
   box-shadow: none;
-  transition: background 0.2s;
+  transition: background var(--dur-slow);
 }
 
 /* ============================================================
@@ -278,7 +304,7 @@ input, select, textarea {
   width: 100%;
   outline: none;
   border-radius: 0;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: border-color var(--dur-slow), box-shadow var(--dur-slow);
 }
 input:focus, select:focus, textarea:focus {
   border-bottom-color: var(--accent);
@@ -289,7 +315,7 @@ select {
   padding: 12px 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: border-color var(--dur-slow), box-shadow var(--dur-slow);
 }
 select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-fade); }
 
@@ -297,14 +323,14 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    Buttons
    ============================================================ */
 .btn {
-  display: inline-flex; align-items: center; gap: 8px;
+  display: inline-flex; align-items: center; gap: var(--space-2);
   padding: 11px 18px;
   border-radius: var(--radius);
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--text-md);
   border: 1px solid transparent;
   background: transparent;
-  transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.12s var(--ease-out), box-shadow 0.2s;
+  transition: background var(--dur-base), color var(--dur-base), border-color var(--dur-base), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-slow);
 }
 /* Primary - a solid emerald fill */
 .btn-primary {
@@ -314,7 +340,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   color: #FFFFFF;
   border-radius: var(--radius);
   box-shadow: none;
-  transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.12s var(--ease-out);
+  transition: background var(--dur-base), color var(--dur-base), border-color var(--dur-base), transform var(--dur-fast) var(--ease-out);
 }
 .btn-ghost {
   color: var(--ink);
@@ -346,7 +372,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   background: none;
   border: none;
   border-bottom: 1.5px solid transparent;
-  transition: border-color 0.2s, color 0.2s;
+  transition: border-color var(--dur-slow), color var(--dur-slow);
 }
 .btn-link:hover { border-bottom-color: var(--accent); opacity: 0.85; }
 .btn-link:active { opacity: 0.6; transform: translateY(1px); }
@@ -362,7 +388,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   cursor: pointer;
   font-family: inherit;
   font-weight: 500;
-  transition: border-color 0.15s, color 0.15s, background 0.15s, transform 0.12s var(--ease-out);
+  transition: border-color var(--dur-base), color var(--dur-base), background var(--dur-base), transform var(--dur-fast) var(--ease-out);
 }
 /* The live parse chips. The Add tab's quick field styles its own inline; the
    Tesco tab's shift field reuses them from here, so the two teach the same
@@ -372,7 +398,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   font-size: 12px; letter-spacing: 0.06em; text-transform: none; font-weight: 600;
   padding: 4px 10px; border-radius: 999px;
   border: 1px solid var(--line); color: var(--muted);
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  transition: border-color var(--dur-base), color var(--dur-base), background var(--dur-base);
 }
 .quick-detect-chip-on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .tesco-quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
@@ -386,14 +412,14 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
    ============================================================ */
 .pill {
   display: inline-flex; align-items: center; gap: 4px;
-  font-size: 12px; padding: 5px 12px; border-radius: 999px;
+  font-size: 12px; padding: 5px 12px; border-radius: var(--radius-pill);
   border: 1px solid var(--line);
   color: var(--muted);
   letter-spacing: 0.06em;
   text-transform: none;
   font-weight: 600;
   background: var(--card);
-  transition: transform 0.14s var(--ease-out), background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.2s;
+  transition: transform var(--dur-base) var(--ease-out), background var(--dur-base), border-color var(--dur-base), color var(--dur-base), box-shadow var(--dur-slow);
 }
 .pill:hover { border-color: var(--accent); color: var(--accent); box-shadow: var(--ring); }
 .pill-cat {
@@ -464,7 +490,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   cursor: pointer;
   white-space: nowrap;
   position: relative;
-  transition: color 0.15s, background 0.15s, transform 0.12s var(--ease-out);
+  transition: color var(--dur-base), background var(--dur-base), transform var(--dur-fast) var(--ease-out);
 }
 .nav-link-icon { display: inline-flex; align-items: center; }
 .nav-link-icon svg { width: 15px; height: 15px; display: block; }
@@ -487,7 +513,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   cursor: pointer;
   font-family: inherit;
   color: var(--muted);
-  transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.12s var(--ease-out), box-shadow 0.2s;
+  transition: background var(--dur-base), color var(--dur-base), border-color var(--dur-base), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-slow);
 }
 .footer-action:hover { background: var(--bg-deep); border-color: var(--muted); color: var(--ink); }
 .footer-action:active { transform: scale(0.96); }
@@ -504,8 +530,8 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   padding: 14px 0 30px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 44px;
-  gap: 32px;
-  transition: border-color 0.3s;
+  gap: var(--space-7);
+  transition: border-color var(--dur-slow);
 }
 .app-header .logo {
   display: flex; align-items: center; gap: 12px;
@@ -517,7 +543,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   color: #FFFFFF;
   display: grid; place-items: center;
   font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
-  font-size: 22px; font-weight: 500;
+  font-size: var(--text-xl); font-weight: 500;
   box-shadow: none;
 }
 
@@ -534,7 +560,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   flex-shrink: 0;
   /* No backdrop blur: the header behind them is near-opaque, so blurring
      the circles would only re-blur two tiny regions every scroll frame. */
-  transition: transform 0.14s var(--ease-out), background 0.15s, border-color 0.15s, box-shadow 0.2s;
+  transition: transform var(--dur-base) var(--ease-out), background var(--dur-base), border-color var(--dur-base), box-shadow var(--dur-slow);
 }
 .menu-trigger:hover { background: var(--bg-deep); box-shadow: var(--shadow-sm); }
 .menu-trigger:active { transform: scale(0.9); }
@@ -640,15 +666,15 @@ body[data-dashboard] { --shell-max: 980px; }
 .dash-side-link.is-active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .dash-side-link:focus-visible, .dash-period-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dash-topbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
-.dash-title { margin: 4px 0 0; font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif; font-size: 32px; line-height: 1.05; letter-spacing: -0.02em; font-weight: 600; }
+.dash-title { margin: 4px 0 0; font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif; font-size: var(--text-3xl); line-height: 1.05; letter-spacing: -0.02em; font-weight: 600; }
 .dash-topbar-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .dash-context { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; flex-basis: 100%; margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-.dash-summary-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.dash-summary-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 @media (min-width: 760px) { .dash-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.dash-summary-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 18px 20px; }
+.dash-summary-card { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; padding: 18px var(--space-5); }
 .dash-summary-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: clamp(24px, 3vw, 32px); line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; min-width: 0; overflow-wrap: anywhere; }
 .dash-summary-budget { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
-.dash-summary-note { font-size: 12px; line-height: 1.4; }
+.dash-summary-note { font-size: var(--text-xs); line-height: 1.4; }
 .dash-summary-card.is-dark { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .dash-summary-card.is-dark .eyebrow, .dash-summary-card.is-dark .dash-summary-note { color: var(--bg); opacity: .72; }
 .dash-summary-card.is-dark .dash-summary-value { color: var(--bg); }
@@ -681,7 +707,7 @@ body[data-dashboard] { --shell-max: 980px; }
 .dash-pace-ring { position: relative; width: 136px; height: 136px; flex: 0 0 auto; }
 .dash-pace-ring svg { display: block; width: 100%; height: 100%; }
 .dash-ring-track { stroke: var(--line); stroke-width: 10; }
-.dash-ring-fill { stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset .5s var(--ease-out); }
+.dash-ring-fill { stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset var(--dur-grow) var(--ease-out); }
 .dash-ring-fill.is-over { stroke: var(--negative); }
 .dash-pace-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
 .dash-pace-ring-pct { font-size: 24px; line-height: 1.1; font-weight: 600; }
@@ -788,7 +814,7 @@ body[data-dashboard] { --shell-max: 980px; }
      blur behind a near-opaque card re-samples on every keystroke/scroll - the
      exact jank we removed from the menu. The page is locked while open, so
      nothing is lost visually. */
-  animation: fadeIn 0.18s ease-out;
+  animation: fadeIn var(--dur-base) ease-out;
 }
 .modal {
   /* Fully opaque: a translucent card (color-mix 96%) made every input keystroke
@@ -803,7 +829,7 @@ body[data-dashboard] { --shell-max: 980px; }
   /* A scrolled modal must not chain its scroll to the page behind it. */
   overscroll-behavior: contain;
   max-height: 90vh; overflow: auto;
-  animation: modalIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: modalIn var(--dur-slow) cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
 }
 @keyframes modalIn {
@@ -831,10 +857,10 @@ body[data-dashboard] { --shell-max: 980px; }
   color: var(--bg);
   padding: 13px 22px; border-radius: 999px;
   font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;  font-size: 16px;
-  animation: toastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: toastIn var(--dur-slow) cubic-bezier(0.22, 1, 0.36, 1);
   display: flex; align-items: center; gap: 14px;
   box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,0.15);
-  transition: transform 0.2s;
+  transition: transform var(--dur-slow);
 }
 .toast:hover { transform: translateY(-2px); box-shadow: var(--shadow-xl); }
 .toast .toast-undo {
@@ -843,7 +869,7 @@ body[data-dashboard] { --shell-max: 980px; }
   color: var(--accent); cursor: pointer; font-weight: 700;
   white-space: nowrap; padding: 3px 10px;
   border-radius: 999px; background: rgba(255,255,255,0.08);
-  transition: background 0.2s;
+  transition: background var(--dur-slow);
 }
 .toast .toast-undo:hover { background: rgba(255,255,255,0.16); }
 
@@ -882,7 +908,7 @@ body[data-dashboard] { --shell-max: 980px; }
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color .15s, transform .12s;
+  transition: border-color var(--dur-base), transform var(--dur-fast);
 }
 .notif-trigger:hover { border-color: var(--muted); }
 .notif-trigger:active { transform: scale(0.97); }
@@ -977,7 +1003,7 @@ body[data-dashboard] { --shell-max: 980px; }
   font-size: 12px;
   color: var(--ink);
   font-weight: 500;
-  transition: background .12s, border-color .12s;
+  transition: background var(--dur-fast), border-color var(--dur-fast);
 }
 .undo-menu-item:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); border-color: var(--line); }
 .undo-menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -1021,7 +1047,7 @@ body[data-dashboard] { --shell-max: 980px; }
 .budget-card-pct { font-size: 18px; font-weight: 650; }
 .budget-card-of { font-size: 12px; margin-top: 2px; }
 .budget-meter { position: relative; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 16px; }
-.budget-meter-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+.budget-meter-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width var(--dur-grow) cubic-bezier(.2, .8, .2, 1); }
 .budget-meter-fill.is-hot { background: var(--negative); }
 .budget-meter-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); opacity: .45; z-index: 2; }
 .budget-meter-labels { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
@@ -1058,7 +1084,7 @@ body[data-dashboard] { --shell-max: 980px; }
   aspect-ratio: 1;
   border-radius: 6px;
   cursor: default;
-  transition: transform 0.15s var(--ease-out), box-shadow 0.15s;
+  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base);
 }
 .heat-cell:hover {
   transform: scale(1.25);
@@ -1081,7 +1107,7 @@ body[data-dashboard] { --shell-max: 980px; }
     padding-top: 10px; padding-bottom: 16px;
     margin-bottom: 32px;
     border-bottom-color: transparent;
-    transition: transform 0.3s cubic-bezier(0.2,0.8,0.2,1), background 0.3s, border-color 0.3s;
+    transition: transform var(--dur-slow) cubic-bezier(0.2,0.8,0.2,1), background var(--dur-slow), border-color var(--dur-slow);
     will-change: transform;
   }
   .app-header.is-sticky.head-hidden { transform: translateY(-100%); }
@@ -1102,7 +1128,7 @@ body[data-dashboard] { --shell-max: 980px; }
   cursor: pointer;
   min-width: 1310px;
   outline: none;
-  transition: background 0.18s, box-shadow 0.18s;
+  transition: background var(--dur-base), box-shadow var(--dur-base);
   border-left: 3px solid transparent;
   content-visibility: auto;
   /* The intrinsic size is the CONTENT box, so it has to be the row's height
@@ -1194,7 +1220,7 @@ body[data-dashboard] { --shell-max: 980px; }
   border: 1px solid var(--line); background: var(--card);
   border-radius: 6px; padding: 2px 7px; font-size: 12px;
   color: var(--ink); cursor: pointer; white-space: nowrap;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background var(--dur-base) ease, border-color var(--dur-base) ease, color var(--dur-base) ease;
 }
 .split-leg:hover { border-color: currentColor; color: var(--accent); }
 .split-leg:active { transform: translateY(0.5px); }
@@ -1265,7 +1291,7 @@ body[data-dashboard] { --shell-max: 980px; }
   padding: 5px 10px; border-radius: 8px;
   font-size: 12px; white-space: nowrap;
   pointer-events: none; opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--dur-base);
   z-index: 10;
   box-shadow: var(--shadow-md);
   font-family: 'IBM Plex Mono', monospace;
@@ -1283,17 +1309,17 @@ body[data-dashboard] { --shell-max: 980px; }
   60%  { background: rgba(21,128,61,0.08); transform: scale(0.96); opacity: 0.6; }
   100% { background: transparent; transform: scale(0.92); opacity: 0; }
 }
-.rec-row.paid-anim { animation: paidFlash 0.6s ease-out forwards; pointer-events: none; }
+.rec-row.paid-anim { animation: paidFlash var(--dur-grow) ease-out forwards; pointer-events: none; }
 .rec-row {
   border-radius: var(--radius);
-  transition: background 0.2s;
+  transition: background var(--dur-slow);
   /* Recurring lists can run long (weekly rent); skip offscreen rows entirely. */
   content-visibility: auto;
   contain-intrinsic-size: auto 50px;
 }
 
 /* ── Empty state SVG illustrations ── */
-.empty-icon { display: block; margin: 0 auto 12px; opacity: 0.35; transition: opacity 0.3s; }
+.empty-icon { display: block; margin: 0 auto 12px; opacity: 0.35; transition: opacity var(--dur-slow); }
 
 /* ============================================================
    Mobile bottom tab bar - floating glass dock with animated pill
@@ -1327,7 +1353,7 @@ body[data-dashboard] { --shell-max: 980px; }
     color: var(--muted);
     background: transparent; border: none;
     cursor: pointer;
-    transition: color 0.15s, background 0.15s, transform 0.12s var(--ease-out), box-shadow 0.2s;
+    transition: color var(--dur-base), background var(--dur-base), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-slow);
     font-family: inherit;
     text-decoration: none;
     flex: 1;
@@ -1363,11 +1389,11 @@ body[data-dashboard] { --shell-max: 980px; }
   position: relative;
   display: inline-flex; align-items: center; justify-content: center;
   width: 22px; height: 22px;
-  transition: transform 0.3s cubic-bezier(0.2,0.8,0.2,1.2);
+  transition: transform var(--dur-slow) cubic-bezier(0.2,0.8,0.2,1.2);
 }
 .bottom-tab-icon svg {
   width: 100%; height: 100%;
-  transition: transform 0.3s cubic-bezier(0.2,0.8,0.2,1.2), opacity 0.25s;
+  transition: transform var(--dur-slow) cubic-bezier(0.2,0.8,0.2,1.2), opacity var(--dur-slow);
 }
 .bottom-tab[aria-current="page"] .bottom-tab-icon { transform: translateY(-2px); }
 .bottom-tab[aria-current="page"] .bottom-tab-icon svg { transform: scale(1.15); }
@@ -1384,24 +1410,24 @@ body[data-dashboard] { --shell-max: 980px; }
 /* ── Save button: disk → checkmark swap ── */
 .btn-save-icon {
   display: inline-flex; width: 16px; height: 16px;
-  transition: transform 0.2s var(--ease-out);
+  transition: transform var(--dur-slow) var(--ease-out);
   vertical-align: middle; flex-shrink: 0;
 }
 .btn-save-icon svg { width: 100%; height: 100%; }
-.btn-save-icon .icon-save-line { transition: stroke-dashoffset 0.3s var(--ease-out), opacity 0.25s; }
-.btn-save-icon .icon-check { opacity: 0; transform: scale(0.5); transition: opacity 0.2s, transform 0.2s var(--ease-out); }
+.btn-save-icon .icon-save-line { transition: stroke-dashoffset var(--dur-slow) var(--ease-out), opacity var(--dur-slow); }
+.btn-save-icon .icon-check { opacity: 0; transform: scale(0.5); transition: opacity var(--dur-slow), transform var(--dur-slow) var(--ease-out); }
 .btn-save-icon.saved .icon-save-line { opacity: 0; }
 .btn-save-icon.saved .icon-check { opacity: 1; transform: scale(1); }
 
 /* ── New entry button: plus → arrow morph on hover ── */
 .btn-new-icon {
   display: inline-flex; width: 14px; height: 14px;
-  transition: transform 0.25s cubic-bezier(0.2,0.8,0.2,1.2);
+  transition: transform var(--dur-slow) cubic-bezier(0.2,0.8,0.2,1.2);
   vertical-align: middle; flex-shrink: 0;
 }
 .btn-new-icon svg { width: 100%; height: 100%; }
 .btn-new-icon .icon-plus-h, .btn-new-icon .icon-plus-v {
-  transition: transform 0.25s cubic-bezier(0.2,0.8,0.2,1.2), opacity 0.25s;
+  transition: transform var(--dur-slow) cubic-bezier(0.2,0.8,0.2,1.2), opacity var(--dur-slow);
   transform-origin: center;
 }
 .btn-primary:hover .btn-new-icon .icon-plus-v { transform: rotate(90deg); opacity: 0; }
@@ -1416,15 +1442,15 @@ body[data-dashboard] { --shell-max: 980px; }
 @keyframes syncSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .sync-icon {
   display: inline-flex; width: 14px; height: 14px; flex-shrink: 0;
-  transition: transform 0.3s;
+  transition: transform var(--dur-slow);
 }
 .sync-icon svg { width: 100%; height: 100%; }
-.sync-icon.spinning { animation: syncSpin 1.2s linear infinite; }
-.sync-icon .icon-sync-cloud { transition: opacity 0.3s; }
-.sync-icon .icon-sync-arrows { opacity: 0; transition: opacity 0.3s; }
+.sync-icon.spinning { animation: syncSpin var(--dur-spin) linear infinite; }
+.sync-icon .icon-sync-cloud { transition: opacity var(--dur-slow); }
+.sync-icon .icon-sync-arrows { opacity: 0; transition: opacity var(--dur-slow); }
 .sync-icon.spinning .icon-sync-cloud { opacity: 0.5; }
 .sync-icon.spinning .icon-sync-arrows { opacity: 1; }
-.sync-icon .icon-sync-check { opacity: 0; transform: scale(0); transition: opacity 0.3s, transform 0.25s cubic-bezier(0.2,0.8,0.2,1.2); }
+.sync-icon .icon-sync-check { opacity: 0; transform: scale(0); transition: opacity var(--dur-slow), transform var(--dur-slow) cubic-bezier(0.2,0.8,0.2,1.2); }
 .sync-icon.success .icon-sync-check { opacity: 1; transform: scale(1); }
 .sync-icon.success .icon-sync-cloud,
 .sync-icon.success .icon-sync-arrows { opacity: 0; }
@@ -1434,9 +1460,9 @@ body[data-dashboard] { --shell-max: 980px; }
 .mark-icon {
   display: inline-flex; align-items: center; justify-content: center;
   width: 100%; height: 100%;
-  transition: transform 0.25s cubic-bezier(0.2,0.8,0.2,1.2);
+  transition: transform var(--dur-slow) cubic-bezier(0.2,0.8,0.2,1.2);
 }
-.mark-icon svg { width: 70%; height: 70%; transition: transform 0.25s cubic-bezier(0.2,0.8,0.2,1.2); }
+.mark-icon svg { width: 70%; height: 70%; transition: transform var(--dur-slow) cubic-bezier(0.2,0.8,0.2,1.2); }
 .app-header .logo:hover .mark-icon svg { transform: scale(1.1) rotate(-5deg); }
 
 /* ============================================================
@@ -1601,7 +1627,7 @@ body[data-dashboard] { --shell-max: 980px; }
   border: 0; border-radius: 999px; background: transparent; color: inherit;
   font: inherit; letter-spacing: 0; line-height: 1; vertical-align: middle;
   opacity: .65; cursor: pointer;
-  transition: background .15s, opacity .15s, color .15s;
+  transition: background var(--dur-base), opacity var(--dur-base), color var(--dur-base);
 }
 .stat-info-btn svg, .stat-info-btn .icon.sm svg { width: 15px; height: 15px; display: block; }
 .stat-info-btn:hover { background: var(--bg-deep); color: var(--ink); opacity: 1; }
@@ -1617,7 +1643,7 @@ body[data-dashboard] { --shell-max: 980px; }
   padding: 6px 8px;
   font-size: 12px; line-height: 1;
   cursor: pointer;
-  transition: background .18s, border-color .18s, color .18s, transform .18s;
+  transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), transform var(--dur-base);
 }
 .history-action-btn:hover { background: var(--accent-soft); border-color: var(--hairline-a); box-shadow: var(--ring); }
 .history-action-btn:active { transform: scale(.95); }
@@ -1746,7 +1772,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   border-radius: 6px;
 }
 input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
-.bulk-bar { animation: screenIn 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.bulk-bar { animation: screenIn var(--dur-slow) cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .bulk-count { font-size: 13px; font-weight: 700; }
 
 /* ── Motion accessibility ── */
@@ -1853,7 +1879,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
   font-family: inherit; font-size: 13px; font-weight: 700;
   border-radius: 999px; padding: 10px 22px;
   cursor: pointer; border: none;
-  transition: transform 0.12s var(--ease-out), box-shadow 0.15s, background 0.15s;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-base), background var(--dur-base);
 }
 .swal-confirm:active, .swal-cancel:active { transform: scale(0.96); }
 .swal-confirm { background: var(--accent); color: #ffffff; box-shadow: none; }
@@ -1879,7 +1905,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
 .tippy-box[data-theme~='cents'][data-state='hidden'] { opacity: 0; transform: translateY(4px); }
 .tippy-box[data-theme~='cents'][data-state='shown'] {
   opacity: 1; transform: none;
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition: opacity var(--dur-base) ease, transform var(--dur-base) ease;
 }
 .has-tippy .heat-tip { display: none; }
 /* The month-by-month chart's hover targets: one transparent column per month,
@@ -1887,7 +1913,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
    hover target on a phone, and a month's two figures belong together anyway).
    `pointer-events: all` rather than relying on a transparent fill being
    "painted", which is the kind of thing engines have disagreed about. */
-.mom-hit { fill: transparent; pointer-events: all; transition: fill .12s; }
+.mom-hit { fill: transparent; pointer-events: all; transition: fill var(--dur-fast); }
 .mom-hit:hover { fill: color-mix(in srgb, var(--ink) 6%, transparent); }
 
 /* ── Flatpickr ──
@@ -1968,7 +1994,7 @@ body .flatpickr-time .numInputWrapper span.arrowDown:after { border-color: var(-
   cursor: pointer; color: var(--ink);
   font-family: inherit; font-size: 12px; font-weight: 600;
   border-radius: 12px;
-  transition: transform 0.12s var(--ease-out), background 0.15s, border-color 0.15s, box-shadow 0.15s;
+  transition: transform var(--dur-fast) var(--ease-out), background var(--dur-base), border-color var(--dur-base), box-shadow var(--dur-base);
 }
 .cal-day:hover { background: var(--accent-soft); transform: scale(1.05); border-color: var(--hairline-a); }
 .cal-day:active { transform: scale(0.94); }
@@ -1977,10 +2003,10 @@ body .flatpickr-time .numInputWrapper span.arrowDown:after { border-color: var(-
 .cal-num { line-height: 1; }
 .cal-dot { border-radius: 50%; background: var(--accent); opacity: .85; }
 
-.chart-fade { animation: chartFade .3s ease-out both; }
+.chart-fade { animation: chartFade var(--dur-slow) ease-out both; }
 @keyframes chartFade { from { opacity: 0; } to { opacity: 1; } }
 
-.empty-state { animation: screenIn .22s cubic-bezier(.2,.8,.2,1) both; }
+.empty-state { animation: screenIn var(--dur-slow) cubic-bezier(.2,.8,.2,1) both; }
 
 @media (max-width: 639px) { .cal-day { font-size: 12px; } }
 
@@ -1994,7 +2020,7 @@ body .flatpickr-time .numInputWrapper span.arrowDown:after { border-color: var(-
      trigger, so it set the felt latency of the whole menu (the panel and the
      level are done in 120ms). A burger-to-X rotation is legible well below a
      quarter second, and it is the tap's own feedback rather than decoration. */
-  transition: transform 0.16s cubic-bezier(0.2,0.8,0.2,1), opacity 0.14s;
+  transition: transform var(--dur-base) cubic-bezier(0.2,0.8,0.2,1), opacity var(--dur-base);
 }
 .menu-trigger .icon-close { opacity: 0; transform: rotate(-90deg) scale(0.5); }
 .menu-trigger[aria-expanded="true"] .icon-burger { opacity: 0; transform: rotate(90deg) scale(0.5); }
@@ -2019,9 +2045,9 @@ html.modal-open { overflow: hidden; }
   position: absolute; inset: 0;
   background: rgba(16, 18, 16, 0.45);
   pointer-events: none;
-  animation: menuBackdropIn 0.12s ease-out;
+  animation: menuBackdropIn var(--dur-fast) ease-out;
 }
-.menu-backdrop.closing::before { animation: menuBackdropOut 0.12s ease-in forwards; }
+.menu-backdrop.closing::before { animation: menuBackdropOut var(--dur-fast) ease-in forwards; }
 @keyframes menuBackdropIn  { from { opacity: 0; } to { opacity: 1; } }
 @keyframes menuBackdropOut { to   { opacity: 0; } }
 
@@ -2039,13 +2065,13 @@ html.modal-open { overflow: hidden; }
   border-left: 1px solid var(--line);
   box-shadow: var(--shadow-xl);
   display: flex; flex-direction: column;
-  animation: menuPanelIn 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: menuPanelIn var(--dur-fast) cubic-bezier(0.22, 1, 0.36, 1);
   overflow: hidden;
   /* No will-change here: transform/opacity animations composite on their own,
      and leaving will-change on the open panel forced a large permanent
      compositor layer that re-rasterized on every hover repaint (desktop). */
 }
-.menu-panel.closing { animation: menuPanelOut 0.11s cubic-bezier(0.4, 0, 0.6, 1) forwards; }
+.menu-panel.closing { animation: menuPanelOut var(--dur-fast) cubic-bezier(0.4, 0, 0.6, 1) forwards; }
 /* Slide only (no opacity): fading the panel would show the dark scrim through
    it and read as the menu turning grey. It stays opaque white the whole way. */
 @keyframes menuPanelIn  { from { transform: translateX(28px); } to { transform: none; } }
@@ -2063,10 +2089,10 @@ html.modal-open { overflow: hidden; }
 /* The drill animations composite via transform/opacity; a persistent
    will-change on the level kept a nested layer alive and made row hover
    repaints re-rasterize the whole level instead of the one hovered row. */
-.menu-level.in-right { animation: levelInRight 0.12s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.menu-level.in-left  { animation: levelInLeft  0.12s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.menu-level.out-left { animation: levelOutLeft 0.11s cubic-bezier(0.4, 0, 0.6, 1) forwards; }
-.menu-level.out-right{ animation: levelOutRight 0.11s cubic-bezier(0.4, 0, 0.6, 1) forwards; }
+.menu-level.in-right { animation: levelInRight var(--dur-fast) cubic-bezier(0.22, 1, 0.36, 1) both; }
+.menu-level.in-left  { animation: levelInLeft  var(--dur-fast) cubic-bezier(0.22, 1, 0.36, 1) both; }
+.menu-level.out-left { animation: levelOutLeft var(--dur-fast) cubic-bezier(0.4, 0, 0.6, 1) forwards; }
+.menu-level.out-right{ animation: levelOutRight var(--dur-fast) cubic-bezier(0.4, 0, 0.6, 1) forwards; }
 @keyframes levelInRight  { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes levelInLeft   { from { transform: translateX(-28px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes levelOutLeft  { to   { transform: translateX(-24px); opacity: 0; } }
@@ -2086,7 +2112,7 @@ html.modal-open { overflow: hidden; }
   border: none; border-radius: 50%;
   background: transparent; color: var(--ink);
   cursor: pointer;
-  transition: transform 0.12s var(--ease-out), background 0.15s;
+  transition: transform var(--dur-fast) var(--ease-out), background var(--dur-base);
 }
 .menu-back:hover, .menu-close:hover { background: var(--bg-deep); }
 .menu-back:active, .menu-close:active { transform: scale(0.88); }
@@ -2104,7 +2130,7 @@ html.modal-open { overflow: hidden; }
   font: inherit; font-size: 14px; font-weight: 500;
   text-align: left; cursor: pointer;
   text-decoration: none;
-  transition: background-color 0.12s var(--ease-out), color 0.12s var(--ease-out), transform 0.1s var(--ease-out);
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 /* No per-row entrance. Every row used to spring in on its own, one after
    another (menuRowIn, 0.16s, with eight nth-child delays ramping to 0.125s), on
@@ -2136,7 +2162,7 @@ html.modal-open { overflow: hidden; }
   /* transform + colors only: no box-shadow or rotation, so hover stays
      paint-cheap even over the blurred backdrop (the old rotate(-4deg) +
      glow-ring transition read as lag on slower GPUs). */
-  transition: transform 0.12s var(--ease-out), background-color 0.12s var(--ease-out), color 0.12s var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .menu-row-icon svg { width: 16px; height: 16px; }
 .menu-row:hover .menu-row-icon { background: var(--accent-soft); color: var(--accent); transform: scale(1.07); }
@@ -2161,7 +2187,7 @@ html.modal-open { overflow: hidden; }
 .menu-row-check svg { width: 15px; height: 15px; }
 .menu-row-chevron {
   color: var(--muted); display: grid; place-items: center;
-  transition: transform 0.12s var(--ease-out), color 0.12s var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .menu-row-chevron svg { width: 15px; height: 15px; }
 .menu-row:hover .menu-row-chevron { transform: translateX(2px); color: var(--accent); }
@@ -2300,6 +2326,104 @@ p, li, .muted { text-wrap: pretty; }
 .history-row:hover { box-shadow: inset 0 0 0 1px var(--line); }
 
 /* ============================================================
+   Motion polish - reveals, count-up, chart growth, hover/press
+   ============================================================ */
+@keyframes growBar {
+  from { transform: scaleY(0.02); }
+  to   { transform: scaleY(1); }
+}
+@keyframes growBarX {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+/* Page changes and tab/filter/period updates cross-fade through the View
+   Transitions API where it is supported. The update callback has its own
+   budget in motion.js, and reduced motion never starts a transition. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-page);
+  animation-timing-function: var(--ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Below-the-fold cards fade and slide in once. The class is cleared after
+     the fade, so hover and press transforms work normally afterwards. */
+  .motion-reveal {
+    opacity: 0;
+    transform: translateY(var(--reveal-distance));
+    transition: opacity var(--dur-reveal) var(--ease-out), transform var(--dur-reveal) var(--ease-out);
+  }
+  .motion-reveal.is-revealed {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Chart bars, rings and progress meters grow once on first paint. */
+  .grow-bar {
+    transform-origin: bottom;
+    animation: growBar var(--dur-grow) var(--ease-out) both;
+  }
+  .grow-bar-x {
+    transform-origin: left center;
+    animation: growBarX var(--dur-grow) var(--ease-out) both;
+  }
+
+  /* Soft card hover and press states - flat surfaces, tiny lift only. */
+  .card {
+    transition: border-color var(--dur-base) var(--ease-out),
+      box-shadow var(--dur-slow) var(--ease-out),
+      transform var(--dur-fast) var(--ease-out);
+  }
+  .card:hover {
+    border-color: color-mix(in srgb, var(--ink) 14%, var(--line));
+    box-shadow: var(--shadow-sm);
+  }
+  .card:active {
+    transform: translateY(1px);
+  }
+  .dash-summary-card:hover,
+  .stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
+  .dash-summary-card:active,
+  .stat-card:active {
+    transform: translateY(0);
+  }
+
+  /* Buttons and rows: gentle hover and press feedback. */
+  .btn-primary:hover {
+    background: color-mix(in srgb, var(--accent) 90%, var(--ink));
+  }
+  .btn:active {
+    transform: translateY(1px) scale(0.99);
+  }
+  .history-row,
+  .rec-row,
+  .balance-editor-row,
+  .tl-sum {
+    transition: background var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+  }
+  .rec-row:hover,
+  .balance-editor-row:hover {
+    background: var(--bg-deep);
+  }
+  .history-row:active,
+  .rec-row:active,
+  .balance-editor-row:active,
+  .tl-sum:active {
+    background: var(--accent-soft) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-reveal { opacity: 1; transform: none; }
+  .grow-bar, .grow-bar-x { animation: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+
+/* ============================================================
    Mobile: history table autofits the screen (stacked rows)
    ============================================================ */
 @media (max-width: 639px) {
@@ -2352,7 +2476,7 @@ p, li, .muted { text-wrap: pretty; }
   font-size: 13px; font-weight: 600; margin-bottom: 12px;
 }
 .tesco-holiday-kpis {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); align-items: start;
 }
 .tesco-kpi { min-width: 0; }
 .tesco-kpi > .display-num { overflow-wrap: anywhere; }
@@ -2370,7 +2494,7 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-fold-btn::after {
   content: '▾'; margin-left: auto;
   font-size: 12px; line-height: 1; color: var(--muted);
-  transition: transform .16s ease;
+  transition: transform var(--dur-base) ease;
 }
 .tesco-fold-btn[aria-expanded='false']::after { transform: rotate(-90deg); }
 .tesco-fold-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -2396,7 +2520,7 @@ p, li, .muted { text-wrap: pretty; }
 
 /* KPI highlight for Received */
 .tesco-stat-kpi {
-  font-size: 28px;
+  font-size: var(--text-2xl);
   color: var(--positive);
 }
 .tesco-stat-kpi::before { content: '+ '; }

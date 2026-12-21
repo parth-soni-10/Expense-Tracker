@@ -23,6 +23,7 @@ import { screenDashboard } from './screen-dashboard.js';
 // the roster reader, the photo pipeline and the workbook importer live in
 // tesco.js and are fetched on the first visit to #tesco (see tescoScreen()).
 import { monthSummary, holidayBalance, TESCO_RATE_DEFAULTS, TESCO_PAY_METHOD, weekStartOf, shiftPay, r2, isoLocal, receivedByPayDate, tescoPayLedgerWrites, tescoPayWriteWindow } from './tesco-pay.js';
+import { withViewTransition, initScreenMotion } from './motion.js';
 
 // ---------- optional UI libraries (vendor/*) ----------
 // Every integration below degrades gracefully: if a vendor file fails to
@@ -345,6 +346,7 @@ let lastRenderedRoute = null;
 // deferral a route change pays. Nothing is handed to the browser to animate and
 // nothing is waited on. See renderRoute().
 let renderFrame = null;
+let renderTick = 0;
 
 function startInitSync() {
   if (syncBootStarted) return;
@@ -2987,11 +2989,13 @@ function paintFigure(el, key, value, format = fmt) {
   const cancel = _figureFrames.get(key);
   if (cancel) { cancel(); _figureFrames.delete(key); }
   const settle = () => { el.textContent = format(value); };
-  if (_reduceMotion || !Number.isFinite(prev) || prev === value || typeof requestAnimationFrame !== 'function') {
+  if (_reduceMotion || prev === value || typeof requestAnimationFrame !== 'function') {
     settle();
     return;
   }
-  const from = prev, span = value - from, started = performance.now(), dur = 420;
+  // First sight counts up from zero; a later change counts from where the
+  // reader last saw the figure. The final frame always writes the exact target.
+  const from = Number.isFinite(prev) ? prev : 0, span = value - from, started = performance.now(), dur = 420;
   let raf = 0;
   const step = () => {
     const k = Math.min(1, (performance.now() - started) / dur);
@@ -6613,7 +6617,7 @@ function stat(label, value, color, hint, note) {
       label,
       infoBtn,
     ),
-    $('div', { class: 'display-num', style: `font-size:${isNarrow() ? '18px' : '22px'};margin-top:4px;${color ? `color:${color};` : ''}` }, value),
+    $('div', { class: 'display-num' + (typeof value === 'string' ? ' countup' : ''), 'data-countup-key': typeof value === 'string' ? `stat-${label}` : null, style: `font-size:${isNarrow() ? '18px' : '22px'};margin-top:4px;${color ? `color:${color};` : ''}` }, value),
     note ? $('div', { class: 'stat-note' }, note) : null,
   );
 }
@@ -8299,7 +8303,7 @@ function dashboardPulse(key, expenseSum, runningBalance) {
       $('div', null,
         $('div', { class: 'eyebrow' }, 'Pulse'),
         $('div', { style: 'display:flex;align-items:baseline;gap:8px;margin-top:6px;' },
-          $('span', { class: 'serif', style: `font-size:${isNarrow() ? '24px' : '28px'};line-height:1.1;color:${tone};` }, headline),
+          $('span', { class: 'serif countup', 'data-countup-key': 'pulse-headline', style: `font-size:${isNarrow() ? '24px' : '28px'};line-height:1.1;color:${tone};` }, headline),
           $('span', { class: 'muted', style: 'font-size:13px;' }, caption),
         ),
         $('div', { class: 'muted', style: 'font-size:13px;margin-top:4px;' }, message),
@@ -8877,17 +8881,11 @@ function restoreFocusedField(snapshot) {
 }
 
 // ---------- top-level render ----------
-function render() {
-  if (renderFrame !== null) return;
-  let flushed = false;
-  const flush = () => {
-    if (flushed) return;
-    flushed = true;
-    renderFrame = null;
-    libCleanup(); // destroy stale vendor-widget instances (flatpickr / tippy / sortable) before re-render
-    try {
-      _render();
-    } catch (e) {
+function flushRender() {
+  libCleanup(); // destroy stale vendor-widget instances (flatpickr / tippy / sortable) before re-render
+  try {
+    _render();
+  } catch (e) {
     // Error boundary: if anything in the render pipeline throws, draw a plain
     // page in place of the screen. The stack goes to the console, never to the
     // reader: a trace is not something a person can act on.
@@ -8913,9 +8911,19 @@ function render() {
           '<ol style="padding-left:22px;margin:12px 0 0;"><li>Reload the page.</li><li>If it happens again, open the menu and choose <strong>Data</strong> &rarr; <strong>Export data</strong> to keep a copy.</li></ol>' +
         '</div>' +
       '</div>';
-      // Also log so we can see it in DevTools
-      console.error('Render crashed:', e);
-    }
+    console.error('Render crashed:', e);
+  }
+}
+
+function render() {
+  if (renderFrame !== null) return;
+  const tick = ++renderTick;
+  let flushed = false;
+  const flush = () => {
+    if (flushed || tick !== renderTick) return;
+    flushed = true;
+    renderFrame = null;
+    flushRender();
   };
   if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(flush);
   // Watchdog: rAF can be throttled or blocked outright (occluded iframe,
@@ -8926,26 +8934,22 @@ function render() {
   renderFrame = window.setTimeout(flush, 24);
 }
 
+/** Render synchronously, for a View Transition update callback. */
+function renderNow() {
+  renderTick++;
+  if (renderFrame !== null) { window.clearTimeout(renderFrame); renderFrame = null; }
+  flushRender();
+}
+
 /**
- * A route change, and it goes straight through: one render, on the next frame.
- *
- * This used to hand the change to the View Transitions API, which cross-faded
- * the old screen up and out over 180/220ms. That was the stutter. A transition
- * costs MORE than its animation: the browser will not call the update callback
- * until it has captured the old state, and capturing needs a compositor frame,
- * so a document that cannot produce one waits out the whole fallback budget
- * before drawing the next screen at all. Measured on a webview that was not
- * compositing: every tab switch took ~270ms, ~250 of them the budget, against
- * ~20ms for the same navigation with no transition. It was slow where the API
- * could not be used and animated everywhere else, and the fix for both is the
- * same one: do the render and be done.
- *
- * The entrance animations that used to carry a route change are gone with it.
- * Nothing here is deferred, animated, or awaited, and the screen is never
- * captured mid-swap, so what a tab switch costs is the render itself.
+ * A route change: one render, wrapped in a View Transition when the browser
+ * supports it and motion is not reduced. withViewTransition (motion.js) has
+ * a 90ms budget, so a document that cannot capture a frame still renders
+ * immediately and skips the transition; without support it falls back to the
+ * usual next-frame render. No control is held past that budget.
  */
 function renderRoute() {
-  render();
+  withViewTransition(renderNow, render);
 }
 
 function _render() {
@@ -9037,6 +9041,8 @@ function _render() {
   }
   main.appendChild(screen);
   if (keptToastHost) screen.insertBefore(keptToastHost, screen.firstChild);
+  // Motion polish: scroll reveals, one-time count-ups and chart growth.
+  initScreenMotion(screen);
 
   // Bottom tab bar on mobile
   const route2 = currentRoute();
@@ -9351,7 +9357,7 @@ export {
   computeBalance, computeMilestones, dashboardBudgetCard, dashboardPulse, daysUntil,
   fillThursday, funIncomeBanner, getSyncSettings, holidayBalance, isTiny, isoLocal,
   localDateKey, monthNumbersCard, monthSummary, openBudgetDetails, openNewRecurring, openRecurringManager, openSettings,
-  paidRecurring, paintFigure, payRecurringOn, recurringMenuButton, recurringSuggestionCard,
+  paidRecurring, paintFigure, payRecurringOn, recurringMenuButton, recurringSuggestionCard, withViewTransition,
   refreshTescoPay, resync, setAlertDismissed, skipRecurring, tescoReceivedByDate,
   tescoThursdayIncome, thursdaysInMonth, upcomingOccurrences, voucherLimit, voucherWidget,
 };

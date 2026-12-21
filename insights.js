@@ -358,7 +358,7 @@ function statValueSize(value) {
   return 18;
 }
 function statCard(label, value) {
-  const numEl = $('div', { class: 'display-num stat-value', style: `font-size:${statValueSize(value)}px;margin-top:8px;` }, value);
+  const numEl = $('div', { class: 'display-num stat-value countup', 'data-countup-key': `insight-${label}`, style: `font-size:${statValueSize(value)}px;margin-top:8px;` }, value);
   return $('div', { class: 'card stat-card' },
     $('div', { class: 'eyebrow' }, label),
     numEl,
@@ -371,7 +371,7 @@ function bar(label, value, max, isMax) {
       $('span', { class: 'display-num', style: 'font-size:14px;' }, fmt(value)),
     ),
     $('div', { style: 'height:3px;background:var(--line);border-radius:99px;overflow:hidden;' },
-      $('div', { style: `height:100%;width:${(value/max)*100}%;background:${isMax ? 'var(--accent)' : 'var(--bar-soft)'};border-radius:99px;transition:width .5s cubic-bezier(0.2,0.8,0.2,1);` }),
+      $('div', { 'data-grow': 'bar-x', 'data-grow-key': 'insights-method-bars', style: `height:100%;width:${(value/max)*100}%;background:${isMax ? 'var(--accent)' : 'var(--bar-soft)'};border-radius:99px;transition:width .5s cubic-bezier(0.2,0.8,0.2,1);` }),
     ),
   );
 }
@@ -417,7 +417,7 @@ function barWithSpark(cat, val, max, isMax, onPick = null) {
       $('span', { class: 'display-num', style: 'font-size:14px;' }, fmt(val)),
     ),
     $('div', { style: 'height:3px;background:var(--line);border-radius:99px;overflow:hidden;' },
-      $('div', { style: `height:100%;width:${(val / max) * 100}%;background:${isMax ? 'var(--accent)' : 'var(--bar-soft)'};border-radius:99px;transition:width .5s cubic-bezier(0.2,0.8,0.2,1);` }),
+      $('div', { 'data-grow': 'bar-x', 'data-grow-key': 'insights-bars', style: `height:100%;width:${(val / max) * 100}%;background:${isMax ? 'var(--accent)' : 'var(--bar-soft)'};border-radius:99px;transition:width .5s cubic-bezier(0.2,0.8,0.2,1);` }),
     ),
   );
 }
