@@ -4479,43 +4479,48 @@ function renderUndoMenu() {
   );
 }
 
-/** The corner dock's own trigger: a compact pill above the undo list. It is
- *  drawn on every screen (the undo list is not), because a notification that
- *  can only be read on the screen that raised it is not a notification. */
+/** The top bar's notification control. It lives beside the menu button so it
+ *  never floats over a card, and the count is a plain numeral of what landed
+ *  since the sheet was last opened. */
 function notificationTrigger() {
   const unread = unreadNotificationCount();
   return $('button', {
     type: 'button',
     class: 'notif-trigger',
+    title: 'Notifications',
     'aria-label': unread ? `Notifications, ${unread} new` : 'Notifications',
+    'aria-haspopup': 'dialog',
     onClick: openNotifications,
-  }, iconSpan('bell', 'sm'), $('span', null, 'Notifications'),
+  }, iconSpan('bell', 'sm'),
     unread ? $('span', { class: 'notif-trigger-count' }, String(unread)) : null);
 }
 
-/** The bottom-right stack: the notifications trigger, then the undo list under
- *  it. ONE fixed container so the two cannot cover each other - the undo panel
- *  used to be the only thing in this corner, and a second fixed panel would
- *  have floated on top of it. */
+/** The bottom-right stack now holds only the undo list, drawn when there is
+ *  something to undo. The notifications control moved to the top bar. */
 function renderCornerDock() {
-  const dock = $('div', { class: 'corner-dock' });
-  dock.appendChild(notificationTrigger());
   const undoMenu = renderUndoMenu();
-  if (undoMenu) dock.appendChild(undoMenu);
+  if (!undoMenu) return null;
+  const dock = $('div', { class: 'corner-dock' });
+  dock.appendChild(undoMenu);
   return dock;
 }
 
-/** Re-draw the dock in place: the managers that change the undo stack while a
- *  modal is open must not wait for a full render to update the corner. */
+/** Re-draw the dock and the top-bar notification count in place: the managers
+ *  that change the undo stack while a modal is open must not wait for a full
+ *  render to update the corner. */
 function refreshCornerDock() {
   // The host render() uses (`#app`), not the `<main>` element inside it - a
   // second querySelector('main') here appended a SECOND dock rather than
   // replacing the one already drawn.
   const host = document.getElementById('app');
-  if (!host) return;
-  const old = host.querySelector('.corner-dock');
-  const next = renderCornerDock();
-  if (old) old.replaceWith(next); else host.appendChild(next);
+  if (host) {
+    const old = host.querySelector('.corner-dock');
+    const next = renderCornerDock();
+    if (next) { if (old) old.replaceWith(next); else host.appendChild(next); }
+    else if (old) old.remove();
+  }
+  const slot = document.getElementById('header-notif');
+  if (slot) slot.replaceChildren(notificationTrigger());
 }
 
 // ---------- fuzzy search ----------
@@ -5567,6 +5572,7 @@ function renderHeader() {
     ),
     $('div', { class: 'header-actions', style: locked ? 'display:none;' : '' },
       $('span', { id: 'sync-indicator', style: 'display:inline-flex;align-items:center;gap:7px;font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-size:14px;color:var(--muted);' }),
+      $('span', { class: 'header-notif', id: 'header-notif' }, notificationTrigger()),
       $('button', { type: 'button', class: 'menu-trigger', title: 'Menu', 'aria-label': 'Open menu', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onClick: toggleAppMenu },
         $('span', { class: 'menu-trigger-icon icon-burger', 'aria-hidden': 'true', innerHTML: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>' }),
         $('span', { class: 'menu-trigger-icon icon-close', 'aria-hidden': 'true', innerHTML: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>' }),
@@ -5630,6 +5636,11 @@ const ICONS = {
   'chevron-right': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>',
   'check-circle': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>',
   sparkle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z"/></svg>',
+  activity: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 12 7 12 10 4 14 20 17 12 21 12"/></svg>',
+  target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><line x1="4" y1="6" x2="4.01" y2="6"/><line x1="4" y1="12" x2="4.01" y2="12"/><line x1="4" y1="18" x2="4.01" y2="18"/></svg>',
+  landmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><line x1="4" y1="10" x2="20" y2="10"/><line x1="6" y1="10" x2="6" y2="17"/><line x1="10" y1="10" x2="10" y2="17"/><line x1="14" y1="10" x2="14" y2="17"/><line x1="18" y1="10" x2="18" y2="17"/><line x1="3" y1="20" x2="21" y2="20"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.35a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08A1.7 1.7 0 0 0 10.12 3V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.88z"/></svg>',
 };
 
 /** Return the SVG markup for a named icon ('' when unknown). */
@@ -8209,15 +8220,13 @@ function getStartedCard() {
   return $('div', { class: 'card financial-pulse', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
     $('div', { class: 'pulse-heading' },
       $('div', null,
-        $('div', { class: 'eyebrow' }, 'Pulse'),
-        $('div', { style: 'display:flex;align-items:baseline;gap:8px;margin-top:6px;' },
+        $('div', { style: 'display:flex;align-items:baseline;gap:8px;' },
           $('span', { class: 'serif', style: `font-size:${isNarrow() ? '24px' : '28px'};line-height:1.1;color:var(--muted);` }, 'Getting started'),
         ),
         $('div', { class: 'muted', style: 'font-size:13px;margin-top:4px;' }, 'Three things and this screen fills itself in.'),
       ),
     ),
-    step(1, 'Add your first entry', 'Quick entry takes an amount and a note.',
-      $('a', { href: '#add', class: 'btn btn-primary', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, 'Add entry')),
+    step(1, 'Add your first entry', 'Use the + New entry button at the top of this page.'),
     step(2, 'Set your main balance', 'What is actually in the account today.',
       $('a', { href: '#balances', class: 'btn btn-ghost', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, 'Set balance')),
     step(3, 'Add a recurring bill', hasRecurring ? 'Rent and subscriptions are on the list.' : 'Rent, subscriptions - the charges that arrive on schedule.',
@@ -9110,8 +9119,10 @@ function _render() {
     ),
   ));
 
-  // The corner dock: notifications above the undo list (see renderCornerDock).
-  main.appendChild(renderCornerDock());
+  // The corner dock: the undo list, when there is something to undo (see
+  // renderCornerDock). Notifications live in the top bar.
+  const cornerDock = renderCornerDock();
+  if (cornerDock) main.appendChild(cornerDock);
 
   // Route changes should land at the top of the page; only same-route
   // re-renders restore the user's scroll position.
