@@ -23,17 +23,14 @@
  *   · a second change while one is running wins, and the frames of the first
  *     cannot write over it.
  *
- * The second thing it pins is that a route change costs nothing but the render.
- * It used to hand the change to the View Transitions API, and that was a stall:
- * the browser will not call the update callback until it has captured the old
- * state, and capturing needs a compositor frame - so a document that cannot
- * produce one waited out a whole fallback budget before drawing anything.
- * Measured on a webview that was not compositing: ~270ms per tab switch (~250 of
- * it the budget) against ~20ms with no transition. So the guard now pins the
- * ABSENCE of that machinery, in app.js and in the CSS: no startViewTransition,
- * no budget, no entrance animation on the screen. `renderRoute` is lifted out of
- * app.js the same way `paintFigure` is and run against a fake `render`, so the
- * claim that a navigation renders once and arms nothing is checked, not assumed.
+ * The second thing it pins is the route-change contract after the polish pass:
+ * a View Transition is used only when the browser supports it and motion is not
+ * reduced, it runs inside a short budget (motion.js's VT_BUDGET), and the
+ * render is never held past that budget. The instant fallback is pinned too, as
+ * is the reduced-motion guard. The polish helpers themselves - count-up parts,
+ * scroll reveal cleanup, aria-busy on a live region and chart growth - are
+ * checked from motion.js, and the CSS reveals/growth are pinned to the
+ * no-preference block while the reduce block turns them off.
  *
  * The third is the menu's motion budget. Every row used to spring in on its own,
  * staggered through eight nth-child delays, on top of the level's slide: 19-21
@@ -54,7 +51,9 @@
  * Also a step in scripts/run-guards.mjs.
  */
 import { readFileSync } from 'node:fs';
+import { countUpParts, countUpFrame, VT_BUDGET } from '../motion.js';
 
+const motionSrc = readFileSync(new URL('../motion.js', import.meta.url), 'utf8');
 const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8')
   // The Insights screen and its chart cluster moved into their own deferred
   // module in the boot split, and the Dashboard and History screens into
@@ -64,7 +63,8 @@ const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8')
   // flourish or an unwired tip attribute must not become legal by moving.
   + '\n' + readFileSync(new URL('../insights.js', import.meta.url), 'utf8')
   + '\n' + readFileSync(new URL('../screen-history.js', import.meta.url), 'utf8')
-  + '\n' + readFileSync(new URL('../screen-dashboard.js', import.meta.url), 'utf8');
+  + '\n' + readFileSync(new URL('../screen-dashboard.js', import.meta.url), 'utf8')
+  + '\n' + motionSrc;
 const start = src.indexOf('const _figureValues = new Map();');
 const fnStart = src.indexOf('function paintFigure');
 const end = src.indexOf('\n}\n', fnStart);
@@ -113,11 +113,17 @@ const ok = (label, got, want) => {
   fails.push(`${label}\n     got ${g}\n    want ${w}`);
 };
 
-// A figure never seen before arrives at its value: no frames, no counting up.
+// A figure never seen before counts up once from zero and rests on its exact
+// formatted target (the polish pass; the final frame writes the target).
 let app = build(false);
-let a = el();
+let a = el(); clock = 0;
 app.paintFigure(a, 'month', 24);
-ok('first sight writes the figure and animates nothing', [a.textContent, queue.length], ['€24.00', 0]);
+ok('first sight queues one count-up frame', queue.length, 1);
+const firstFrames = drain(a);
+ok('first sight counts through intermediate values',
+  [firstFrames.length > 5, firstFrames.some(f => f !== '€24.00' && f !== '€0.00'), firstFrames.includes('€24.00')].join(),
+  'true,true,true');
+ok('and ends on the exact target', [a.textContent, firstFrames[firstFrames.length - 1]], ['€24.00', '€24.00']);
 
 // Every keystroke repaints the screen; an unchanged value must not move.
 queue = []; a = el();
@@ -176,14 +182,12 @@ queue = []; a = el();
 app.paintFigure(a, 'month', NaN);
 ok('a non-finite value writes nothing', a.textContent, '');
 
-// ---------- a route change costs the render and nothing else ----------
-// The delay this exists to keep out: the app used to hand every route change to
-// the View Transitions API, and a browser that cannot capture a compositor frame
-// never runs the update callback - so the tab switch waited out a 250ms budget
-// before drawing at all, with a 180/220ms cross-fade on top of it. That is fixed
-// by not using the API, and the fix is only worth anything if its return fails
-// the build, so the machinery is pinned ABSENT here twice: in app.js, and in the
-// CSS that carried the animation.
+// ---------- route changes use View Transitions with a bounded fallback ----------
+// The polish pass brings the View Transitions API back for page changes and
+// tab/filter/period updates, but with a budget: motion.js's withViewTransition
+// runs the update synchronously if the callback has not fired within VT_BUDGET,
+// and skips the API entirely when it is unsupported or reduced motion is on.
+// That keeps the old 250ms capture stall from coming back.
 const rtAt = src.indexOf('function renderRoute()');
 const rtEnd = src.indexOf('\n}\n', rtAt);
 if (rtAt < 0 || rtEnd < 0) {
@@ -191,60 +195,62 @@ if (rtAt < 0 || rtEnd < 0) {
   process.exit(1);
 }
 const routeCode = src.slice(rtAt, rtEnd + 2);
-// A bound on the slice, not just its presence: renderRoute is allowed to be a
-// plain render and nothing more, so machinery coming back has to fail here.
-ok('renderRoute is small enough to be a plain render', routeCode.length <= 400, true);
-
-// The route change is the only entry point that matters: if hashchange ever stops
-// going through renderRoute, every assertion below is checking dead code.
+ok('renderRoute hands the change to withViewTransition',
+  /withViewTransition\(renderNow, render\)/.test(routeCode), true);
 ok('hashchange is still wired through renderRoute',
   /addEventListener\('hashchange',\s*renderRoute\)/.test(src), true);
+ok('renderNow renders synchronously for the transition callback',
+  /function renderNow\(\)/.test(src) && /flushRender\(\);/.test(src.slice(src.indexOf('function renderNow()'), src.indexOf('function renderNow()') + 400)), true);
+ok('withViewTransition is gated on support and reduced motion',
+  /typeof document\.startViewTransition !== 'function' \|\| prefersReducedMotion\(\)/.test(motionSrc), true);
+ok('a transition that misses its budget is skipped and the update runs',
+  /VT_BUDGET/.test(motionSrc) && /skipTransition\(\)/.test(motionSrc) && VT_BUDGET > 0 && VT_BUDGET <= 150, true);
+ok('prefers-reduced-motion is read by the motion layer',
+  /prefers-reduced-motion: reduce/.test(motionSrc), true);
+ok('the period switch is wrapped in a View Transition',
+  /withViewTransition\(\(\) => \{[\s\S]*?period = p\.id;[\s\S]*?paint\(\);\s*\}\)/.test(src), true);
 
-ok('app.js never hands a render to the View Transitions API',
-  /startViewTransition|skipTransition|VT_BUDGET/.test(src), false);
-ok('and renderRoute itself names no deferral',
-  /setTimeout|requestAnimationFrame|await |Promise|\.then\(/.test(routeCode), false);
-ok('and it does not reach for the document', /document\./.test(routeCode), false);
+// The count-up parser keeps the prefix and suffix and ends on the exact text.
+const money = countUpParts('£115.52');
+ok('count-up reads a currency prefix and two decimals',
+  [money.prefix, money.value, money.suffix, money.decimals], ['£', 115.52, '', 2]);
+ok('count-up frames keep the format and reach the original value',
+  [countUpFrame(money, 0), countUpFrame(money, 1)], ['£0.00', '£115.52']);
+const hours = countUpParts('8.00h');
+ok('count-up handles a unit suffix', [countUpFrame(hours, 1), countUpParts('Not set')], ['8.00h', null]);
+const grouped = countUpParts('€1,234');
+ok('count-up keeps thousands grouping', countUpFrame(grouped, 1), '€1,234');
+ok('a figure in a live region is marked busy while it counts',
+  /aria-busy/.test(motionSrc) && /closest\('\[aria-live\]/.test(motionSrc), true);
+ok('the reveal clears its classes after the fade so hover works',
+  /classList\.remove\('motion-reveal', 'is-revealed'\)/.test(motionSrc), true);
+ok('chart growth runs once per key and then clears the class',
+  /_grownKeys/.test(motionSrc) && /classList\.remove\('grow-bar', 'grow-bar-x'\)/.test(motionSrc), true);
+ok('every screen mount runs the motion initialiser',
+  /initScreenMotion\(screen\)/.test(src), true);
 
-/** Render the lifted renderRoute against a fake render, counting what it asks for. */
-const buildRoute = () => {
-  const calls = { renders: 0 };
-  const timers = [];
-  const body = `
-const render = () => { calls.renders++; };
-const setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
-${routeCode}
-return { renderRoute };
-`;
-  const app = new Function('calls', 'timers', body)(calls, timers);
-  return { app, calls, timers };
-};
-let r = buildRoute();
-r.app.renderRoute();
-ok('a route change renders once and arms nothing',
-  [r.calls.renders, r.timers.length], [1, 0]);
-// Back to back, as a user flicking through tabs does: still one render each, and
-// no state that a later navigation could be gated on.
-r = buildRoute();
-r.app.renderRoute(); r.app.renderRoute(); r.app.renderRoute();
-ok('and three navigations in a row render three times and arm nothing',
-  [r.calls.renders, r.timers.length], [3, 0]);
-
-// The CSS half: with the machinery gone, a screen must still not animate itself
-// in. A rule that animates .screen is the stutter back under a new name.
+// The CSS half: one token block, reveals and growth only when motion is allowed,
+// and the reduce block switches them off.
 const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+ok('one token block at the top defines type, spacing, radius, colour and motion',
+  /Design tokens - type, spacing, radius, colour and motion/.test(css)
+  && /--text-base: 15px/.test(css) && /--space-4: 16px/.test(css)
+  && /--radius-card: 8px/.test(css) && /--accent: #157A4A/.test(css)
+  && /--dur-reveal: 0\.5s/.test(css), true);
+ok('no previously scattered transition timing is left as a raw duration',
+  (() => {
+    const decls = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|[;{\s])(?:transition|animation)[^:]*:\s*([^;}]+)/g)].map(m => m[1]);
+    return decls.filter(v => /(?:^|[\s(])(?!0\.01ms)\d*\.?\d+(?:s|ms)\b/.test(v));
+  })(), []);
 ok('no rule animates the screen as it arrives',
   /^\.screen\s*\{[^}]*animation\s*:/m.test(css), false);
-ok('and the staggered-children rules are gone', /\.screen\.stagger/.test(css), false);
-ok('and the view-transition pseudo-elements are gone',
-  /::view-transition|view-transition-name|centsVt/.test(css), false);
-// countUp is in here for the same reason, from the other direction: it was an
-// entry animation on a figure INSIDE the dashboard, so it replayed on every
-// switch back to the Home tab rather than on the route change itself.
-ok('and no keyframes are left named for an entry animation',
+ok('the view-transition pseudo-elements carry the page transition',
+  /::view-transition-old\(root\)/.test(css) && /::view-transition-new\(root\)/.test(css), true);
+ok('and no keyframes are named for the retired entry animations',
   /@keyframes (riseIn|centsVt|countUp)/.test(css), false);
-// screenIn survives on purpose: the things that appear INTO a screen that is
-// already there (the bulk bar, an empty state) still fade in.
+ok('new motion is off under reduced motion',
+  /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.motion-reveal \{ opacity: 1; transform: none; \}/.test(css)
+  && /@media \(prefers-reduced-motion: no-preference\)/.test(css), true);
 ok('screenIn is still there for the things that appear into a screen',
   /@keyframes screenIn/.test(css) && /\.bulk-bar \{ animation: screenIn/.test(css), true);
 
@@ -265,12 +271,15 @@ ok('screenIn is still there for the things that appear into a screen',
 // slice comes off `css` and only then has its comments removed.
 const rulesOf = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '');
 const cssRules = rulesOf(css);
-const menuSection = rulesOf(css.slice(css.indexOf('Animated drill-down menu'), css.indexOf('Visual polish')));
+const menuSection = rulesOf(css.slice(css.indexOf('Animated drill-down menu'), css.indexOf('Motion polish')));
 ok('the menu section was found in styles.css', menuSection.length > 800, true);
 const menuDecls = [...menuSection.matchAll(/(?:^|[;{\s])(?:animation|animation-name|transition|animation-delay):([^;}]+)/g)].map(m => m[1]);
-const menuDurations = menuDecls.flatMap(v => [...v.matchAll(/(\d*\.?\d+)s(?![a-z])/g)].map(m => Number(m[1])));
-ok('and it declares motion durations at all', menuDurations.length >= 6, true);
-ok('every duration in the menu is inside a 0.2s budget', menuDurations.filter(d => d > 0.2), []);
+const durationTokens = { '--dur-fast': 0.12, '--dur-base': 0.15, '--dur-slow': 0.2 };
+const menuTokenDurs = menuDecls.flatMap(v => [...v.matchAll(/--dur-[a-z]+/g)].map(m => durationTokens[m[0]]));
+const menuRawDurs = menuDecls.flatMap(v => [...v.matchAll(/(\d*\.?\d+)s(?![a-z])/g)].map(m => Number(m[1])));
+ok('and it declares motion durations at all', menuTokenDurs.length + menuRawDurs.length >= 6, true);
+ok('every duration in the menu is inside a 0.2s budget',
+  [...menuTokenDurs, ...menuRawDurs].filter(d => d === undefined || d > 0.2), []);
 ok('the rows no longer animate in on their own', /menuRowIn|\.menu-level\.shown/.test(cssRules), false);
 ok('and nothing in the menu is staggered', /nth-child\(\d+\)\s*\{\s*animation-delay/.test(cssRules), false);
 ok('and app.js no longer arms a per-row entrance', /classList\.add\('shown'\)/.test(src), false);

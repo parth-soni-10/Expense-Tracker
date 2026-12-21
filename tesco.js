@@ -1088,8 +1088,8 @@ export function screenTesco(ctx) {
     // Two decimals, because a holiday balance is read against a payslip - "2.4h"
     // leaves the reader to decide whether that is 2.40 or 2.04.
     const hoursText = (v) => `${r2(Number(v) || 0).toFixed(2)}h`;
-    const valueEl = $('div', { class: 'display-num', style: 'font-size:28px;line-height:1.1;margin-top:2px;' });
-    const incomeValueEl = $('div', { class: 'display-num', style: 'font-size:28px;line-height:1.1;margin-top:2px;' });
+    const valueEl = $('div', { class: 'display-num countup', 'data-countup-key': 'tesco-holiday-hours', style: 'font-size:28px;line-height:1.1;margin-top:2px;' });
+    const incomeValueEl = $('div', { class: 'display-num countup', 'data-countup-key': 'tesco-holiday-income', style: 'font-size:28px;line-height:1.1;margin-top:2px;' });
     const incomeNoteEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:4px;' });
     const incomeBtn = $('button', {
       type: 'button', class: 'btn-link', style: 'font-size:12px;margin-top:4px;padding:0;',

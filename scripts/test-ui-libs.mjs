@@ -530,7 +530,7 @@ for (const file of tinyFiles) {
 }
 ok('no shipped stylesheet or module declares visible text under 12px', tinyDecls, []);
 ok('the eyebrow label is sentence case at 13px',
-  /\.eyebrow\s*\{[^}]*font-size:\s*13px;[^}]*letter-spacing:\s*0;[^}]*text-transform:\s*none;/.test(cssSrc), true);
+  /\.eyebrow\s*\{[^}]*font-size:\s*(?:13px|var\(--text-sm\));[^}]*letter-spacing:\s*0;[^}]*text-transform:\s*none;/.test(cssSrc), true);
 ok('the toast host is inline in the screen flow, not fixed over the page',
   /\.toast-host\s*\{[^}]*display:\s*flex;[^}]*width:\s*100%;/.test(cssSrc)
   && !/\.toast-host\s*\{[^}]*position:\s*fixed/.test(cssSrc)

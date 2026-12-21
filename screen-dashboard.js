@@ -17,7 +17,7 @@ import {
   holidayBalance, iconSpan, isBudgetIncomeEntry, isBudgetSpendingEntry, isNarrow, isTiny,
   isoLocal, localDateKey, methodById, methodIsHidden, methodLabel, methodShort, monthKey,
   monthLabel, monthNumbersCard, monthSummary, offsetDateKey, openBudgetDetails, openEdit, openNewRecurring,
-  openRecurringManager, openSettings, openSplitEditor, openVoucherEditor, paidRecurring, paintFigure,
+  openRecurringManager, openSettings, openSplitEditor, openVoucherEditor, paidRecurring, paintFigure, withViewTransition,
   parseAmount, payRecurringOn, persist, recurringMenuButton, recurringSuggestionCard,
   refreshTescoPay, render, renderAccountBalanceRows, renderBalanceEditorRow, resync, roundMoney, setAlertDismissed,
   skipRecurring, state, tescoReceivedByDate, tescoThursdayIncome, thursdaysInMonth, toast,
@@ -56,9 +56,11 @@ function buildCashFlowCard() {
       type: 'button', class: 'dash-period-btn', 'data-cashflow-period': p.id,
       'aria-pressed': p.id === period ? 'true' : 'false',
       onClick: () => {
-        period = p.id;
-        for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.cashflowPeriod === period ? 'true' : 'false');
-        paint();
+        withViewTransition(() => {
+          period = p.id;
+          for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.cashflowPeriod === period ? 'true' : 'false');
+          paint();
+        });
       },
     }, p.label);
     return btn;
@@ -82,12 +84,12 @@ function buildCashFlowCard() {
     }
     const max = cashFlowMax(buckets) || 1;
     const plot = $('div', {
-      class: 'cf-plot', role: 'img',
+      class: 'cf-plot', 'data-grow-key': 'cashflow', role: 'img',
       'aria-label': `Cash flow by ${period === '6w' ? 'week' : 'month'} from ${buckets[0].label} to ${buckets[buckets.length - 1].label}. Income ${fmt(totals.income)}, spending ${fmt(totals.spending)}.`,
     }, ...buckets.map((b) => $('div', { class: 'cf-col' },
       $('div', { class: 'cf-bars' },
-        $('div', { class: 'cf-bar is-income', style: `height:${(b.income / max) * 100}%`, title: `${b.label}: income ${fmt(b.income)}` }),
-        $('div', { class: 'cf-bar is-spending', style: `height:${(b.spending / max) * 100}%`, title: `${b.label}: spending ${fmt(b.spending)}` }),
+        $('div', { class: 'cf-bar is-income', 'data-grow': 'bar', style: `height:${(b.income / max) * 100}%`, title: `${b.label}: income ${fmt(b.income)}` }),
+        $('div', { class: 'cf-bar is-spending', 'data-grow': 'bar', style: `height:${(b.spending / max) * 100}%`, title: `${b.label}: spending ${fmt(b.spending)}` }),
       ),
       $('div', { class: 'cf-label' }, b.label),
     )));
@@ -264,12 +266,12 @@ export function screenDashboard() {
     ),
     $('div', { class: 'card dash-summary-card' },
       $('div', { class: 'eyebrow' }, 'Income this month'),
-      $('div', { class: 'dash-summary-value' }, fmt(incomeSum)),
+      $('div', { class: 'dash-summary-value' }, $('span', { class: 'countup', 'data-countup-key': 'dash-income' }, fmt(incomeSum))),
       $('div', { class: 'muted dash-summary-note' }, incomeOnly.length ? `${incomeOnly.length} income entr${incomeOnly.length === 1 ? 'y' : 'ies'} this month` : 'No income logged this month'),
     ),
     $('div', { class: 'card dash-summary-card is-dark' },
       $('div', { class: 'eyebrow' }, 'Net this month'),
-      $('div', { class: 'dash-summary-value' }, fmt(monthNet)),
+      $('div', { class: 'dash-summary-value' }, $('span', { class: 'countup', 'data-countup-key': 'dash-net' }, fmt(monthNet))),
       $('div', { class: 'dash-summary-note' }, 'spending minus income'),
     ),
   );
@@ -571,7 +573,7 @@ export function screenDashboard() {
     const target = +catTargets[cat] || 0;
     const over = target > 0 && cents(val) > cents(target);
     const rightEl = $('div', { style: 'display:flex;align-items:center;gap:8px;' });
-    const barEl = $('div', { style: 'height:100%;border-radius:99px;transition:width .5s cubic-bezier(0.2,0.8,0.2,1);' });
+    const barEl = $('div', { 'data-grow': 'bar-x', style: 'height:100%;border-radius:99px;transition:width .5s cubic-bezier(0.2,0.8,0.2,1);' });
     const paintBar = () => {
       barEl.style.width = (target > 0 ? Math.min(100, (val / target) * 100) : cats[0][1] > 0 ? (val / cats[0][1]) * 100 : 0) + '%';
       barEl.style.background = over ? 'var(--negative)' : catBarGradient(cat);
@@ -633,16 +635,16 @@ export function screenDashboard() {
   const RING_R = 42;
   const RING_C = 2 * Math.PI * RING_R;
   const ringOffset = RING_C * (1 - pace.clampedPct / 100);
-  const ring = $('div', { class: 'dash-pace-ring' },
+  const ring = $('div', { class: 'dash-pace-ring', 'data-grow-key': 'pace-ring' },
     $('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': pace.hasBudget ? `${Math.round(pace.pct)}% of the monthly budget spent` : 'No monthly budget set' },
       $('circle', { class: 'dash-ring-track', cx: '60', cy: '60', r: String(RING_R), fill: 'none' }),
       pace.hasBudget ? $('circle', {
-        class: 'dash-ring-fill' + (pace.over ? ' is-over' : ''), cx: '60', cy: '60', r: String(RING_R), fill: 'none',
+        class: 'dash-ring-fill' + (pace.over ? ' is-over' : ''), 'data-grow': 'ring', cx: '60', cy: '60', r: String(RING_R), fill: 'none',
         transform: 'rotate(-90 60 60)', 'stroke-dasharray': `${RING_C} ${RING_C}`, 'stroke-dashoffset': String(ringOffset),
       }) : null,
     ),
     $('div', { class: 'dash-pace-ring-center' },
-      $('div', { class: 'dash-pace-ring-pct display-num' }, pace.hasBudget ? `${Math.round(pace.pct)}%` : '—'),
+      $('div', { class: 'dash-pace-ring-pct display-num countup', 'data-countup-key': 'dash-pace-pct' }, pace.hasBudget ? `${Math.round(pace.pct)}%` : '—'),
       $('div', { class: 'muted', style: 'font-size:12px;' }, pace.hasBudget ? 'of budget' : 'No budget'),
     ),
   );
@@ -656,7 +658,7 @@ export function screenDashboard() {
       onClick: (ev) => openBudgetDetails({ key, budget, spent: expenseSum, income: incomeSum, cats, daysLeft, totalDays, opener: ev.currentTarget }),
     }, 'Budget details')
     : null;
-  const paceCard = $('div', { class: 'card dash-pace-card', id: 'dash-pace' },
+  const paceCard = $('div', { class: 'card dash-pace-card', id: 'dash-pace', 'data-grow-key': 'pace-chart' },
     $('div', { class: 'dash-card-head' },
       $('div', null,
         $('div', { class: 'eyebrow' }, 'Monthly pace'),
