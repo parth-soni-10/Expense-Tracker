@@ -43,6 +43,7 @@ _headers
 # The guard suite: laptop-run, and its scripts read the deploy's own config.
 scripts/
 testing/
+tests/
 
 # Unused README imagery, and the docs themselves: they carry the install steps,
 # the secret names and the hosting model. The manifest screenshot
