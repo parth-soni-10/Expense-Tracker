@@ -7353,11 +7353,8 @@ function openSettings() {
 }
 
 // ---------- modal: Tesco paper vouchers ----------
-// Vouchers are 15c and 25c stamps plus an optional custom euro amount. The
-// counters mirror the cash breakdown (minus, count, plus, subtotal); the euro
-// total is what the pill, the notice and the threshold all read. Saving never
-// touches any balance; the only side effect is a toast when the amount crosses
-// above the alert threshold (voucherLimit()).
+// Vouchers are 15c and 25c stamps plus one custom euro amount; every counter
+// row can be swiped away with an Undo pill inside the modal.
 function openVoucherEditor() {
   const counts = voucherCounts();
   // A document saved before the counters existed only has a euro total. Show
@@ -7367,13 +7364,14 @@ function openVoucherEditor() {
     if (legacy > 0) counts.custom = legacy;
   }
   let amount = voucherTotalFromCounts(counts);
+  let undoTimer = null;
 
   const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tesco paper vouchers', tabindex: '-1', style: 'max-width:420px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
 
-  const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); render(); };
+  const close = () => { if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; } document.removeEventListener('keydown', onEsc, true); bg.remove(); render(); };
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
 
@@ -7407,10 +7405,27 @@ function openVoucherEditor() {
     }
   };
   const stepBtn = (label, text, onClick) => $('button', { type: 'button', style: 'width:32px;height:32px;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer;font-size:15px;display:inline-flex;align-items:center;justify-content:center;', 'aria-label': label, onClick }, text);
+  const undoBar = $('div', { class: 'toast', role: 'status', style: 'margin:0 auto;display:none;' });
+  const showUndo = (text, restore) => {
+    if (undoTimer) clearTimeout(undoTimer);
+    const undoBtn = $('button', { type: 'button', class: 'toast-undo', onClick: () => {
+      if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
+      undoBar.style.display = 'none';
+      restore();
+    } }, 'Undo');
+    undoBar.replaceChildren($('span', null, text), undoBtn);
+    undoBar.style.display = 'flex';
+    undoTimer = setTimeout(() => { undoBar.style.display = 'none'; undoTimer = null; }, 6000);
+  };
+  const rowStyle = 'display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);';
+  const labelStyle = 'font-size:14px;font-weight:500;width:50px;';
+  const subStyle = 'font-size:12px;width:62px;text-align:right;';
+  const swipeProps = (label) => ({ 'data-swipe-row': '', 'data-swipe-label': label });
+  const deleteBtn = (label, onClick) => $('button', { type: 'button', 'data-swipe-action': '', 'data-swipe-label': 'Delete', 'data-swipe-tone': 'danger', 'aria-label': `Delete ${label} row`, style: 'display:none;', onClick }, 'Delete');
   const rows = VOUCHER_DENOMS.map(d => {
     const key = d.key;
     const countEl = $('span', { style: 'min-width:24px;text-align:center;font-weight:500;' }, String(counts[key]));
-    const subEl = $('span', { class: 'muted', style: 'font-size:12px;width:62px;text-align:right;' }, fmt(roundMoney(counts[key] * d.cents / 100)));
+    const subEl = $('span', { class: 'muted', style: subStyle }, fmt(roundMoney(counts[key] * d.cents / 100)));
     rowRefreshers.push(() => {
       countEl.textContent = String(counts[key]);
       subEl.textContent = fmt(roundMoney(counts[key] * d.cents / 100));
@@ -7424,23 +7439,64 @@ function openVoucherEditor() {
       counts[key]++;
       refresh(before);
     });
-    return $('div', { style: 'display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);' },
-      $('span', { style: 'font-size:14px;font-weight:500;width:50px;' }, d.label),
+    const row = $('div', { style: rowStyle, ...swipeProps(`${d.label} row actions`) },
+      $('span', { style: labelStyle }, d.label),
       $('div', { style: 'display:flex;align-items:center;gap:10px;' }, decr, countEl, incr),
       subEl,
+      deleteBtn(d.label, () => {
+        const prev = counts[key];
+        const wrap = row.closest('.sr-row') || row;
+        wrap.hidden = true;
+        counts[key] = 0;
+        refresh();
+        showUndo(`${d.label} vouchers removed.`, () => {
+          counts[key] = prev;
+          wrap.hidden = false;
+          refresh();
+        });
+      }),
     );
+    return row;
   });
-  // One custom amount is enough: any euro figure the stamps cannot make. The
-  // row refresher writes it back only while the box is not focused, so typing
-  // "1." is not rewritten to "1.00" under the caret.
-  const customInput = $('input', { type: 'text', inputmode: 'decimal', value: counts.custom ? counts.custom.toFixed(2) : '', placeholder: '0.00', 'aria-label': 'Custom voucher amount in euros', autocomplete: 'off', style: 'width:110px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:8px 10px;transition:border-color .15s;', onFocus: (e) => e.target.select(), onInput: (e) => {
+  // Custom row: minus/plus step by one euro; typing still edits it.
+  const customInput = $('input', { type: 'text', inputmode: 'decimal', value: counts.custom ? counts.custom.toFixed(2) : '', placeholder: '0.00', 'aria-label': 'Custom voucher amount in euros', autocomplete: 'off', style: 'width:74px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:14px;text-align:center;padding:5px 4px;transition:border-color .15s;', onFocus: (e) => e.target.select(), onInput: (e) => {
     const parsed = parseAmount(e.target.value);
     counts.custom = Number.isFinite(parsed) && parsed > 0 ? roundMoney(Math.min(parsed, MAX_ENTRY_AMOUNT)) : 0;
     refresh();
   }, onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
+  const customSubEl = $('span', { class: 'muted', style: subStyle }, fmt(counts.custom));
   rowRefreshers.push(() => {
     if (document.activeElement !== customInput) customInput.value = counts.custom ? counts.custom.toFixed(2) : '';
+    customSubEl.textContent = fmt(counts.custom);
   });
+  const customDecr = stepBtn('One euro less custom voucher amount', '−', () => {
+    const before = amount;
+    if (counts.custom > 0) { counts.custom = roundMoney(Math.max(0, counts.custom - 1)); refresh(before); }
+  });
+  const customIncr = stepBtn('One euro more custom voucher amount', '+', () => {
+    const before = amount;
+    counts.custom = roundMoney(Math.min(MAX_ENTRY_AMOUNT, counts.custom + 1));
+    refresh(before);
+  });
+  const customRow = $('div', { style: rowStyle, ...swipeProps('Custom amount row actions') },
+    $('span', { style: labelStyle }, 'Custom'),
+    $('div', { style: 'display:flex;align-items:center;gap:10px;' }, customDecr, customInput, customIncr),
+    customSubEl,
+    deleteBtn('custom amount', () => {
+      const prev = counts.custom;
+      const wrap = customRow.closest('.sr-row') || customRow;
+      wrap.hidden = true;
+      counts.custom = 0;
+      customInput.value = '';
+      refresh();
+      showUndo('Custom amount removed.', () => {
+        counts.custom = prev;
+        customInput.value = prev ? prev.toFixed(2) : '';
+        wrap.hidden = false;
+        refresh();
+      });
+    }),
+  );
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
     $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, 'Tesco paper vouchers'),
@@ -7448,19 +7504,12 @@ function openVoucherEditor() {
   ));
   modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-bottom:12px;' },
     $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Total euro value of paper vouchers on hand. This is only a reminder - it never affects your balance.'),
-    $('div', { style: 'display:flex;flex-direction:column;' }, ...rows,
-      $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0 2px;' },
-        $('span', { style: 'font-size:14px;font-weight:500;' }, 'Custom amount'),
-        $('div', { style: 'display:flex;align-items:center;gap:6px;' },
-          customInput,
-          $('span', { class: 'muted', style: 'font-size:12px;' }, 'euros'),
-        ),
-      ),
-    ),
+    $('div', { style: 'display:flex;flex-direction:column;' }, ...rows, customRow),
     $('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--line);' },
       $('span', { class: 'eyebrow' }, 'Total vouchers'),
       totalEl,
     ),
+    undoBar,
     warnEl,
     $('div', { style: 'display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px;' },
       $('span', { style: 'font-size:12px;color:var(--muted);' }, 'Warn me above'),
