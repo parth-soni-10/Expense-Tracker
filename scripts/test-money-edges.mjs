@@ -174,6 +174,18 @@ const okTrue = (label, condition) => condition ? pass++ : fails.push(label);
     && /key: '15', cents: 15, label: '15c'/.test(appSrc) && /key: '25', cents: 25, label: '25c'/.test(appSrc)
     && /Custom voucher amount in euros/.test(appSrc) && /Total vouchers/.test(appSrc)
     && /state\.settings\.tescoVoucherCounts = \{/.test(appSrc));
+  okTrue('the custom amount is its own counter row with minus/plus one euro and swipe delete',
+    /const customRow = \$\('div', \{ style: rowStyle, \.\.\.swipeProps\('Custom amount row actions'\) \}/.test(appSrc)
+    && /customDecr, customInput, customIncr/.test(appSrc)
+    && /One euro less custom voucher amount/.test(appSrc)
+    && /One euro more custom voucher amount/.test(appSrc)
+    && /counts\.custom \+ 1/.test(appSrc) && /counts\.custom - 1/.test(appSrc)
+    && /counts\.custom = 0;\s+customInput\.value = ''/.test(appSrc)
+    && /showUndo\('Custom amount removed\.'/.test(appSrc));
+  okTrue('every voucher counter row can be swiped away and undone',
+    /deleteBtn\(d\.label,/.test(appSrc) && /deleteBtn\('custom amount',/.test(appSrc)
+    && /'data-swipe-row': ''/.test(appSrc) && /'data-swipe-action': ''/.test(appSrc)
+    && /showUndo\(`\$\{d\.label\} vouchers removed\.`/.test(appSrc));
 }
 
 // ============================================================
