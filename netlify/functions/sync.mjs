@@ -108,7 +108,12 @@ const VALID_TYPES = new Set(['expense', 'credit', 'transfer', 'note']);
 const BASE_METHODS = METHODS.map(method => method.id);
 const BASE_CATEGORIES = new Set(['gro', 'travel', 'misc', 'rent', 'GC']);
 const BALANCE_METHODS = ['AIB', 'Revolut', 'RS', 'TG', 'LG', 'AG'];
-const VALID_COIN_KEYS = new Set(['5', '2', '1', '0.5', '0.2', '0.1', '0.05']);
+// The €5-and-smaller rows the cash breakdown offers today, plus the €50/€20/€10
+// keys older documents still carry. The client drops those three on load (the
+// rows are gone), but the cloud must still read and accept a copy that has
+// them: rejecting the whole document reported it as malformed and left the
+// existing ledger unreadable and unsaveable.
+const VALID_COIN_KEYS = new Set(['50', '20', '10', '5', '2', '1', '0.5', '0.2', '0.1', '0.05']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // The Tesco Pay tab's own bounds (storage.js). A payload above them would be
 // trimmed by the client on the next load, so it is refused here instead of

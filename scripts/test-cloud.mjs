@@ -673,6 +673,73 @@ check('and the on-demand mirror check answers unconfigured, not an error',
 for (const [name, value] of savedMirrorEnv) if (value === undefined) delete process.env[name]; else process.env[name] = value;
 gh.broken = null;
 
+// ---- older coin keys and yesterday's voucher counts still sync ------------
+// The cash breakdown lost its €50/€20/€10 rows and gained voucher stamp
+// counts. A cloud copy saved before that still carries the three old coin keys,
+// and the validator that dropped them refused the whole document: GET answered
+// malformed, which the app shows as "malformed cloud data". Both the old shape
+// and the new settings must read and save normally; a genuinely unknown or
+// non-integer coin count is still refused.
+const compatSha = (await (await call('GET')).json()).sha;
+const legacyCoinLedger = {
+  ...edited,
+  settings: {
+    monthlyBudget: 950,
+    coins: { '50': 0, '20': 0, '10': 0, '5': 4, '2': 1, '1': 2, '0.5': 2, '0.2': 2, '0.1': 7, '0.05': 7 },
+  },
+};
+const legacyPush = await call('PUT', { content: legacyCoinLedger, sha: compatSha });
+const legacyPushBody = await legacyPush.json();
+check('a ledger with the old €50/€20/€10 coin keys is accepted',
+  legacyPush.status === 200 && !!legacyPushBody.sha, `${legacyPush.status} ${JSON.stringify(legacyPushBody)}`);
+const legacyBack = await (await call('GET')).json();
+check('and reads back without being reported malformed',
+  legacyBack.malformed === false && legacyBack.content?.settings?.coins?.['50'] === 0,
+  JSON.stringify({ malformed: legacyBack.malformed, coins: legacyBack.content?.settings?.coins }));
+const voucherLedger = {
+  ...edited,
+  settings: { monthlyBudget: 950, tescoVouchers: 3.2, tescoVoucherCounts: { '15': 3, '25': 5, custom: 1.5 } },
+};
+const voucherPush = await call('PUT', { content: voucherLedger, sha: legacyBack.sha });
+const voucherPushBody = await voucherPush.json();
+check('the voucher counts yesterday\u2019s editor writes are accepted',
+  voucherPush.status === 200 && !!voucherPushBody.sha, `${voucherPush.status} ${JSON.stringify(voucherPushBody)}`);
+const voucherBack = await (await call('GET')).json();
+check('and that copy reads back usable too', voucherBack.malformed === false, String(voucherBack.malformed));
+// The client validator must keep the entries of that older copy while it drops
+// the removed rows (pinned in test-money-edges); here the point is that the
+// copy is read, not refused.
+const { validateState } = await import(REPO + '/storage.js');
+const usable = validateState(legacyCoinLedger);
+check('yesterday\u2019s client still opens the old cloud content',
+  Array.isArray(usable.entries) && usable.entries.length === legacyCoinLedger.entries.length
+    && usable.settings.coins['5'] === 4 && usable.settings.coins['50'] === undefined,
+  JSON.stringify({ entries: usable.entries?.length, coins: usable.settings?.coins }));
+const unknownCoin = await call('PUT', {
+  content: { ...edited, settings: { monthlyBudget: 950, coins: { '3': 1 } } },
+  sha: voucherBack.sha,
+});
+check('a coin key that never existed is still refused', unknownCoin.status === 400, String(unknownCoin.status));
+const fractionalCoin = await call('PUT', {
+  content: { ...edited, settings: { monthlyBudget: 950, coins: { '5': 1.5 } } },
+  sha: voucherBack.sha,
+});
+check('a fractional coin count is still refused', fractionalCoin.status === 400, String(fractionalCoin.status));
+// A copy already stored that the validator refuses (here: an unknown coin key)
+// must still come back as malformed, not silently accepted.
+const goodRecord = storedRecord('cents-cloud', DOC_KEY);
+backing.get('cents-cloud').set(DOC_KEY, JSON.stringify({
+  ...goodRecord,
+  version: 'malformed-version',
+  content: { ...edited, settings: { monthlyBudget: 950, coins: { '3': 1 } } },
+}));
+const badStored = await (await call('GET')).json();
+check('a truly malformed cloud copy is still reported malformed',
+  badStored.malformed === true, JSON.stringify(badStored.malformed));
+backing.get('cents-cloud').set(DOC_KEY, JSON.stringify(goodRecord));
+const restored = await (await call('GET')).json();
+check('and the good copy is readable again', restored.malformed === false, String(restored.malformed));
+
 // ---- feedback: the one route that writes a raw, expiring key -----------------
 // It is the app's only public write and its only key that is SUPPOSED to
 // vanish, so both halves are pinned: what lands in KV (prefix, shape, TTL) and
