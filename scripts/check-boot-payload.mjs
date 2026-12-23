@@ -73,8 +73,12 @@ const DEFERRED_MODULES = ['/tesco.js', '/insights.js'];
 // change that happened to fit under it. 826 KB leaves a shell-sized change some
 // room and is still an order of magnitude below one lazy screen, so the thing
 // this guard exists to catch - a new EAGER IMPORT - still fails on the first
-// push rather than months later.
-const BOOT_JS_BUDGET = 826 * 1024;
+// push rather than months later. It moved to 848 KB for the Fenris dashboard
+// redesign: screen-dashboard.js (on the boot path) grew 15 KB with the hero,
+// goal card, curve chart, transaction table and skeleton markup it draws, so
+// the closure measured 841 KB - still "the shell and arithmetic", no new
+// module, and the deferred set is unchanged.
+const BOOT_JS_BUDGET = 848 * 1024;
 
 /** Every static dependency of a module's own text: `import … from 'x'`,
  *  `import 'x'` and `export … from 'x'` (a re-export loads the module just as
