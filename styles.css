@@ -823,6 +823,316 @@ body[data-dashboard] .app-header { padding-bottom: 16px; margin-bottom: 18px; }
 .dash-pace-cats { min-width: 0; }
 .recent-list { --tl-ink: var(--ink); --tl-muted: var(--muted); --tl-line: var(--line); --tl-hover: var(--bg-deep); --tl-in: var(--positive); --tl-out: var(--negative); }
 
+/* ── Fenris dashboard skin ────────────────────────────────────────────────
+   The dashboard follows Sheikh Shihab's "Fenris" AI finance dashboard concept
+   (Dribbble shot 28000044, 22 Dec 2026): a light grey page, white cards with
+   large radii and soft shadows, near-black text, small grey labels, a pill
+   tab bar, a soft orange-to-green hero glow and hatched budget bars. Every
+   number on it is real cents data. Component ideas from uispace.dev (MIT,
+   Zernonia) - pill tabs, sparkline, skeleton shimmer and the data table - are
+   rebuilt here in plain HTML/CSS/SVG; the registry's web build needs
+   @uispace/core and animejs through a bundler, so no uispace file is copied.
+   The sidebar (desktop) and bottom navigation (phone) stay as they are. */
+body[data-dashboard] {
+  --bg: #F6F6F6;
+  --dash-warm: #C84214;
+  --dash-warm-soft: #FBEDE4;
+  --dash-green-soft: #E9F4EE;
+  --dash-radius: 22px;
+  --dash-shadow: 0 1px 2px rgba(16, 16, 12, 0.04), 0 12px 32px rgba(16, 16, 12, 0.06);
+}
+body[data-dashboard] .card {
+  border: 1px solid rgba(16, 16, 12, 0.05);
+  border-radius: var(--dash-radius);
+  box-shadow: var(--dash-shadow);
+}
+body[data-dashboard] .dash-side-inner {
+  border-color: rgba(16, 16, 12, 0.05);
+  border-radius: var(--dash-radius);
+  box-shadow: var(--dash-shadow);
+}
+
+/* Top bar: title, pill tab bar, budget + New entry, context chips. */
+body[data-dashboard] .dash-topbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 18px;
+}
+body[data-dashboard] .dash-topbar-head { grid-column: 1; }
+body[data-dashboard] .dash-title { margin: 2px 0 0; font-size: clamp(24px, 2.4vw, 30px); }
+.dash-pill-tabs {
+  grid-column: 2; justify-self: center;
+  display: flex; align-items: center; gap: 2px; padding: 4px;
+  max-width: 100%; overflow-x: auto; scrollbar-width: none;
+  border-radius: 999px; background: #ECECE7;
+}
+.dash-pill-tabs::-webkit-scrollbar { display: none; }
+.dash-pill-tab {
+  flex: 0 0 auto; min-height: 36px; padding: 7px 14px;
+  border: none; border-radius: 999px; background: transparent;
+  color: var(--muted); font: inherit; font-size: 13px; font-weight: 500;
+  white-space: nowrap; cursor: pointer;
+  transition: background var(--dur-base), color var(--dur-base);
+}
+.dash-pill-tab:hover { color: var(--ink); }
+.dash-pill-tab.is-active { background: var(--ink); color: #FFFFFF; font-weight: 600; }
+.dash-pill-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body[data-dashboard] .dash-topbar-actions { grid-column: 3; justify-content: flex-end; }
+body[data-dashboard] .dash-context { grid-column: 1 / -1; flex-basis: auto; margin: 0; }
+@media (max-width: 900px) {
+  body[data-dashboard] .dash-topbar { grid-template-columns: minmax(0, 1fr); }
+  body[data-dashboard] .dash-topbar-head,
+  body[data-dashboard] .dash-pill-tabs,
+  body[data-dashboard] .dash-topbar-actions,
+  body[data-dashboard] .dash-context { grid-column: 1; }
+  body[data-dashboard] .dash-pill-tabs { justify-self: stretch; justify-content: flex-start; }
+  body[data-dashboard] .dash-topbar-actions { justify-content: flex-start; }
+}
+
+/* Row 1: the balance hero, Income and Expense. */
+body[data-dashboard] .dash-summary-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px;
+}
+@media (min-width: 720px) {
+  body[data-dashboard] .dash-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body[data-dashboard] .dash-hero-card { grid-column: 1 / -1; }
+}
+@media (min-width: 1080px) {
+  body[data-dashboard] .dash-summary-grid { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1fr); }
+  body[data-dashboard] .dash-hero-card { grid-column: auto; }
+}
+.dash-hero-card {
+  position: relative; overflow: hidden; min-width: 0;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 22px 24px 20px; background: #FFFDFB;
+}
+.dash-hero-card > .dash-hero-glow,
+.dash-hero-card > .dash-hero-dots { position: absolute; z-index: 0; }
+.dash-hero-glow {
+  inset: -20%; pointer-events: none;
+  background:
+    radial-gradient(46% 62% at 8% 92%, rgba(240, 124, 52, 0.70), rgba(240, 124, 52, 0) 72%),
+    radial-gradient(48% 64% at 92% 8%, rgba(43, 155, 100, 0.58), rgba(43, 155, 100, 0) 72%),
+    radial-gradient(42% 52% at 54% 54%, rgba(255, 255, 255, 0.60), rgba(255, 255, 255, 0) 70%);
+}
+.dash-hero-dots {
+  right: 10px; top: 44px; width: 78px; height: 78px; opacity: 0.38; pointer-events: none;
+  background-image: radial-gradient(rgba(22, 23, 18, 0.32) 1.2px, transparent 1.3px);
+  background-size: 12px 12px;
+}
+.dash-hero-card > * { position: relative; z-index: 1; }
+.dash-hero-card > .dash-hero-glow,
+.dash-hero-card > .dash-hero-dots { position: absolute; z-index: 0; }
+.dash-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dash-hero-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.dash-hero-mark {
+  width: 28px; height: 28px; flex-shrink: 0; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.72); color: var(--ink);
+}
+.dash-hero-mark svg { width: 16px; height: 16px; display: block; }
+.dash-hero-chip { font-size: 12px; font-weight: 500; color: var(--ink); padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.62); white-space: nowrap; }
+.dash-hero-figure { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
+.dash-hero-balance {
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-size: clamp(34px, 4.2vw, 52px); line-height: 1.02; font-weight: 600;
+  letter-spacing: -0.03em; color: var(--ink); overflow-wrap: anywhere;
+}
+.dash-hero-balance.is-negative { color: var(--negative); }
+.dash-hero-sub { font-size: 12px; color: #51514B; }
+.dash-hero-spark { align-self: flex-end; width: 170px; max-width: 100%; height: 46px; margin-top: -2px; color: var(--ink); }
+.dash-summary-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 20px 20px 18px; }
+.dash-mini-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dash-card-icon {
+  width: 28px; height: 28px; flex-shrink: 0; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--bg-deep); color: var(--ink);
+}
+.dash-card-icon svg { width: 15px; height: 15px; display: block; }
+.dash-card-icon.is-income { background: var(--dash-green-soft); color: var(--positive); }
+.dash-card-icon.is-expense { background: var(--dash-warm-soft); color: var(--dash-warm); }
+.dash-mini-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: var(--ink); }
+.dash-mini-period { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.dash-mini-figure {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-size: clamp(26px, 2.6vw, 34px); line-height: 1.08; font-weight: 600;
+  letter-spacing: -0.02em; min-width: 0; overflow-wrap: anywhere;
+}
+.dash-summary-budget { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.dash-mini-row { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; min-height: 46px; }
+.dash-mini-pct { font-size: 20px; line-height: 1; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.dash-mini-pct-label { font-size: 12px; margin-right: auto; }
+.dash-mini-bars { display: inline-flex; align-items: flex-end; gap: 4px; height: 44px; margin-left: auto; }
+.dash-mini-bar { display: block; width: 5px; border-radius: 3px 3px 1px 1px; background: var(--line); }
+.dash-mini-bar.is-now { background: var(--positive); }
+.dash-mini-bar:nth-last-child(2) { background: color-mix(in srgb, var(--positive) 55%, var(--line)); }
+.dash-expense-area { width: 118px; height: 44px; margin-left: auto; overflow: visible; }
+.dash-summary-note { font-size: var(--text-xs); line-height: 1.4; }
+.dash-budget-meter { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+.dash-budget-track {
+  position: relative; height: 16px; border-radius: 8px;
+  border: 1px solid #ECECE8; background-color: #F4F4F1;
+  background-image: repeating-linear-gradient(135deg, #E3E3DC 0 2px, transparent 2px 7px);
+}
+.dash-budget-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; background: var(--dash-warm); max-width: 100%; }
+.dash-budget-fill.is-over { background: var(--negative); }
+.dash-budget-marker { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--ink); }
+.dash-budget-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.dash-budget-state { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--ink); }
+.dash-budget-state .icon { display: inline-flex; }
+.dash-budget-state .icon svg { width: 14px; height: 14px; display: block; }
+.dash-budget-state.is-over { color: var(--negative); }
+
+/* Row 2: Goals (black featured card + category progress) beside cash flow. */
+.dash-row-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+@media (min-width: 1080px) { .dash-row-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: stretch; } }
+.dash-row-2 > * { min-width: 0; }
+body[data-dashboard] .dash-pace-card,
+body[data-dashboard] .dash-cashflow { padding: 22px; min-width: 0; }
+.dash-pace-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+@media (min-width: 700px) {
+  .dash-pace-body { grid-template-columns: minmax(210px, 0.92fr) minmax(0, 1.08fr); align-items: stretch; gap: 22px; }
+}
+.dash-goal-feature {
+  min-width: 0; display: flex; flex-direction: column; gap: 8px;
+  padding: 20px 20px 18px; border-radius: 18px;
+  background: #111210; color: #F7F7F4;
+}
+.dash-goal-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dash-goal-label { font-size: 13px; font-weight: 600; color: #F7F7F4; }
+.dash-goal-badge { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #F7F7F4; white-space: nowrap; }
+.dash-goal-figure {
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-size: clamp(28px, 3vw, 36px); line-height: 1.05; font-weight: 600;
+  letter-spacing: -0.02em; color: #FFFFFF; overflow-wrap: anywhere;
+}
+.dash-goal-caption { font-size: 12px; color: rgba(255, 255, 255, 0.76); }
+.dash-goal-bar {
+  height: 12px; border-radius: 999px; overflow: hidden;
+  background-color: rgba(255, 255, 255, 0.10);
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0 2px, transparent 2px 7px);
+}
+.dash-goal-bar-fill { display: block; height: 100%; border-radius: 999px; background: #FFFFFF; }
+.dash-goal-bar-fill.is-over { background: #F08A6B; }
+.dash-goal-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; font-size: 12px; color: rgba(255, 255, 255, 0.80); }
+.dash-goal-feature .dash-pace-ring { width: 92px; height: 92px; flex: 0 0 auto; }
+.dash-goal-feature .dash-ring-track { stroke: rgba(255, 255, 255, 0.18); stroke-width: 9; }
+.dash-goal-feature .dash-ring-fill { stroke: #FFFFFF; stroke-width: 9; }
+.dash-goal-feature .dash-ring-fill.is-over { stroke: #F08A6B; }
+.dash-goal-feature .dash-pace-ring-pct { font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif; font-size: 16px; line-height: 1.1; font-weight: 600; color: #FFFFFF; }
+.dash-goal-feature .dash-pace-ring-center .muted { color: rgba(255, 255, 255, 0.74); }
+.dash-cat-list { display: flex; flex-direction: column; gap: 14px; }
+.dash-cat-track { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.dash-cat-fill { transition: width var(--dur-grow) var(--ease-out); }
+.dash-cat-row .row.between button { min-height: 24px; }
+
+/* Cash flow chart: two smooth real curves, real points with native tooltips. */
+.dash-periods { display: inline-flex; gap: 2px; padding: 4px; border: none; border-radius: 999px; background: #EFEFEC; }
+.dash-period-btn { border: none; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 500; padding: 6px 12px; min-height: 32px; cursor: pointer; }
+.dash-period-btn[aria-pressed="true"] { background: var(--ink); color: #FFFFFF; font-weight: 600; }
+.dash-period-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dash-cf-legend { display: flex; align-items: center; gap: 16px; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.dash-cf-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.dash-cf-dot { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.dash-cf-dot.is-income { background: var(--positive); }
+.dash-cf-dot.is-spending { background: var(--dash-warm); }
+.dash-cf-chart { min-width: 0; }
+.cf-curves { display: block; width: 100%; height: auto; overflow: visible; }
+.cf-grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 5; }
+.cf-axis { fill: var(--muted); font-size: 14.5px; font-family: inherit; }
+.cf-line { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.cf-line.is-income { stroke: var(--positive); }
+.cf-line.is-spending { stroke: var(--dash-warm); }
+.cf-avg-line { stroke-width: 1.2; stroke-dasharray: 5 5; opacity: 0.55; pointer-events: none; }
+.cf-avg-line.is-income { stroke: var(--positive); }
+.cf-avg-line.is-spending { stroke: var(--dash-warm); }
+.cf-point circle { fill: var(--card); stroke-width: 2; }
+.cf-point.is-income circle { stroke: var(--positive); }
+.cf-point.is-spending circle { stroke: var(--dash-warm); }
+.dash-cf-avg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+.dash-cf-avg[hidden] { display: none; }
+.dash-cf-avg-item { display: inline-flex; align-items: center; gap: 6px; }
+.dash-cf-avg-val { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.dash-cf-dash { display: inline-block; width: 16px; height: 0; border-top: 2px dashed var(--positive); }
+.dash-cf-dash.is-spending { border-top-color: var(--dash-warm); }
+
+/* Row 3: transaction history table with search and a filter button. */
+body[data-dashboard] .dash-recent-card { min-width: 0; }
+.dash-recent-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
+.dash-recent-all { white-space: nowrap; }
+.dash-recent-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.dash-recent-search {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
+  height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: #F7F7F5; color: var(--muted);
+}
+.dash-recent-search:focus-within { border-color: var(--accent); background: var(--card); }
+.dash-recent-search .icon { display: inline-flex; flex-shrink: 0; }
+.dash-recent-search .icon svg { width: 15px; height: 15px; display: block; }
+.dash-recent-search-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: none; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 13px; }
+.dash-recent-search-input::placeholder { color: var(--muted); opacity: 1; }
+.dash-filter-btn {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--ink); font-size: 13px; font-weight: 500;
+  text-decoration: none; white-space: nowrap;
+}
+.dash-filter-btn:hover { background: var(--bg-deep); }
+.dash-filter-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dash-filter-btn .icon { display: inline-flex; }
+.dash-filter-btn .icon svg { width: 15px; height: 15px; display: block; }
+.dash-recent-empty { padding: 22px 8px; }
+body[data-dashboard] .dash-recent-table .tl-sum {
+  grid-template-columns: minmax(0, 1fr) auto auto 16px;
+  grid-template-areas: "main date amount chev";
+  gap: 10px 14px; padding: 12px 10px; border-radius: 12px;
+}
+body[data-dashboard] .dash-recent-table .tl-main { grid-area: main; }
+body[data-dashboard] .dash-recent-table .tl-date { grid-area: date; }
+body[data-dashboard] .dash-recent-table .tl-amount { grid-area: amount; font-weight: 600; }
+body[data-dashboard] .dash-recent-table .tl-chev { grid-area: chev; }
+body[data-dashboard] .dash-recent-table .tl-meta {
+  display: inline-block; align-self: flex-start; max-width: 100%; margin-top: 3px;
+  padding: 2px 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line);
+  font-size: 12px;
+}
+@media (max-width: 420px) {
+  body[data-dashboard] .dash-recent-table .tl-sum {
+    grid-template-columns: minmax(0, 1fr) auto 16px;
+    grid-template-areas: "main amount chev" "date amount chev";
+    row-gap: 2px;
+  }
+}
+
+/* Skeleton shimmer first, then the cards fade in once (one-time motion). */
+.dash-skeleton { display: flex; flex-direction: column; gap: 16px; }
+.dash-skel-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.dash-skel { position: relative; overflow: hidden; border-radius: var(--dash-radius); background: #ECECE8; }
+.dash-skel-tabs { height: 38px; width: min(100%, 440px); margin: 0 auto; border-radius: 999px; }
+.dash-skel-hero, .dash-skel-side { height: 188px; }
+.dash-skel-goal, .dash-skel-chart { height: 244px; }
+.dash-skel-table { height: 220px; }
+.dash-skel::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: dashShimmer var(--dur-grow) ease-in-out 1 both;
+}
+.dash-main.dash-enter:not(.is-ready) > :not(.dash-skeleton) { opacity: 0; }
+.dash-main.dash-enter > :not(.dash-skeleton) { animation: dashIn var(--dur-reveal) var(--ease-out) both; }
+@keyframes dashIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes dashShimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (max-width: 719px) {
+  .dash-skel-row { grid-template-columns: minmax(0, 1fr); }
+  .dash-skel-side { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-main.dash-enter > :not(.dash-skeleton) { animation: none !important; }
+  .dash-main.dash-enter:not(.is-ready) > :not(.dash-skeleton) { opacity: 1; }
+  .dash-skel::after { animation: none !important; }
+}
+
 /* ── Screen swap ──
    A route change draws the next screen and stops there: no entrance animation on
    the screen, none on its children, and no view transition. Both used to run on a

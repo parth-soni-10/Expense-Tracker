@@ -25,6 +25,104 @@ import {
 } from './app.js';
 import { CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowMax, cashFlowTotals, hasCashFlow, paceState } from './dashboard-data.js';
 
+// ── Fenris dashboard helpers ────────────────────────────────────────────────
+// Layout and look rebuild Sheikh Shihab's "Fenris" AI finance dashboard concept
+// (Dribbble shot 28000044, 22 Dec 2026) with cents' own real data. Component
+// ideas come from uispace.dev (MIT, Zernonia) - pill tabs, sparkline, skeleton
+// and the data table - rebuilt here in plain HTML/CSS/SVG: the uispace web
+// registry items import @uispace/core, @ui-sdk/web and animejs and need a
+// bundler, so no uispace file is copied into this static folder.
+
+// The skeleton shows once per page load, then the cards fade in once.
+let dashRevealDone = false;
+
+/** Catmull-Rom → cubic Bézier smooth path through points `{x, y}`. */
+function smoothPath(pts, top = 0, bottom = Infinity) {
+  if (!pts.length) return '';
+  const fmt1 = (n) => n.toFixed(1);
+  if (pts.length === 1) return `M${fmt1(pts[0].x)} ${fmt1(pts[0].y)}`;
+  const clampY = (n) => Math.max(top, Math.min(bottom, n));
+  let d = `M${fmt1(pts[0].x)} ${fmt1(pts[0].y)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const c1x = p1.x + (p2.x - p0.x) / 6, c1y = clampY(p1.y + (p2.y - p0.y) / 6);
+    const c2x = p2.x - (p3.x - p1.x) / 6, c2y = clampY(p2.y - (p3.y - p1.y) / 6);
+    d += ` C${fmt1(c1x)} ${fmt1(c1y)} ${fmt1(c2x)} ${fmt1(c2y)} ${fmt1(p2.x)} ${fmt1(p2.y)}`;
+  }
+  return d;
+}
+
+/** Dotted balance sparkline (uispace sparkline idea): real balance points only. */
+function dotSparkline(pts, { label = 'Balance trend', width = 190, height = 52 } = {}) {
+  const vals = pts.map((p) => p.balance);
+  const n = vals.length;
+  if (n < 2) return null;
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const span = max - min || 1;
+  const pad = 7;
+  const xy = vals.map((v, i) => ({
+    x: pad + (i / (n - 1)) * (width - pad * 2),
+    y: pad + (1 - (v - min) / span) * (height - pad * 2),
+  }));
+  const line = xy.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  return $('svg', {
+    class: 'dash-hero-spark', viewBox: `0 0 ${width} ${height}`, role: 'img',
+    'aria-label': `${label}: from ${fmt(vals[0])} on ${friendlyDate(pts[0].date)} to ${fmt(vals[n - 1])} on ${friendlyDate(pts[n - 1].date)}.`,
+  },
+    $('path', { d: line, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-dasharray': '0.5 5', 'stroke-linecap': 'round' }),
+    ...xy.map((p, i) => $('circle', {
+      cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: i === n - 1 ? '3.2' : '1.7',
+      fill: 'currentColor', opacity: i === n - 1 ? '1' : (0.35 + 0.4 * (i / (n - 1))).toFixed(2),
+    })),
+  );
+}
+
+/** Tiny bar chart for the income card: real income per bucket, newest last. */
+function miniBars(values, cls) {
+  const max = Math.max(...values, 0) || 1;
+  return $('div', { class: `dash-mini-bars ${cls}`, 'aria-hidden': 'true' },
+    ...values.map((v, i) => $('span', {
+      class: 'dash-mini-bar' + (i === values.length - 1 ? ' is-now' : ''),
+      style: `height:${Math.max(8, Math.round((v / max) * 100))}%`,
+    })),
+  );
+}
+
+/** Cumulative budget spending for each day of the current month, up to today. */
+function monthCumulative(entries, now) {
+  const y = now.getFullYear(), m = now.getMonth();
+  const days = now.getDate();
+  const tot = new Array(days).fill(0);
+  for (const e of entries) {
+    if (!isBudgetSpendingEntry(e)) continue;
+    const d = new Date(e.date + 'T00:00:00');
+    if (d.getFullYear() === y && d.getMonth() === m) {
+      const day = d.getDate();
+      if (day >= 1 && day <= days) tot[day - 1] += e.amount;
+    }
+  }
+  let run = 0;
+  return tot.map((v) => (run += v));
+}
+
+/** Rising area line for the expense card: real cumulative spend this month. */
+function expenseArea(vals, width = 118, height = 44) {
+  if (!vals.length || vals[vals.length - 1] <= 0) return null;
+  const max = Math.max(...vals) || 1;
+  const pad = 4;
+  const pts = vals.map((v, i) => ({
+    x: pad + (vals.length === 1 ? (width - pad * 2) / 2 : (i / (vals.length - 1)) * (width - pad * 2)),
+    y: height - pad - (v / max) * (height - pad * 2),
+  }));
+  const line = smoothPath(pts, pad, height - pad);
+  const area = `${line} L${pts[pts.length - 1].x.toFixed(1)} ${height} L${pts[0].x.toFixed(1)} ${height} Z`;
+  return $('svg', { class: 'dash-expense-area', viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
+    $('path', { d: area, fill: 'rgba(200, 66, 20, 0.12)' }),
+    $('path', { d: line, fill: 'none', stroke: 'var(--dash-warm)', 'stroke-width': '2', 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round' }),
+  );
+}
+
+
 // A jump to a dashboard section from another page lands on the dashboard and
 // then scrolls to the card. The dashboard build reads this once it has drawn.
 let pendingSideJump = null;
@@ -215,27 +313,62 @@ function buildCashFlowCard() {
       return;
     }
     const max = cashFlowMax(buckets) || 1;
-    // Average lines use the bar scale: the plot has 8px top padding above the
-    // 156px bar area, so a value sits at 8 + 156 * (1 - value / max).
+    // Fenris cash-flow chart: two smooth real curves (income and spending), a
+    // dashed average per bucket, and real points with a native tooltip each.
+    // The hatched yesterday/future bands are dropped: cents has no yesterday
+    // or future cash-flow series, and inventing one would be fake data.
+    // Phone widths get a narrow viewBox so the SVG's axis text stays readable
+    // (a 720-wide viewBox scaled into a 322px column drew ~5px labels).
+    const narrowChart = isNarrow();
+    const sym = fmt(0).replace(/[\d.,\s]/g, '') || '\u20ac';
+    const compact = (v) => (v >= 1000 ? `${sym}${(v / 1000).toFixed(1).replace(/\.0$/, '')}k` : fmt(v).replace(/\.00$/, ''));
+    const W = narrowChart ? 340 : 720, H = narrowChart ? 214 : 230;
+    const padL = narrowChart ? 56 : 62, padR = narrowChart ? 12 : 14, padT = 16, padB = narrowChart ? 28 : 30;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const xAt = (i) => padL + (buckets.length === 1 ? plotW / 2 : (i / (buckets.length - 1)) * plotW);
+    const yAt = (v) => padT + plotH * (1 - v / max);
+    const incPts = buckets.map((b, i) => ({ x: xAt(i), y: yAt(b.income), v: b.income, label: b.label }));
+    const spdPts = buckets.map((b, i) => ({ x: xAt(i), y: yAt(b.spending), v: b.spending, label: b.label }));
+    const grid = [];
+    for (let g = 0; g <= 3; g++) {
+      const v = (max * (3 - g)) / 3;
+      const y = yAt(v);
+      grid.push(
+        $('line', { class: 'cf-grid', x1: padL, y1: y, x2: W - padR, y2: y }),
+        $('text', { class: 'cf-axis', x: padL - 8, y: y + 4, 'text-anchor': 'end' }, compact(v)),
+      );
+    }
     const avgLine = (value, cls) => value > 0
-      ? $('div', { class: `cf-avg-line ${cls}`, 'aria-hidden': 'true', style: `top:${(8 + 156 * (1 - value / max)).toFixed(1)}px` })
+      ? $('line', { class: `cf-avg-line ${cls}`, x1: padL, x2: W - padR, y1: yAt(value), y2: yAt(value) })
       : null;
-    const plot = $('div', {
-      class: 'cf-plot', 'data-grow-key': 'cashflow', role: 'img',
+    // 12 months would crowd the axis: label every other month and the last one.
+    const every = buckets.length > 8 ? 2 : 1;
+    const xLabels = buckets.map((b, i) => (i % every === 0 || i === buckets.length - 1)
+      ? $('text', { class: 'cf-axis cf-x-label', x: xAt(i), y: H - 8, 'text-anchor': 'middle' }, b.label)
+      : null);
+    const point = (p, b, tone) => $('g', { class: `cf-point is-${tone}` },
+      $('title', null, `${b.label}: ${tone} ${fmt(p.v)}`),
+      $('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: '3.6' }),
+    );
+    const svg = $('svg', {
+      class: 'cf-curves', viewBox: `0 0 ${W} ${H}`, role: 'img',
       'aria-label': `Cash flow by ${unit} from ${buckets[0].label} to ${buckets[buckets.length - 1].label}. Income ${fmt(totals.income)}, spending ${fmt(totals.spending)}. Average income ${fmt(avg.income)}, average spending ${fmt(avg.spending)} per ${unit}.`,
-    }, ...buckets.map((b) => $('div', { class: 'cf-col' },
-      $('div', { class: 'cf-bars' },
-        $('div', { class: 'cf-bar is-income', 'data-grow': 'bar', style: `height:${(b.income / max) * 100}%`, title: `${b.label}: income ${fmt(b.income)}` }),
-        $('div', { class: 'cf-bar is-spending', 'data-grow': 'bar', style: `height:${(b.spending / max) * 100}%`, title: `${b.label}: spending ${fmt(b.spending)}` }),
-      ),
-      $('div', { class: 'cf-label' }, b.label),
-    )), avgLine(avg.income, 'is-income'), avgLine(avg.spending, 'is-spending'));
+    },
+      ...grid,
+      avgLine(avg.income, 'is-income'),
+      avgLine(avg.spending, 'is-spending'),
+      $('path', { class: 'cf-line is-income', d: smoothPath(incPts, padT, padT + plotH) }),
+      $('path', { class: 'cf-line is-spending', d: smoothPath(spdPts, padT, padT + plotH) }),
+      ...buckets.map((b, i) => point(incPts[i], b, 'income')),
+      ...buckets.map((b, i) => point(spdPts[i], b, 'spending')),
+      ...xLabels,
+    );
     const table = $('table', { class: 'sr-only' },
       $('caption', null, 'Cash flow by period'),
       $('tr', null, $('th', null, 'Period'), $('th', null, 'Income'), $('th', null, 'Spending')),
       ...buckets.map((b) => $('tr', null, $('th', null, b.label), $('td', null, fmt(b.income)), $('td', null, fmt(b.spending)))),
     );
-    chartHost.replaceChildren(plot, table);
+    chartHost.replaceChildren(svg, table);
   }
   paint();
   return $('div', { class: 'card dash-cashflow', id: 'dash-cashflow' },
@@ -309,6 +442,7 @@ export function screenDashboard() {
   // total, and the trend gets a final point at today so the line lands on the
   // number it labels and the up/down colour judges the real direction.
   let netWorthCard = null;
+  let sparkPoints = null;
   if (points.length >= 2) {
     const trend = points.at(-1).date < today()
       ? [...points, { date: today(), balance: runningBalance }]
@@ -316,6 +450,7 @@ export function screenDashboard() {
     // Rolling one month: only points within the last 30 days, not all time.
     const oneMonthAgo = offsetDateKey(today(), -30);
     const last30 = trend.filter(p => p.date >= oneMonthAgo).slice(-30);
+    sparkPoints = last30;
     const vals = last30.map(p => p.balance);
     const isUp = vals[vals.length - 1] >= vals[0];
     const lastVal = runningBalance;
@@ -363,18 +498,44 @@ export function screenDashboard() {
       )
     : null;
 
-  // Top bar - month, budget control, New entry and the balance context. The
-  // monthly total itself now lives in the first summary card, where the two
-  // hero figures already count when they change (see paintFigure).
+  // Top bar: month, the Fenris pill tab bar (jump links within the dashboard),
+  // the budget field, New entry and the balance/cash/voucher context chips.
   const heroTotalEl = $('span', { class: 'serif' });
   paintFigure(heroTotalEl, 'dashboard-month-total', expenseSum);
-  const heroBalanceEl = $('span', { class: 'display-num dash-context-value', style: `color:${runningBalance < 0 ? 'var(--negative)' : runningBalance === 0 ? 'var(--muted)' : 'var(--ink)'};` });
+  const heroBalanceEl = $('span', { class: 'display-num dash-hero-balance' + (runningBalance < 0 ? ' is-negative' : '') });
   paintFigure(heroBalanceEl, 'dashboard-balance', runningBalance);
+  const pillTargets = [
+    ['Overview', 'dash-overview'],
+    ['Cash flow', 'dash-cashflow'],
+    ['Goals', 'dash-pace'],
+    ['Recent', 'dash-recent'],
+    ['Balances', 'dash-accounts'],
+  ];
+  const pillTabs = $('nav', { class: 'dash-pill-tabs', 'aria-label': 'Dashboard sections' },
+    ...pillTargets.map(([label, id], i) => $('button', {
+      type: 'button', class: 'dash-pill-tab' + (i === 0 ? ' is-active' : ''), 'aria-current': i === 0 ? 'true' : null,
+      onClick: (ev) => {
+        for (const b of ev.currentTarget.parentElement.querySelectorAll('.dash-pill-tab')) {
+          b.classList.remove('is-active');
+          b.removeAttribute('aria-current');
+        }
+        ev.currentTarget.classList.add('is-active');
+        ev.currentTarget.setAttribute('aria-current', 'true');
+        const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (id === 'dash-overview') window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        else {
+          const target = document.getElementById(id);
+          if (target) target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+        }
+      },
+    }, label)),
+  );
   const topbar = $('div', { class: 'dash-topbar' },
     $('div', { class: 'dash-topbar-head' },
       $('div', { class: 'eyebrow' }, monthLabel(key)),
       $('h2', { class: 'dash-title' }, 'Overview'),
     ),
+    pillTabs,
     $('div', { class: 'dash-topbar-actions' },
       $('label', { class: 'eyebrow', for: 'budget-input', style: 'margin:0;' }, 'Budget'),
       $('input', { id: 'budget-input', type: 'text', inputmode: 'decimal', 'data-number-input': '', value: String(budget || ''), placeholder: '-', 'aria-label': 'Monthly budget in euros', autocomplete: 'off', style: `width:${isNarrow() ? '72px' : '92px'};border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;padding:7px 10px;font-size:13px;text-align:right;transition:border-color .15s;`, onFocus: (e) => e.target.style.borderColor = 'var(--accent)', onBlur: (e) => {
@@ -390,35 +551,86 @@ export function screenDashboard() {
     $('div', { class: 'dash-context' },
       $('div', { class: 'dash-context-item' },
         $('span', { class: 'dash-context-label' }, 'Balance'),
-        $('span', { class: `hero-balance ${runningBalance >= 0 ? 'is-positive' : 'is-negative'}` }, heroBalanceEl),
+        $('span', { class: `hero-balance ${runningBalance >= 0 ? 'is-positive' : 'is-negative'}` }, fmt(runningBalance)),
       ),
       cashWidget(),
       voucherWidget(),
     ),
   );
 
-  // Three summary cards across the top; the third is the one dark accent card.
-  const monthNet = roundMoney(expenseSum - incomeSum);
-  const summaryGrid = $('div', { class: 'dash-summary-grid' },
-    $('div', { class: 'card dash-summary-card' },
-      $('div', { class: 'eyebrow' }, 'Spent this month'),
-      $('div', { class: 'dash-summary-value' },
-        heroTotalEl,
-        budget ? $('span', { class: 'dash-summary-budget' }, `/ ${fmt(budget)}`) : null,
-      ),
-      $('div', { class: 'muted dash-summary-note' }, budget ? `of ${fmt(budget)} monthly budget` : 'No monthly budget set'),
+  // Row 1: the Fenris balance hero (soft orange-to-green glow, one big real
+  // figure, dotted real balance sparkline), then the Income and Expense cards
+  // with their real month figures, mini bars, budget meter and spend line.
+  const heroCard = $('div', { class: 'card dash-hero-card', id: 'dash-overview' },
+    $('div', { class: 'dash-hero-glow', 'aria-hidden': 'true' }),
+    $('span', { class: 'dash-hero-dots', 'aria-hidden': 'true' }),
+    $('div', { class: 'dash-hero-top' },
+      $('span', { class: 'dash-hero-label' },
+        $('span', { class: 'dash-hero-mark', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><path d="M2.5 10h19"/></svg>' }),
+        'My balance'),
+      $('span', { class: 'dash-hero-chip' }, monthLabel(key)),
     ),
-    $('div', { class: 'card dash-summary-card' },
-      $('div', { class: 'eyebrow' }, 'Income this month'),
-      $('div', { class: 'dash-summary-value' }, $('span', { class: 'countup', 'data-countup-key': 'dash-income' }, fmt(incomeSum))),
-      $('div', { class: 'muted dash-summary-note' }, incomeOnly.length ? `${incomeOnly.length} income entr${incomeOnly.length === 1 ? 'y' : 'ies'} this month` : 'No income logged this month'),
-    ),
-    $('div', { class: 'card dash-summary-card is-dark' },
-      $('div', { class: 'eyebrow' }, 'Net this month'),
-      $('div', { class: 'dash-summary-value' }, $('span', { class: 'countup', 'data-countup-key': 'dash-net' }, fmt(monthNet))),
-      $('div', { class: 'dash-summary-note' }, 'spending minus income'),
-    ),
+    $('div', { class: 'dash-hero-figure' }, heroBalanceEl),
+    $('div', { class: 'dash-hero-sub' }, runningBalance < 0 ? 'Overdrawn across your accounts' : 'Across your accounts, today'),
+    sparkPoints ? dotSparkline(sparkPoints, { label: 'Balance trend, last 30 days' }) : null,
   );
+
+  const cashBuckets = cashFlowBuckets(state.entries, '6m', today(), {
+    isIncome: isBudgetIncomeEntry, isSpending: isBudgetSpendingEntry,
+  });
+  const moneyInOut = incomeSum + expenseSum;
+  const incomeShare = moneyInOut > 0 ? Math.round((incomeSum / moneyInOut) * 100) : null;
+  const incomeCard = $('div', { class: 'card dash-summary-card dash-income-card' },
+    $('div', { class: 'dash-mini-head' },
+      $('span', { class: 'dash-card-icon is-income', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7 7 7-7"/></svg>' }),
+      $('span', { class: 'dash-mini-title' }, 'Income'),
+      $('span', { class: 'dash-mini-period' }, monthLabel(key)),
+    ),
+    $('div', { class: 'dash-mini-figure' }, $('span', { class: 'countup', 'data-countup-key': 'dash-income' }, fmt(incomeSum))),
+    $('div', { class: 'dash-mini-row' },
+      $('span', { class: 'dash-mini-pct' }, incomeShare === null ? '\u2014' : `${incomeShare}%`),
+      $('span', { class: 'muted dash-mini-pct-label' }, 'of money in & out'),
+      miniBars(cashBuckets.map(b => b.income), 'is-income'),
+    ),
+    $('div', { class: 'muted dash-summary-note' }, incomeOnly.length ? `${incomeOnly.length} income entr${incomeOnly.length === 1 ? 'y' : 'ies'} this month` : 'No income logged this month'),
+  );
+
+  const spentPct = budget > 0 ? Math.round((expenseSum / budget) * 100) : null;
+  const overMonthBudget = budget > 0 && expenseSum > budget;
+  const budgetBarPct = budget > 0 ? Math.min(100, (expenseSum / budget) * 100) : 0;
+  const expenseCard = $('div', { class: 'card dash-summary-card dash-expense-card' },
+    $('div', { class: 'dash-mini-head' },
+      $('span', { class: 'dash-card-icon is-expense', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7-7-7 7"/></svg>' }),
+      $('span', { class: 'dash-mini-title' }, 'Expense'),
+      $('span', { class: 'dash-mini-period' }, monthLabel(key)),
+    ),
+    $('div', { class: 'dash-mini-figure' },
+      heroTotalEl,
+      budget ? $('span', { class: 'dash-summary-budget' }, `/ ${fmt(budget)}`) : null,
+    ),
+    $('div', { class: 'dash-mini-row' },
+      $('span', { class: 'dash-mini-pct' }, spentPct === null ? '\u2014' : `${spentPct}%`),
+      $('span', { class: 'muted dash-mini-pct-label' }, budget ? 'of budget used' : 'no budget set'),
+      expenseArea(monthCumulative(state.entries, now)),
+    ),
+    budget > 0
+      ? $('div', { class: 'dash-budget-meter' },
+          $('div', { class: 'dash-budget-track', role: 'img', 'aria-label': `${fmt(expenseSum)} spent of ${fmt(budget)} budget (${spentPct}%)` },
+            $('span', { class: 'dash-budget-fill' + (overMonthBudget ? ' is-over' : ''), style: `width:${budgetBarPct}%` }),
+            $('span', { class: 'dash-budget-marker', style: `left:${budgetBarPct}%` }),
+          ),
+          $('div', { class: 'dash-budget-foot' },
+            $('span', { class: 'dash-budget-state' + (overMonthBudget ? ' is-over' : '') },
+              iconSpan(overMonthBudget ? 'alert' : 'check-circle', 'sm'),
+              overMonthBudget ? `Over by ${fmt(expenseSum - budget)}` : 'Within budget'),
+            $('span', { class: 'muted' }, `Budget ${fmt(budget)}`),
+          ),
+        )
+      : $('div', { class: 'dash-budget-foot' }, $('span', { class: 'muted' }, 'Set a monthly budget above to track this.')),
+  );
+
+  // Three cards across the top row: the balance hero, Income and Expense.
+  const summaryGrid = $('div', { class: 'dash-summary-grid' }, heroCard, incomeCard, expenseCard);
   const cashFlowCard = buildCashFlowCard();
 
   // Gift-card low-balance notice - when a Tesco/Lidl card's current balance
@@ -717,7 +929,7 @@ export function screenDashboard() {
     const target = +catTargets[cat] || 0;
     const over = target > 0 && cents(val) > cents(target);
     const rightEl = $('div', { style: 'display:flex;align-items:center;gap:8px;' });
-    const barEl = $('div', { 'data-grow': 'bar-x', style: 'height:100%;border-radius:99px;transition:width .5s cubic-bezier(0.2,0.8,0.2,1);' });
+    const barEl = $('div', { class: 'dash-cat-fill', 'data-grow': 'bar-x', style: 'height:100%;border-radius:99px;transition:width .5s cubic-bezier(0.2,0.8,0.2,1);' });
     const paintBar = () => {
       barEl.style.width = (target > 0 ? Math.min(100, (val / target) * 100) : cats[0][1] > 0 ? (val / cats[0][1]) * 100 : 0) + '%';
       barEl.style.background = over ? 'var(--negative)' : catBarGradient(cat);
@@ -764,12 +976,12 @@ export function screenDashboard() {
       paintBar();
     };
     paintDisplay();
-    return $('div', null,
+    return $('div', { class: 'dash-cat-row' },
       $('div', { class: 'row between', style: 'font-size:13px;margin-bottom:6px;' },
         $('span', { style: 'font-weight:500;' }, categoryLabel(cat)),
         rightEl,
       ),
-      $('div', { style: 'height:3px;background:var(--line);border-radius:99px;overflow:hidden;' }, barEl),
+      $('div', { class: 'dash-cat-track' }, barEl),
     );
   };
 
@@ -805,15 +1017,36 @@ export function screenDashboard() {
   const paceCard = $('div', { class: 'card dash-pace-card', id: 'dash-pace', 'data-grow-key': 'pace-chart' },
     $('div', { class: 'dash-card-head' },
       $('div', null,
-        $('div', { class: 'eyebrow' }, 'Monthly pace'),
+        $('div', { class: 'eyebrow' }, 'Goals · Monthly pace'),
         $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, monthLabel(key)),
       ),
       budgetDetailsBtn,
     ),
     $('div', { class: 'dash-pace-body' },
-      $('div', { class: 'dash-pace-ring-col' },
-        ring,
-        $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;text-align:center;' }, paceCopy),
+      // Fenris's one black featured card, filled with the real budget pace.
+      $('div', { class: 'dash-goal-feature' },
+        $('div', { class: 'dash-goal-top' },
+          $('span', { class: 'dash-goal-label' }, pace.hasBudget ? (pace.over ? 'Over budget' : 'Left this month') : 'Monthly budget'),
+          $('span', { class: 'dash-goal-badge' }, pace.hasBudget ? `${Math.round(pace.pct)}%` : 'Not set'),
+        ),
+        $('div', { class: 'dash-goal-figure' }, pace.hasBudget ? fmt(Math.abs(pace.remaining)) : '\u2014'),
+        $('div', { class: 'dash-goal-caption' }, pace.hasBudget
+          ? (pace.over ? `over the ${fmt(budget)} budget` : `of ${fmt(budget)} monthly budget`)
+          : 'Set a monthly budget in the field above to see your pace.'),
+        $('div', {
+          class: 'dash-goal-bar',
+          role: pace.hasBudget ? 'progressbar' : 'img',
+          'aria-valuemin': pace.hasBudget ? '0' : null,
+          'aria-valuemax': pace.hasBudget ? '100' : null,
+          'aria-valuenow': pace.hasBudget ? String(Math.round(pace.pct)) : null,
+          'aria-label': pace.hasBudget ? 'Monthly budget used' : 'No monthly budget set',
+        },
+          $('span', { class: 'dash-goal-bar-fill' + (pace.over ? ' is-over' : ''), style: `width:${pace.clampedPct}%` }),
+        ),
+        $('div', { class: 'dash-goal-foot' },
+          $('span', null, paceCopy),
+          ring,
+        ),
       ),
       $('div', { class: 'dash-pace-cats' },
         $('div', { class: 'row between', style: 'margin-bottom:12px;align-items:baseline;gap:8px;' },
@@ -823,47 +1056,41 @@ export function screenDashboard() {
         catCallout,
         cats.length === 0
           ? $('div', { class: 'empty', style: 'padding:20px 8px;' }, emptyIcon('receipt'), ' Nothing logged yet.')
-          : $('div', { style: 'display:flex;flex-direction:column;gap:14px;' },
+          : $('div', { class: 'dash-cat-list' },
               ...cats.map(([cat, val]) => catRow(cat, val)),
             ),
       ),
     ),
   );
 
-  // The five rows are a Transaction List: one compact line each, and the row
-  // itself opens into the detail the dashboard never had room to show. The
-  // detail's only button hands the id back to openEdit() (or the split's own
-  // editor), so this screen reads the ledger and does not grow a second place
-  // to write it.
-  const recentListHost = $('div', { class: 'recent-list' });
-  const recentCard = $('div', { class: 'card dash-recent-card', id: 'dash-recent', style: `padding:${isNarrow() ? '18px' : '24px'};` },
-    $('div', { class: 'row between', style: 'margin-bottom:16px;' },
-      $('span', { class: 'eyebrow' }, 'Recent'),
-      $('a', { href: '#history', class: 'btn-link' }, 'See all ', iconSpan('arrow-right', 'sm')),
-    ),
-    recent.length === 0
-      ? $('div', { class: 'empty' }, emptyIcon('chart'), ' No entries yet.')
-      : recentListHost,
-  );
-  if (recent.length && globalThis.TransactionList) {
-    globalThis.TransactionList.mount(recentListHost, {
+  // Row 3, Fenris's transaction history table: the same TransactionList rows
+  // (name, date, category pill, amount) with a search field that filters the
+  // recent entries and a filter button that opens History's own filters.
+  const recentListHost = $('div', { class: 'recent-list dash-recent-table' });
+  const recentEmpty = $('div', { class: 'empty dash-recent-empty', hidden: true }, emptyIcon('search'), ' No matching entries.');
+  const recentItems = recent.map(e => ({
+    id: e.id,
+    splitId: e.splitId || null,
+    date: friendlyDate(e.date),
+    title: e.details || 'Entry',
+    meta: `${categoryLabel(e.category)} · ${methodLabel(e.method)}`,
+    amount: (e.type === 'credit' ? '+' : '') + fmt(e.amount),
+    tone: e.type === 'credit' ? 'in' : 'out',
+    detail: [
+      { label: 'Category', value: categoryLabel(e.category) },
+      { label: 'Method', value: methodLabel(e.method) },
+      { label: 'Split', value: e.splitId ? 'One slice of a split payment' : '' },
+    ],
+    note: e.note || '',
+    actions: [{ label: e.splitId ? 'Edit split' : 'Edit', value: 'edit' }],
+  }));
+  let recentApi = null;
+  const mountRecent = (items) => {
+    if (recentApi) { recentApi.destroy(); recentApi = null; }
+    if (!globalThis.TransactionList) return;
+    recentApi = globalThis.TransactionList.mount(recentListHost, {
       label: 'Recent entries',
-      items: recent.map(e => ({
-        id: e.id,
-        splitId: e.splitId || null,
-        date: friendlyDate(e.date),
-        title: e.details || 'Entry',
-        meta: `${categoryLabel(e.category)} · ${methodLabel(e.method)}`,
-        amount: (e.type === 'credit' ? '+' : '') + fmt(e.amount),
-        tone: e.type === 'credit' ? 'in' : 'out',
-        detail: [
-          { label: 'Category', value: categoryLabel(e.category) },
-          { label: 'Method', value: methodLabel(e.method) },
-          { label: 'Split', value: e.splitId ? 'One slice of a split payment' : '' },
-        ],
-        note: e.note || '',
-        actions: [{ label: e.splitId ? 'Edit split' : 'Edit', value: 'edit' }],
-      })),
+      items,
       onAction: (item) => {
         if (item.splitId) {
           const grp = state.entries.filter(x => x.splitId === item.splitId);
@@ -872,8 +1099,42 @@ export function screenDashboard() {
         openEdit(item.id);
       },
     });
-  }
-
+  };
+  const matchRecent = (q) => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return recentItems;
+    return recentItems.filter(it => [it.title, it.meta, it.date, it.amount].some(s => String(s).toLowerCase().includes(needle)));
+  };
+  const recentSearch = $('input', {
+    type: 'search', class: 'dash-recent-search-input', id: 'dash-recent-search',
+    placeholder: 'Search recent entries', 'aria-label': 'Search recent entries', autocomplete: 'off',
+    onInput: (ev) => {
+      const list = matchRecent(ev.target.value);
+      recentEmpty.hidden = list.length > 0 || recentItems.length === 0;
+      recentListHost.hidden = list.length === 0;
+      mountRecent(list);
+    },
+  });
+  const recentCard = $('div', { class: 'card dash-recent-card', id: 'dash-recent', style: `padding:${isNarrow() ? '18px 16px' : '24px 22px'};` },
+    $('div', { class: 'dash-recent-head' },
+      $('div', null,
+        $('div', { class: 'eyebrow' }, 'Transaction history'),
+        $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, 'Your latest entries'),
+      ),
+      $('a', { href: '#history', class: 'btn-link dash-recent-all' }, 'See all ', iconSpan('arrow-right', 'sm')),
+    ),
+    recent.length === 0
+      ? $('div', { class: 'empty' }, emptyIcon('chart'), ' No entries yet.')
+      : $('div', { class: 'dash-recent-toolbar' },
+          $('label', { class: 'dash-recent-search', for: 'dash-recent-search' }, iconSpan('search', 'sm'), recentSearch),
+          $('a', { href: '#history', class: 'dash-filter-btn', 'aria-label': 'Open History filters', title: 'Filter in History' },
+            $('span', { class: 'icon', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="17" x2="14" y2="17"/></svg>' }),
+            'Filters'),
+        ),
+    recent.length === 0 ? null : recentListHost,
+    recentEmpty,
+  );
+  if (recent.length) mountRecent(recentItems);
 
   // All tracked balances share one inline editor: money in, money out, and a
   // correction that writes the difference as an entry dated today.
@@ -1011,10 +1272,9 @@ export function screenDashboard() {
   // last seven days and no-spend days.
   const numbersCard = monthNumbersCard(key, now);
 
-  // The homepage story in reading order: money in and out first, then what is
-  // left, then where this month's spending went, then recent activity, bills
-  // and the balances behind it. A section with no cards is skipped, so a fresh
-  // ledger never shows an empty heading.
+  // The homepage story in reading order, now Fenris's three rows first: money
+  // in and out, then the goal pace beside the cash-flow chart, then the
+  // transaction table. Every existing cents card follows, in the same order.
   const section = (title, ...kids) => {
     const cards = kids.filter(Boolean);
     if (!cards.length) return null;
@@ -1034,16 +1294,53 @@ export function screenDashboard() {
       ]
     : [
         topbar,
-        section('Money in & out', summaryGrid, cashFlowCard),
+        section('Money in & out', summaryGrid),
         section('Needs attention', ...notices),
-        section("What's left", pulseCard, netWorthCard, numbersCard, chipsRow),
-        section('Spending breakdown', paceCard),
+        section('Goals & cash flow', $('div', { class: 'dash-row-2' }, paceCard, cashFlowCard)),
         section('Recent activity', recentCard),
+        section("What's left", pulseCard, netWorthCard, numbersCard, chipsRow),
         section('Bills & recurring', patternCard, recCard, upcomingCard),
         section('Balances & pay', accountsCard, gcCard, payTracker.shown ? payCard : null, tescoCard),
       ];
+  // Skeleton first, then the cards fade in once per page load (Fenris).
+  const firstDashPaint = !dashRevealDone;
+  if (firstDashPaint) {
+    main.classList.add('dash-enter');
+    main.setAttribute('aria-busy', 'true');
+    main.appendChild($('div', { class: 'dash-skeleton', 'aria-hidden': 'true' },
+      $('div', { class: 'dash-skel dash-skel-tabs' }),
+      $('div', { class: 'dash-skel-row' },
+        $('div', { class: 'dash-skel dash-skel-hero' }),
+        $('div', { class: 'dash-skel dash-skel-side' }),
+        $('div', { class: 'dash-skel dash-skel-side' }),
+      ),
+      $('div', { class: 'dash-skel-row' },
+        $('div', { class: 'dash-skel dash-skel-goal' }),
+        $('div', { class: 'dash-skel dash-skel-chart' }),
+      ),
+      $('div', { class: 'dash-skel dash-skel-table' }),
+    ));
+  }
   for (const node of story) if (node) main.appendChild(node);
   closeOddDashboardRows(main);
+  if (firstDashPaint) {
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reveal = () => {
+      // A second render can replace this main before the timer fires; each
+      // element settles itself, and the flag only stops the next screen's
+      // skeleton from showing again.
+      if (main.classList.contains('is-ready')) return;
+      dashRevealDone = true;
+      main.classList.add('is-ready');
+      main.removeAttribute('aria-busy');
+      const sk = main.querySelector('.dash-skeleton');
+      if (sk) sk.remove();
+    };
+    if (reduce) reveal();
+    else setTimeout(reveal, 180);
+  } else {
+    main.classList.add('is-ready');
+  }
 
   if (pendingSideJump) {
     const jumpId = pendingSideJump;

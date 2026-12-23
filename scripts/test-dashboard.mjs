@@ -115,10 +115,33 @@ const sample = [
 
   okTrue('the sidebar has grouped sections', /class: 'dash-sidebar'/.test(screen) && /dash-side-group/.test(screen)
     && ['Overview', 'Money', 'Plan', 'Work', 'Settings'].every((g) => screen.includes(`group('${g}'`)));
-  okTrue('three summary cards sit across the top, with one dark card',
+  okTrue('row 1 is the Fenris balance hero plus Income and Expense, from real data only',
     /class: 'dash-summary-grid'/.test(screen)
-    && (screen.match(/class: 'card dash-summary-card/g) || []).length === 3
-    && (screen.match(/dash-summary-card is-dark/g) || []).length === 1);
+    && /class: 'card dash-hero-card'/.test(screen)
+    && (screen.match(/class: 'card dash-summary-card/g) || []).length === 2
+    && /paintFigure\(heroBalanceEl, 'dashboard-balance', runningBalance\)/.test(screen)
+    && /miniBars\(cashBuckets\.map\(b => b\.income\)/.test(screen)
+    && /expenseArea\(monthCumulative\(state\.entries, now\)\)/.test(screen)
+    && /dotSparkline\(sparkPoints/.test(screen));
+  okTrue('row 2 is the black goal feature card beside the cash flow chart',
+    /class: 'dash-row-2'/.test(screen) && /class: 'dash-goal-feature'/.test(screen)
+    && /class: 'dash-goal-figure'/.test(screen) && /class: 'dash-goal-bar'/.test(screen)
+    && /ring,/.test(screen) && /dash-pace-ring/.test(screen));
+  okTrue('the Fenris pill tab bar jumps to real dashboard sections',
+    /class: 'dash-pill-tabs', 'aria-label': 'Dashboard sections'/.test(screen)
+    && ['Overview', 'Cash flow', 'Goals', 'Recent', 'Balances'].every((t) => screen.includes(`['${t}', 'dash-`))
+    && ['dash-overview', 'dash-cashflow', 'dash-pace', 'dash-recent', 'dash-accounts'].every((id) => screen.includes(`'${id}'`)));
+  okTrue('the skeleton shows once, then the cards fade in once, and reduced motion skips it',
+    /dash-skeleton/.test(screen) && /dashRevealDone/.test(screen)
+    && /dash-enter/.test(screen) && /prefers-reduced-motion: reduce/.test(screen)
+    && /\.dash-skel::after\s*\{[^}]*animation: dashShimmer/.test(css)
+    && /\.dash-main\.dash-enter > :not\(\.dash-skeleton\)\s*\{[^}]*animation: dashIn/.test(css)
+    && /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.dash-skel::after \{ animation: none !important; \}/.test(css));
+  okTrue('the transaction history table has a real search field and a filter link to History',
+    /dash-recent-search/.test(screen) && /matchRecent\(ev\.target\.value\)/.test(screen)
+    && /\.some\(s => String\(s\)\.toLowerCase\(\)\.includes\(needle\)\)/.test(screen)
+    && /href: '#history', class: 'dash-filter-btn'/.test(screen)
+    && /dash-recent-table/.test(screen));
   okTrue('cash flow reads the real period helper and offers a switch',
     /cashFlowBuckets\(state\.entries, period, today\(\)/.test(screen)
     && /data-cashflow-period/.test(screen)
@@ -143,21 +166,34 @@ const sample = [
     /id: 'budget-input'/.test(screen) && /href: '#add', class: 'btn btn-primary'/.test(screen));
   okTrue('the dashboard route carries its own shell width attribute',
     /route === 'dashboard'/.test(app) && /setAttribute\('data-dashboard'/.test(app));
-  okTrue('the new styles are flat, light and free of gradients or glass',
-    /\.dash-summary-card\.is-dark\s*\{/.test(css)
-    && /\.dash-pace-ring\s*\{/.test(css)
-    && /\.cf-bar\.is-income\s*\{/.test(css)
+  okTrue('the Fenris styles keep no glass and only the hero glow, dot field, hatch and skeleton use gradients',
+    (() => {
+      const fen = css.slice(css.indexOf('Fenris dashboard skin'), css.indexOf('Screen swap'));
+      if (!/\.dash-goal-feature\s*\{[^}]*background:\s*#111210/.test(fen)) return false;
+      if (/backdrop-filter|perspective\s*:/.test(fen)) return false;
+      // Remove the four approved decorative rules and their comments: nothing
+      // else in the dashboard skin may carry a gradient.
+      const stripped = fen
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\.dash-hero-glow\s*\{[^}]*\}/g, '')
+        .replace(/\.dash-hero-dots\s*\{[^}]*\}/g, '')
+        .replace(/\.dash-budget-track\s*\{[^}]*\}/g, '')
+        .replace(/\.dash-goal-bar\s*\{[^}]*\}/g, '')
+        .replace(/\.dash-skel::after\s*\{[^}]*\}/g, '');
+      return !/gradient/.test(stripped);
+    })(), true);
+  okTrue('the dashboard skin still keeps the sidebar and the flat budget colours',
+    /\.dash-pace-ring\s*\{/.test(css)
     && /\.dash-sidebar\s*\{\s*display:\s*none;/.test(css)
-    && !/linear-gradient|radial-gradient|backdrop-filter|perspective\s*:/.test(
-      css.slice(css.indexOf('Dashboard - sidebar workspace'), css.indexOf('Screen swap')),
-    ));
+    && /\.dash-budget-fill\s*\{[^}]*background: var\(--dash-warm\)/.test(css)
+    && /\.dash-hero-glow\s*\{[^}]*radial-gradient[^}]*rgba\(43, 155, 100/.test(css));
   okTrue('the helpers stay pure (no DOM, no storage)', !/\bdocument\.|\blocalStorage\b|\bwindow\./.test(data));
 
   // ── Homepage cleanup and the sidebar reference ──
   okTrue('the desktop top bar hides the horizontal nav row',
     /@media \(min-width: 1024px\) \{\s*\.app-header \.nav \{ display: none; \}/.test(css));
   okTrue('the pace card no longer repeats the Income and Net footer',
-    !/budget-card-foot/.test(screen.slice(screen.indexOf("class: 'card dash-pace-card'"), screen.indexOf('// The five rows'))));
+    !/budget-card-foot/.test(screen.slice(screen.indexOf("class: 'card dash-pace-card'"), screen.indexOf('// Row 3, Fenris'))));
   okTrue('Getting started points at the header New entry button instead of a fourth button',
     /Use the \+ New entry button at the top of this page\./.test(app)
     && !/'Add entry'/.test(app.slice(app.indexOf('function getStartedCard()'), app.indexOf('function dashboardPulse(')))
@@ -172,25 +208,40 @@ const sample = [
     const story = screen.slice(screen.indexOf('    : [', head));
     const at = (needle) => story.indexOf(needle);
     const order = [
-      "section('Money in & out', summaryGrid, cashFlowCard)",
+      "section('Money in & out', summaryGrid)",
       "section('Needs attention', ...notices)",
-      "section(\"What's left\", pulseCard, netWorthCard, numbersCard, chipsRow)",
-      "section('Spending breakdown', paceCard)",
+      "section('Goals & cash flow', $('div', { class: 'dash-row-2' }, paceCard, cashFlowCard))",
       "section('Recent activity', recentCard)",
+      "section(\"What's left\", pulseCard, netWorthCard, numbersCard, chipsRow)",
       "section('Bills & recurring', patternCard, recCard, upcomingCard)",
       "section('Balances & pay', accountsCard, gcCard, payTracker.shown ? payCard : null, tescoCard)",
     ];
-    okTrue('the homepage story runs money in and out, what is left, spending breakdown, recent activity, bills, balances',
+    okTrue('the homepage story runs the Fenris rows first (hero, goals + cash flow, history), then the remaining cents cards',
       order.every((s, i) => at(s) > -1 && (i === 0 || at(s) > at(order[i - 1]))), true);
   }
   okTrue('section headings have their own spacing and type, not a card eyebrow',
     /\.dash-section\s*\{[^}]*display:\s*flex;[^}]*gap:\s*var\(--space-3\)/.test(css)
     && /\.dash-section-title\s*\{[^}]*font-size:\s*16px/.test(css));
-  okTrue('the cash flow chart draws dashed average lines with a period legend',
+  okTrue('the cash flow chart draws two smooth real curves and dashed average lines with a period legend',
     /cashFlowAverages\(buckets\)/.test(screen)
+    && /smoothPath\(incPts, padT, padT \+ plotH\)/.test(screen)
+    && /smoothPath\(spdPts, padT, padT \+ plotH\)/.test(screen)
     && /class: `cf-avg-line \$\{cls\}`/.test(screen)
     && /Dashed = average per \$\{unit\}/.test(screen)
-    && /\.cf-avg-line\s*\{[^}]*border-top:\s*2px dashed/.test(css));
+    && /\.cf-avg-line\s*\{[^}]*stroke-dasharray:\s*5 5/.test(css)
+    && /\.cf-line\.is-income\s*\{[^}]*stroke: var\(--positive\)/.test(css)
+    && /\.cf-line\.is-spending\s*\{[^}]*stroke: var\(--dash-warm\)/.test(css)
+    && /\$\('title', null, `\$\{b\.label\}: \$\{tone\} \$\{fmt\(p\.v\)\}`\)/.test(screen));
+  okTrue('the cash flow chart switches to a narrow viewBox and compact axis money on phones',
+    /const narrowChart = isNarrow\(\);/.test(screen)
+    && /const W = narrowChart \? 340 : 720, H = narrowChart \? 214 : 230;/.test(screen)
+    && /v >= 1000 \? `\$\{sym\}\$\{\(v \/ 1000\)\.toFixed\(1\)\.replace\(\/\\\.0\$\/, ''\)\}k`/.test(screen)
+    && /\.cf-axis \{ fill: var\(--muted\); font-size: 14\.5px;/.test(css));
+  okTrue('the goal bar is a labelled progressbar so it does not repeat the pace ring label',
+    /role: pace\.hasBudget \? 'progressbar' : 'img'/.test(screen)
+    && /'aria-valuenow': pace\.hasBudget \? String\(Math\.round\(pace\.pct\)\) : null/.test(screen)
+    && /'aria-label': pace\.hasBudget \? 'Monthly budget used' : 'No monthly budget set'/.test(screen)
+    && /\.dash-goal-feature \.dash-pace-ring \{ width: 92px; height: 92px;/.test(css));
   okTrue('the balance, cash and voucher figures share one summary chip style',
     /class: 'dash-context'/.test(screen)
     && /class: 'dash-context-item dash-context-btn'/.test(app)
