@@ -871,7 +871,8 @@ body[data-dashboard] .dash-title { margin: 2px 0 0; font-size: clamp(24px, 2.4vw
 .dash-pill-tab {
   flex: 0 0 auto; min-height: 36px; padding: 7px 14px;
   border: none; border-radius: 999px; background: transparent;
-  color: var(--muted); font: inherit; font-size: 13px; font-weight: 500;
+  /* #4A4A44 on the #ECECE7 track is 7.4:1 (--muted measured 4.33:1, below 4.5:1). */
+  color: #4A4A44; font: inherit; font-size: 13px; font-weight: 500;
   white-space: nowrap; cursor: pointer;
   transition: background var(--dur-base), color var(--dur-base);
 }

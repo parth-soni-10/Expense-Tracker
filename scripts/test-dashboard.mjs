@@ -237,6 +237,10 @@ const sample = [
     && /const W = narrowChart \? 340 : 720, H = narrowChart \? 214 : 230;/.test(screen)
     && /v >= 1000 \? `\$\{sym\}\$\{\(v \/ 1000\)\.toFixed\(1\)\.replace\(\/\\\.0\$\/, ''\)\}k`/.test(screen)
     && /\.cf-axis \{ fill: var\(--muted\); font-size: 14\.5px;/.test(css));
+  okTrue('inactive pill tabs use the darker #4A4A44 ink so they clear 4.5:1 on the #ECECE7 track',
+    /\.dash-pill-tab \{[^}]*color: #4A4A44;/.test(css)
+    && !/\.dash-pill-tab \{[^}]*color: var\(--muted\)/.test(css)
+    && /\.dash-pill-tabs \{[^}]*background: #ECECE7;/.test(css));
   okTrue('the goal bar is a labelled progressbar so it does not repeat the pace ring label',
     /role: pace\.hasBudget \? 'progressbar' : 'img'/.test(screen)
     && /'aria-valuenow': pace\.hasBudget \? String\(Math\.round\(pace\.pct\)\) : null/.test(screen)
