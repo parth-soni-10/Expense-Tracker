@@ -1126,23 +1126,10 @@ function takePendingShare() {
 }
 
 // ---------- modal focus trap (focus-trap + tabbable) ----------
-// Every modal in the app is a `.modal-bg` appended to document.body  app.js's own
-// and tesco.js's, which go through stackModal  and focus is the one thing none of
-// them handled: the only 'Tab' handling in the app is the app menu's, so in every
-// other modal Tab walked straight out of the dialog and into the page behind it.
-//
-// The trap therefore follows the DOM rather than the twenty call sites: one
-// observer activates focus-trap on the TOPMOST `.modal-bg` (stacked modals keep
-// their order  the recurring manager's editor sits over it) and releases it when
-// that element leaves the document, so a modal added later is trapped by
-// construction instead of by remembering. The app menu is not a `.modal-bg` and
-// keeps its own, already-working, Tab handling.
-//
-// Escape is left to the modals (each already handles it, and only the topmost may
-// act  isTopModal), and clicks are left alone (the backdrop IS inside the trap's
-// container, so clicking it still closes the modal). If focus-trap cannot be
-// fetched the modal is exactly what it was before: focusable, Escape-able, and
-// merely untrapped  the same graceful direction as every other vendored widget.
+// One observer traps focus in the TOPMOST `.modal-bg` (stacked modals keep their
+// order) and releases it when that element leaves the document, so every modal is
+// trapped by construction. Escape and backdrop clicks stay with each modal; if
+// focus-trap cannot be fetched the modal still works, just untrapped.
 const _modalTraps = new Map();   // .modal-bg → its focus-trap instance
 let _trapSyncQueued = false;
 function _trapTop() {
@@ -1345,14 +1332,9 @@ function persist() {
       saveFailureNotified = false;
     }
   };
-  // The first write of a tick lands synchronously  anything reading storage
-  // right after persist() still sees this change (the contract saveState
-  // makes). Further persist()s in the SAME tick  a save that
-  // writes entries and settings as two steps  coalesce into one trailing write
-  // of the final document, instead of re-stringifying the whole thing per step.
-  // The microtask runs before any event, navigation or paint, so no reload can
-  // interleave the window, and a crash can lose at most an already-redundant
-  // intermediate write.
+  // The first write of a tick lands synchronously; later persist()s in the same
+  // tick coalesce into one trailing microtask write of the final document, so no
+  // reload can interleave and a crash loses at most a redundant intermediate.
   writeNow();
   if (persistFlushQueued) { persistDirtyAgain = true; }
   else {
@@ -1366,16 +1348,9 @@ function persist() {
 }
 
 // ---------- the Tesco Pay screen is fetched on first visit ----------
-// tesco.js holds the screen and the workbook importer: ~240 KB of the 770 KB a
-// boot used to pull, parsed on the lock screen for a session that may never open
-// the tab. The engine the
-// dashboard reads is tesco-pay.js, which app.js imports statically (~21 KB of
-// arithmetic), so the tab's figures stay on the dashboard either way.
-//
-// The switch in _render() asks for the module; a cold miss draws a placeholder
-// and the import's own `render()` (the app's one render path) replaces it. A
-// failure is reported and re-armed, so a later visit retries instead of leaving
-// a screen that never loads.
+// tesco.js (~240 KB) is loaded by _render() on demand; tesco-pay.js (~21 KB) is
+// the static half the dashboard reads. A cold miss draws a placeholder until the
+// module's own render() replaces it; a failure is reported and re-armed.
 let _tescoModule = null;       // the module once it has loaded
 let _tescoLoading = false;     // an import is in flight
 
@@ -3669,15 +3644,10 @@ function adoptBackupCash(backup) {
 }
 
 // ---------- Tesco paper vouchers ----------
-// The euro amount of Tesco paper vouchers on hand. Deliberately kept out of
-// every balance  it is a reminder of value held as paper, not money.
-//
-// The alert threshold used to be the constant `7.5` right here. It is the
-// user's now (`settings.tescoVoucherLimit`, edited in the vouchers settings),
-// and this reader is the single place that decides what a missing, empty or
-// out-of-range value means: the seed, which is that old constant. Every caller
-// below asks this instead of comparing against a literal, so the notice, the
-// pill's colour, the editor's warning and its cross-toast cannot disagree.
+// Paper vouchers are a reminder of value held as paper, never part of a balance.
+// voucherLimit() is the one reader of settings.tescoVoucherLimit: a missing,
+// empty or out-of-range value falls back to VOUCHER_LIMIT_DEFAULT for every
+// caller (notice, pill colour, editor warning and cross-toast).
 function voucherLimit() {
   const n = Number(state.settings.tescoVoucherLimit);
   return Number.isFinite(n) && n >= VOUCHER_LIMIT_MIN && n <= VOUCHER_LIMIT_MAX
@@ -3697,6 +3667,21 @@ const VOUCHER_DENOMS = [
   { key: '15', cents: 15, label: '15c' },
   { key: '25', cents: 25, label: '25c' },
 ];
+// Quick picks: real 15c/25c combinations. A pick fills both stamp counts and
+// clears the custom amount, so the total reads exactly the chip.
+const VOUCHER_PRESETS = [
+  { cents: 25, parts: ['25'] },
+  { cents: 40, parts: ['15', '25'] },
+  { cents: 50, parts: ['25', '25'] },
+  { cents: 55, parts: ['15', '15', '25'] },
+  { cents: 65, parts: ['15', '25', '25'] },
+  { cents: 75, parts: ['25', '25', '25'] },
+];
+function voucherPresetCounts(preset) {
+  const out = { custom: 0 };
+  for (const d of VOUCHER_DENOMS) out[d.key] = preset.parts.filter(k => k === d.key).length;
+  return out;
+}
 function voucherCounts() {
   const raw = state.settings.tescoVoucherCounts && typeof state.settings.tescoVoucherCounts === 'object'
     ? state.settings.tescoVoucherCounts : {};
@@ -7389,7 +7374,7 @@ function openVoucherEditor() {
     const draft = Number(typed);
     return typed && Number.isFinite(draft) ? roundMoney(draft) : voucherLimit();
   };
-  const totalEl = $('span', { class: 'display-num', style: 'font-size:22px;' }, fmt(amount));
+  const totalEl = $('span', { class: 'display-num', style: 'font-size:22px;', 'aria-live': 'polite' }, fmt(amount));
   const rowRefreshers = [];
   const warnEl = $('div', { style: 'font-size:12px;color:var(--negative);text-align:center;', hidden: amount <= limitDraft() }, `You have ${fmt(amount)} of vouchers - that's above the ${fmt(limitDraft())} limit.`);
   const refresh = (before = null) => {
@@ -7497,6 +7482,27 @@ function openVoucherEditor() {
       });
     }),
   );
+  const presetRow = $('div', { style: 'display:flex;flex-direction:column;gap:6px;', role: 'group', 'aria-label': 'Quick-pick voucher combinations' },
+    $('span', { class: 'muted', style: 'font-size:12px;' }, 'Quick pick'),
+    $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;' },
+      ...VOUCHER_PRESETS.map(p => {
+        const combo = p.parts.join('+');
+        return $('button', { type: 'button', class: 'pill', style: 'flex-direction:column;gap:1px;padding:5px 10px;line-height:1.2;cursor:pointer;font-family:inherit;', 'aria-label': `Set vouchers to ${p.cents}c${p.parts.length > 1 ? ` (${combo})` : ''}`, onClick: () => {
+          const before = amount;
+          if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
+          undoBar.style.display = 'none';
+          const next = voucherPresetCounts(p);
+          for (const d of VOUCHER_DENOMS) counts[d.key] = next[d.key];
+          counts.custom = 0;
+          for (const el of [...rows, customRow]) (el.closest('.sr-row') || el).hidden = false;
+          refresh(before);
+        } },
+          $('span', null, `${p.cents}c`),
+          p.parts.length > 1 ? $('span', { style: 'font-size:12px;font-weight:500;letter-spacing:0;opacity:0.8;' }, combo) : null,
+        );
+      }),
+    ),
+  );
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
     $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, 'Tesco paper vouchers'),
@@ -7504,6 +7510,7 @@ function openVoucherEditor() {
   ));
   modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-bottom:12px;' },
     $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Total euro value of paper vouchers on hand. This is only a reminder - it never affects your balance.'),
+    presetRow,
     $('div', { style: 'display:flex;flex-direction:column;' }, ...rows, customRow),
     $('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--line);' },
       $('span', { class: 'eyebrow' }, 'Total vouchers'),

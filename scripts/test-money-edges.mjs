@@ -186,6 +186,26 @@ const okTrue = (label, condition) => condition ? pass++ : fails.push(label);
     /deleteBtn\(d\.label,/.test(appSrc) && /deleteBtn\('custom amount',/.test(appSrc)
     && /'data-swipe-row': ''/.test(appSrc) && /'data-swipe-action': ''/.test(appSrc)
     && /showUndo\(`\$\{d\.label\} vouchers removed\.`/.test(appSrc));
+  const presets = [...appSrc.matchAll(/\{ cents: (\d+), parts: \[([^\]]*)\] \}/g)]
+    .map(m => ({ cents: Number(m[1]), parts: [...m[2].matchAll(/'(\d+)'/g)].map(x => x[1]) }));
+  ok('the voucher editor offers the six quick-pick combinations in cents', presets.map(p => p.cents), [25, 40, 50, 55, 65, 75]);
+  ok('each quick pick is the 15c/25c combination it is labelled with',
+    presets.map(p => p.parts.join('+')), ['25', '15+25', '25+25', '15+15+25', '15+25+25', '25+25+25']);
+  ok('each quick pick adds up to its own euro label, in cents',
+    presets.map(p => p.parts.reduce((sum, k) => sum + Number(k), 0)), presets.map(p => p.cents));
+  ok('the quick picks use only the 15c and 25c stamps the editor counts',
+    presets.every(p => p.parts.every(k => k === '15' || k === '25')), true);
+  okTrue('a quick pick sets both stamp counts, clears the custom amount and keeps the total live',
+    /function voucherPresetCounts\(preset\) \{/.test(appSrc)
+    && /const next = voucherPresetCounts\(p\);/.test(appSrc)
+    && /for \(const d of VOUCHER_DENOMS\) counts\[d\.key\] = next\[d\.key\];/.test(appSrc)
+    && /counts\.custom = 0;\s+for \(const el of \[\.\.\.rows, customRow\]\)/.test(appSrc)
+    && /role: 'group', 'aria-label': 'Quick-pick voucher combinations'/.test(appSrc)
+    && /'aria-live': 'polite'/.test(appSrc)
+    && /Set vouchers to \$\{p\.cents\}c/.test(appSrc));
+  okTrue('the threshold field and the balance reminder stay in the vouchers editor',
+    /Warn me above/.test(appSrc) && /never affects your balance/.test(appSrc)
+    && /Alert threshold in euros/.test(appSrc) && /const warnEl = \$\('div'/.test(appSrc));
 }
 
 // ============================================================
