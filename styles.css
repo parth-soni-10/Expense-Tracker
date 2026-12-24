@@ -3365,8 +3365,6 @@ p, li, .muted { text-wrap: pretty; }
 /* Room to breathe: more space between sections than inside cards. */
 .card { padding: 24px; }
 .dash-main { gap: 30px; }
-.dash-layout { max-width: 1180px; margin-inline: auto; }
-.dash-main > * { max-width: 1180px; }
 .page-title-row { margin-bottom: var(--page-title-gap); }
 .tesco-section .card { margin-bottom: var(--page-gap); }
 .insight-stats { margin-bottom: var(--page-gap); }
