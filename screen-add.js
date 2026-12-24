@@ -22,13 +22,6 @@ export function screenAdd() {
     ),
   ));
 
-  if (state.entries.length === 0) {
-    c.appendChild($('div', { class: 'card', style: 'max-width:540px;margin:0 auto 24px;padding:24px;text-align:center;' },
-      $('div', { class: 'serif', style: 'font-size:19px;' }, 'You’re starting fresh.'),
-      $('div', { class: 'muted card-sub' }, 'Add your first entry below.'),
-    ));
-  }
-
   // A receipt is the one capture path outside quick entry: the photo is read
   // locally and every parsed figure is shown for checking before it is saved.
   c.appendChild($('div', { class: 'card', style: 'max-width:540px;margin:0 auto 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;' },

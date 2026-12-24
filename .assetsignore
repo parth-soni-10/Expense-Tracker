@@ -16,6 +16,8 @@
 
 # Repo plumbing and local tooling.
 .git/
+# UI check evidence (before/after screenshots): repo artefacts, not site assets.
+ui-check-shots/
 .github/
 .gitignore
 .gitattributes

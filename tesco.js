@@ -1457,7 +1457,8 @@ export function screenTesco(ctx) {
   // ----- import / export -----
   screen.appendChild(fold(buildDataCard(), 'import-export'));
   // ----- start over -----
-  screen.appendChild(buildClearCard());
+  const clearCard = buildClearCard();
+  if (clearCard) screen.appendChild(clearCard);
 
   // ================= add shift =================
   function buildAddCard() {
@@ -1910,10 +1911,16 @@ export function screenTesco(ctx) {
       if (!applied.ok) toast(applied.error);
       close();
     });
+    // Delete is confirmed inside this sheet: a second modal over the first
+    // would nest two dialogs for one action.
     const deleteBtn = $('button', { type: 'button', class: 'btn btn-danger' }, 'Delete');
-    deleteBtn.addEventListener('click', async () => {
-      const times = target.start && target.end ? `${target.start}–${target.end}` : 'week off';
-      if (!await swalConfirm({ title: 'Delete shift?', text: `${prettyDate(target.date)} ${times}`, danger: true, confirmButtonText: 'Delete' })) return;
+    let deleteArmed = false;
+    deleteBtn.addEventListener('click', () => {
+      if (!deleteArmed) {
+        deleteArmed = true;
+        deleteBtn.textContent = 'Confirm delete';
+        return;
+      }
       deleteShift(id);
       close();
     });
@@ -1923,7 +1930,7 @@ export function screenTesco(ctx) {
         $('h2', { class: 'serif', style: 'font-size:28px;font-weight:400;' }, 'Edit shift'),
         $('button', { type: 'button', class: 'btn-link', onClick: () => close() }, 'Close')),
       $('p', { class: 'muted', style: 'font-size:12px;line-height:1.5;' },
-        'Leave the times blank for a booked week off and state its hours. A rate override pays hours × rate; leave it blank to use the card rate for those hours.'),
+        'Leave the times blank for a week off. A rate override pays hours × rate.'),
       // A row per pair, the date and the note across the full width: a date
       // control clips its own text below about 145px, which three fields across
       // cannot give it - while each half of a pair is exactly what its control
@@ -2096,7 +2103,7 @@ export function screenTesco(ctx) {
       ? `${s.start}–${s.end}${isOvernight(parseHM(s.start), parseHM(s.end)) ? '+1' : ''}`
       : 'week off';
 
-    const row = $('div', { class: 'tesco-shiftrow' },
+    const row = $('div', { class: 'tesco-shiftrow', onClick: (ev) => { if (ev.target.closest('button, a, input, select, label')) return; openShiftEditor(s.id); } },
       $('span', { class: 'tesco-shift-day' }, weekdayShort(s.date)),
       $('span', { class: 'tesco-shift-time' }, times),
       // Badge the *computed* rate type: a Sunday shift is special even when the
@@ -2399,11 +2406,11 @@ export function screenTesco(ctx) {
   // ================= start over =================
   function buildClearCard() {
     const nShifts = shifts().length, nSlips = payslips().length;
-    const empty = !nShifts && !nSlips;
+    // Nothing stored yet means nothing to clear: no card, no destructive button.
+    if (!nShifts && !nSlips) return null;
     const button = $('button', {
       type: 'button', class: 'btn btn-danger',
       onClick: async () => {
-        if (empty) { toast('There are no Tesco Pay weeks to delete.'); return; }
         const ok = await swalConfirm({
           title: 'Delete all Tesco Pay weeks?',
           text: `${count(nShifts, 'shift')} and ${count(nSlips, 'payslip week')} are removed, with the week numbers that go with them. Your pay rules and rates stay. You can undo it straight after.`,
@@ -2416,9 +2423,7 @@ export function screenTesco(ctx) {
       $('div', { class: 'tesco-card-title' }, 'Delete all weeks'),
       $('div', { class: 'tesco-form-row' }, button),
       $('div', { class: 'muted', style: 'font-size:12px;margin-top:8px;' },
-        empty
-          ? 'Nothing stored yet.'
-          : `${count(nShifts, 'shift')} and ${count(nSlips, 'payslip week')} are stored, on this device and every device it syncs with.`),
+        `${count(nShifts, 'shift')} and ${count(nSlips, 'payslip week')} are stored, on this device and every device it syncs with.`),
     );
   }
 

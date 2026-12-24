@@ -1382,14 +1382,30 @@ function warmTescoScreen(ev) {
 document.addEventListener('pointerover', warmTescoScreen);
 document.addEventListener('focusin', warmTescoScreen);
 
+/** One skeleton style for a screen whose module is still on its way. */
+function loadingSkeleton(title, { heading = 'h1' } = {}) {
+  const c = $('section', { class: 'page-section', 'aria-label': title });
+  c.appendChild($('div', { class: 'page-title-row' }, $(heading, { class: 'page-title' }, title)));
+  c.appendChild($('div', { class: 'dash-skeleton', 'aria-hidden': 'true' },
+    $('div', { class: 'dash-skel dash-skel-tabs' }),
+    $('div', { class: 'dash-skel-row' },
+      $('div', { class: 'dash-skel dash-skel-hero' }),
+      $('div', { class: 'dash-skel dash-skel-side' }),
+      $('div', { class: 'dash-skel dash-skel-side' }),
+    ),
+    $('div', { class: 'dash-skel-row' },
+      $('div', { class: 'dash-skel dash-skel-goal' }),
+      $('div', { class: 'dash-skel dash-skel-chart' }),
+    ),
+    $('div', { class: 'dash-skel dash-skel-table' }),
+  ));
+  return c;
+}
+
 /** Drawn between asking for the module and having it. */
 function tescoLoadingCard() {
-  const c = $('section', { class: 'page-section', 'aria-label': 'Tesco Pay' });
-  // h2: while this card is up, the route's hidden h1 is the page heading.
-  c.appendChild($('div', { class: 'page-title-row' }, $('h2', { class: 'page-title' }, 'Tesco Pay')));
-  c.appendChild($('div', { class: 'card', style: 'padding:22px;' },
-    $('p', { style: 'margin:0;color:var(--muted);font-size:13px;' }, 'Opening Tesco Pay\u2026')));
-  return c;
+  // h2: while this skeleton is up, the route's hidden h1 is the page heading.
+  return loadingSkeleton('Tesco Pay', { heading: 'h2' });
 }
 
 // ---------- restoring a backup ----------
@@ -2666,7 +2682,12 @@ function balanceAt(methodId, targetDate = today()) {
 }
 
 function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secondary = '', secondaryHint = '', editable = false, canLoad = false, indent = false, startInLoad = false } = {}) {
-  const row = $('div', { class: 'balance-editor-row', style: `display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;${indent ? `padding-left:${isNarrow() ? '26px' : '32px'};` : ''}border-bottom:1px solid var(--line);font-size:13px;` });
+  // An editable row opens the balance editor from anywhere on the row; the
+  // dashboard's read-only rows are whole-row links to Balances.
+  const rowStyle = `display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;${indent ? `padding-left:${isNarrow() ? '26px' : '32px'};` : ''}border-bottom:1px solid var(--line);font-size:13px;${editable ? '' : 'text-decoration:none;color:inherit;'}`;
+  const row = editable
+    ? $('div', { class: 'balance-editor-row', style: rowStyle, onClick: (ev) => { if (mode || ev.target.closest('button, a, input, select, label')) return; mode = 'balance'; draw(); } })
+    : $('a', { href: '#balances', class: 'balance-editor-row', style: rowStyle });
   const isGiftCard = GIFT_CARD_IDS.includes(methodId);
   const outLabel = isGiftCard ? 'Spend' : 'Withdraw';
   const currentBalance = () => balanceAt(methodId);
@@ -2890,7 +2911,6 @@ function renderAccountBalanceRows({ editable = false, secondaryFor = () => '', s
     rows.push($('div', { class: 'balance-editor-row account-group-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line);font-size:13px;background:var(--accent-soft);' },
       $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
         $('span', { style: 'font-weight:600;white-space:nowrap;' }, group.label),
-        $('span', { style: 'font-size:12px;background:var(--accent-soft);color:var(--accent);padding:2px 7px;border-radius:var(--radius);border:1px solid var(--line);' }, 'Total'),
       ),
       $('div', { style: 'text-align:right;' },
         $('div', { class: 'display-num', style: `font-size:14px;color:${total >= 0 ? 'var(--positive)' : 'var(--negative)'};` }, fmt(total)),
@@ -7635,7 +7655,7 @@ async function openBankImport() {
   try {
     const mod = await import('./bank-import.js');
     mod.openBankImport({
-      $, iconSpan, toast, fmt, friendlyDate, swalConfirm, isTopModal,
+      $, iconSpan, toast, fmt, friendlyDate, isTopModal,
       methods: allMethods().map(m => ({ id: m.id, label: m.label })),
       guessCategory: categoryFromDescription,
       uid, nowIso, commitAdded, render,
@@ -7767,11 +7787,7 @@ document.addEventListener('focusin', warmInsightsScreen);
 
 /** Drawn between asking for the module and having it. */
 function insightsLoadingCard() {
-  const c = $('section', { class: 'page-section', 'aria-label': 'Insights' });
-  c.appendChild($('div', { class: 'page-title-row' }, $('h1', { class: 'page-title' }, 'Insights')));
-  c.appendChild($('div', { class: 'card', style: 'padding:22px;' },
-    $('p', { style: 'margin:0;color:var(--muted);font-size:13px;' }, 'Opening Insights\u2026')));
-  return c;
+  return loadingSkeleton('Insights');
 }
 
 // ---------- modal: edit entry ----------

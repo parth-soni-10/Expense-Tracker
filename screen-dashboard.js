@@ -34,9 +34,6 @@ import { CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowMax, cash
 // registry items import @uispace/core, @ui-sdk/web and animejs and need a
 // bundler, so no uispace file is copied into this static folder.
 
-// The skeleton shows once per page load, then the cards fade in once.
-let dashRevealDone = false;
-
 /** Catmull-Rom → cubic Bézier smooth path through points `{x, y}`. */
 function smoothPath(pts, top = 0, bottom = Infinity) {
   if (!pts.length) return '';
@@ -848,12 +845,12 @@ export function screenDashboard() {
     if (funBanner) notices.push(funBanner);
   }
 
-  // Milestone chips - personality that rewards consistency.
+  // Milestones are plain facts, not badges: only exceptions earn a badge.
   const ms = computeMilestones();
-  const chips = [];
-  if (ms.entryCount > 0) chips.push($('span', { class: 'pill', title: 'Total entries logged' }, iconSpan('book', 'sm'), `${ms.entryCount} entr${ms.entryCount === 1 ? 'y' : 'ies'} logged`));
-  if (ms.monthsUnderBudget >= 1) chips.push($('span', { class: 'pill', title: 'Months where spending stayed within budget' }, iconSpan('medal', 'sm'), `${ms.monthsUnderBudget} month${ms.monthsUnderBudget === 1 ? '' : 's'} under budget`));
-  const chipsRow = chips.length ? $('div', { class: 'dash-chips' }, ...chips) : null;
+  const facts = [];
+  if (ms.entryCount > 0) facts.push(`${ms.entryCount} entr${ms.entryCount === 1 ? 'y' : 'ies'} logged`);
+  if (ms.monthsUnderBudget >= 1) facts.push(`${ms.monthsUnderBudget} month${ms.monthsUnderBudget === 1 ? '' : 's'} under budget`);
+  const chipsRow = facts.length ? $('div', { class: 'muted', style: 'font-size:12px;' }, facts.join(', ')) : null;
 
   // Pulse - the single "how am I doing?" glance: headline number, key figures,
   // and a tap-through to Insights for the full picture.
@@ -1130,7 +1127,6 @@ export function screenDashboard() {
       $('div', { class: 'dash-goal-feature' },
         $('div', { class: 'dash-goal-top' },
           $('span', { class: 'dash-goal-label' }, pace.hasBudget ? (pace.over ? 'Over budget' : 'Left this month') : 'Monthly budget'),
-          $('span', { class: 'dash-goal-badge' }, pace.hasBudget ? `${Math.round(pace.pct)}%` : 'Not set'),
         ),
         $('div', { class: 'dash-goal-figure' }, pace.hasBudget ? fmt(Math.abs(pace.remaining)) : '\u2014'),
         $('div', { class: 'dash-goal-caption' }, pace.hasBudget
@@ -1401,45 +1397,11 @@ export function screenDashboard() {
         section('Bills & recurring', patternCard, recCard, upcomingCard),
         section('Balances & pay', accountsCard, gcCard, payTracker.shown ? payCard : null, tescoCard),
       ];
-  // Skeleton first, then the cards fade in once per page load (Fenris).
-  const firstDashPaint = !dashRevealDone;
-  if (firstDashPaint) {
-    main.classList.add('dash-enter');
-    main.setAttribute('aria-busy', 'true');
-    main.appendChild($('div', { class: 'dash-skeleton', 'aria-hidden': 'true' },
-      $('div', { class: 'dash-skel dash-skel-tabs' }),
-      $('div', { class: 'dash-skel-row' },
-        $('div', { class: 'dash-skel dash-skel-hero' }),
-        $('div', { class: 'dash-skel dash-skel-side' }),
-        $('div', { class: 'dash-skel dash-skel-side' }),
-      ),
-      $('div', { class: 'dash-skel-row' },
-        $('div', { class: 'dash-skel dash-skel-goal' }),
-        $('div', { class: 'dash-skel dash-skel-chart' }),
-      ),
-      $('div', { class: 'dash-skel dash-skel-table' }),
-    ));
-  }
+  // The ledger is local, so the real cards paint at once: no fake skeleton
+  // and no fade, so nothing moves after first paint.
+  main.classList.add('is-ready');
   for (const node of story) if (node) main.appendChild(node);
   closeOddDashboardRows(main);
-  if (firstDashPaint) {
-    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const reveal = () => {
-      // A second render can replace this main before the timer fires; each
-      // element settles itself, and the flag only stops the next screen's
-      // skeleton from showing again.
-      if (main.classList.contains('is-ready')) return;
-      dashRevealDone = true;
-      main.classList.add('is-ready');
-      main.removeAttribute('aria-busy');
-      const sk = main.querySelector('.dash-skeleton');
-      if (sk) sk.remove();
-    };
-    if (reduce) reveal();
-    else setTimeout(reveal, 180);
-  } else {
-    main.classList.add('is-ready');
-  }
 
   if (pendingSideJump) {
     const jumpId = pendingSideJump;
