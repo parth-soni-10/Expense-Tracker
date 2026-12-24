@@ -704,7 +704,6 @@ function showPinLock() {
   const overlay = $('main', { class: 'modal-bg pin-lock-bg', style: 'z-index:10000;background:rgba(0,0,0,.82);' },
     $('div', { class: 'modal pin-lock', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Unlock cents', style: 'max-width:360px;text-align:center;' },
       $('h1', { class: 'serif', style: 'font-size:32px;font-weight:400;margin:0 0 4px;' }, 'cents.'),
-      $('p', { class: 'eyebrow', style: 'margin:0;' }, 'Privacy lock'),
       $('p', { class: 'serif', style: 'font-size:18px;margin:20px 0 4px;' }, 'Welcome back.'),
       message,
       bioArea,
@@ -819,8 +818,7 @@ function showOnboarding() {
   );
 
   const card = $('div', { class: 'modal onboarding', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Set up cents', style: 'max-width:420px;' },
-    $('div', { class: 'serif', style: 'font-size:30px;margin-bottom:2px;' }, 'cents.'),
-    $('p', { class: 'eyebrow', style: 'margin:0 0 16px;' }, 'Private expense tracker'),
+    $('div', { class: 'serif', style: 'font-size:30px;margin-bottom:20px;' }, 'cents.'),
     titleEl, subEl, bodyEl, primaryEl, laterEl,
   );
   const overlay = $('div', { class: 'modal-bg onboarding-bg', style: 'z-index:10001;background:rgba(0,0,0,.82);' }, card);
@@ -1714,7 +1712,7 @@ async function storageFootprint() {
   const chars = (readStateText() || '').length;
   let durable = false;
   try { durable = !!(navigator.storage && await navigator.storage.persisted()); } catch { /* not supported */ }
-  return `${formatBytes(chars * 2)} \u00b7 ${durable ? 'browser keeps this copy' : 'browser may clear this copy'}`;
+  return `${formatBytes(chars * 2)}, ${durable ? 'browser keeps this copy' : 'browser may clear this copy'}`;
 }
 
 // ---------- the GitHub mirror's gap ----------
@@ -2492,7 +2490,7 @@ function renderSyncIndicator() {
   const cls = 'sync-icon' + (_syncActive ? ' spinning' : '') + (offline ? ' offline' : status.state === 'ok' ? ' success' : '');
   node.append($('span', { class: cls, 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="icon-sync-cloud" d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><polyline class="icon-sync-arrows" points="17 6 19 4 21 6"/><line class="icon-sync-arrows" x1="19" y1="4" x2="19" y2="10"/><polyline class="icon-sync-check" points="20 6 9 17 4 12"/></svg>' }));
   const label = offline
-    ? 'Offline · saved locally'
+    ? 'Offline, saved locally'
     : (status.state === 'ok' ? status.label.replace(/^Synced /, 'synced ') : status.label);
   node.append($('span', null, label));
 }
@@ -3465,7 +3463,7 @@ function openGiftCardHistoryModal(methodId) {
   modal.appendChild(summaryGrid);
 
   // Timeline header
-  modal.appendChild($('div', { class: 'eyebrow', style: 'margin-bottom:12px;' }, 'Transaction history'));
+  modal.appendChild($('div', { class: 'card-title-sm', style: 'margin-bottom:16px;' }, 'Transaction history'));
 
   if (timeline.length === 0) {
     modal.appendChild($('p', { class: 'muted', style: 'font-size:13px;text-align:center;padding:24px;' }, 'No transactions yet.'));
@@ -3745,7 +3743,7 @@ function advanceRecurringDate(current, freq, dayOfMonth) {
 function frequencyLabel(freq, dayOfMonth) {
   if (freq === 'monthly' || freq === 'yearly') {
     const day = Number(dayOfMonth) || 1;
-    return `${freq === 'monthly' ? 'Monthly' : 'Yearly'} · ${day}${ordinal(day)}`;
+    return `${freq === 'monthly' ? 'Monthly' : 'Yearly'}, ${day}${ordinal(day)}`;
   }
   return { daily: 'Daily', weekly: 'Weekly', fortnightly: 'Fortnightly' }[freq] || 'Weekly';
 }
@@ -3873,11 +3871,11 @@ function recurringSuggestionCard() {
     toast(`Recurring \u201c${rec.details}\u201d added \u2014 next: ${friendlyDate(rec.nextDate)}.`);
     render();
   };
-  return $('div', { class: 'card', style: `padding:${isNarrow() ? '16px' : '20px'};margin-bottom:24px;` },
-    $('div', { class: 'eyebrow', style: 'margin-bottom:6px;' }, 'Looks like a pattern'),
+  return $('div', { class: 'card' },
+    $('div', { class: 'card-title-sm', style: 'margin-bottom:10px;' }, 'Looks like a pattern'),
     $('div', { style: 'font-size:13px;line-height:1.5;' },
       $('span', { style: 'font-weight:600;' }, s.entry.details || 'That charge'),
-      ` \u00b7 ${fmt(s.entry.amount)} \u00b7 ${methodShort(s.entry.method)} \u2014 ${s.count} entries, about ${cadence}.`,
+      `, ${fmt(s.entry.amount)}, ${methodShort(s.entry.method)}. ${s.count} entries, about ${cadence}.`,
     ),
     $('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap;' },
       $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { setAlertDismissed(dismissedKey, true); render(); } }, 'Not now'),
@@ -4033,7 +4031,7 @@ function accountProjectionText(methodId, horizonDays = 30) {
   if (!p) return '';
   const at = balanceAt(methodId, offsetDateKey(today(), horizonDays));
   const after = roundMoney(at + p.amount);
-  return `projected ${fmt(after)} in ${p.horizonDays}d · ${p.count} due`;
+  return `projected ${fmt(after)} in ${p.horizonDays}d, ${p.count} due`;
 }
 
 // ---------- Tesco pay helpers ----------
@@ -6504,7 +6502,7 @@ function monthNumbersCard(key, now) {
     $('div', { class: 'row between', style: 'margin-bottom:16px;' },
       $('span', { class: 'eyebrow' }, 'Month in numbers'),
       // The one link this card carries goes where the rest of the numbers live.
-      $('a', { href: '#insights', class: 'muted', style: 'font-size:12px;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;' }, 'Full picture in Insights →'),
+      $('a', { href: '#insights', class: 'btn-link', style: 'font-size:12px;display:inline-flex;align-items:center;min-height:44px;' }, 'Full picture in Insights'),
     ),
     // auto-fit, not a fixed count: the card is a half-width column when the row
     // it lands in has a partner and a full-width strip when it closes one, and
@@ -6513,16 +6511,16 @@ function monthNumbersCard(key, now) {
     $('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:16px 18px;' },
       cell('Last 7 days', fmt(weekNow), paceText, paceColor || null,
         'Everything spent in the last seven days, today included.'),
-      cell('Biggest buy', biggest ? fmt(biggest.amount) : '\u00b7',
-        biggest ? `${biggest.details || categoryLabel(biggest.category)} · ${friendlyDate(biggest.date)}`
+      cell('Biggest buy', biggest ? fmt(biggest.amount) : '-',
+        biggest ? `${biggest.details || categoryLabel(biggest.category)}, ${friendlyDate(biggest.date)}`
           : spends.length ? '' : 'nothing spent yet',
         biggest ? 'var(--negative)' : null,
         'The largest single expense this month.'),
-      cell('Savings rate', rate === null ? '\u00b7' : `${rate}%`,
+      cell('Savings rate', rate === null ? '-' : `${rate}%`,
         income > 0 ? `${fmt(spent)} of ${fmt(income)} in` : 'no income recorded this month',
         rate === null ? null : rate >= 0 ? 'var(--positive)' : 'var(--negative)',
         'Share of this month\u2019s income that was not spent.'),
-      cell('No-spend days', monthRows.length ? `${noSpendDays} of ${elapsed}` : '\u00b7',
+      cell('No-spend days', monthRows.length ? `${noSpendDays} of ${elapsed}` : '-',
         monthRows.length ? 'days this month with nothing spent' : 'nothing logged yet',
         null,
         'Days this month on which nothing at all was spent.'),
@@ -6851,7 +6849,7 @@ function openMethodManager() {
       $('div', { style: `min-width:0;flex:1;${removed ? 'opacity:0.6;' : ''}` },
         $('div', { style: 'font-size:13px;font-weight:500;line-height:1.35;overflow-wrap:anywhere;' }, method.label),
         $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;overflow-wrap:anywhere;' },
-          `${isBase(method.id) ? 'Built-in' : 'Your own'} · ${usageText(method.id)}`),
+          `${isBase(method.id) ? 'Built-in' : 'Your own'}, ${usageText(method.id)}`),
       ),
       $('button', { type: 'button', class: 'btn-link', 'aria-label': `${verb} ${method.label}`, style: `font-size:12px;min-height:44px;flex-shrink:0;${removed || isBase(method.id) ? '' : 'color:var(--negative);'}`, onClick: () => {
         const before = setRemoved(method.id, !removed);
@@ -6947,7 +6945,7 @@ function openRecurringManager() {
         $('div', { style: 'min-width:0;flex:1;' },
           $('div', { style: `font-weight:500;font-size:${narrow ? '14px' : '13px'};line-height:1.35;${narrow ? '' : 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'}` }, r.details),
           $('div', { class: 'muted', style: `font-size:12px;margin-top:${narrow ? '4px' : '2px'};line-height:1.45;${narrow ? '' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'}` },
-            `${r.method} · ${freqLabel(r)} · next ${friendlyDate(r.nextDate)}${overdue ? ` (${Math.abs(d)}d overdue)` : d === 0 ? ' (today)' : dueSoon ? ` (in ${d}d)` : ''}`,
+            `${r.method}, ${freqLabel(r)}, next ${friendlyDate(r.nextDate)}${overdue ? ` (${Math.abs(d)}d overdue)` : d === 0 ? ' (today)' : dueSoon ? ` (in ${d}d)` : ''}`,
           ),
         ),
       ),
@@ -8370,7 +8368,7 @@ function openSyncSettings() {
 function getStartedCard() {
   const hasRecurring = Array.isArray(state.settings.recurring) && state.settings.recurring.length > 0;
   const step = (index, text, hint, action) => $('div', {
-    style: 'display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);',
+    style: 'display:flex;align-items:center;gap:12px;padding:12px 0;',
   },
     $('span', {
       'aria-hidden': 'true',
@@ -8378,17 +8376,17 @@ function getStartedCard() {
     }, String(index)),
     $('div', { style: 'flex:1;min-width:0;' },
       $('div', { style: 'font-size:13px;font-weight:600;' }, text),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-top:1px;' }, hint),
+      $('div', { class: 'muted', style: 'font-size:12px;margin-top:4px;' }, hint),
     ),
     action || null,
   );
-  return $('div', { class: 'card financial-pulse', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
+  return $('div', { class: 'card financial-pulse', style: 'padding:clamp(20px, 3vw, 28px) clamp(18px, 3vw, 24px);' },
     $('div', { class: 'pulse-heading' },
       $('div', null,
         $('div', { style: 'display:flex;align-items:baseline;gap:8px;' },
           $('span', { class: 'serif', style: `font-size:${isNarrow() ? '24px' : '28px'};line-height:1.1;color:var(--muted);` }, 'Getting started'),
         ),
-        $('div', { class: 'muted', style: 'font-size:13px;margin-top:4px;' }, 'Three things and this screen fills itself in.'),
+        $('div', { class: 'muted', style: 'font-size:13px;margin-top:4px;' }, 'Three things to get started.'),
       ),
     ),
     step(1, 'Add your first entry', 'Use the + New entry button at the top of this page.'),
@@ -8405,7 +8403,7 @@ function dashboardPulse(key, expenseSum, runningBalance) {
   const spentToday = todays.filter(isBudgetSpendingEntry).reduce((s, e) => s + e.amount, 0);
   const earnedToday = todays.filter(isBudgetIncomeEntry).reduce((s, e) => s + e.amount, 0);
   const todaySummary = todays.length
-    ? `${todays.length} entr${todays.length === 1 ? 'y' : 'ies'}${spentToday ? ' · −' + fmt(spentToday) : ''}${earnedToday ? ' · +' + fmt(earnedToday) : ''}`
+    ? `${todays.length} entr${todays.length === 1 ? 'y' : 'ies'}${spentToday ? ', −' + fmt(spentToday) : ''}${earnedToday ? ', +' + fmt(earnedToday) : ''}`
     : 'nothing yet';
 
   // Nothing recorded yet: the checklist, never the alarm below.
@@ -8467,15 +8465,15 @@ function dashboardPulse(key, expenseSum, runningBalance) {
       const p = shiftPay(s, rates);
       if (p) { hours += p.hours; pay += p.gross; }
     }
-    tescoWeek = stat('Tesco week', `${r2(hours)}h · ${fmt(r2(pay))}`,
+    tescoWeek = stat('Tesco week', `${r2(hours)}h, ${fmt(r2(pay))}`,
       hours > 0 ? 'var(--positive)' : '',
       'Hours and gross pay from rota shifts in this Sunday-to-Saturday pay week.');
   }
 
-  return $('div', { class: 'card financial-pulse', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
+  return $('div', { class: 'card financial-pulse', style: 'padding:clamp(20px, 3vw, 28px) clamp(18px, 3vw, 24px);' },
     $('div', { class: 'pulse-heading' },
       $('div', null,
-        $('div', { class: 'eyebrow' }, 'Pulse'),
+        $('div', { class: 'card-title' }, 'Pulse'),
         $('div', { style: 'display:flex;align-items:baseline;gap:8px;margin-top:6px;' },
           $('span', { class: 'serif countup', 'data-countup-key': 'pulse-headline', style: `font-size:${isNarrow() ? '24px' : '28px'};line-height:1.1;color:${tone};` }, headline),
           $('span', { class: 'muted', style: 'font-size:13px;' }, caption),
@@ -8502,14 +8500,14 @@ function dashboardPulse(key, expenseSum, runningBalance) {
       })(), null, 'This month projected at your current pace, as a share of your budget.') : null,
       tescoWeek,
     ),
-    $('div', { style: 'display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);' },
+    $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:18px;font-size:12px;color:var(--muted);' },
       $('span', null, 'Today ', $('span', { style: 'color:var(--ink);' }, todaySummary)),
       $('span', null, 'Next due ', $('span', { style: 'color:var(--ink);' }, next ? `${next.rec.details}${daysUntil(next.date) === 0 ? ' today' : ` in ${daysUntil(next.date)}d`}` : '-')),
     ),
     comparison.proratedPrevious > 0 ? $('div', { class: 'pulse-footnote muted' },
       `${comparison.difference <= 0 ? 'Down' : 'Up'} ${fmt(Math.abs(comparison.difference))} vs ${monthLabel(comparison.previousKey)} to date.`,
     ) : null,
-    $('a', { href: '#insights', class: 'btn-link', style: 'margin-top:10px;font-size:13px;' }, 'See details ', iconSpan('arrow-right', 'sm')),
+    $('a', { href: '#insights', class: 'btn-link', style: 'margin-top:14px;font-size:13px;' }, 'See details'),
   );
 }
 
@@ -8534,7 +8532,7 @@ function dashboardBudgetCard({ key, budget, spent, income, pct, cats }) {
     onClick: (ev) => openBudgetDetails({
       key, budget, spent, income, cats, daysLeft, totalDays, opener: ev.currentTarget,
     }),
-  }, 'Details ', iconSpan('arrow-right', 'sm'));
+  }, 'Details');
 
   return $('div', { class: 'card budget-card' },
     $('div', { class: 'row between budget-card-head' },
@@ -8653,7 +8651,7 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
     ),
     $('div', { class: 'budget-meter-labels' },
       $('span', null, over ? `${fmt(-remaining)} over budget` : `${fmt(remaining)} left`),
-      $('span', null, `${daysLeft} day${daysLeft === 1 ? '' : 's'} left · ${Math.round(elapsedPct)}% of the month`),
+      $('span', null, `${daysLeft} day${daysLeft === 1 ? '' : 's'} left, ${Math.round(elapsedPct)}% of the month`),
     ),
     $('div', { class: 'budget-detail-stats' },
       detailStat('Projected', forecast.projectedReady ? fmt(forecast.projected) : 'Not yet',
@@ -8663,7 +8661,7 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
       detailStat('Avg / day', fmt(forecast.dailyAverage), 'var(--negative)'),
     ),
     $('div', { class: 'budget-cat-heading' },
-      $('span', { class: 'eyebrow' }, 'By category'),
+      $('span', { class: 'card-title-sm' }, 'By category'),
       $('span', { class: 'muted', style: 'font-size:12px;' }, `${cats.length} categor${cats.length === 1 ? 'y' : 'ies'}`),
     ),
     cats.length
@@ -9285,15 +9283,15 @@ function _render() {
     screen.focus({ preventScroll: true });
   }
 
-  main.appendChild($('footer', { style: 'max-width:var(--shell-max,980px);margin:0 auto;padding:32px 28px calc(96px + env(safe-area-inset-bottom, 0px));color:var(--muted);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;border-top:1px solid var(--line);' },
-    $('span', null, String(state.entries.length), ` entr${state.entries.length === 1 ? 'y' : 'ies'} \u00b7 `, getSyncSettings().enabled ? 'cloud-synced' : 'stored locally'),
+  main.appendChild($('footer', { style: 'max-width:var(--shell-max,980px);margin:0 auto;padding:40px 28px calc(96px + env(safe-area-inset-bottom, 0px));color:var(--muted);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;' },
+    $('span', null, String(state.entries.length), ` entr${state.entries.length === 1 ? 'y' : 'ies'} `, getSyncSettings().enabled ? 'cloud-synced' : 'stored locally'),
     $('span', { style: 'display:flex;justify-content:flex-end;flex-wrap:wrap;gap:0 8px;align-items:center;' },
       $('a', {
         class: 'footer-action',
         href: 'https://parth-portfolio-wb.pages.dev/',
         target: '_blank',
         rel: 'noopener noreferrer',
-      }, 'Parth Soni · Portfolio'),
+      }, 'Parth Soni Portfolio'),
       $('button', { type: 'button', class: 'footer-action', onClick: () => {
         const startY = window.scrollY;
         if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {

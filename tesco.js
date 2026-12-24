@@ -853,12 +853,12 @@ function shiftPreviewLine(shift, pay, money) {
   } else {
     bits.push(`${pay ? pay.hours : shift.hours}h stated, no clock times`);
   }
-  if (pay) bits.push(`${pay.special ? 'special' : 'normal'} ${money(pay.rate)}/h → ${money(pay.gross)}`);
+  if (pay) bits.push(`${pay.special ? 'special' : 'normal'} ${money(pay.rate)}/h, ${money(pay.gross)}`);
   // The note is part of the row that gets written, so it belongs in the
   // preview - otherwise the only unverified part of the row is the one the
   // user typed in their own words.
   if (shift.note) bits.push(shift.note);
-  return bits.join(' · ');
+  return bits.join(', ');
 }
 
 
@@ -1045,7 +1045,7 @@ export function screenTesco(ctx) {
     navRight.disabled = selectedKey >= currentKey;
     navLeft.disabled = false; // can always go back
     statsModeEl.textContent = selectedKey >= currentKey ? 'Current' : 'History';
-    lifetimeLine.textContent = `Lifetime: ${life.hours}h · ${fmt(life.anticipated)} anticipated · ${fmt(life.received)} received`;
+    lifetimeLine.textContent = `Lifetime: ${life.hours}h, ${fmt(life.anticipated)} anticipated, ${fmt(life.received)} received`;
   }
   paintStats();
   derivedRefreshers.push(paintStats);
@@ -1114,7 +1114,7 @@ export function screenTesco(ctx) {
       const n = ledgerBody.querySelectorAll('.tesco-ledger-row').length;
       ledgerToggle.textContent = open
         ? 'Hide the holiday ledger'
-        : `Show the holiday ledger · ${n} movement${n === 1 ? '' : 's'}`;
+        : `Show the holiday ledger (${n} movement${n === 1 ? '' : 's'})`;
       if (remember) {
         try { if (typeof ctx.foldSet === 'function') ctx.foldSet('holiday-ledger', open); } catch { /* storage unavailable */ }
       }
@@ -1142,9 +1142,9 @@ export function screenTesco(ctx) {
        touching the shift that produced it. The label marks the row as edited so
        the arithmetic above it cannot be mistaken for the original 8% credit. */
     const ledgerRow = (row) => {
-      const edited = row.edited ? ' · edited' : '';
+      const edited = row.edited ? ', edited' : '';
       const what = row.kind === 'opening' ? 'Opening balance, as Tesco showed it'
-        : row.kind === 'credit' ? `${HOLIDAY_ACCRUAL_PCT}% of ${hoursText(row.workedHours)} · week of ${prettyDate(row.weekStart)}${edited}`
+        : row.kind === 'credit' ? `${HOLIDAY_ACCRUAL_PCT}% of ${hoursText(row.workedHours)}, week of ${prettyDate(row.weekStart)}${edited}`
           : row.kind === 'weekOff' ? `Week off${edited}`
             : 'Taken, typed in';
       const delta = `${row.hours < 0 ? '\u2212' : '+'}${hoursText(Math.abs(row.hours))}`;
@@ -1418,7 +1418,7 @@ export function screenTesco(ctx) {
     );
 
     return $('div', { class: 'card' },
-      $('div', { class: 'tesco-card-title' }, 'Holiday hours', iconSpan('clock', 'md')),
+      $('div', { class: 'tesco-card-title' }, 'Holiday hours'),
       kpiRow,
       sumEl,
       takenEl,
@@ -1472,7 +1472,7 @@ export function screenTesco(ctx) {
       if (!draft.date || !dateOk(draft.date)) { preview.textContent = 'Pick a date.'; return; }
       const p = shiftPay({ ...draft, special: false }, rates);
       if (!p) { preview.textContent = 'Check the times.'; return; }
-      preview.textContent = `Paid ${p.hours}h · ${p.special ? 'special' : 'normal'} ${fmt(p.rate)}/h → ${fmt(p.gross)}`;
+      preview.textContent = `Paid ${p.hours}h, ${p.special ? 'special' : 'normal'} ${fmt(p.rate)}/h, ${fmt(p.gross)}`;
     };
     [dateIn, startIn, endIn].forEach(i => i.addEventListener('input', refreshPreview));
     refreshPreview();
@@ -1485,7 +1485,7 @@ export function screenTesco(ctx) {
     } }, 'Add shift');
 
     return $('div', { class: 'card' },
-      $('div', { class: 'tesco-card-title' }, 'Add shift', iconSpan('plus', 'md')),
+      $('div', { class: 'tesco-card-title' }, 'Add shift'),
       $('div', { class: 'tesco-form-row' }, dateIn, startIn, endIn),
       $('div', { class: 'tesco-form-row' }, noteIn, addBtn),
       preview,
@@ -1534,7 +1534,7 @@ export function screenTesco(ctx) {
     } }, 'Add week off');
 
     return $('div', { class: 'card' },
-      $('div', { class: 'tesco-card-title' }, 'Week off', iconSpan('briefcase', 'md')),
+      $('div', { class: 'tesco-card-title' }, 'Week off'),
       $('div', { class: 'muted', style: 'font-size:12px;margin-bottom:10px;' }, 'The whole week off: pick any day of that week and the hours it pays - no clock times needed.'),
       $('div', { class: 'tesco-form-row' }, dateIn, hoursIn, addBtn),
       preview,
@@ -1547,8 +1547,8 @@ export function screenTesco(ctx) {
   // more here than on the Add tab: a mis-read time is a mis-paid week, and the
   // row it writes is worth real money.
   function buildQuickCard() {
-    const preview = $('div', { class: 'muted', style: 'font-size:12px;min-height:18px;' });
-    const detectRow = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;' });
+    const preview = $('div', { class: 'muted', style: 'font-size:12px;min-height:18px;margin-bottom:10px;' });
+    const detectRow = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px;' });
     const detectParts = ['Date', 'Start', 'End', 'Rate', 'Special'].map(name => {
       const el = $('span', { class: 'quick-detect-chip', 'aria-hidden': 'true' }, name);
       detectRow.append(el);
@@ -1569,7 +1569,7 @@ export function screenTesco(ctx) {
       };
       for (const part of detectParts) {
         part.el.classList.toggle('quick-detect-chip-on', !!on[part.name]);
-        part.el.replaceChildren(on[part.name] ? iconSpan('check-circle', 'sm') : document.createTextNode('·'),
+        part.el.replaceChildren(on[part.name] ? iconSpan('check-circle', 'sm') : document.createTextNode(''),
           $('span', {}, ' ' + part.name));
       }
     };
@@ -1577,7 +1577,7 @@ export function screenTesco(ctx) {
     const line = (text, bad) => $('div', { style: bad ? 'color:var(--negative);' : '' }, text);
     const renderPreview = (text) => {
       if (!String(text || '').trim()) {
-        preview.replaceChildren('Write the shift the way you would say it - the preview fills in as you type.');
+        preview.replaceChildren('');
         syncDetectChips(null);
         return;
       }
@@ -1616,8 +1616,7 @@ export function screenTesco(ctx) {
     renderPreview('');
 
     return $('div', { class: 'card' },
-      $('div', { class: 'tesco-card-title' }, 'Quick entry', iconSpan('sparkle', 'md')),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-bottom:10px;' }, 'One shift per line, written the way you remember it - check the preview, then add it. Add @14.50 for your own hourly rate.'),
+      $('div', { class: 'tesco-card-title' }, 'Quick entry'),
       chips,
       input,
       detectRow,
@@ -1960,7 +1959,7 @@ export function screenTesco(ctx) {
   function buildWeeksCard() {
     const weeks = buildPayWeeks(shifts(), payslips(), rates);
     const card = $('div', { class: 'card' });
-    card.appendChild($('div', { class: 'tesco-card-title' }, 'Pay weeks', iconSpan('clock', 'md')));
+    card.appendChild($('div', { class: 'tesco-card-title' }, 'Pay weeks'));
     if (!weeks.length) {
       card.appendChild($('div', { class: 'muted', style: 'font-size:13px;' }, 'No shifts yet - add one above, or describe one in Quick entry.'));
       return card;
@@ -2020,7 +2019,7 @@ export function screenTesco(ctx) {
         $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;display:flex;align-items:center;gap:4px;' },
           // Same words and the same full date as the payslips card below, so one
           // figure isn't called "Payslip 24 Sep" here and "Pay date" there.
-          `Pay date ${prettyDateLong(payDateOf(w.weekStart))} · wk`, weekNo),
+          `Pay date ${prettyDateLong(payDateOf(w.weekStart))}, week ${weekNo}`),
       ),
       $('div', { style: 'text-align:right;' },
         $('div', { class: 'tesco-week-gross' }, w.gross > 0 ? fmt(w.gross) : '-'),
@@ -2040,7 +2039,7 @@ export function screenTesco(ctx) {
     }
     if (sim) {
       box.appendChild($('div', { class: 'muted', style: 'font-size:12px;margin-top:8px;' },
-        `Est. PAYE ${fmt(sim.paye)} · USC ${fmt(sim.usc)} · PRSI ${fmt(sim.prsi)} · Pension ${fmt(sim.pension)} → net ${fmt(sim.net)}`));
+        `Est. PAYE ${fmt(sim.paye)}, USC ${fmt(sim.usc)}, PRSI ${fmt(sim.prsi)}, pension ${fmt(sim.pension)}. Net ${fmt(sim.net)}`));
     }
     // Shown whenever the week recorded anything - its payslips' tax, a net typed
     // in its header, or both. A net typed without a payslip used to be invisible
@@ -2147,7 +2146,7 @@ export function screenTesco(ctx) {
 
     // Header row: the card title beside the add-payslip button.
     card.appendChild($('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;' },
-      $('div', { class: 'tesco-card-title' }, 'Payslips - tax and pension paid', iconSpan('wallet', 'md')),
+      $('div', { class: 'tesco-card-title' }, 'Payslips'),
       addBtn,
     ));
     card.appendChild(list);
@@ -2390,7 +2389,7 @@ export function screenTesco(ctx) {
     } }, 'Export CSV');
     const importBtn = $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => fileIn.click() }, 'Import');
     return $('div', { class: 'card' },
-      $('div', { class: 'tesco-card-title' }, 'Import / export', iconSpan('data', 'md')),
+      $('div', { class: 'tesco-card-title' }, 'Import / export'),
       $('div', { class: 'tesco-form-row' }, exportBtn, importBtn, fileIn),
       $('div', { class: 'muted', style: 'font-size:12px;margin-top:8px;' },
         'CSV or the workbook itself (.xlsx), in the sheet’s own columns: one row per shift, newest first, each week’s figures on its first row. A workbook’s sheets are read as they are - the tax table may sit above or below the shifts.'),
@@ -2414,7 +2413,7 @@ export function screenTesco(ctx) {
       },
     }, 'Delete all weeks');
     return $('div', { class: 'card' },
-      $('div', { class: 'tesco-card-title' }, 'Delete all weeks', iconSpan('alert', 'md')),
+      $('div', { class: 'tesco-card-title' }, 'Delete all weeks'),
       $('div', { class: 'tesco-form-row' }, button),
       $('div', { class: 'muted', style: 'font-size:12px;margin-top:8px;' },
         empty

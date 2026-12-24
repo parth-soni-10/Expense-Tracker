@@ -311,7 +311,7 @@ try {
 
   /* 4. History - the same rows, with the split pair grouped and the tombstone
         gone. */
-  await openScreen('#history', 'MONTHLY SUM');
+  await openScreen('#history', 'Expenses this month');
   const hist = await appText();
   /* Rows are laid out in a scrolling table whose `innerText` is empty, so the
      text of the rows themselves is read with `textContent`. */
@@ -331,14 +331,14 @@ try {
   equal("income rows are the document's credits", rows.filter(r => r.type === 'income-row').length, rowKeysOfType('credit').length);
   equal("the note row is the document's note", rows.filter(r => r.type === 'note-row').length, rowKeysOfType('note').length);
   for (const chip of [
-    `All · ${entries.length}`,
-    `Groceries · ${categoryEntryCount('gro')}`,
-    `Misc · ${categoryEntryCount('misc')}`,
-    `Spending · ${typeCount('expense')}`,
-    `Income · ${typeCount('credit')}`,
-    `Transfers · ${typeCount('transfer')}`,
+    `All (${entries.length})`,
+    `Groceries (${categoryEntryCount('gro')})`,
+    `Misc (${categoryEntryCount('misc')})`,
+    `Spending (${typeCount('expense')})`,
+    `Income (${typeCount('credit')})`,
+    `Transfers (${typeCount('transfer')})`,
   ]) includes(`history filter "${chip}"`, hist, chip);
-  includes("the month sum is the document's spending", hist, `MONTHLY SUM · EXPENSES ${money(spend)}`);
+  includes("the month sum is the document's spending", hist, `Expenses this month ${money(spend)}`);
   equal('both transfer legs are listed', (histText.match(/To savings/g) || []).length, 2);
   includes('the split entries are on the ledger', histText, 'Dinner split');
   const transfers = entries.filter(e => e.transferId);
