@@ -619,6 +619,32 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   font-size: 17px;
 }
 
+/* Empty state (uispace "empty" idea, rebuilt plainly): a soft icon tile, a
+   short title, one line of real copy and at most one action. Used by the
+   History no-results panel, the dashboard's empty chart/search/list panels
+   and the card-sized empty states on History and Insights. */
+.es { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 34px 16px; min-width: 0; }
+.es[hidden] { display: none !important; }
+.es.is-compact { padding: 18px 10px; }
+.es .empty-icon { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin: 0 auto 10px; border-radius: 16px; background: var(--bg); border: 1px solid var(--line); color: var(--ink); opacity: 1; }
+.es .empty-icon svg { width: 26px; height: 26px; display: block; }
+.es.is-compact .empty-icon { width: 42px; height: 42px; border-radius: 13px; margin-bottom: 8px; }
+.es.is-compact .empty-icon svg { width: 21px; height: 21px; }
+.es-title { font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif; font-size: 17px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); overflow-wrap: anywhere; }
+.es-blurb { font-size: 13px; line-height: 1.5; color: var(--muted); max-width: 340px; overflow-wrap: anywhere; }
+.es-action { margin-top: 12px; }
+.es.is-compact .es-title { font-size: 15px; }
+.es.is-compact .es-blurb { font-size: 12px; }
+.es-card { padding: 40px 16px; text-align: center; }
+.es-card .es { padding: 8px 0 4px; }
+.es-card .es .empty-icon { width: 60px; height: 60px; border-radius: 18px; }
+.es-card .es .empty-icon svg { width: 30px; height: 30px; }
+.es-card .es-title { font-size: 22px; }
+.es-card .es-blurb { font-size: 13px; max-width: 360px; }
+.es-card .es-action { margin-top: 16px; background: var(--accent); color: #FFFFFF; border-color: transparent; }
+.es-wrap { padding: 12px 0 20px; }
+.empty-state .empty-icon { opacity: 1; }
+
 /* ── Shared page rhythm ── */
 .page-section { width: 100%; min-width: 0; }
 .page-title-row {
@@ -728,7 +754,7 @@ body[data-dashboard] .app-header { padding-bottom: 16px; margin-bottom: 18px; }
 .dash-side-link.is-active:hover { background: var(--accent); color: #FFFFFF; }
 .dash-side-link.is-active .dash-side-count { color: #FFFFFF; opacity: .85; }
 .dash-side-link[hidden], .dash-side-group[hidden] { display: none; }
-.dash-side-link:focus-visible, .dash-side-toggle:focus-visible, .dash-period-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dash-side-link:focus-visible, .dash-side-toggle:focus-visible, .dash-segmented-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dash-side-foot { margin-top: 6px; display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
 .dash-side-card { padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg); }
 .dash-side-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
@@ -779,9 +805,6 @@ body[data-dashboard] .app-header { padding-bottom: 16px; margin-bottom: 18px; }
 .dash-summary-card.is-dark .dash-summary-value { color: var(--bg); }
 .dash-card-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 14px; }
 .dash-cashflow { padding: 20px; min-width: 0; }
-.dash-periods { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
-.dash-period-btn { border: none; border-radius: 4px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; padding: 6px 10px; min-height: 32px; cursor: pointer; }
-.dash-period-btn[aria-pressed="true"] { background: var(--card); color: var(--ink); }
 .dash-cf-legend { display: flex; align-items: center; gap: 16px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
 .dash-cf-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .dash-cf-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
@@ -1030,17 +1053,50 @@ body[data-dashboard] .dash-cashflow { padding: 22px; min-width: 0; }
 .dash-cat-row .row.between button { min-height: 24px; }
 
 /* Cash flow chart: two smooth real curves, real points with native tooltips. */
-.dash-periods { display: inline-flex; gap: 2px; padding: 4px; border: none; border-radius: 999px; background: #EFEFEC; }
-.dash-period-btn { border: none; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 500; padding: 6px 12px; min-height: 32px; cursor: pointer; }
-.dash-period-btn[aria-pressed="true"] { background: var(--ink); color: #FFFFFF; font-weight: 600; }
-.dash-period-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Segmented control (uispace segmented-control idea, rebuilt plainly): one
+   radio group over a pill track with a sliding thumb behind the chosen
+   period. The thumb is measured by JS so mixed label widths keep it exact;
+   it only slides once the first position is settled. */
+.dash-segmented { position: relative; display: inline-flex; align-items: center; gap: 2px; padding: 4px; max-width: 100%; border: none; border-radius: 999px; background: #EFEFEC; }
+.dash-segmented-thumb { position: absolute; left: 0; top: 4px; bottom: 4px; width: 0; border-radius: 999px; background: var(--ink); pointer-events: none; }
+.dash-segmented.is-settled .dash-segmented-thumb { transition: transform var(--dur-base) var(--ease-out), width var(--dur-base) var(--ease-out); }
+.dash-segmented-item { position: relative; z-index: 1; border: none; border-radius: 999px; background: transparent; color: #4A4A44; font: inherit; font-size: 12px; font-weight: 500; padding: 6px 12px; min-height: 32px; cursor: pointer; white-space: nowrap; transition: color var(--dur-base); }
+.dash-segmented-item:hover { color: var(--ink); }
+.dash-segmented-item[aria-checked="true"] { color: #FFFFFF; font-weight: 600; }
+.dash-segmented-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dash-cf-legend { display: flex; align-items: center; gap: 16px; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
 .dash-cf-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .dash-cf-dot { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
 .dash-cf-dot.is-income { background: var(--positive); }
 .dash-cf-dot.is-spending { background: var(--dash-warm); }
-.dash-cf-chart { min-width: 0; }
+.dash-cf-chart { min-width: 0; position: relative; }
 .cf-curves { display: block; width: 100%; height: auto; overflow: visible; }
+.cf-hit rect { fill: transparent; }
+.cf-hit { cursor: pointer; outline: none; }
+.cf-hit.is-active rect { fill: rgba(16, 16, 12, 0.045); }
+.cf-hit:focus-visible rect { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 3 3; }
+/* Chart tooltip (uispace tooltip idea, rebuilt plainly): real values for the
+   focused or hovered period. Positioned inside the chart, clamped away from
+   both edges so a phone width cannot push it off the card. */
+.cf-tip {
+  position: absolute; top: 6px; left: 50%; z-index: 3;
+  transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 2px;
+  min-width: 132px; max-width: 170px; padding: 8px 10px;
+  border-radius: 10px; background: var(--ink); color: #FFFFFF;
+  font-size: 12px; line-height: 1.4; pointer-events: none;
+  box-shadow: 0 6px 18px rgba(16, 16, 12, 0.18);
+  opacity: 0; visibility: hidden;
+  transition: opacity var(--dur-fast) ease, visibility var(--dur-fast) ease;
+}
+.cf-tip.is-visible { opacity: 1; visibility: visible; }
+.cf-tip-label { font-size: 12px; font-weight: 600; color: #FFFFFF; }
+.cf-tip-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.cf-tip-key { display: inline-flex; align-items: center; gap: 5px; color: rgba(255, 255, 255, 0.82); }
+.cf-tip-key::before { content: ''; width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+.cf-tip-row.is-income .cf-tip-key::before { background: #5FD398; }
+.cf-tip-row.is-spending .cf-tip-key::before { background: #FF9C72; }
+.cf-tip-val { color: #FFFFFF; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cf-grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 5; }
 .cf-axis { fill: var(--muted); font-size: 14.5px; font-family: inherit; }
 .cf-line { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -1160,7 +1216,8 @@ body[data-dashboard] .dash-recent-table .tl-meta {
   .modal-bg, .modal, .toast, .menu-backdrop, .menu-panel, .menu-level, .menu-row,
   .rec-row, .heat-cell, .heat-cell-wrap,
   .swal-popup, .swal-confirm, .swal-cancel, .tippy-box, .flatpickr-calendar,
-  .insight-bar-row, .balance-editor-row, .empty-state, .chart-fade {
+  .insight-bar-row, .balance-editor-row, .empty-state, .chart-fade,
+  .dash-segmented-thumb, .cf-tip {
     animation: none !important;
     transition-duration: 0.01ms !important;
   }

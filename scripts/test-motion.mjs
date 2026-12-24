@@ -208,7 +208,7 @@ ok('a transition that misses its budget is skipped and the update runs',
 ok('prefers-reduced-motion is read by the motion layer',
   /prefers-reduced-motion: reduce/.test(motionSrc), true);
 ok('the period switch is wrapped in a View Transition',
-  /withViewTransition\(\(\) => \{[\s\S]*?period = p\.id;[\s\S]*?paint\(\);\s*\}\)/.test(src), true);
+  /period = next;\s*syncSegment\(\);\s*withViewTransition\(\(\) => paint\(\)\);/.test(src), true);
 
 // The count-up parser keeps the prefix and suffix and ends on the exact text.
 const money = countUpParts('£115.52');

@@ -154,6 +154,23 @@ export function cashFlowAverages(buckets) {
   };
 }
 
+/**
+ * The next selected index for a single-choice segmented control, or -1 when
+ * the key is not a navigation key. Arrow keys wrap, Home/End jump; an
+ * out-of-range index or count is clamped rather than thrown, so a broken
+ * caller can never wedge the control.
+ */
+export function segmentStep(key, index, count) {
+  const n = Number.isInteger(count) && count > 0 ? count : 0;
+  if (!n) return -1;
+  const cur = Math.min(Math.max(Number.isInteger(index) ? index : 0, 0), n - 1);
+  if (key === 'ArrowRight' || key === 'ArrowDown') return (cur + 1) % n;
+  if (key === 'ArrowLeft' || key === 'ArrowUp') return (cur - 1 + n) % n;
+  if (key === 'Home') return 0;
+  if (key === 'End') return n - 1;
+  return -1;
+}
+
 /** Where the month stands against its budget, and how far through it is. */
 export function paceState({ spent = 0, budget = 0, day = 1, totalDays = 1 } = {}) {
   const spentN = Number(spent) || 0;

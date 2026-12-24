@@ -12,7 +12,7 @@ import {
   $, GIFT_CARD_IDS, MAX_ENTRY_AMOUNT, TESCO_RATE_DEFAULTS, WEEKDAY_FORMATTER, accountStatus, alertDismissed,
   attachSwipeDismiss, autoFillAll, cashWidget, catBarGradient, categoryLabel, cents,
   closeAppMenu, closeOddDashboardRows, computeBalance, computeGiftCardBalance,
-  computeMilestones, dashboardBudgetCard, dashboardPulse, daysUntil, emptyIcon,
+  computeMilestones, dashboardBudgetCard, dashboardPulse, daysUntil, emptyState,
   entriesForMonth, fillThursday, fmt, friendlyDate, funIncomeBanner, getSyncSettings,
   holidayBalance, iconSpan, isBudgetIncomeEntry, isBudgetSpendingEntry, isNarrow, isTiny,
   isoLocal, localDateKey, methodById, methodIsHidden, methodLabel, methodShort, monthKey,
@@ -23,13 +23,14 @@ import {
   skipRecurring, state, tescoReceivedByDate, tescoThursdayIncome, thursdaysInMonth, toast,
   today, upcomingOccurrences, voucherAmount, voucherLimit, voucherWidget,
 } from './app.js';
-import { CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowMax, cashFlowTotals, hasCashFlow, paceState } from './dashboard-data.js';
+import { CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowMax, cashFlowTotals, hasCashFlow, paceState, segmentStep } from './dashboard-data.js';
 
 // ── Fenris dashboard helpers ────────────────────────────────────────────────
 // Layout and look rebuild Sheikh Shihab's "Fenris" AI finance dashboard concept
 // (Dribbble shot 28000044, 22 Dec 2026) with cents' own real data. Component
-// ideas come from uispace.dev (MIT, Zernonia) - pill tabs, sparkline, skeleton
-// and the data table - rebuilt here in plain HTML/CSS/SVG: the uispace web
+// ideas come from uispace.dev (MIT, Zernonia) - pill tabs, sparkline, skeleton,
+// the data table, the segmented control, the chart tooltip, the empty state
+// and the budget meter - rebuilt here in plain HTML/CSS/SVG: the uispace web
 // registry items import @uispace/core, @ui-sdk/web and animejs and need a
 // bundler, so no uispace file is copied into this static folder.
 
@@ -266,21 +267,60 @@ export function dashboardSidebar({ budget = 0, spent = 0, route = 'dashboard' } 
 
 function buildCashFlowCard() {
   let period = '6m';
-  const buttons = CASH_FLOW_PERIODS.map((p) => {
-    const btn = $('button', {
-      type: 'button', class: 'dash-period-btn', 'data-cashflow-period': p.id,
-      'aria-pressed': p.id === period ? 'true' : 'false',
-      onClick: () => {
-        withViewTransition(() => {
-          period = p.id;
-          for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.cashflowPeriod === period ? 'true' : 'false');
-          paint();
-        });
-      },
-    }, p.label);
-    return btn;
+  // Segmented control (uispace segmented-control idea): one radio group, a
+  // sliding thumb behind the chosen period, roving tab stop, arrow keys walk
+  // the options. Rebuilt plainly; no uispace code is copied.
+  const periodGroup = $('div', { class: 'dash-segmented', role: 'radiogroup', 'aria-label': 'Cash flow period' });
+  const segThumb = $('span', { class: 'dash-segmented-thumb', 'aria-hidden': 'true' });
+  const buttons = CASH_FLOW_PERIODS.map((p) => $('button', {
+    type: 'button', class: 'dash-segmented-item', role: 'radio',
+    'data-cashflow-period': p.id,
+    'aria-checked': p.id === period ? 'true' : 'false',
+    tabindex: p.id === period ? '0' : '-1',
+    onClick: () => selectPeriod(p.id, false),
+  }, p.label));
+  periodGroup.append(segThumb, ...buttons);
+  const segIndex = () => Math.max(0, CASH_FLOW_PERIODS.findIndex((p) => p.id === period));
+  function placeThumb() {
+    const active = buttons.find((b) => b.dataset.cashflowPeriod === period);
+    if (!active || !active.offsetWidth) return;
+    segThumb.style.width = `${active.offsetWidth}px`;
+    segThumb.style.transform = `translateX(${active.offsetLeft}px)`;
+    requestAnimationFrame(() => periodGroup.classList.add('is-settled'));
+  }
+  function syncSegment() {
+    for (const b of buttons) {
+      const on = b.dataset.cashflowPeriod === period;
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    }
+    placeThumb();
+  }
+  function selectPeriod(next, moveFocus) {
+    if (next !== period) {
+      period = next;
+      syncSegment();
+      withViewTransition(() => paint());
+    }
+    if (moveFocus) {
+      const b = buttons.find((x) => x.dataset.cashflowPeriod === next);
+      if (b) b.focus({ preventScroll: true });
+    }
+  }
+  periodGroup.addEventListener('keydown', (ev) => {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    const next = segmentStep(ev.key, segIndex(), CASH_FLOW_PERIODS.length);
+    if (next < 0) return;
+    ev.preventDefault();
+    selectPeriod(CASH_FLOW_PERIODS[next].id, true);
   });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(placeThumb).observe(periodGroup);
+
   const chartHost = $('div', { class: 'dash-cf-chart' });
+  // Chart tooltip (uispace tooltip idea): one real-value popup per bucket,
+  // shown on hover or focus. The SVG keeps its screen-reader table; the
+  // popup is a pointer/keyboard aid and stays out of the accessibility tree.
+  const cfTip = $('div', { class: 'cf-tip', role: 'tooltip', 'aria-hidden': 'true' });
   const summaryEl = $('div', { class: 'muted dash-cf-summary', style: 'font-size:12px;margin-top:12px;line-height:1.5;' });
   const legend = (label, cls) => $('span', { class: 'dash-cf-legend-item' },
     $('span', { class: 'dash-cf-dot ' + cls }), label);
@@ -308,15 +348,18 @@ function buildCashFlowCard() {
     avgSpendVal.textContent = fmt(avg.spending);
     avgLegend.hidden = !hasData;
     if (!hasData) {
-      chartHost.replaceChildren($('div', { class: 'empty', style: 'padding:28px 12px;' },
-        emptyIcon('chart'), ' No income or spending in this period.'));
+      chartHost.replaceChildren(emptyState({
+        icon: 'chart', compact: true,
+        title: 'No income or spending',
+        blurb: 'Nothing logged in this period. Pick another period or add an entry.',
+      }));
       return;
     }
     const max = cashFlowMax(buckets) || 1;
     // Fenris cash-flow chart: two smooth real curves (income and spending), a
-    // dashed average per bucket, and real points with a native tooltip each.
-    // The hatched yesterday/future bands are dropped: cents has no yesterday
-    // or future cash-flow series, and inventing one would be fake data.
+    // dashed average per bucket, and real points. The hatched yesterday/future
+    // bands are dropped: cents has no yesterday or future cash-flow series,
+    // and inventing one would be fake data.
     // Phone widths get a narrow viewBox so the SVG's axis text stays readable
     // (a 720-wide viewBox scaled into a 322px column drew ~5px labels).
     const narrowChart = isNarrow();
@@ -347,9 +390,65 @@ function buildCashFlowCard() {
       ? $('text', { class: 'cf-axis cf-x-label', x: xAt(i), y: H - 8, 'text-anchor': 'middle' }, b.label)
       : null);
     const point = (p, b, tone) => $('g', { class: `cf-point is-${tone}` },
-      $('title', null, `${b.label}: ${tone} ${fmt(p.v)}`),
       $('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: '3.6' }),
     );
+
+    const hideTip = () => {
+      cfTip.classList.remove('is-visible');
+      cfTip.setAttribute('aria-hidden', 'true');
+      for (const h of chartHost.querySelectorAll('.cf-hit.is-active')) h.classList.remove('is-active');
+    };
+    const showTip = (idx, hit) => {
+      const b = buckets[idx];
+      if (!b) return;
+      cfTip.replaceChildren(
+        $('span', { class: 'cf-tip-label' }, b.label),
+        $('span', { class: 'cf-tip-row is-income' },
+          $('span', { class: 'cf-tip-key' }, 'Income'),
+          $('span', { class: 'cf-tip-val' }, fmt(b.income))),
+        $('span', { class: 'cf-tip-row is-spending' },
+          $('span', { class: 'cf-tip-key' }, 'Spending'),
+          $('span', { class: 'cf-tip-val' }, fmt(b.spending))),
+      );
+      cfTip.style.left = `clamp(85px, ${((xAt(idx) / W) * 100).toFixed(2)}%, calc(100% - 85px))`;
+      cfTip.classList.add('is-visible');
+      cfTip.setAttribute('aria-hidden', 'false');
+      for (const h of chartHost.querySelectorAll('.cf-hit.is-active')) h.classList.remove('is-active');
+      if (hit) hit.classList.add('is-active');
+    };
+    // One focusable hit column per bucket, over the plot, carries both real
+    // figures for that period. A roving tab stop keeps the chart to one Tab
+    // stop; arrow keys walk the columns, Escape closes.
+    const markHitTab = (idx) => {
+      for (const [k, h] of [...chartHost.querySelectorAll('.cf-hit')].entries()) {
+        h.setAttribute('tabindex', k === idx ? '0' : '-1');
+      }
+    };
+    const hits = buckets.map((b, i) => {
+      const centre = xAt(i);
+      const half = buckets.length > 1 ? plotW / (buckets.length - 1) / 2 : plotW / 2;
+      const x0 = Math.max(0, centre - half);
+      const x1 = Math.min(W, centre + half);
+      const hit = $('g', {
+        class: 'cf-hit', tabindex: i === 0 ? '0' : '-1', role: 'img',
+        'aria-label': `${b.label}: income ${fmt(b.income)}, spending ${fmt(b.spending)}`,
+      }, $('rect', { x: x0.toFixed(1), y: (padT - 6).toFixed(1), width: Math.max(1, x1 - x0).toFixed(1), height: (plotH + 12).toFixed(1), rx: '8' }));
+      hit.addEventListener('pointerenter', () => showTip(i, hit));
+      hit.addEventListener('pointerleave', () => { if (document.activeElement !== hit) hideTip(); });
+      hit.addEventListener('focus', () => { markHitTab(i); showTip(i, hit); });
+      hit.addEventListener('blur', () => hideTip());
+      hit.addEventListener('click', () => { if (typeof hit.focus === 'function') hit.focus({ preventScroll: true }); showTip(i, hit); });
+      hit.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') { hideTip(); ev.stopPropagation(); return; }
+        const dir = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+        if (!dir) return;
+        ev.preventDefault();
+        const nextHit = chartHost.querySelectorAll('.cf-hit')[(i + dir + buckets.length) % buckets.length];
+        if (nextHit) nextHit.focus({ preventScroll: true });
+      });
+      return hit;
+    });
+
     const svg = $('svg', {
       class: 'cf-curves', viewBox: `0 0 ${W} ${H}`, role: 'img',
       'aria-label': `Cash flow by ${unit} from ${buckets[0].label} to ${buckets[buckets.length - 1].label}. Income ${fmt(totals.income)}, spending ${fmt(totals.spending)}. Average income ${fmt(avg.income)}, average spending ${fmt(avg.spending)} per ${unit}.`,
@@ -362,14 +461,16 @@ function buildCashFlowCard() {
       ...buckets.map((b, i) => point(incPts[i], b, 'income')),
       ...buckets.map((b, i) => point(spdPts[i], b, 'spending')),
       ...xLabels,
+      ...hits,
     );
     const table = $('table', { class: 'sr-only' },
       $('caption', null, 'Cash flow by period'),
       $('tr', null, $('th', null, 'Period'), $('th', null, 'Income'), $('th', null, 'Spending')),
       ...buckets.map((b) => $('tr', null, $('th', null, b.label), $('td', null, fmt(b.income)), $('td', null, fmt(b.spending)))),
     );
-    chartHost.replaceChildren(svg, table);
+    chartHost.replaceChildren(svg, table, cfTip);
   }
+  syncSegment();
   paint();
   return $('div', { class: 'card dash-cashflow', id: 'dash-cashflow' },
     $('div', { class: 'dash-card-head' },
@@ -377,7 +478,7 @@ function buildCashFlowCard() {
         $('div', { class: 'eyebrow' }, 'Cash flow'),
         $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, 'Income and spending by period'),
       ),
-      $('div', { class: 'dash-periods', role: 'group', 'aria-label': 'Cash flow period' }, ...buttons),
+      periodGroup,
     ),
     $('div', { class: 'dash-cf-legend' }, legend('Income', 'is-income'), legend('Spending', 'is-spending')),
     avgLegend,
@@ -598,6 +699,8 @@ export function screenDashboard() {
   const spentPct = budget > 0 ? Math.round((expenseSum / budget) * 100) : null;
   const overMonthBudget = budget > 0 && expenseSum > budget;
   const budgetBarPct = budget > 0 ? Math.min(100, (expenseSum / budget) * 100) : 0;
+  const monthDaysNow = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const elapsedPctNow = Math.min(100, Math.round((now.getDate() / monthDaysNow) * 100));
   const expenseCard = $('div', { class: 'card dash-summary-card dash-expense-card' },
     $('div', { class: 'dash-mini-head' },
       $('span', { class: 'dash-card-icon is-expense', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7-7-7 7"/></svg>' }),
@@ -615,7 +718,13 @@ export function screenDashboard() {
     ),
     budget > 0
       ? $('div', { class: 'dash-budget-meter' },
-          $('div', { class: 'dash-budget-track', role: 'img', 'aria-label': `${fmt(expenseSum)} spent of ${fmt(budget)} budget (${spentPct}%)` },
+          $('div', {
+            class: 'dash-budget-track', role: 'meter',
+            'aria-valuemin': '0', 'aria-valuemax': String(budget),
+            'aria-valuenow': String(Math.min(budget, roundMoney(expenseSum))),
+            'aria-label': 'Monthly budget used',
+            'aria-valuetext': `${fmt(expenseSum)} spent of ${fmt(budget)} budget (${spentPct}%). ${elapsedPctNow}% of the month has passed.`,
+          },
             $('span', { class: 'dash-budget-fill' + (overMonthBudget ? ' is-over' : ''), style: `width:${budgetBarPct}%` }),
             $('span', { class: 'dash-budget-marker', style: `left:${budgetBarPct}%` }),
           ),
@@ -1055,7 +1164,7 @@ export function screenDashboard() {
         ),
         catCallout,
         cats.length === 0
-          ? $('div', { class: 'empty', style: 'padding:20px 8px;' }, emptyIcon('receipt'), ' Nothing logged yet.')
+          ? emptyState({ icon: 'receipt', compact: true, title: 'Nothing logged yet', blurb: 'Categories appear here as you spend this month.' })
           : $('div', { class: 'dash-cat-list' },
               ...cats.map(([cat, val]) => catRow(cat, val)),
             ),
@@ -1067,7 +1176,12 @@ export function screenDashboard() {
   // (name, date, category pill, amount) with a search field that filters the
   // recent entries and a filter button that opens History's own filters.
   const recentListHost = $('div', { class: 'recent-list dash-recent-table' });
-  const recentEmpty = $('div', { class: 'empty dash-recent-empty', hidden: true }, emptyIcon('search'), ' No matching entries.');
+  const recentEmpty = $('div', { class: 'dash-recent-empty', hidden: true }, emptyState({
+    icon: 'search', compact: true,
+    title: 'No matching entries',
+    blurb: 'Try another word, or open History for the full ledger.',
+    actionLabel: 'Open History', actionHref: '#history',
+  }));
   const recentItems = recent.map(e => ({
     id: e.id,
     splitId: e.splitId || null,
@@ -1124,7 +1238,7 @@ export function screenDashboard() {
       $('a', { href: '#history', class: 'btn-link dash-recent-all' }, 'See all ', iconSpan('arrow-right', 'sm')),
     ),
     recent.length === 0
-      ? $('div', { class: 'empty' }, emptyIcon('chart'), ' No entries yet.')
+      ? emptyState({ icon: 'chart', compact: true, title: 'No entries yet', blurb: 'Your latest entries will appear here.', actionLabel: 'Add entry', actionHref: '#add' })
       : $('div', { class: 'dash-recent-toolbar' },
           $('label', { class: 'dash-recent-search', for: 'dash-recent-search' }, iconSpan('search', 'sm'), recentSearch),
           $('a', { href: '#history', class: 'dash-filter-btn', 'aria-label': 'Open History filters', title: 'Filter in History' },

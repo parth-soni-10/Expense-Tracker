@@ -6578,23 +6578,44 @@ function emptySVG(kind) {
     receipt: '<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="8" y="4" width="24" height="32" rx="2" stroke="currentColor" stroke-width="1.5"/><line x1="14" y1="12" x2="26" y2="12" stroke="currentColor" stroke-width="1.2"/><line x1="14" y1="18" x2="22" y2="18" stroke="currentColor" stroke-width="1.2"/><line x1="14" y1="24" x2="24" y2="24" stroke="currentColor" stroke-width="1.2"/></svg>',
     chart: '<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="6" y="22" width="7" height="14" rx="1" stroke="currentColor" stroke-width="1.5"/><rect x="16" y="12" width="7" height="24" rx="1" stroke="currentColor" stroke-width="1.5"/><rect x="26" y="6" width="7" height="30" rx="1" stroke="currentColor" stroke-width="1.5"/></svg>',
     coin: '<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="20" cy="20" r="14" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="20" r="10" stroke="currentColor" stroke-width="1.2"/><text x="20" y="24" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-size="12" fill="currentColor">€</text></svg>',
+    search: '<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="18" cy="18" r="10" stroke="currentColor" stroke-width="1.5"/><line x1="25.5" y1="25.5" x2="34" y2="34" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
   };
   return icons[kind] || '';
 }
 
 /** Create an empty-state icon span with the SVG rendered via innerHTML. */
 function emptyIcon(kind) {
-  const span = $('span', { class: 'empty-icon', style: 'display:block;margin:0 auto 12px;opacity:0.3;' });
+  const span = $('span', { class: 'empty-icon' });
   span.innerHTML = emptySVG(kind);
   return span;
 }
 
+/**
+ * Empty state (uispace "empty" idea, rebuilt plainly): an icon tile, a title,
+ * one line of copy and at most one action. Real, specific words only - no
+ * placeholder. `compact` fits an empty panel inside a card; the default is a
+ * card-sized state. The card wrapper keeps the `.empty-state` class the print
+ * and Insights rules already key on.
+ */
+function emptyState({ icon = 'receipt', title = '', blurb = '', actionLabel = null, actionHref = null, onAction = null, compact = false } = {}) {
+  const iconEl = emptyIcon(icon);
+  iconEl.classList.add('es-icon');
+  const action = actionLabel && actionHref
+    ? $('a', { href: actionHref, class: 'btn btn-ghost es-action' }, actionLabel)
+    : actionLabel && typeof onAction === 'function'
+      ? $('button', { type: 'button', class: 'btn btn-ghost es-action', onClick: onAction }, actionLabel)
+      : null;
+  return $('div', { class: `es${compact ? ' is-compact' : ''}` },
+    iconEl,
+    title ? $('div', { class: 'es-title' }, title) : null,
+    blurb ? $('div', { class: 'es-blurb' }, blurb) : null,
+    action,
+  );
+}
+
 function emptyStateCard({ icon = 'receipt', title, blurb, actionLabel = null, actionHref = null }) {
-  return $('div', { class: 'card empty-state', style: 'padding:48px 16px;text-align:center;' },
-    emptyIcon(icon),
-    $('div', { class: 'serif', style: 'font-size:22px;margin-bottom:6px;' }, title),
-    $('div', { class: 'muted', style: 'font-size:13px;margin:0 auto 18px;max-width:360px;line-height:1.5;' }, blurb),
-    actionLabel && actionHref ? $('a', { href: actionHref, class: 'btn btn-primary' }, actionLabel) : null,
+  return $('div', { class: 'card empty-state es-card' },
+    emptyState({ icon, title, blurb, actionLabel, actionHref }),
   );
 }
 
@@ -8620,9 +8641,15 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close budget details' }, 'Close'),
     ),
-    $('div', { class: 'budget-meter budget-details-meter', role: 'img', 'aria-label': `${Math.round(usedPct)}% of the budget spent` },
+    $('div', {
+      class: 'budget-meter budget-details-meter', role: 'meter',
+      'aria-valuemin': '0', 'aria-valuemax': String(budget),
+      'aria-valuenow': String(Math.min(budget, roundMoney(spent))),
+      'aria-label': 'Monthly budget spent',
+      'aria-valuetext': `${fmt(spent)} spent of ${fmt(budget)} budget (${Math.round(usedPct)}%). ${Math.round(elapsedPct)}% of the month has passed.`,
+    },
       $('div', { class: `budget-meter-fill${usedPct > 90 ? ' is-hot' : ''}`, style: `width:${usedPct}%` }),
-      $('div', { class: 'budget-meter-tick', style: `left:${elapsedPct}%`, title: 'Where the month is' }),
+      $('div', { class: 'budget-meter-tick', style: `left:${elapsedPct}%`, 'aria-hidden': 'true' }),
     ),
     $('div', { class: 'budget-meter-labels' },
       $('span', null, over ? `${fmt(-remaining)} over budget` : `${fmt(remaining)} left`),
@@ -8641,7 +8668,7 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
     ),
     cats.length
       ? $('div', { class: 'budget-cat-list' }, ...catRows)
-      : $('div', { class: 'empty' }, emptyIcon('receipt'), ' Nothing logged against the budget yet.'),
+      : emptyState({ icon: 'receipt', compact: true, title: 'Nothing logged against the budget yet', blurb: 'Spending in a category shows here.' }),
     $('div', { class: 'budget-details-foot' },
       $('span', null, 'Income ', $('span', { style: 'color:var(--positive);font-weight:600;' }, fmt(income))),
       $('span', null, 'Net ', $('span', { style: 'color:var(--ink);' }, fmt(totalForMonth(key)))),
@@ -9510,7 +9537,7 @@ window.addEventListener('DOMContentLoaded', () => {
 export {
   $, state, today, fmt, friendlyDate, monthKey, monthLabel, offsetDateKey,
   toast, iconSpan, isTopModal, methodLabel, methodShort, categoryLabel,
-  entriesForMonth, catTotalsForEntries, emptyIcon, emptyStateCard,
+  entriesForMonth, catTotalsForEntries, emptyIcon, emptyState, emptyStateCard,
   heatColor, heatDigitInk, accountBalanceHistory, computeDataHealth,
   duplicateGroups, removeDuplicateEntry, reviewForMonth, wireChartTips,
   wireFlatpickr, isBudgetSpendingEntry,

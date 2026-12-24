@@ -77,8 +77,12 @@ const DEFERRED_MODULES = ['/tesco.js', '/insights.js'];
 // redesign: screen-dashboard.js (on the boot path) grew 15 KB with the hero,
 // goal card, curve chart, transaction table and skeleton markup it draws, so
 // the closure measured 841 KB - still "the shell and arithmetic", no new
-// module, and the deferred set is unchanged.
-const BOOT_JS_BUDGET = 848 * 1024;
+// module, and the deferred set is unchanged. It moved to 856 KB for the
+// component pass (segmented period control, chart tooltip, shared empty state
+// and ARIA budget meters): app.js and screen-dashboard.js grew together by
+// more than the 7 KB of headroom left, with no new module and the same
+// deferred set.
+const BOOT_JS_BUDGET = 856 * 1024;
 
 /** Every static dependency of a module's own text: `import … from 'x'`,
  *  `import 'x'` and `export … from 'x'` (a re-export loads the module just as
