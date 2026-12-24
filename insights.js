@@ -85,7 +85,7 @@ export function screenInsights() {
     $('h1', { class: 'page-title' }, 'Where it goes.'),
     $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' },
       fromInput,
-      $('span', { class: 'muted range-sep' }, iconSpan('arrow-right', 'sm')),
+      $('span', { class: 'muted range-sep' }, 'to'),
       toInput,
       (fromParam || toParam) ? $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;', onClick: () => { location.hash = 'insights'; } }, 'Reset') : null,
       // The range as a file - the category table below, as CSV. Defined later
@@ -151,8 +151,7 @@ export function screenInsights() {
     : 0;
   const insightDelta = insightTotal - insightPrevious;
 
-  c.appendChild($('div', { class: 'insight-narrative card', style: 'padding:24px 16px;margin-bottom:24px;' },
-    $('div', { class: 'eyebrow' }, 'The short version'),
+  c.appendChild($('div', { class: 'insight-narrative card' },
     $('p', { class: 'serif insight-narrative-text' }, recent.some(isBudgetSpendingEntry)
       ? `You spent ${fmt(insightTotal)} in this range${topCategoryEntry ? `, led by ${categoryLabel(topCategoryEntry[0])} at ${fmt(topCategoryEntry[1])}` : ''}.`
       : 'Log a few expenses and your spending story will appear here.'),
@@ -167,7 +166,7 @@ export function screenInsights() {
 
   c.appendChild($('div', { class: 'insight-stats' },
     statCard('Average / month', fmt(avg)),
-    statCard('Top method', topMethodEntry ? `${(methodShort(topMethodEntry[0]))} · ${fmt(topMethodEntry[1])}` : '-'),
+    statCard('Top method', topMethodEntry ? methodShort(topMethodEntry[0]).split(' ')[0] : '-'),
     statCard('Spending entries', String(recent.filter(isBudgetSpendingEntry).length)),
     statCard('Categories active', String(new Set(recent.filter(isBudgetSpendingEntry).map(e => e.category)).size)),
     statCard('Savings rate', savingsRate === null ? '-' : `${savingsRate}%`),
@@ -196,7 +195,7 @@ export function screenInsights() {
       intensity < 0.25 ? 0.22 : intensity < 0.5 ? 0.42 : intensity < 0.75 ? 0.65 : 1
     );
     const tip = val > 0 ? `${fmt(val)}` : '';
-    const ttip = val > 0 ? `${friendlyDate(ds)} · ${fmt(val)}` : '';
+    const ttip = val > 0 ? `${friendlyDate(ds)}, ${fmt(val)}` : '';
     heatCells.push($('div', { class: 'heat-cell-wrap', style: 'position:relative;' },
       tip ? $('div', { class: 'heat-tip' }, tip) : null,
       $('div', {
@@ -221,10 +220,10 @@ export function screenInsights() {
     ...heatCells,
   );
   wireChartTips(heatGrid, '.heat-cell[data-tip]');
-  c.appendChild($('div', { class: 'card', style: 'padding:24px 16px;margin-bottom:24px;' },
-    $('div', { class: 'eyebrow', style: 'margin-bottom:12px;' }, `Spending heatmap · ${monthLabel(heatKey)}`),
+  c.appendChild($('div', { class: 'card' },
+    $('div', { class: 'card-title', style: 'margin-bottom:18px;' }, `Spending heatmap, ${monthLabel(heatKey)}`),
     heatGrid,
-    $('div', { style: 'margin-top:8px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;' },
+    $('div', { style: 'margin-top:14px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;' },
       $('span', null, 'Less'),
       ...[0, 0.25, 0.5, 0.75, 1].map(i => $('span', { style: `display:inline-block;width:12px;height:12px;border-radius:3px;background:${i===0?'var(--line)':heatColor(i)};` })),
       $('span', null, 'More'),
@@ -256,8 +255,8 @@ export function screenInsights() {
     downloadText(`insights-${fromDate}_${toDate}.csv`, CSV_BOM + csvDocument(rows), 'text/csv;charset=utf-8');
   }
 
-  c.appendChild($('div', { class: 'card', style: 'padding:24px 16px;margin-bottom:24px;' },
-    $('div', { class: 'eyebrow', style: 'margin-bottom:20px;' }, 'By category'),
+  c.appendChild($('div', { class: 'card' },
+    $('div', { class: 'card-title', style: 'margin-bottom:24px;' }, 'By category'),
     catRows.length === 0
       ? $('div', { class: 'empty' }, emptyIcon('coin'), ' No expenses in this range.')
       : $('div', { style: 'display:flex;flex-direction:column;gap:22px;' },
@@ -269,8 +268,8 @@ export function screenInsights() {
   ));
 
   // Month-by-month grouped bars: spending vs income over the last 12 months
-  c.appendChild($('div', { class: 'card', style: 'padding:24px 16px;margin-bottom:24px;' },
-    $('div', { class: 'eyebrow', style: 'margin-bottom:20px;' }, 'Month by month'),
+  c.appendChild($('div', { class: 'card' },
+    $('div', { class: 'card-title', style: 'margin-bottom:24px;' }, 'Month by month'),
     monthOverMonthChart(),
   ));
 
@@ -278,15 +277,15 @@ export function screenInsights() {
   // month to month without losing the category breakdown.
   const stacked = stackedAreaChart();
   if (stacked) {
-    c.appendChild($('div', { class: 'card', style: 'padding:24px 16px;margin-bottom:24px;' },
-      $('div', { class: 'eyebrow', style: 'margin-bottom:20px;' }, 'Category mix over time'),
+    c.appendChild($('div', { class: 'card' },
+      $('div', { class: 'card-title', style: 'margin-bottom:24px;' }, 'Category mix over time'),
       stacked,
     ));
   }
 
   const methodRows = Object.entries(methodTotals).sort((a,b)=>b[1]-a[1]);
-  const maxMethod = methodRows[0]?.[1] || 1;    c.appendChild($('div', { class: 'card', style: 'padding:24px 16px;' },
-    $('div', { class: 'eyebrow', style: 'margin-bottom:20px;' }, 'Payment mix'),
+  const maxMethod = methodRows[0]?.[1] || 1;    c.appendChild($('div', { class: 'card' },
+    $('div', { class: 'card-title', style: 'margin-bottom:24px;' }, 'Payment mix'),
     methodRows.length === 0
       ? $('div', { class: 'empty' }, emptyIcon('coin'), ' No expenses in this range.')
       : $('div', { style: 'display:flex;flex-direction:column;gap:18px;' },
@@ -343,13 +342,13 @@ export function screenInsights() {
       const right = i === points.length - 1 ? chartW - padR : (xAt(i) + xAt(i + 1)) / 2;
       return $('rect', {
         class: 'abh-hit', x: left.toFixed(1), y: padT, width: Math.max(1, right - left).toFixed(1), height: plotH, fill: 'transparent',
-        'data-chart-tip': `${monthLabel(point.key)} · ` + methods.map(m => `${methodShort(m.id)} ${fmt(point.balances[m.id])}`).join(' · '),
+        'data-chart-tip': `${monthLabel(point.key)}: ` + methods.map(m => `${methodShort(m.id)} ${fmt(point.balances[m.id])}`).join(', '),
       });
     });
     const last = points[points.length - 1];
-    const chartCard = $('div', { class: 'card', style: 'padding:24px 16px;margin-bottom:24px;overflow:hidden;' },
-      $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px;' },
-        $('div', null, $('div', { class: 'eyebrow' }, 'Account balance history'), $('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;' }, 'What each account held at the end of the month, from the ledger.')),
+    const chartCard = $('div', { class: 'card', style: 'overflow:hidden;' },
+      $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:18px;' },
+        $('div', { class: 'card-title' }, 'Account balance history'),
         $('div', { class: 'abh-legend' }, ...methods.map((m, i) => $('span', { class: 'abh-legend-item' }, $('span', { class: 'abh-legend-dot', style: `background:${palette[i % palette.length]};` }), methodShort(m.id)))),
       ),
       $('svg', {
@@ -376,18 +375,18 @@ export function screenInsights() {
   // Monthly review assistant
   const reviewKey = monthKey(today());
   const review = reviewForMonth(reviewKey);
-  c.appendChild($('div', { class: 'card', style: 'padding:24px 16px;margin-bottom:24px;' },
-    $('div', { class: 'eyebrow', style: 'margin-bottom:12px;' }, `Monthly review · ${monthLabel(reviewKey)} · month to date`),
-    $('div', { style: 'display:flex;flex-direction:column;gap:8px;' }, ...review.lines.map(line => $('div', { class: 'serif', style: 'font-size:16px;' }, line))),
+  c.appendChild($('div', { class: 'card' },
+    $('div', { class: 'card-title', style: 'margin-bottom:14px;' }, `Monthly review, ${monthLabel(reviewKey)}`),
+    $('div', { style: 'display:flex;flex-direction:column;gap:10px;' }, ...review.lines.map(line => $('div', { class: 'serif', style: 'font-size:16px;' }, line))),
   ));
 
   // Duplicate cleanup
   const duplicateSets = duplicateGroups();
   if (duplicateSets.length) {
-    c.appendChild($('div', { class: 'card', style: 'padding:24px 16px;margin-bottom:24px;' },
-      $('div', { class: 'row between', style: 'margin-bottom:12px;' }, $('div', { class: 'eyebrow' }, `Possible duplicates · ${duplicateSets.reduce((sum, group) => sum + group.length - 1, 0)}`), $('span', { class: 'muted', style: 'font-size:12px;' }, 'Keep the first, remove extras')),
-      $('div', { style: 'display:flex;flex-direction:column;gap:10px;' }, ...duplicateSets.flatMap(group => group.slice(1).map(entry => $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;' },
-        $('div', { style: 'min-width:0;' }, $('div', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, entry.details), $('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;' }, `${friendlyDate(entry.date)} · ${methodShort(entry.method)} · ${fmt(entry.amount)}`)),
+    c.appendChild($('div', { class: 'card' },
+      $('div', { class: 'row between', style: 'margin-bottom:16px;gap:10px;flex-wrap:wrap;' }, $('div', { class: 'card-title-sm' }, `Possible duplicates (${duplicateSets.reduce((sum, group) => sum + group.length - 1, 0)})`), $('span', { class: 'muted', style: 'font-size:12px;' }, 'Keep the first, remove extras')),
+      $('div', { style: 'display:flex;flex-direction:column;gap:12px;' }, ...duplicateSets.flatMap(group => group.slice(1).map(entry => $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0;font-size:13px;' },
+        $('div', { style: 'min-width:0;' }, $('div', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, entry.details), $('div', { class: 'muted', style: 'font-size:12px;margin-top:4px;' }, `${friendlyDate(entry.date)}, ${methodShort(entry.method)}, ${fmt(entry.amount)}`)),
         $('button', { type: 'button', class: 'btn btn-danger', style: 'padding:5px 10px;font-size:12px;flex-shrink:0;', onClick: () => removeDuplicateEntry(entry.id) }, 'Delete duplicate'),
       )))),
     ));
@@ -396,15 +395,15 @@ export function screenInsights() {
   // Data health card
   const health = computeDataHealth(state.entries);
   const healthColor = health.score >= 80 ? 'var(--positive)' : health.score >= 50 ? 'var(--accent)' : 'var(--negative)';
-  c.appendChild($('div', { class: 'card', style: 'padding:24px 16px;margin-bottom:24px;' },
-    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
-      $('div', { class: 'eyebrow' }, 'Data health'),
+  c.appendChild($('div', { class: 'card' },
+    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;' },
+      $('div', { class: 'card-title-sm' }, 'Data health'),
       $('span', { class: 'display-num', style: `font-size:22px;color:${healthColor};` }, `${health.score}%`),
     ),
     health.issues.length === 0
       ? $('div', { class: 'empty', style: 'padding:8px 0;display:inline-flex;align-items:center;gap:6px;' }, 'Your data looks clean!', iconSpan('sparkle', 'sm'))
-      : $('div', { style: 'display:flex;flex-direction:column;gap:6px;' },
-          ...health.issues.map(issue => $('div', { style: 'font-size:13px;padding:6px 0;border-bottom:1px solid var(--line);' }, '· ', issue)),
+      : $('div', { style: 'display:flex;flex-direction:column;gap:10px;' },
+          ...health.issues.map(issue => $('div', { style: 'font-size:13px;padding:0;' }, issue)),
         ),
   ));
 
@@ -512,7 +511,7 @@ function donutChart(rows, onPick = null) {
     const seg = $('circle', {
       cx: W / 2, cy: H / 2, r: R, fill: 'none', stroke: DONUT_PALETTE[i % DONUT_PALETTE.length],
       'stroke-width': 16, 'stroke-dasharray': `${len} ${C - len}`, 'stroke-dashoffset': String(finalOff - len),
-      'data-chart-tip': `${categoryLabel(cat)} · ${fmt(val)} · ${Math.round(frac * 100)}%`,
+      'data-chart-tip': `${categoryLabel(cat)}, ${fmt(val)}, ${Math.round(frac * 100)}%`,
       ...(onPick ? {
         role: 'button', tabindex: '0', 'aria-label': `View ${categoryLabel(cat)} in history`,
         onClick: () => onPick(cat),
@@ -533,7 +532,7 @@ function donutChart(rows, onPick = null) {
     // The legend prints the share; the popup is where the money is. Named by
     // its own text when it is also a way into the ledger.
     return $('div', {
-      'data-chart-tip': `${categoryLabel(cat)} · ${fmt(val)} · ${pct}%`,
+      'data-chart-tip': `${categoryLabel(cat)}, ${fmt(val)}, ${pct}%`,
       style: 'display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;',
       ...(onPick ? {
         role: 'button', tabindex: '0',
@@ -600,7 +599,7 @@ function monthOverMonthChart() {
     // one of these from a screen reader.
     hits.push($('rect', {
       class: 'mom-hit', x: i * slot, y: padT, width: slot, height: H - padB - padT, rx: 4, fill: 'transparent',
-      'data-chart-tip': `${monthLabel(m.key)} · Spending ${fmt(m.exp)} · Income ${fmt(m.inc)}`,
+      'data-chart-tip': `${monthLabel(m.key)}: Spending ${fmt(m.exp)}, Income ${fmt(m.inc)}`,
       role: 'button', tabindex: '0', 'aria-label': `View ${monthLabel(m.key)} in history`,
       onClick: () => { location.hash = `history?month=${m.key}`; },
       onKeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); location.hash = `history?month=${m.key}`; } },
@@ -690,9 +689,9 @@ function openYearInReview() {
     ['Total spent', fmt(totalSpent), 'var(--negative)'],
     ['Net', fmt(totalEarned - totalSpent), (totalEarned - totalSpent) >= 0 ? 'var(--positive)' : 'var(--negative)'],
     ['Entries logged', String(yearEntries.length), ''],
-    ['Top category', topCat ? `${categoryLabel(topCat[0])} · ${fmt(topCat[1])}` : '-', ''],
-    ['Best month', bestMonth ? `${monthLabel(bestMonth[0])} · ${fmt(bestMonth[1])}` : '-', ''],
-    ['Toughest month', worstMonth ? `${monthLabel(worstMonth[0])} · ${fmt(worstMonth[1])}` : '-', ''],
+    ['Top category', topCat ? `${categoryLabel(topCat[0])}, ${fmt(topCat[1])}` : '-', ''],
+    ['Best month', bestMonth ? `${monthLabel(bestMonth[0])}, ${fmt(bestMonth[1])}` : '-', ''],
+    ['Toughest month', worstMonth ? `${monthLabel(worstMonth[0])}, ${fmt(worstMonth[1])}` : '-', ''],
     ['Busiest day', busiestDay ? `${friendlyDate(busiestDay[0])} - ${busiestDay[1].count} entries, ${fmt(busiestDay[1].total)}` : '-', ''],
   ];
   for (const [label, value, color] of rows) {

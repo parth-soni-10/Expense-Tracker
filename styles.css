@@ -245,7 +245,7 @@ button { font-family: inherit; cursor: pointer; }
    the number's own width shifting as the digits roll, which is what makes a
    counting figure read as one figure moving rather than text being retyped. */
 .dashboard-total { font-variant-numeric: tabular-nums; }
-/* Metrics - Inter 18/24 semi bold, -0.1px tracking (the ledger face) */
+/* Metrics - IBM Plex Mono 18/24 medium, -0.1px tracking (the ledger face) */
 .display-num {
   font-family: 'IBM Plex Mono', 'Space Grotesk', monospace;
   font-feature-settings: 'tnum';
@@ -267,7 +267,7 @@ button { font-family: inherit; cursor: pointer; }
 .btn:active, .pill:active { transform: scale(0.96); }
 .btn-primary:active { transform: scale(0.97); }
 
-/* Labels - Inter 12/16 medium */
+/* Labels - Space Grotesk 13/18 medium */
 .eyebrow {
   font-size: var(--text-sm);
   line-height: 18px;
@@ -3331,3 +3331,124 @@ p, li, .muted { text-wrap: pretty; }
   font-weight: 600;
   white-space: nowrap;
 }
+
+
+/* ============================================================
+   De-slop pass - space, titles, quiet lines, clear controls
+   ============================================================ */
+
+:root {
+  --page-gap: var(--space-7);
+  --page-title-gap: 36px;
+}
+
+/* Card titles come from the type scale, not from a small caps label. */
+.card-title {
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.card-title-sm {
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.card-sub { margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.stat-sub { margin-top: 4px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+
+/* Room to breathe: more space between sections than inside cards. */
+.card { padding: 24px; }
+.dash-main { gap: 30px; }
+.dash-layout { max-width: 1180px; margin-inline: auto; }
+.dash-main > * { max-width: 1180px; }
+.page-title-row { margin-bottom: var(--page-title-gap); }
+.tesco-section .card { margin-bottom: var(--page-gap); }
+.insight-stats { margin-bottom: var(--page-gap); }
+.net-worth-strip { max-width: none; }
+@media (max-width: 639px) {
+  .card { padding: 20px 18px; }
+  .page-title-row { margin-bottom: 28px; }
+}
+
+/* Containers hug their content: reading screens cap the card width. */
+.insights-section > .card,
+.insights-section > .insight-stats,
+.balances-section > .card { max-width: 900px; }
+.tesco-section > .card { max-width: 960px; }
+
+/* Paired title and subline sit 4px apart. */
+.dash-card-head { margin-bottom: 18px; }
+.dash-card-head .card-sub,
+.dash-recent-head .card-sub { margin-top: 4px; }
+.dash-recent-head { align-items: baseline; margin-bottom: 16px; }
+.insight-narrative-text { margin-top: 0; }
+.page-title + .page-lede { margin-top: 4px; }
+
+/* Sidebar group labels read as words, not as eyebrow caps. */
+.dash-side-heading,
+.dash-side-card-label { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.dash-side-heading { padding: 0 10px 4px; }
+.dash-side-foot { margin-top: 12px; gap: 10px; padding-top: 12px; }
+.dash-side-profile { border-top: none; padding-top: 4px; }
+
+/* Tesco cards share the card title scale. */
+.tesco-card-title { font-size: 15px; margin-bottom: 16px; gap: 0; }
+
+/* Selected state is ink; emerald stays the primary action colour. */
+.pill-cat[data-active="true"] {
+  background: var(--ink);
+  color: #FFFFFF;
+  border-color: transparent;
+  box-shadow: none;
+}
+.pill-cat[data-active="true"]:hover {
+  background: var(--ink);
+  border-color: transparent;
+  color: #FFFFFF;
+}
+[data-rubber-segment] { --rs-thumb: var(--ink); }
+.dash-side-link.is-active,
+.dash-side-link.is-active:hover { background: var(--ink); color: #FFFFFF; }
+.dash-side-link.is-active .dash-side-icon,
+.dash-side-link.is-active:hover .dash-side-icon { color: #FFFFFF; }
+
+/* Dead rules and ornaments with no job go. */
+.summary-row { border-top: none; padding-top: 0; margin-top: 20px; }
+.pulse-grid { border-top: none; }
+.pulse-footnote { border-top: none; padding-top: 0; }
+.pulse-grid { row-gap: 18px; }
+.budget-card-foot { border-top: none; padding-top: 0; margin-top: 18px; }
+.budget-details-foot { border-top: none; padding-top: 0; margin-top: 20px; }
+.budget-detail-stats { border-top: none; border-bottom: none; padding: 0; margin: 20px 0 8px; }
+.budget-card { padding: 24px; }
+@media (max-width: 639px) { .budget-card { padding: 20px 18px; margin-bottom: 24px; } }
+.app-foot { padding: 32px 24px 64px; }
+.rec-row:last-child,
+.dash-mini-list > :last-child { border-bottom: none; }
+
+/* Plain word separator in the range row. */
+.range-sep { font-size: 12px; color: var(--muted); }
+
+/* Phone rows wrap instead of letting the amount collide with the action. */
+@media (max-width: 639px) {
+  .rec-row { flex-wrap: wrap; row-gap: 8px; }
+  .rec-row > div:first-child { flex-wrap: wrap; row-gap: 6px; }
+  .rec-row > div:last-child { margin-left: auto; }
+  .upcoming-row { flex-wrap: wrap; row-gap: 6px; }
+  .upcoming-row > div:last-child { margin-left: auto; }
+}
+
+/* Stat cards keep their own compact padding so figures fit on one line. */
+.stat-card { padding: 20px 16px; }
+@media (max-width: 639px) {
+  .stat-card { padding: 16px 14px; }
+  .rec-row .rec-meta { flex-basis: 100%; }
+}
+.balance-editor-row:last-child,
+.account-group-row:last-child { border-bottom: none; }

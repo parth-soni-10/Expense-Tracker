@@ -244,7 +244,7 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
   okTrue('and computes no credit of its own', !/\*\s*HOLIDAY_ACCRUAL_PCT\s*\/\s*100/.test(tesco));
   okTrue('the ledger is a fold, remembered per device',
     /foldGet\('holiday-ledger', null\)/.test(tesco) && /foldSet\('holiday-ledger', open\)/.test(tesco));
-  okTrue('and its toggle names how much is behind it', /Show the holiday ledger · \$\{n\} movement/.test(tesco));
+  okTrue('and its toggle names how much is behind it', /Show the holiday ledger \(\$\{n\} movement/.test(tesco));
   const hoursEditorStart = tesco.indexOf('function openHoursEditor(row)');
   const hoursEditorEnd = tesco.indexOf('    // Enter commits', hoursEditorStart);
   const hoursEditor = hoursEditorStart >= 0 && hoursEditorEnd > hoursEditorStart ? tesco.slice(hoursEditorStart, hoursEditorEnd) : '';
@@ -257,7 +257,7 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
     && hoursEditor.includes("write({ rowHours: { ...(holiday().rowHours || {}), [target.key]: scalars[target.key] } });")
     && !/applyShiftEdit|commitTesco/.test(hoursEditor));
   okTrue('and an edited row says so in the ledger text',
-    /row\.edited \? ' · edited' : ''/.test(tesco)
+    /row\.edited \? ', edited' : ''/.test(tesco)
     && /\$\{edited\}`/.test(tesco));
 }
 
@@ -399,7 +399,7 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
   okTrue('the dashboard reads the holiday balance from the one engine',
     /const tescoHoliday = holidayBalance\(tescoShifts, state\.settings\.tescoHoliday, tescoRates, isoLocal\(now\)\)/.test(app));
   okTrue('and prints it only once a balance is set up',
-    /tescoHoliday\.configured \? ` · \$\{Number\(tescoHoliday\.outstanding\)\.toFixed\(2\)\}h holiday` : ''/.test(app));
+    /tescoHoliday\.configured \? `, \$\{Number\(tescoHoliday\.outstanding\)\.toFixed\(2\)\}h holiday` : ''/.test(app));
   okTrue('a button is not nested inside the card link', /class: 'card', style: 'display:flex;align-items:center;gap:12px;margin-bottom:24px;'/.test(app));
   const fn = /function refreshTescoPay\(\) \{([\s\S]*?)\n\}/.exec(app);
   okTrue('refreshTescoPay exists', !!fn);

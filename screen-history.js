@@ -208,7 +208,7 @@ export function screenHistory() {
   for (const e of frameEntries) catCounts[e.category] = (catCounts[e.category] || 0) + 1;
   catCounts.all = frameEntries.length;
 
-  const filterRow = $('div', { class: 'no-print', style: 'display:flex;flex-wrap:wrap;gap:6px;padding:0 0 12px;border-bottom:1px solid var(--line);margin-bottom:8px;' });
+  const filterRow = $('div', { class: 'no-print', style: 'display:flex;flex-wrap:wrap;gap:8px;padding:0;margin-bottom:14px;' });
   // The category row is a single-choice group: let Jelly Radio carry the
   // spring, the roving tab stop and the arrow keys; the pills keep their skin.
   filterRow.setAttribute('data-jelly-radio', '');
@@ -219,11 +219,11 @@ export function screenHistory() {
   filterRow.setAttribute('data-jelly-barge', '2');
   filterRow.setAttribute('data-jelly-shrink', '0.03');
   filterRow.appendChild($('span', { class: 'eyebrow', style: 'align-self:center;margin-right:4px;' }, 'Category'));
-  filterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': 'all', 'data-active': activeCat === 'all' ? 'true' : 'false', 'aria-pressed': activeCat === 'all' ? 'true' : 'false', onClick: () => update({ cat: 'all' }) }, `All · ${catCounts.all || 0}`));
+  filterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': 'all', 'data-active': activeCat === 'all' ? 'true' : 'false', 'aria-pressed': activeCat === 'all' ? 'true' : 'false', onClick: () => update({ cat: 'all' }) }, `All (${catCounts.all || 0})`));
   for (const c2 of allCategories()) {
     const count = catCounts[c2.id] || 0;
     if (count === 0 && activeCat !== c2.id) continue;
-    filterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': c2.id, 'data-active': activeCat === c2.id ? 'true' : 'false', 'aria-pressed': activeCat === c2.id ? 'true' : 'false', onClick: () => update({ cat: c2.id }) }, `${c2.label} · ${count}`));
+    filterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': c2.id, 'data-active': activeCat === c2.id ? 'true' : 'false', 'aria-pressed': activeCat === c2.id ? 'true' : 'false', onClick: () => update({ cat: c2.id }) }, `${c2.label} (${count})`));
   }
   const methodCounts = {};
   for (const e of frameEntries) methodCounts[e.method] = (methodCounts[e.method] || 0) + 1;
@@ -231,7 +231,7 @@ export function screenHistory() {
   // busy month. One funnel now holds the same single choice: the counts moved
   // into the panel rows, so nothing the pills said was lost, and the screen
   // keeps one filter row instead of three.
-  const methodFilterRow = $('div', { class: 'no-print', style: 'display:flex;align-items:center;gap:10px;padding:0 0 16px;border-bottom:1px solid var(--line);margin-bottom:8px;' });
+  const methodFilterRow = $('div', { class: 'no-print', style: 'display:flex;align-items:center;gap:10px;padding:0;margin-bottom:14px;' });
   methodFilterRow.appendChild($('span', { class: 'eyebrow' }, 'Account'));
   const methodHost = $('span', { style: 'display:inline-flex;' });
   methodFilterRow.appendChild(methodHost);
@@ -279,7 +279,7 @@ export function screenHistory() {
   // a broken filter rather than an empty one.
   const typeCounts = { all: frameEntries.length, expense: 0, credit: 0, transfer: 0, note: 0, adjustment: 0 };
   for (const e of frameEntries) typeCounts[historyTypeOf(e)] += 1;
-  const typeFilterRow = $('div', { class: 'no-print', style: 'display:flex;flex-wrap:wrap;gap:6px;padding:0 0 16px;border-bottom:1px solid var(--line);margin-bottom:8px;' });
+  const typeFilterRow = $('div', { class: 'no-print', style: 'display:flex;flex-wrap:wrap;gap:8px;padding:0;margin-bottom:14px;' });
   // The type row is the second single-choice group in History, so it takes
   // Rubber Segment: the thumb stretches across the gap before it lands on the
   // new type, instead of springing like the category row above it. The pills
@@ -301,7 +301,7 @@ export function screenHistory() {
   for (const [value, label] of TYPE_PILLS) {
     const count = typeCounts[value] || 0;
     if (count === 0 && activeType !== value) continue;
-    typeFilterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': value, 'data-active': activeType === value ? 'true' : 'false', 'aria-pressed': activeType === value ? 'true' : 'false', onClick: () => update({ type: value }) }, `${label} · ${count}`));
+    typeFilterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': value, 'data-active': activeType === value ? 'true' : 'false', 'aria-pressed': activeType === value ? 'true' : 'false', onClick: () => update({ type: value }) }, `${label} (${count})`));
   }
   c.appendChild(typeFilterRow);
 
@@ -312,7 +312,7 @@ export function screenHistory() {
   const toolsRow = $('div', { class: 'no-print', style: 'display:flex;gap:8px;flex-wrap:wrap;padding:0 0 14px;' },
     $('button', { type: 'button', class: 'btn btn-ghost', style: 'height:28px;padding:0 12px;font-size:12px;', onClick: () => {
       exportEntriesCsv(state, { category: categoryLabel, method: methodLabel }, { entries: visible });
-    } }, `Export view · ${visible.length}`),
+    } }, `Export view (${visible.length})`),
     $('button', { type: 'button', class: 'btn btn-ghost', style: 'height:28px;padding:0 12px;font-size:12px;', onClick: () => {
       document.body.classList.add('printing-history');
       const done = () => { document.body.classList.remove('printing-history'); window.removeEventListener('afterprint', done); };
@@ -740,7 +740,7 @@ export function screenHistory() {
 
   const histSumEl = $('span', { class: 'display-num', style: 'font-size:30px;' }, fmt(expenseSum));
   c.appendChild($('div', { class: 'summary-row' },
-    $('span', { class: 'eyebrow' }, inRange ? 'Range sum · expenses' : 'Monthly sum · expenses'),
+    $('span', { class: 'eyebrow' }, inRange ? 'Expenses in range' : 'Expenses this month'),
     histSumEl,
   ));
 
@@ -760,7 +760,7 @@ function calendarCard(activeMonth, activeDay, onDayChange) {
     const ds = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const val = byDay[ds] || 0;
     const size = val ? 4 + Math.round((val / maxDay) * 8) : 0;
-    cells.push($('button', { type: 'button', class: 'cal-cell cal-day', ...(ds === activeDay ? { 'data-selected': '' } : null), ...(ds === today() ? { 'data-today': '' } : null), 'aria-label': `${friendlyDate(ds)}${val ? `, spent ${fmt(val)}` : ''}`, title: val ? `${friendlyDate(ds)} · ${fmt(val)}` : friendlyDate(ds), onClick: () => onDayChange(ds) },
+    cells.push($('button', { type: 'button', class: 'cal-cell cal-day', ...(ds === activeDay ? { 'data-selected': '' } : null), ...(ds === today() ? { 'data-today': '' } : null), 'aria-label': `${friendlyDate(ds)}${val ? `, spent ${fmt(val)}` : ''}`, title: val ? `${friendlyDate(ds)}, ${fmt(val)}` : friendlyDate(ds), onClick: () => onDayChange(ds) },
       $('span', { class: 'cal-num' }, String(d)),
       val ? $('span', { class: 'cal-dot', style: `width:${size}px;height:${size}px;` }) : null,
     ));
@@ -771,12 +771,12 @@ function calendarCard(activeMonth, activeDay, onDayChange) {
   // would leave its header at the card's far left and the grid in the middle 
   // an alignment nobody asked for  so the header, the grid and the legend move
   // together. A phone's width is under the cap, so nothing changes there.
-  return $('div', { class: 'card cal-card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
+  return $('div', { class: 'card cal-card' },
     $('div', { class: 'cal-inner' },
-    $('div', { class: 'row between', style: 'margin-bottom:14px;' },
+    $('div', { class: 'row between', style: 'margin-bottom:18px;' },
       $('div', null,
-        $('div', { class: 'eyebrow' }, 'Calendar'),
-        $('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;' }, activeDay ? `Showing ${friendlyDate(activeDay)}.` : 'Tap a day to filter the entries below.'),
+        $('div', { class: 'card-title' }, 'Calendar'),
+        activeDay ? $('div', { class: 'muted card-sub' }, `Showing ${friendlyDate(activeDay)}.`) : null,
       ),
       activeDay ? $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;', onClick: () => onDayChange('') }, 'Clear') : null,
     ),
