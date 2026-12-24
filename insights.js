@@ -82,7 +82,7 @@ export function screenInsights() {
   wireFlatpickr(toInput, { defaultDate: toDate });
 
   c.appendChild($('div', { class: 'page-title-row' },
-    $('h1', { class: 'page-title' }, 'Where it goes.'),
+    $('h1', { class: 'page-title' }, 'Insights'),
     $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' },
       fromInput,
       $('span', { class: 'muted range-sep' }, 'to'),

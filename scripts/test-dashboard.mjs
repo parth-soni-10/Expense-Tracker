@@ -131,11 +131,11 @@ const sample = [
     /class: 'dash-pill-tabs', 'aria-label': 'Dashboard sections'/.test(screen)
     && ['Overview', 'Cash flow', 'Goals', 'Recent', 'Balances'].every((t) => screen.includes(`['${t}', 'dash-`))
     && ['dash-overview', 'dash-cashflow', 'dash-pace', 'dash-recent', 'dash-accounts'].every((id) => screen.includes(`'${id}'`)));
-  okTrue('the skeleton shows once, then the cards fade in once, and reduced motion skips it',
-    /dash-skeleton/.test(screen) && /dashRevealDone/.test(screen)
-    && /dash-enter/.test(screen) && /prefers-reduced-motion: reduce/.test(screen)
+  okTrue('the real cards paint at once with no fake skeleton and no fade, so nothing shifts',
+    !/dash-skeleton/.test(screen) && !/dashRevealDone/.test(screen) && !/dash-enter/.test(screen)
+    && /main\.classList\.add\('is-ready'\);/.test(screen)
+    && !/\.dash-main\.dash-enter/.test(css) && !/@keyframes dashIn/.test(css)
     && /\.dash-skel::after\s*\{[^}]*animation: dashShimmer/.test(css)
-    && /\.dash-main\.dash-enter > :not\(\.dash-skeleton\)\s*\{[^}]*animation: dashIn/.test(css)
     && /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.dash-skel::after \{ animation: none !important; \}/.test(css));
   okTrue('the transaction history table has a real search field and a filter link to History',
     /dash-recent-search/.test(screen) && /matchRecent\(ev\.target\.value\)/.test(screen)
@@ -373,6 +373,44 @@ const sample = [
     && /class: 'budget-meter-tick', style: `left:\$\{elapsedPct\}%`, 'aria-hidden': 'true'/.test(app)
     && !/class: 'budget-meter budget-details-meter', role: 'img'/.test(app)
     && !/class: 'dash-budget-track', role: 'img'/.test(screen));
+
+  // ── UI check pass: no coloured left bars, no nested modals, badges for exceptions, whole-row taps ──
+  const tesco = readFileSync(new URL('../tesco.js', import.meta.url), 'utf8');
+  const bank = readFileSync(new URL('../bank-import.js', import.meta.url), 'utf8');
+  const insightsFile = readFileSync(new URL('../insights.js', import.meta.url), 'utf8');
+  const add = readFileSync(new URL('../screen-add.js', import.meta.url), 'utf8');
+  okTrue('history rows carry no coloured left bar',
+    !/history-(row|head-row)(\.[a-z-]+)?[^{,]*\{[^}]*border-left/.test(css)
+    && !/income-row\s*\{[^}]*border-left/.test(css));
+  okTrue('badges are kept for exceptions only',
+    !/dash-goal-badge/.test(css) && !/dash-goal-badge/.test(screen)
+    && !/class: 'pill', title: 'Total entries logged'/.test(screen)
+    && /facts\.join\(', '\)/.test(screen)
+    && !/padding:2px 7px;border-radius:var\(--radius\);border:1px solid var\(--line\)[^\n]*'Total'/.test(app));
+  okTrue('one skeleton style serves both deferred screens',
+    /function loadingSkeleton\(title, \{ heading = 'h1' \} = \{\}\)/.test(app)
+    && /function tescoLoadingCard\(\) \{[\s\S]{0,200}?return loadingSkeleton\('Tesco Pay', \{ heading: 'h2' \}\);/.test(app)
+    && /function insightsLoadingCard\(\) \{\s*return loadingSkeleton\('Insights'\);/.test(app)
+    && !/Opening (Insights|Tesco Pay)/.test(app)
+    && /\.dash-skeleton \{/.test(css));
+  okTrue('no modal opens a second modal on top of itself', (() => {
+    const shift = tesco.slice(tesco.indexOf('function openShiftEditor'), tesco.indexOf('// ================= pay weeks'));
+    return !/swalConfirm/.test(shift) && /let deleteArmed = false/.test(shift)
+      && /deleteBtn\.textContent = 'Confirm delete'/.test(shift)
+      && !/swalConfirm/.test(bank) && !/Import this statement\?/.test(bank)
+      && /function confirmImport\(result\)/.test(bank);
+  })());
+  okTrue('whole rows are the tap target',
+    /class: 'balance-editor-row', style: rowStyle, onClick: \(ev\) => \{ if \(mode \|\| ev\.target\.closest\('button, a, input, select, label'\)\) return; mode = 'balance'; draw\(\); \}/.test(app)
+    && /\$\('a', \{ href: '#balances', class: 'balance-editor-row', style: rowStyle \}\)/.test(app)
+    && /class: 'tesco-shiftrow', onClick: \(ev\) => \{ if \(ev\.target\.closest\('button, a, input, select, label'\)\) return; openShiftEditor\(s\.id\); \}/.test(tesco)
+    && /\.tesco-shiftrow \{[^}]*cursor: pointer;/.test(css));
+  okTrue('the check pass deleted filler copy and the empty destructive card',
+    !/You’re starting fresh/.test(add)
+    && !/Where it goes\./.test(insightsFile) && /\$\('h1', \{ class: 'page-title' \}, 'Insights'\)/.test(insightsFile)
+    && /if \(!nShifts && !nSlips\) return null;/.test(tesco)
+    && /const clearCard = buildClearCard\(\);\s*if \(clearCard\) screen\.appendChild\(clearCard\);/.test(tesco)
+    && /\.upcoming-row > div:first-child \{ flex: 1 1 100% !important;/.test(css));
 }
 
 const total = pass + fails.length;

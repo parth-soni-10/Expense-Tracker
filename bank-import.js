@@ -353,7 +353,7 @@ export function bankImportSummary(result) {
  */
 export function openBankImport(ctx) {
   const {
-    $, iconSpan, toast, fmt, friendlyDate, swalConfirm, methods, isTopModal,
+    $, iconSpan, toast, fmt, friendlyDate, methods, isTopModal,
     guessCategory, uid, nowIso, commitAdded, render,
   } = ctx;
   const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
@@ -490,14 +490,10 @@ export function openBankImport(ctx) {
     previewEl.replaceChildren(...children);
   }
 
-  async function confirmImport(result) {
+  // The preview sheet is the confirmation: Import writes from here, with no
+  // second dialog stacked on top of it.
+  function confirmImport(result) {
     if (!result || !Array.isArray(result.entries) || result.entries.length === 0) return;
-    const ok = await swalConfirm({
-      title: 'Import this statement?',
-      text: `Add ${result.entries.length} transaction${result.entries.length === 1 ? '' : 's'} from ${fileName} to ${account}? Nothing already in your ledger is deleted, and the whole import is one undo.`,
-      confirmButtonText: 'Import',
-    });
-    if (!ok) return;
     const count = result.entries.length;
     close();
     commitAdded(result.entries, `Imported ${count} bank transaction${count === 1 ? '' : 's'}`, () => {
