@@ -12,7 +12,7 @@
  */
 import { readFileSync } from 'node:fs';
 import {
-  CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowTotals, hasCashFlow, cashFlowMax, paceState,
+  CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowTotals, hasCashFlow, cashFlowMax, paceState, segmentStep,
 } from '../dashboard-data.js';
 
 let pass = 0;
@@ -142,10 +142,13 @@ const sample = [
     && /\.some\(s => String\(s\)\.toLowerCase\(\)\.includes\(needle\)\)/.test(screen)
     && /href: '#history', class: 'dash-filter-btn'/.test(screen)
     && /dash-recent-table/.test(screen));
-  okTrue('cash flow reads the real period helper and offers a switch',
+  okTrue('cash flow reads the real period helper and offers a segmented control',
     /cashFlowBuckets\(state\.entries, period, today\(\)/.test(screen)
     && /data-cashflow-period/.test(screen)
-    && /aria-pressed/.test(screen));
+    && /role: 'radiogroup', 'aria-label': 'Cash flow period'/.test(screen)
+    && /role: 'radio'/.test(screen)
+    && /'aria-checked': p\.id === period \? 'true' : 'false'/.test(screen)
+    && !/aria-pressed/.test(screen));
   okTrue('the rate ring and category bars sit in one pace card',
     /paceState\(\{ spent: expenseSum, budget, day: now\.getDate\(\), totalDays \}\)/.test(screen)
     && /class: 'card dash-pace-card'/.test(screen)
@@ -231,7 +234,11 @@ const sample = [
     && /\.cf-avg-line\s*\{[^}]*stroke-dasharray:\s*5 5/.test(css)
     && /\.cf-line\.is-income\s*\{[^}]*stroke: var\(--positive\)/.test(css)
     && /\.cf-line\.is-spending\s*\{[^}]*stroke: var\(--dash-warm\)/.test(css)
-    && /\$\('title', null, `\$\{b\.label\}: \$\{tone\} \$\{fmt\(p\.v\)\}`\)/.test(screen));
+    && /class: 'cf-hit', tabindex: i === 0 \? '0' : '-1', role: 'img'/.test(screen)
+    && /const markHitTab = \(idx\) => \{/.test(screen)
+    && /hit\.addEventListener\('focus', \(\) => \{ markHitTab\(i\); showTip\(i, hit\); \}\)/.test(screen)
+    && screen.includes("'aria-label': `${b.label}: income ${fmt(b.income)}, spending ${fmt(b.spending)}`")
+    && !/\$\('title', null, `\$\{b\.label\}: \$\{tone\}/.test(screen));
   okTrue('the cash flow chart switches to a narrow viewBox and compact axis money on phones',
     /const narrowChart = isNarrow\(\);/.test(screen)
     && /const W = narrowChart \? 340 : 720, H = narrowChart \? 214 : 230;/.test(screen)
@@ -286,6 +293,86 @@ const sample = [
     && /\.dash-sidebar \{ display: none; \}/.test(css)
     && /\.page-main \{ min-width: 0; \}/.test(css)
     && /\.dash-sidebar \{ display: block; min-width: 0; align-self: stretch; \}/.test(css));
+}
+
+// ============================================================
+// 4. Component pass: segmented control, chart tooltip, empty state, budget meter
+// ============================================================
+{
+  // Segmented control keyboard step: pure, wraps, Home/End, ignores other keys.
+  ok('the segmented control moves right and wraps', [segmentStep('ArrowRight', 0, 3), segmentStep('ArrowRight', 2, 3), segmentStep('ArrowDown', 1, 3)], [1, 0, 2]);
+  ok('the segmented control moves left and wraps', [segmentStep('ArrowLeft', 0, 3), segmentStep('ArrowLeft', 2, 3), segmentStep('ArrowUp', 1, 3)], [2, 1, 0]);
+  ok('Home and End jump to the ends', [segmentStep('Home', 2, 3), segmentStep('End', 0, 3)], [0, 2]);
+  ok('other keys do not change the choice', [segmentStep('Enter', 0, 3), segmentStep('Tab', 1, 3), segmentStep('Escape', 2, 3)], [-1, -1, -1]);
+  ok('a bad index or count is safe', [segmentStep('ArrowRight', 99, 3), segmentStep('ArrowLeft', -5, 3), segmentStep('ArrowRight', 0, 0), segmentStep('ArrowRight', 0, 'x')], [0, 2, -1, -1]);
+
+  const screen = readFileSync(new URL('../screen-dashboard.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const history = readFileSync(new URL('../screen-history.js', import.meta.url), 'utf8');
+
+  okTrue('the period switch is a roving radio group with a sliding thumb, driven by the pure step helper',
+    /class: 'dash-segmented', role: 'radiogroup'/.test(screen)
+    && /class: 'dash-segmented-thumb'/.test(screen)
+    && /tabindex: p\.id === period \? '0' : '-1'/.test(screen)
+    && /b\.tabIndex = on \? 0 : -1/.test(screen)
+    && /segmentStep\(ev\.key, segIndex\(\), CASH_FLOW_PERIODS\.length\)/.test(screen)
+    && /periodGroup\.classList\.add\('is-settled'\)/.test(screen)
+    && /new ResizeObserver\(placeThumb\)\.observe\(periodGroup\)/.test(screen)
+    && /\.dash-segmented \{[^}]*border-radius: 999px; background: #EFEFEC/.test(css)
+    && /\.dash-segmented-item \{[^}]*color: #4A4A44/.test(css)
+    && /\.dash-segmented-item\[aria-checked="true"\] \{ color: #FFFFFF/.test(css)
+    && /\.dash-segmented\.is-settled \.dash-segmented-thumb \{[^}]*transition: transform/.test(css));
+  okTrue('the old aria-pressed period buttons are gone from the dashboard skin',
+    !/dash-period-btn/.test(screen) && !/\.dash-period-btn/.test(css) && !/\.dash-periods\b/.test(css));
+
+  okTrue('the cash flow chart shows a real-value tooltip on hover and focus, with no native title tooltips',
+    /class: 'cf-tip', role: 'tooltip', 'aria-hidden': 'true'/.test(screen)
+    && /hit\.addEventListener\('pointerenter', \(\) => showTip\(i, hit\)\)/.test(screen)
+    && /hit\.addEventListener\('blur', \(\) => hideTip\(\)\)/.test(screen)
+    && /if \(ev\.key === 'Escape'\) \{ hideTip\(\); ev\.stopPropagation\(\); return; \}/.test(screen)
+    && /const dir = ev\.key === 'ArrowRight' \? 1 : ev\.key === 'ArrowLeft' \? -1 : 0;/.test(screen)
+    && /cfTip\.style\.left = `clamp\(85px, \$\{\(\(xAt\(idx\) \/ W\) \* 100\)\.toFixed\(2\)\}%, calc\(100% - 85px\)\)`/.test(screen)
+    && /class: 'cf-tip-row is-income'/.test(screen)
+    && /class: 'cf-tip-row is-spending'/.test(screen)
+    && /\.cf-hit rect \{ fill: transparent; \}/.test(css)
+    && /\.cf-hit:focus-visible rect \{ stroke: var\(--ink\)/.test(css)
+    && /\.cf-tip \{[\s\S]*?pointer-events: none;/.test(css)
+    && /\.cf-tip\.is-visible \{ opacity: 1; visibility: visible; \}/.test(css)
+    && /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.dash-segmented-thumb, \.cf-tip \{/.test(css));
+
+  okTrue('the empty state is one shared component: icon tile, title, line and at most one action',
+    /function emptyState\(\{ icon = 'receipt', title = '', blurb = '', actionLabel = null, actionHref = null, onAction = null, compact = false \} = \{\}\)/.test(app)
+    && /class: `es\$\{compact \? ' is-compact' : ''\}`/.test(app)
+    && /class: 'card empty-state es-card'/.test(app)
+    && /emptyState, emptyStateCard,/.test(app)
+    && /\.es \.empty-icon \{[^}]*width: 52px; height: 52px;/.test(css)
+    && /\.es\[hidden\] \{ display: none !important; \}/.test(css)
+    && /\.es-card \.es-title \{ font-size: 22px; \}/.test(css)
+    && /search: '<svg width="40" height="40"/.test(app));
+  okTrue('the dashboard and History empty panels use the shared empty state with real copy and a recovery action',
+    /chartHost\.replaceChildren\(emptyState\(\{\s*icon: 'chart', compact: true,\s*title: 'No income or spending'/.test(screen)
+    && /emptyState\(\{\s*icon: 'search', compact: true,\s*title: 'No matching entries',\s*blurb: 'Try another word, or open History for the full ledger\.',\s*actionLabel: 'Open History', actionHref: '#history',/.test(screen)
+    && /emptyState\(\{ icon: 'receipt', compact: true, title: 'Nothing logged yet'/.test(screen)
+    && /tableWrap\.appendChild\(\$\('div', \{ class: 'es-wrap', role: 'status' \}, emptyState\(\{/.test(history)
+    && /actionLabel: hasFilters \? 'Clear filters' : null/.test(history)
+    && /onAction: \(\) => \{ location\.hash = 'history'; \}/.test(history)
+    && /No results for this search\./.test(history));
+  okTrue('the empty-state icon no longer carries inline layout styles, so the shared tile styles own it',
+    !/class: 'empty-icon', style:/.test(app) && !/emptyIcon\('(?:receipt|chart|search)'\), ' /.test(screen));
+
+  okTrue('the budget meters are real ARIA meters with a readable value text and a hidden decorative tick',
+    /class: 'dash-budget-track', role: 'meter',/.test(screen)
+    && /'aria-valuemin': '0', 'aria-valuemax': String\(budget\),/.test(screen)
+    && /'aria-valuenow': String\(Math\.min\(budget, roundMoney\(expenseSum\)\)\),/.test(screen)
+    && /'aria-label': 'Monthly budget used',/.test(screen)
+    && /'aria-valuetext': `\$\{fmt\(expenseSum\)\} spent of \$\{fmt\(budget\)\} budget \(\$\{spentPct\}%\)\. \$\{elapsedPctNow\}% of the month has passed\.`/.test(screen)
+    && /class: 'budget-meter budget-details-meter', role: 'meter',/.test(app)
+    && /'aria-label': 'Monthly budget spent',/.test(app)
+    && /'aria-valuenow': String\(Math\.min\(budget, roundMoney\(spent\)\)\),/.test(app)
+    && /class: 'budget-meter-tick', style: `left:\$\{elapsedPct\}%`, 'aria-hidden': 'true'/.test(app)
+    && !/class: 'budget-meter budget-details-meter', role: 'img'/.test(app)
+    && !/class: 'dash-budget-track', role: 'img'/.test(screen));
 }
 
 const total = pass + fails.length;

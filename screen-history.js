@@ -10,7 +10,7 @@
 
 import {
   $, ACCOUNT_GROUPS, accountGroupForKey, allCategories, allMethods, balanceForEntry,
-  categoryLabel, deleteEntryOrTransfer, deletionEntriesFor, emptyIcon, emptyStateCard,
+  categoryLabel, deleteEntryOrTransfer, deletionEntriesFor, emptyState, emptyStateCard,
   ensureSearchLib, entriesForMonth, everyMethod, exportEntriesCsv, fmt, friendlyDate,
   heatColor, historyTypeOf, iconSpan, isBudgetSpendingEntry, isNarrow, isTopModal,
   lastLedgerEntry, methodLabel, methodPickerIds, methodShort, monthKey, monthLabel, monthNav,
@@ -573,7 +573,14 @@ export function screenHistory() {
   const tableMode = !isNarrow() && visible.length > 0;
   const tableWrap = $('div', { class: 'card history-table', role: tableMode ? 'table' : null, 'aria-label': tableMode ? 'Transactions' : null, style: 'overflow-x:auto;padding:0;' });
   if (visible.length === 0) {
-    tableWrap.appendChild($('div', { class: 'empty' }, emptyIcon('receipt'), searchQuery ? ' No results for this search.' : activeDay ? ` No entries on ${friendlyDate(activeDay)}.` : ' Nothing here for this filter.'));
+    const hasFilters = !!(searchQuery || activeDay || rangeFrom || activeType !== 'all' || activeCat !== 'all' || activeMethod !== 'all');
+    tableWrap.appendChild($('div', { class: 'es-wrap', role: 'status' }, emptyState({
+      icon: 'receipt',
+      title: searchQuery ? 'No results for this search.' : activeDay ? `No entries on ${friendlyDate(activeDay)}.` : 'Nothing here for this filter.',
+      blurb: searchQuery ? 'Try a different word.' : activeDay ? 'Pick another day or clear the calendar filter.' : 'Try another category, type or account.',
+      actionLabel: hasFilters ? 'Clear filters' : null,
+      onAction: () => { location.hash = 'history'; },
+    })));
   } else {
     const headRole = tableMode ? 'columnheader' : null;
     tableWrap.appendChild($('div', { role: tableMode ? 'row' : null, class: 'history-head-row' },
