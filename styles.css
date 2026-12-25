@@ -1366,7 +1366,8 @@ body[data-dashboard] .dash-recent-table .tl-meta {
    never floats over a card. The count is what landed since the sheet was
    last opened. */
 .header-notif { display: inline-flex; align-items: center; }
-.notif-trigger {
+.notif-trigger,
+.refresh-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1384,9 +1385,10 @@ body[data-dashboard] .dash-recent-table .tl-meta {
   cursor: pointer;
   transition: border-color var(--dur-base), background var(--dur-base), transform var(--dur-fast);
 }
-.notif-trigger:hover { border-color: var(--muted); background: var(--bg-deep); }
-.notif-trigger:active { transform: scale(0.95); }
-.notif-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.notif-trigger:hover, .refresh-trigger:hover { border-color: var(--muted); background: var(--bg-deep); }
+.notif-trigger:active, .refresh-trigger:active { transform: scale(0.95); }
+.notif-trigger:focus-visible, .refresh-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.refresh-trigger { padding: 0; }
 .notif-trigger-count {
   font-size: 12px;
   font-weight: 700;

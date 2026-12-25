@@ -9,12 +9,13 @@
 # where the `/*.png` rule answers for /icons/icon-192.png. That matters here
 # because every rule below is written the way netlify.toml's were.
 #
-# The path rules exist for the same reason they did there: nothing in this app
-# carries a content hash in its filename, so nothing may be cached
-# indefinitely — a changed file has to reach a returning visitor, and a redeploy
-# that the browser answers from its own cache is the failure this project has
-# already hit twice. `no-cache, must-revalidate` keeps it a cheap 304, never a
-# stale build.
+# The path rules exist for the same reason they did there: HTML, JS, CSS and the
+# other code files carry no content hash in their filename, so they may not be
+# cached indefinitely — a changed file has to reach a returning visitor, and a
+# redeploy that the browser answers from its own cache is the failure this
+# project has already hit twice. `no-cache, must-revalidate` keeps it a cheap
+# 304, never a stale build. Fonts and images are the exception: they are stable
+# in place and are long-cached for a year with `immutable` (see below).
 #
 # Content-Type is pinned where the platform's default is not something to bet
 # the feature on: the receipt reader's WebAssembly (a mislabelled .wasm is
@@ -34,6 +35,14 @@ https://:version.:project.pages.dev/*
 
 /*.css
   Cache-Control: no-cache, must-revalidate
+
+# Images are stable in place: icons, the share card and the manifest screenshot
+# all share one extension rule, so a new image is long-cached without a new
+# `_headers` edit. Cloudflare's `*` spans slashes, so this covers /icons/* and
+# /screenshots/* too. Keep this the ONLY Cache-Control rule for these paths:
+# Cloudflare joins every matching rule's headers.
+/*.png
+  Cache-Control: public, max-age=31536000, immutable
 
 /
   Cache-Control: no-cache, must-revalidate
@@ -62,12 +71,10 @@ https://:version.:project.pages.dev/*
   Content-Type: application/wasm
   Cache-Control: no-cache, must-revalidate
 
-# Self-hosted fonts (see @font-face in styles.css). Covered explicitly rather
-# than left to the platform default: this is the class of file a browser will
-# happily keep for a year if nothing says otherwise, and a stale font is
-# invisible until it is the wrong glyph.
+# Self-hosted fonts (see @font-face in styles.css). A font is stable in place,
+# so it is long-cached for a year and the browser does not revalidate it.
 /fonts/*
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: public, max-age=31536000, immutable
 
 # Web App Manifest — Chrome expects a JSON MIME type before it treats the site
 # as installable, so it is explicit rather than left to the extension table.
@@ -75,23 +82,20 @@ https://:version.:project.pages.dev/*
   Content-Type: application/manifest+json; charset=utf-8
   Cache-Control: no-cache, must-revalidate
 
-# PWA install icons — same no-cache model as the other assets, so a regenerated
-# icon is never masked by a stale cached copy.
+# PWA install icons — typed explicitly; the cache header comes from /*.png
+# above (immutable, one year), which matches /icons/* as well.
 /icons/*
   Content-Type: image/png
-  Cache-Control: no-cache, must-revalidate
 
-# The link-preview image (og:image / twitter:image). A revalidating rule of its
-# own so a new card reaches a scraper that already cached the old one.
+# The link-preview image (og:image / twitter:image). Typed explicitly; the
+# cache header comes from /*.png above.
 /share-card.png
   Content-Type: image/png
-  Cache-Control: no-cache, must-revalidate
 
 # The manifest screenshot, referenced by manifest.json - it must ship and be
-# typed as PNG, and it revalidates like the other images.
+# typed as PNG; the cache header comes from /*.png above.
 /screenshots/dashboard-desktop.png
   Content-Type: image/png
-  Cache-Control: no-cache, must-revalidate
 
 # /.well-known/ is the one dot-directory a CDN does serve, and it is the only
 # place a Digital Asset Links file can live. The content type is not optional

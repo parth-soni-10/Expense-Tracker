@@ -289,6 +289,26 @@ const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
     && /if \(ev\.key === 'Enter'\) \{ ev\.preventDefault\(\); confirmAdd\(ev\.target\); \}/.test(appSrc));
 }
 
+// ============================================================
+// Worker request reduction: no polling intervals, one visible Refresh button
+// ============================================================
+{
+  okTrue('app.js no longer runs any background setInterval poll', !/setInterval\(/.test(appSrc));
+  okTrue('the header carries one visible Refresh button wired to manualRefresh',
+    /id: 'refresh-button', class: 'refresh-trigger', title: 'Refresh', 'aria-label': 'Refresh data and check for updates', onClick: manualRefresh/.test(appSrc));
+  const refreshSrc = appSrc.slice(appSrc.indexOf('function manualRefresh() {'), appSrc.indexOf('function setSyncPulsing('));
+  okTrue('manualRefresh pulls and pushes when sync is on, and asks for an update check in both cases',
+    /silentSyncPoll\(\);/.test(refreshSrc) && /scheduleSyncPush\(\);/.test(refreshSrc)
+    && /requestUpdateCheck\(\);/.test(refreshSrc) && /if \(s\.enabled && s\.endpoint && s\.password\)/.test(refreshSrc));
+  okTrue('the app still pulls when the tab becomes visible again and on focus',
+    /document\.addEventListener\('visibilitychange', \(\) => \{\s*if \(document\.visibilityState === 'visible'\) onTabVisible\(\);/.test(appSrc)
+    && /window\.addEventListener\('focus', onTabVisible\);/.test(appSrc));
+  okTrue('the 60 s service worker update sweep is gone and the Refresh button triggers the check',
+    !/\}, 60000\);/.test(appSrc) && /requestUpdateCheck = askWorkerToCheckForUpdate;/.test(appSrc));
+  const undoClock = readFileSync(new URL('../time-undo.js', import.meta.url), 'utf8');
+  okTrue('the undo countdown UI clock stays (it is not a network refetch)', /s\.clock = global\.setInterval\(function \(\) \{/.test(undoClock));
+}
+
 if (fails.length) {
   console.error(`\ntest-app-rules: ${fails.length} failed, ${pass} passed\n`);
   for (const f of fails) console.error(`  ✗ ${f}\n`);
