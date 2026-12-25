@@ -289,9 +289,16 @@ export function mergeStates(local, cloud) {
   const cloudTime = Date.parse(theirs.lastLocalChangeAt || '');
   const cloudFresher = Number.isFinite(cloudTime) && (!Number.isFinite(localTime) || cloudTime > localTime);
   const deletedIds = new Set(unionIds(mine.settings?.deletedEntryIds, theirs.settings?.deletedEntryIds));
+  const mergedEntries = mergeEntries(mine.entries, theirs.entries, deletedIds);
+  // Chronological order, the one sortedView() uses. A merge appends the other
+  // side's entries after the local ones, and computeBalance()'s sparkline walks
+  // the array from the end assuming the newest dates are there.
+  mergedEntries.sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))
+    || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
+    || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const merged = {
     ...mine,
-    entries: mergeEntries(mine.entries, theirs.entries, deletedIds),
+    entries: mergedEntries,
     settings: mergeSettings(mine.settings || {}, theirs.settings || {}, cloudFresher),
     tesco: mergeTesco(mine.tesco, theirs.tesco),
     lastLocalChangeAt: maxIso(mine.lastLocalChangeAt, theirs.lastLocalChangeAt),

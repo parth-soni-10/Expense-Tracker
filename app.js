@@ -990,8 +990,11 @@ function stackModal(bg) {
 }
 
 /* ── Android's back gesture closes a sheet ──
-   Every sheet here is a `.modal-bg` (nineteen call sites) or the menu's
-   `.menu-backdrop`, and each one owns its own `close()` closure. Rather than
+   Every sheet here is a `.modal-bg` (nineteen call sites), the menu's
+   `.menu-backdrop`, the slide-to-confirm sheet (`.sc-scrim`, `SlideCommit`)
+   or a SweetAlert2 confirm (`.swal2-container`), and each one closes itself on
+   Escape (SlideCommit and SweetAlert2 listen on the document, so the dispatched
+   Escape reaches them). Rather than
    thread a history hook through twenty call sites, ONE observer watches the
    body for a sheet appearing and pushes a history entry for it  the same
    shape as wireModalFocusTrap() below, and for the same reason: a sheet added
@@ -1020,7 +1023,7 @@ function stackModal(bg) {
    stack, so the FIRST back press is spent dismissing it (it pops to a URL that
    is already the current one, so nothing visible happens) and the second
    leaves the app. */
-const BACK_SURFACE_SELECTOR = '.modal-bg, .menu-backdrop';
+const BACK_SURFACE_SELECTOR = '.modal-bg, .menu-backdrop, .sc-scrim, .swal2-container';
 function backExempt(el) {
   return el.classList.contains('pin-lock-bg')
     || el.classList.contains('onboarding-bg')
@@ -1043,6 +1046,10 @@ function pushBackEntry(el) {
 function closeTopBackSurface() {
   const top = backSurfaces().pop();
   if (!top) return false;
+  // Popstate has just spent this sheet's history entry. Mark it so the removal
+  // observer does not give a second entry back - that would pop the sheet
+  // underneath and leave it open with no entry of its own.
+  top.dataset.backClosed = '1';
   top.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   if (top.isConnected) top.click(); // the backdrop's own onClick
   return true;
@@ -1073,9 +1080,12 @@ function wireBackGesture() {
         if (!(node instanceof Element)) continue;
         // A sheet can be removed as part of a larger subtree, so every entry it
         // held has to be given back  one return per marked element, not per
-        // removed node.
-        if (node.dataset.backEntry) returnBackEntry();
-        for (let i = node.querySelectorAll('[data-back-entry]').length; i > 0; i--) returnBackEntry();
+        // removed node. A sheet that Back itself closed holds nothing to give.
+        const holdsEntry = (el) => el.dataset.backEntry && el.dataset.backClosed !== '1';
+        if (holdsEntry(node)) returnBackEntry();
+        for (const el of node.querySelectorAll('[data-back-entry]')) {
+          if (holdsEntry(el)) returnBackEntry();
+        }
       }
     }
   }).observe(document.body, { childList: true });
@@ -1575,7 +1585,7 @@ function openExportCsvDialog() {
   document.addEventListener('keydown', onKey, true);
   const go = () => {
     closeAppMenu();
-    bg.remove();
+    close();
     const from = fromInput.value || '';
     const to = toInput.value || '';
     let entries = state.entries;
@@ -5915,6 +5925,13 @@ function menuDrill(id) {
   }
   track.append(level);
   if (stack[stack.length - 1] !== id) stack.push(id);
+  // The row that was activated leaves with the old level, so focus has to move
+  // into the new one or it falls to <body>; menuBack() does the same.
+  requestAnimationFrame(() => {
+    if (!level.isConnected) return;
+    const target = level.querySelector('.menu-back') || level.querySelector('.menu-row');
+    if (target) target.focus({ preventScroll: true });
+  });
   // No class to apply here any more. This used to arm the per-row entrance
   // synchronously (so the stagger never showed a blank frame); the rows now
   // arrive with the level, and the level's own slide is the only motion left.
@@ -6171,7 +6188,9 @@ function formView({ initial = null, onSubmit, onCancel }) {
     } else {
       const input = $('input', { type: 'text', placeholder: 'Category name', 'aria-label': 'New category name', autocomplete: 'off', style: 'border:1px solid var(--accent);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;padding:4px 10px;font-size:12px;width:130px;', onKeydown: (ev) => {
         if (ev.key === 'Escape') { _catAdding = false; rebuildCatChips(); return; }
-        if (ev.key === 'Enter') confirmAdd(ev.target);
+        // preventDefault: the keypress that follows would otherwise click the
+        // dialog's Close button once this input has been replaced.
+        if (ev.key === 'Enter') { ev.preventDefault(); confirmAdd(ev.target); }
       }, onBlur: (ev) => { setTimeout(() => { if (_catAdding) { _catAdding = false; rebuildCatChips(); } }, 150); } });
       function confirmAdd(el) {
         const raw = (el.value || '').trim();
@@ -6392,6 +6411,22 @@ function formView({ initial = null, onSubmit, onCancel }) {
 
   // First focusable input id for focus management
   formEl.dataset.firstFocus = data.type === 'note' ? 'f-details' : 'f-amount';
+  // Enter in a field saves, as it does in the quick entry and the balance
+  // editors. The form is a div rather than a <form>, so nothing submitted it
+  // before and a keyboard user had to tab past every chip to reach Save.
+  // The "+ Add" category box is inside a radiogroup and handles its own Enter.
+  formEl.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' || ev.isComposing || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    const field = ev.target;
+    if (!(field instanceof HTMLInputElement)) return;
+    if (['checkbox', 'radio', 'file', 'button', 'submit'].includes(field.type)) return;
+    // composedPath(), not closest(): confirming the new category rebuilds the
+    // chip list and detaches this input before the event finishes bubbling.
+    if (field.closest('[role="radiogroup"]')
+      || ev.composedPath().some((n) => n instanceof Element && n.getAttribute('role') === 'radiogroup')) return;
+    ev.preventDefault();
+    submit();
+  });
   return formEl;
 }
 

@@ -260,6 +260,35 @@ const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   okTrue('sync.js has no leftover half-sentence comment', !/^\/\/ body ever runs/m.test(syncSrc));
 }
 
+// ============================================================
+// Tear-apart pass 2: keyboard, Back gesture and the Edit form
+// ============================================================
+{
+  okTrue('Back also closes the slide-to-confirm sheet and a SweetAlert confirm',
+    /const BACK_SURFACE_SELECTOR = '\.modal-bg, \.menu-backdrop, \.sc-scrim, \.swal2-container';/.test(appSrc));
+  const closeTopSrc = appSrc.slice(appSrc.indexOf('function closeTopBackSurface() {'), appSrc.indexOf('function returnBackEntry()'));
+  okTrue('a sheet Back closed is marked so it does not give a second entry back',
+    /top\.dataset\.backClosed = '1';/.test(closeTopSrc));
+  const observerSrc = appSrc.slice(appSrc.indexOf('function wireBackGesture() {'), appSrc.indexOf('window.addEventListener(\'popstate\''));
+  okTrue('the removal observer skips a sheet that Back itself closed',
+    /el\.dataset\.backClosed !== '1'/.test(observerSrc) && /if \(holdsEntry\(node\)\) returnBackEntry\(\);/.test(observerSrc)
+    && /for \(const el of node\.querySelectorAll\('\[data-back-entry\]'\)\) \{/.test(observerSrc));
+  const drillSrc = appSrc.slice(appSrc.indexOf('function menuDrill(id) {'), appSrc.indexOf('function menuBack() {'));
+  okTrue('drilling into the menu moves focus into the new level',
+    /level\.querySelector\('\.menu-back'\) \|\| level\.querySelector\('\.menu-row'\)/.test(drillSrc)
+    && /target\.focus\(\{ preventScroll: true \}\)/.test(drillSrc));
+  const formStart = appSrc.indexOf('function formView({');
+  const formViewSrc = appSrc.slice(formStart, appSrc.indexOf('  return formEl;\n}', formStart));
+  okTrue('Enter in an Edit-form field submits the form',
+    /formEl\.addEventListener\('keydown', \(ev\) => \{/.test(formViewSrc)
+    && /if \(ev\.key !== 'Enter' \|\| ev\.isComposing/.test(formViewSrc)
+    && /ev\.preventDefault\(\);\s*submit\(\);/.test(formViewSrc));
+  okTrue('and the category-add box keeps its own Enter',
+    /field\.closest\('\[role="radiogroup"\]'\)/.test(formViewSrc)
+    && /n\.getAttribute\('role'\) === 'radiogroup'/.test(formViewSrc)
+    && /if \(ev\.key === 'Enter'\) \{ ev\.preventDefault\(\); confirmAdd\(ev\.target\); \}/.test(appSrc));
+}
+
 if (fails.length) {
   console.error(`\ntest-app-rules: ${fails.length} failed, ${pass} passed\n`);
   for (const f of fails) console.error(`  ✗ ${f}\n`);

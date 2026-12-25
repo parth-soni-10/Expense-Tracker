@@ -166,7 +166,7 @@ export function screenInsights() {
 
   c.appendChild($('div', { class: 'insight-stats' },
     statCard('Average / month', fmt(avg)),
-    statCard('Top method', topMethodEntry ? methodShort(topMethodEntry[0]).split(' ')[0] : '-'),
+    statCard('Top method', topMethodEntry ? methodShort(topMethodEntry[0]) : '-'),
     statCard('Spending entries', String(recent.filter(isBudgetSpendingEntry).length)),
     statCard('Categories active', String(new Set(recent.filter(isBudgetSpendingEntry).map(e => e.category)).size)),
     statCard('Savings rate', savingsRate === null ? '-' : `${savingsRate}%`),
@@ -225,7 +225,7 @@ export function screenInsights() {
     heatGrid,
     $('div', { style: 'margin-top:14px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;' },
       $('span', null, 'Less'),
-      ...[0, 0.25, 0.5, 0.75, 1].map(i => $('span', { style: `display:inline-block;width:12px;height:12px;border-radius:3px;background:${i===0?'var(--line)':heatColor(i)};` })),
+      ...[0, 0.25, 0.5, 0.75, 1].map(i => $('span', { class: 'heat-swatch', style: `display:inline-block;width:12px;height:12px;border-radius:3px;background:${i===0?'var(--line)':heatColor(i)};` })),
       $('span', null, 'More'),
     ),
   ));

@@ -1670,9 +1670,9 @@ body[data-dashboard] .dash-recent-table .tl-meta {
 }
 .history-cell-check { display: flex; align-items: center; }
 .history-date { font-size: 13px; }
-.history-details { font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.history-details { font-size: 14px; display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .history-audio { width: 130px; height: 28px; }
-.history-category { font-size: 12px; color: var(--muted); }
+.history-category { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .history-amount { text-align: right; font-size: 15px; color: var(--negative); }
 .history-amount.is-credit { color: var(--positive); }
 .history-row.note-row .history-amount { color: var(--muted); }
@@ -1770,7 +1770,10 @@ body[data-dashboard] .dash-recent-table .tl-meta {
     grid-template-columns: 48px minmax(110px, 130px) minmax(280px, 1.4fr) minmax(120px, 0.8fr) minmax(130px, 0.9fr) minmax(228px, 1fr) minmax(200px, 0.9fr);
     gap: 22px;
     padding: 15px 28px;
-    min-width: 1304px;
+    /* The sidebar takes 260px off the shell, so a 1,304px floor scrolled the
+       table sideways at 1920 (1,234px of room). The column floors and gaps add
+       up to 1,204px, so the row fits without a floor of its own. */
+    min-width: 0;
   }
 }
 
@@ -2323,6 +2326,13 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
   body.printing-history .no-print { display: none !important; }
   body.printing-history button,
   body.printing-history input { display: none !important; }
+  /* A split payment's slices are buttons, so the rule above left the Method
+     cell empty on paper. Each slice prints as its plain label instead. */
+  body.printing-history .split-leg {
+    display: inline-flex !important;
+    border: 0; padding: 0; margin: 0 8px 0 0;
+    background: none; color: #000; font-size: 12px;
+  }
   body.printing-history .history-head-row,
   body.printing-history .history-cell-check { display: none !important; }
   body.printing-history .history-row {
@@ -2343,6 +2353,27 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
   body.printing-history .display-num { font-size: 13px !important; }
   body.printing-history .history-balance { color: #333 !important; }
   body.printing-history .card { overflow: visible !important; }
+}
+
+/* ── Forced colours (Windows High Contrast) ──
+   Backgrounds become Canvas in this mode, so every state drawn by a
+   background alone disappears: the heatmap cells and their legend swatches,
+   the chosen filter pill, the active dashboard tab, the selected cash-flow
+   period and the selected calendar day. Those carry information, not
+   decoration, so they keep their own colours. */
+@media (forced-colors: active) {
+  .heat-cell,
+  .heat-swatch,
+  .pill-cat[data-active="true"],
+  .pill[data-active="true"],
+  .type-tabs .pill[aria-selected="true"],
+  .dash-pill-tab.is-active,
+  .dash-side-link.is-active,
+  .dash-segmented-thumb,
+  .dash-segmented-item[aria-checked="true"],
+  .dash-cf-dot,
+  .dash-cf-dash,
+  .cal-day[data-selected] { forced-color-adjust: none; }
 }
 
 /* ============================================================
