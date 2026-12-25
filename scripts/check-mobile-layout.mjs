@@ -359,6 +359,9 @@ ok('and the old zero-basis squeeze is gone', /style:\s*'flex:1;min-width:0;'/.te
 // real misses were measured on the served app and are pinned here.
 ok('a split slice prints as a plain label instead of an empty Method cell',
   /body\.printing-history \.split-leg\s*\{[^}]*display:\s*inline-flex !important;/.test(css), true);
+ok('the printed History hides the desktop sidebar and the pinned date bar',
+  /body\.printing-history \.dash-sidebar,\s*body\.printing-history \.tlc,/.test(css)
+  && /body\.printing-history \.dash-layout \{ display: block !important; \}/.test(css), true);
 ok('the wide history row drops its 1,304px floor beside the sidebar',
   /@media \(min-width: 1700px\) \{\s*body\[data-sidebar\]\[data-wide\] \.history-row,\s*body\[data-sidebar\]\[data-wide\] \.history-head-row \{[^}]*min-width:\s*0;/.test(css), true);
 ok('a long unbroken description wraps inside its History cell',

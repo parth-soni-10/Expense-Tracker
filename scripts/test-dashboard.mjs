@@ -413,6 +413,34 @@ const sample = [
     && /\.upcoming-row > div:first-child \{ flex: 1 1 100% !important;/.test(css));
 }
 
+// ============================================================
+// 8. Backlog pass: desktop nav, recurring rows, Upcoming account pill, All pill, week header
+// ============================================================
+{
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  const screen = readFileSync(new URL('../screen-dashboard.js', import.meta.url), 'utf8');
+  const history = readFileSync(new URL('../screen-history.js', import.meta.url), 'utf8');
+  const tesco = readFileSync(new URL('../tesco.js', import.meta.url), 'utf8');
+
+  ok('the header nav is hidden from 1024px up while the sidebar remains',
+    /@media \(min-width: 1024px\) \{\s*\.app-header \.nav \{ display: none; \}/.test(css), true);
+  ok('the phone keeps its own header nav rule unchanged',
+    /@media \(max-width: 639px\) \{[\s\S]*?\.app-header \.nav \{ display: none; \}/.test(css), true);
+  okTrue('a recurring row opens its editor when tapped or keyed',
+    /'aria-label': `Edit recurring \$\{r\.details\}`/.test(screen)
+    && /onClick: \(ev\) => \{ if \(ev\.target\.closest\('button, a, input, select, label'\)\) return; openNewRecurring\(r\); \}/.test(screen)
+    && /if \(ev\.key === 'Enter' \|\| ev\.key === ' '\) \{ ev\.preventDefault\(\); openNewRecurring\(r\); \}/.test(screen));
+  okTrue('the Upcoming account pill names the account, not the raw id',
+    /class: 'pill'[^}]*\}, methodShort\(item\.rec\.method\)\)/.test(screen)
+    && !/\}, item\.rec\.method\)/.test(screen));
+  okTrue('both All pills reset the list, including a calendar day and a search',
+    /if \(next\.resetList\) \{[\s\S]*?params\.delete\('day'\);/.test(history)
+    && (history.match(/update\(\{ resetList: true \}\)/g) || []).length >= 2);
+  okTrue('the Tesco week header draws the week-number field instead of the object',
+    /\$\('span', null, `Pay date \$\{prettyDateLong\(payDateOf\(w\.weekStart\)\)\}, week `\), weekNo\)/.test(tesco)
+    && !/week \$\{weekNo\}/.test(tesco));
+}
+
 const total = pass + fails.length;
 if (fails.length) {
   console.error(`test-dashboard: ${fails.length} FAILED, ${pass} passed\n`);

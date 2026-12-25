@@ -339,7 +339,8 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
     /function openSettings\(\)/.test(app) && /state\.settings\.basePay = pay/.test(app)
     && /state\.settings\.currency = cur/.test(app));
   okTrue('the menu and sidebar both open Settings',
-    /label: 'Settings', note: 'Currency and base pay'/.test(app) && /onClick: \(\) => openSettings\(\)/.test(app));
+    /label: 'Settings', note: 'Currency, base pay and voucher limit'/.test(app) && /onClick: \(\) => openSettings\(\)/.test(app)
+    && /'Settings', \$\('button', \{ type: 'button', onClick: \(\) => openSettings\(\) \}\)/.test(app));
   okTrue('the schema, normalizer and sync check all know basePay',
     /basePay: Object\.freeze\(\{ default: 0, seed: true \}\)/.test(readFileSync(new URL('../settings-shape.js', import.meta.url), 'utf8'))
     && /basePay: Number\.isFinite/.test(readFileSync(new URL('../storage.js', import.meta.url), 'utf8'))

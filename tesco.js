@@ -2025,8 +2025,10 @@ export function screenTesco(ctx) {
         $('div', { style: 'font-weight:600;font-size:13px;' }, `Week of ${prettyDate(w.weekStart)}`),
         $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;display:flex;align-items:center;gap:4px;' },
           // Same words and the same full date as the payslips card below, so one
-          // figure isn't called "Payslip 24 Sep" here and "Pay date" there.
-          `Pay date ${prettyDateLong(payDateOf(w.weekStart))}, week ${weekNo}`),
+          // figure isn't called "Payslip 24 Sep" here and "Pay date" there. The
+          // week number input is appended as a node, not interpolated (which
+          // printed "[object HTMLInputElement]" instead of the field).
+          $('span', null, `Pay date ${prettyDateLong(payDateOf(w.weekStart))}, week `), weekNo),
       ),
       $('div', { style: 'text-align:right;' },
         $('div', { class: 'tesco-week-gross' }, w.gross > 0 ? fmt(w.gross) : '-'),

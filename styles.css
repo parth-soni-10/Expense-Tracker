@@ -2321,11 +2321,17 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
          visibility is lifted for the print. */
   body.printing-history .app-header,
   body.printing-history .bottom-tab-bar,
+  body.printing-history .dash-sidebar,
+  body.printing-history .tlc,
   body.printing-history .skip-link,
   body.printing-history .toast-host,
   body.printing-history #splash,
   body.printing-history .menu-backdrop,
   body.printing-history .no-print { display: none !important; }
+  /* The desktop sidebar and the pinned date bar sat on top of the printed
+     rows (sticky, still visible on paper). Print the list alone, full width. */
+  body.printing-history .dash-layout { display: block !important; }
+  body.printing-history .page-main { min-width: 0; }
   body.printing-history button,
   body.printing-history input { display: none !important; }
   /* A split payment's slices are buttons, so the rule above left the Method
