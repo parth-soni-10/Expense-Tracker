@@ -195,7 +195,7 @@ export function dashboardSidebar({ budget = 0, spent = 0, route = 'dashboard' } 
       link('briefcase', 'Tesco Pay', '#tesco', { active: route === 'tesco' }),
       link('chart', 'Insights', '#insights', { active: route === 'insights' })),
     group('Settings',
-      item('gear', 'Currency & base pay', $('button', { type: 'button', onClick: () => openSettings() })),
+      item('gear', 'Settings', $('button', { type: 'button', onClick: () => openSettings() })),
       // The header's menu button is hidden on desktop where the sidebar is up,
       // so the same menu (privacy, sync, data, feedback) opens from here.
       item('list', 'Menu', $('button', { type: 'button', 'aria-haspopup': 'dialog', 'aria-label': 'Open menu', onClick: () => openAppMenu() }))),
@@ -950,7 +950,10 @@ export function screenDashboard() {
           const isOverdue = r.nextDate <= today();
           const daysAway = daysUntil(r.nextDate);
           const isDueSoon = !isOverdue && daysAway >= 0 && daysAway <= 7;
-          return $('div', { 'data-rec-id': r.id, class: 'rec-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;font-size:13px;' },
+          return $('div', { 'data-rec-id': r.id, class: 'rec-row', role: 'button', tabindex: '0', 'aria-label': `Edit recurring ${r.details}`,
+            style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;font-size:13px;cursor:pointer;',
+            onClick: (ev) => { if (ev.target.closest('button, a, input, select, label')) return; openNewRecurring(r); },
+            onKeydown: (ev) => { if (ev.target.closest('button, a, input, select, label')) return; if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openNewRecurring(r); } } },
             $('div', { style: 'display:flex;align-items:center;gap:10px;flex:1;min-width:0;' },
               // Edit and Remove live behind one " : " per row instead of two 20px
               // glyphs that had to be hit between the name and the amount.
@@ -993,7 +996,7 @@ export function screenDashboard() {
         ...upcoming.slice(0, 6).map(item => $('div', { class: 'upcoming-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;font-size:13px;' },
           $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
             $('span', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, item.rec.details),
-            $('span', { class: 'pill', style: 'border-color:transparent;font-size:12px;flex-shrink:0;' }, item.rec.method),
+            $('span', { class: 'pill', style: 'border-color:transparent;font-size:12px;flex-shrink:0;' }, methodShort(item.rec.method)),
             $('span', { class: 'muted', style: 'font-size:12px;flex-shrink:0;' }, friendlyDate(item.date)),
           ),
           $('div', { style: 'display:flex;align-items:center;gap:10px;flex-shrink:0;' },

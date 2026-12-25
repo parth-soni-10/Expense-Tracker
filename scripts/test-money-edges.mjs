@@ -154,6 +154,25 @@ const okTrue = (label, condition) => condition ? pass++ : fails.push(label);
   const storageSrc = readFileSync(new URL('../storage.js', import.meta.url), 'utf8');
   okTrue('the clamp owns the bounds the screen offers',
     /const clamped = Math\.min\(VOUCHER_LIMIT_MAX, Math\.max\(VOUCHER_LIMIT_MIN, roundMoney\(n\)\)\);/.test(storageSrc));
+
+  // The threshold is set by hand in the Settings dialog, saved with currency
+  // and base pay, and every alert reads the saved number through voucherLimit().
+  const settingsBlock = appSrc.slice(appSrc.indexOf('function openSettings()'), appSrc.indexOf('// ---------- modal: Tesco paper vouchers'));
+  okTrue('the Settings dialog edits the voucher alert threshold',
+    /aria-label': 'Tesco voucher alert threshold'/.test(settingsBlock));
+  okTrue('and saves it with the other settings',
+    /state\.settings\.tescoVoucherLimit = limit;/.test(settingsBlock)
+    && /state\.settings\.currency = cur;/.test(settingsBlock)
+    && /state\.settings\.basePay = pay;/.test(settingsBlock));
+  okTrue('and refuses a blank or out-of-range threshold',
+    /rawLimit === '' \|\| !Number\.isFinite\(limit\) \|\| limit < VOUCHER_LIMIT_MIN \|\| limit > VOUCHER_LIMIT_MAX/.test(settingsBlock));
+  const dashSrc = readFileSync(new URL('../screen-dashboard.js', import.meta.url), 'utf8');
+  okTrue('the saved value is what the alert and pill use',
+    /function voucherLimit\(\) \{\s*const n = Number\(state\.settings\.tescoVoucherLimit\);/.test(appSrc)
+    && /const over = amount > voucherLimit\(\);/.test(appSrc)
+    && /voucherTally > voucherLimit\(\)/.test(dashSrc));
+  ok('a saved threshold is kept by the load validator, ready for voucherLimit()',
+    limitOf({ tescoVoucherLimit: 21 }).limit, 21);
 }
 
 // ============================================================

@@ -5557,7 +5557,12 @@ let componentsLoadedRendered = false;
 function renderAfterComponents() {
   if (componentsLoadedRendered) return;
   componentsLoadedRendered = true;
-  if (currentRoute() === 'dashboard') render();
+  const route = currentRoute();
+  if (route === 'dashboard') { render(); return; }
+  // History mounts its Account filter only once FilterDisclosure has loaded. A
+  // cold open on #history drew the row before the component existed, so repaint
+  // once now that it does (the dashboard's Recent list has the same contract).
+  if (route === 'history' && window.FilterDisclosure) render();
 }
 window.addEventListener('cents:components', renderAfterComponents, { once: true });
 if (window.__centsComponentsLoaded) renderAfterComponents();
@@ -5754,7 +5759,7 @@ function buildMenuLevel(id) {
     // threshold is looked for, and the modal already owns the figure it
     // qualifies, so the two can never be edited apart.
     list.append(menuRowEl({ icon: 'wallet', label: 'Tesco vouchers', note: 'Amount on hand and alert threshold', onClick: () => { closeAppMenu(); openVoucherEditor(); } }));
-    list.append(menuRowEl({ icon: 'wallet', label: 'Settings', note: 'Currency and base pay', onClick: () => { closeAppMenu(); openSettings(); } }));
+    list.append(menuRowEl({ icon: 'wallet', label: 'Settings', note: 'Currency, base pay and voucher limit', onClick: () => { closeAppMenu(); openSettings(); } }));
     if (canInstallApp()) {
       list.append(menuRowEl({ icon: 'download', label: 'Install app', onClick: () => { closeAppMenu(); promptInstall(); } }));
     }
@@ -7362,6 +7367,7 @@ function openSettings() {
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
   const savedPay = Number(state.settings.basePay);
+  const savedLimit = voucherLimit();
   const curInput = $('input', {
     type: 'text', value: typeof state.settings.currency === 'string' ? state.settings.currency : '€', maxlength: '8',
     'aria-label': 'Currency symbol', autocomplete: 'off',
@@ -7371,6 +7377,13 @@ function openSettings() {
   const payInput = $('input', {
     type: 'text', inputmode: 'decimal', value: Number.isFinite(savedPay) && savedPay > 0 ? savedPay.toFixed(2) : '', placeholder: '0.00',
     'aria-label': 'Base pay per hour', autocomplete: 'off',
+    style: 'width:120px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:8px 10px;transition:border-color .15s;',
+    onFocus: (e) => e.target.select(),
+    onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
+  });
+  const limitInput = $('input', {
+    type: 'number', inputmode: 'decimal', min: String(VOUCHER_LIMIT_MIN), max: String(VOUCHER_LIMIT_MAX), step: '0.01',
+    value: String(savedLimit), 'aria-label': 'Tesco voucher alert threshold', autocomplete: 'off',
     style: 'width:120px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:8px 10px;transition:border-color .15s;',
     onFocus: (e) => e.target.select(),
     onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
@@ -7386,10 +7399,13 @@ function openSettings() {
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:16px;' },
-    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Currency and base pay are used for the holiday income figure on Tesco Pay.'),
+    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Currency and base pay are used for the holiday income figure on Tesco Pay. The voucher limit sets the alert above your paper vouchers.'),
     field('Currency symbol', curInput),
     field('Base pay per hour', $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, payInput, suffixEl)),
     $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Leave base pay blank if it is not set. Holiday income is holiday hours multiplied by this rate.'),
+    field('Tesco voucher alert threshold', $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, limitInput,
+      $('span', { style: 'font-size:13px;color:var(--muted);' }, 'euros'))),
+    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, `Warn when paper vouchers are above this amount (${fmt(VOUCHER_LIMIT_MIN)} to ${fmt(VOUCHER_LIMIT_MAX)}).`),
     errorEl,
   ));
   modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
@@ -7406,9 +7422,18 @@ function openSettings() {
         payInput.focus();
         return;
       }
+      const rawLimit = limitInput.value.trim();
+      const limit = roundMoney(Number(rawLimit));
+      if (rawLimit === '' || !Number.isFinite(limit) || limit < VOUCHER_LIMIT_MIN || limit > VOUCHER_LIMIT_MAX) {
+        errorEl.hidden = false;
+        errorEl.textContent = `Enter a voucher alert threshold between ${fmt(VOUCHER_LIMIT_MIN)} and ${fmt(VOUCHER_LIMIT_MAX)}.`;
+        limitInput.focus();
+        return;
+      }
       errorEl.hidden = true;
       state.settings.currency = cur;
       state.settings.basePay = pay;
+      state.settings.tescoVoucherLimit = limit;
       persist();
       toast('Settings saved.');
       close();

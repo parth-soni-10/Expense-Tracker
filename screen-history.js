@@ -103,6 +103,16 @@ export function screenHistory() {
   if (activeDay && !inRange) visible = visible.filter(e => e.date === activeDay);
   const expenseSum = frameEntries.filter(isBudgetSpendingEntry).reduce((s, e) => s + e.amount, 0);
   const update = (next = {}) => {
+    // An "All" pill shows every row in the frame. Clearing the list's own
+    // filters (including a calendar day and a search) is what makes its count
+    // true; the month or date range stays the frame it counted.
+    if (next.resetList) {
+      params.delete('cat');
+      params.delete('type');
+      params.delete('method');
+      params.delete('q');
+      params.delete('day');
+    }
     if (next.month !== undefined) { params.set('month', next.month); params.delete('day'); }
     if (next.day !== undefined) {
       if (next.day) params.set('day', next.day);
@@ -219,7 +229,7 @@ export function screenHistory() {
   filterRow.setAttribute('data-jelly-barge', '2');
   filterRow.setAttribute('data-jelly-shrink', '0.03');
   filterRow.appendChild($('span', { class: 'eyebrow', style: 'align-self:center;margin-right:4px;' }, 'Category'));
-  filterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': 'all', 'data-active': activeCat === 'all' ? 'true' : 'false', 'aria-pressed': activeCat === 'all' ? 'true' : 'false', onClick: () => update({ cat: 'all' }) }, `All (${catCounts.all || 0})`));
+  filterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': 'all', 'data-active': activeCat === 'all' ? 'true' : 'false', 'aria-pressed': activeCat === 'all' ? 'true' : 'false', onClick: () => update({ resetList: true }) }, `All (${catCounts.all || 0})`));
   for (const c2 of allCategories()) {
     const count = catCounts[c2.id] || 0;
     if (count === 0 && activeCat !== c2.id) continue;
@@ -301,7 +311,7 @@ export function screenHistory() {
   for (const [value, label] of TYPE_PILLS) {
     const count = typeCounts[value] || 0;
     if (count === 0 && activeType !== value) continue;
-    typeFilterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': value, 'data-active': activeType === value ? 'true' : 'false', 'aria-pressed': activeType === value ? 'true' : 'false', onClick: () => update({ type: value }) }, `${label} (${count})`));
+    typeFilterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': value, 'data-active': activeType === value ? 'true' : 'false', 'aria-pressed': activeType === value ? 'true' : 'false', onClick: () => (value === 'all' ? update({ resetList: true }) : update({ type: value })) }, `${label} (${count})`));
   }
   c.appendChild(typeFilterRow);
 
