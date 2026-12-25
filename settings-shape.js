@@ -16,6 +16,9 @@
 export const VOUCHER_LIMIT_DEFAULT = 7.5;
 export const VOUCHER_LIMIT_MIN = 1;
 export const VOUCHER_LIMIT_MAX = 1000;
+// Manager pay per hour is added on top of a shift's base rate when the shift is
+// marked as manager. 0 means "not set", and the Settings box shows it blank.
+export const MANAGER_PAY_MAX = 1000;
 
 export const SETTINGS_FIELDS = Object.freeze({
   monthlyBudget: Object.freeze({ default: 1100, seed: true }),
@@ -23,6 +26,15 @@ export const SETTINGS_FIELDS = Object.freeze({
   // Hourly base pay used for the Tesco holiday Income KPI. 0 means "not set"
   // and shows a prompt in Settings instead of a made-up figure.
   basePay: Object.freeze({ default: 0, seed: true }),
+  // Extra pay per hour on top of the shift's rate when a shift is a manager
+  // shift. 0 means "not set" and adds nothing.
+  managerPayPerHour: Object.freeze({ default: 0, seed: true }),
+  // When true, every new Tesco shift is marked as manager without ticking it.
+  managerPayDefault: Object.freeze({ default: false, seed: true }),
+  // Saved weekly repeats for Tesco shifts: { id, weekdays, start, end, note,
+  // manager, from, until, createdAt }. The shifts they produce are real rows in
+  // state.tesco.shifts.
+  tescoRepeats: Object.freeze({ default: () => [], seed: true }),
   // The euro tally above which the vouchers notice appears. 7.5 is the number
   // this was hard-coded to before the setting existed, so an untouched document
   // behaves exactly as it did.

@@ -9,7 +9,7 @@ import { MAX_ENTRY_AMOUNT, roundMoney, parseAmount, parseSignedAmount } from './
 // The one date rule: csv.js owns it, because the entry validator asks the same
 // question of a cell that arrived in a file (see isRealDate).
 import { isRealDate } from './csv.js';
-import { CATEGORIES, METHODS, TABS, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX } from './seed.js';
+import { CATEGORIES, METHODS, TABS, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX, MANAGER_PAY_MAX } from './seed.js';
 import { getSyncSettings, patchSyncSettings, clearSyncSettings, getPrivacyPin, setPrivacyPin, clearPrivacyPin, getBiometricCredential, setBiometricCredential, clearBiometricCredential, DEFAULT_SYNC_ENDPOINT, isDefaultSyncEndpoint } from './settings.js';
 import { syncPull, syncPush, syncTestConnection, syncStatus, syncCheckMirror, mirrorStatus, relativeTime, notifySyncChange, subscribeSync, syncIssueSetupToken, syncExchangeSetupToken } from './sync.js';
 import { mergeStates } from './sync-merge.js';
@@ -22,7 +22,7 @@ import { screenDashboard, dashboardSidebar } from './screen-dashboard.js';
 // The Tesco Pay ENGINE only: what the dashboard's Tesco line needs. The screen,
 // the roster reader, the photo pipeline and the workbook importer live in
 // tesco.js and are fetched on the first visit to #tesco (see tescoScreen()).
-import { monthSummary, holidayBalance, TESCO_RATE_DEFAULTS, TESCO_PAY_METHOD, weekStartOf, shiftPay, r2, isoLocal, receivedByPayDate, tescoPayLedgerWrites, tescoPayWriteWindow } from './tesco-pay.js';
+import { monthSummary, holidayBalance, TESCO_RATE_DEFAULTS, TESCO_PAY_METHOD, weekStartOf, shiftPay, r2, isoLocal, receivedByPayDate, tescoPayLedgerWrites, tescoPayWriteWindow, tescoRatesFor } from './tesco-pay.js';
 import { withViewTransition, initScreenMotion } from './motion.js';
 
 // ---------- optional UI libraries (vendor/*) ----------
@@ -4114,7 +4114,7 @@ function lastTescoPayAmount() {
  *  not hand the ledger an estimate to write down as income. */
 function tescoReceivedByDate() {
   const t = state.tesco || {};
-  const rates = { ...TESCO_RATE_DEFAULTS, ...(state.settings.tescoRates || {}) };
+  const rates = tescoRatesFor(state.settings);
   return receivedByPayDate(t.shifts || [], t.payslips || [], rates, today());
 }
 
@@ -4149,7 +4149,7 @@ function tescoPayNote(created, updated) {
  *  calls trackAction: the caller owns that, and two actions must not be stacked. */
 function recordTescoPayToLedger() {
   const t = state.tesco || {};
-  const rates = { ...TESCO_RATE_DEFAULTS, ...(state.settings.tescoRates || {}) };
+  const rates = tescoRatesFor(state.settings);
   const recorded = receivedByPayDate(t.shifts || [], t.payslips || [], rates, today());
   const marks = state.settings.tescoPayLedger || {};
   // The window a CREATE may fall in - this month, up to today - which is the set
@@ -7368,6 +7368,7 @@ function openSettings() {
   document.addEventListener('keydown', onEsc, true);
   const savedPay = Number(state.settings.basePay);
   const savedLimit = voucherLimit();
+  const savedManagerPay = Number(state.settings.managerPayPerHour);
   const curInput = $('input', {
     type: 'text', value: typeof state.settings.currency === 'string' ? state.settings.currency : '€', maxlength: '8',
     'aria-label': 'Currency symbol', autocomplete: 'off',
@@ -7388,6 +7389,15 @@ function openSettings() {
     onFocus: (e) => e.target.select(),
     onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
   });
+  const managerPayInput = $('input', {
+    type: 'number', inputmode: 'decimal', min: '0', max: String(MANAGER_PAY_MAX), step: '0.01',
+    value: Number.isFinite(savedManagerPay) && savedManagerPay > 0 ? String(savedManagerPay) : '', placeholder: '0.00',
+    'aria-label': 'Manager pay per hour', autocomplete: 'off',
+    style: 'width:120px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:8px 10px;transition:border-color .15s;',
+    onFocus: (e) => e.target.select(),
+    onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
+  });
+  const managerDefaultInput = $('input', { type: 'checkbox', checked: !!state.settings.managerPayDefault, 'aria-label': 'Manager pay on by default' });
   const suffixEl = $('span', { style: 'font-size:13px;color:var(--muted);' }, `${curInput.value.trim() || '€'}/hour`);
   curInput.addEventListener('input', () => { suffixEl.textContent = `${curInput.value.trim() || '€'}/hour`; });
   const errorEl = $('div', { style: 'font-size:12px;line-height:1.5;color:var(--negative);min-height:17px;margin-top:8px;', hidden: true });
@@ -7406,6 +7416,12 @@ function openSettings() {
     field('Tesco voucher alert threshold', $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, limitInput,
       $('span', { style: 'font-size:13px;color:var(--muted);' }, 'euros'))),
     $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, `Warn when paper vouchers are above this amount (${fmt(VOUCHER_LIMIT_MIN)} to ${fmt(VOUCHER_LIMIT_MAX)}).`),
+    field('Manager pay per hour', $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, managerPayInput,
+      $('span', { style: 'font-size:13px;color:var(--muted);' }, 'euros/hour'))),
+    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, `Leave manager pay blank if it is not set. When set, a Tesco shift marked as manager adds this amount per hour on top of its shift rate (0 to ${fmt(MANAGER_PAY_MAX)}).`),
+    $('label', { style: 'display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;' },
+      managerDefaultInput, $('span', null, 'Manager pay on by default')),
+    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'When this is on, every new Tesco shift is marked as manager without ticking it.'),
     errorEl,
   ));
   modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
@@ -7430,10 +7446,20 @@ function openSettings() {
         limitInput.focus();
         return;
       }
+      const rawManager = managerPayInput.value.trim();
+      const managerPay = rawManager === '' ? 0 : roundMoney(Number(rawManager));
+      if (!Number.isFinite(managerPay) || managerPay < 0 || managerPay > MANAGER_PAY_MAX) {
+        errorEl.hidden = false;
+        errorEl.textContent = `Enter a manager pay between 0 and ${MANAGER_PAY_MAX}.`;
+        managerPayInput.focus();
+        return;
+      }
       errorEl.hidden = true;
       state.settings.currency = cur;
       state.settings.basePay = pay;
       state.settings.tescoVoucherLimit = limit;
+      state.settings.managerPayPerHour = managerPay;
+      state.settings.managerPayDefault = managerDefaultInput.checked;
       persist();
       toast('Settings saved.');
       close();
@@ -8537,7 +8563,7 @@ function dashboardPulse(key, expenseSum, runningBalance) {
   // uses, so this pill and that tab's week card always agree.
   let tescoWeek = null;
   if (((state.tesco && state.tesco.shifts) || []).length) {
-    const rates = { ...TESCO_RATE_DEFAULTS, ...(state.settings.tescoRates || {}) };
+    const rates = tescoRatesFor(state.settings);
     const weekStart = weekStartOf(t);
     let hours = 0, pay = 0;
     for (const s of state.tesco.shifts) {
@@ -9633,7 +9659,7 @@ export {
   searchEntries, tombstoneIds, trackAction, untombstoneIds,
   // screen-dashboard.js (the #dashboard screen moved out of this file)
   openAppMenu,
-  MAX_ENTRY_AMOUNT, TESCO_RATE_DEFAULTS, WEEKDAY_FORMATTER, accountStatus, alertDismissed, attachSwipeDismiss,
+  MAX_ENTRY_AMOUNT, TESCO_RATE_DEFAULTS, tescoRatesFor, WEEKDAY_FORMATTER, accountStatus, alertDismissed, attachSwipeDismiss,
   autoFillAll, cashWidget, catBarGradient, cents, closeAppMenu, closeOddDashboardRows,
   computeBalance, computeMilestones, dashboardBudgetCard, dashboardPulse, daysUntil,
   fillThursday, funIncomeBanner, getSyncSettings, holidayBalance, isTiny, isoLocal,

@@ -9,7 +9,7 @@
    ============================================================ */
 
 import {
-  $, GIFT_CARD_IDS, MAX_ENTRY_AMOUNT, TESCO_RATE_DEFAULTS, WEEKDAY_FORMATTER, accountStatus, alertDismissed,
+  $, GIFT_CARD_IDS, MAX_ENTRY_AMOUNT, TESCO_RATE_DEFAULTS, tescoRatesFor, WEEKDAY_FORMATTER, accountStatus, alertDismissed,
   attachSwipeDismiss, autoFillAll, cashWidget, catBarGradient, categoryLabel, cents,
   closeAppMenu, closeOddDashboardRows, computeBalance, computeGiftCardBalance,
   computeMilestones, dashboardBudgetCard, dashboardPulse, daysUntil, emptyState,
@@ -870,7 +870,7 @@ export function screenDashboard() {
   const tescoShifts = (state.tesco && state.tesco.shifts) || [];
   let tescoCard = null;
   if (tescoShifts.length) {
-    const tescoRates = { ...TESCO_RATE_DEFAULTS, ...(state.settings.tescoRates || {}) };
+    const tescoRates = tescoRatesFor(state.settings);
     // Both figures are nets (see monthSummary): what the month's hours should pay
     // after tax, and what the bank has paid in so far. The words match the tab's
     // own stat card, because they are the same three figures.

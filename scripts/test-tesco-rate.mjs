@@ -25,8 +25,8 @@
  * Also a step in scripts/run-guards.mjs.
  */
 import { readFileSync } from 'node:fs';
-import { shiftPay, TESCO_RATE_DEFAULTS } from '../tesco-pay.js';
-import { applyShiftEdit, parseShiftText, parseTescoCsv, storedShift, tescoCsv } from '../tesco.js';
+import { shiftPay, TESCO_RATE_DEFAULTS, tescoRatesFor, repeatDates, repeatShifts, buildPayWeeks } from '../tesco-pay.js';
+import { applyShiftEdit, applyRepeatRule, parseShiftText, parseTescoCsv, storedShift, tescoCsv } from '../tesco.js';
 import { validateState } from '../storage.js';
 
 let pass = 0;
@@ -220,6 +220,117 @@ const normal = TESCO_RATE_DEFAULTS.normal;
 
   const free = parseShiftText('mon 7h', '2026-10-13');
   ok('a line with no @ carries no rate', 'rate' in free.shifts[0], false);
+}
+
+// ============================================================
+// 10. Manager pay: per hour on top of the shift's rate
+// ============================================================
+{
+  const mgr = { managerPay: 5 };
+  // 07:00-15:00 is 7 paid hours (the break ladder).
+  const plain = shiftPay({ date: '2026-10-12', start: '07:00', end: '15:00' }, mgr);
+  ok('a shift without the flag ignores manager pay', plain.gross, 101.08);
+  const marked = shiftPay({ date: '2026-10-12', start: '07:00', end: '15:00', manager: true }, mgr);
+  ok('a manager shift adds manager pay per hour on top of the card rate', marked.gross, Math.round(7 * (normal + 5) * 100) / 100);
+  ok('and says it used manager pay', marked.manager, true);
+  ok('with the manager rate it used', marked.managerPay, 5);
+  // No manager rate set: the flag adds nothing.
+  ok('with no manager rate set a marked shift pays the card rate', shiftPay({ date: '2026-10-12', start: '07:00', end: '15:00', manager: true }, { managerPay: 0 }).gross, 101.08);
+  ok('and tescoRatesFor reads 0 for an unset setting', tescoRatesFor({}).managerPay, 0);
+  ok('tescoRatesFor reads the saved manager rate', tescoRatesFor({ managerPayPerHour: 5.5 }).managerPay, 5.5);
+  // Rate override still overrides the base rate; manager is added on top.
+  ok('a rate override plus manager pay', shiftPay({ date: '2026-10-12', hours: 7, rate: 12.5, manager: true }, mgr).gross, 122.5);
+  // Stated pay plus manager pay.
+  ok('a stated pay plus manager pay', shiftPay({ date: '2026-10-12', hours: 7, gross: 100, manager: true }, mgr).gross, 135);
+  // Sunday: special card rate plus the flat manager amount.
+  ok('a Sunday manager shift adds manager pay to the special rate', shiftPay({ date: '2026-10-11', start: '07:00', end: '15:00', manager: true }, mgr).gross,
+    Math.round(7 * (normal * TESCO_RATE_DEFAULTS.specialMultiplier + 5) * 100) / 100);
+  // Week off row marked manager: hours x (card + manager).
+  ok('a week-off row marked manager adds manager pay too', shiftPay({ date: '2026-10-12', hours: 7, manager: true }, mgr).gross, Math.round(7 * (normal + 5) * 100) / 100);
+}
+
+// ============================================================
+// 11. Quick entry: MG or manager marks that shift
+// ============================================================
+{
+  const mg = parseShiftText('sat 9-5 MG stock take', '2026-12-12');
+  ok('MG marks the shift as manager', mg.shifts[0].manager, true);
+  ok('and is lifted out of the note', mg.shifts[0].note, 'stock take');
+  ok('so the line pays manager pay', shiftPay(mg.shifts[0], { managerPay: 5 }).gross, Math.round(7 * (normal + 5) * 100) / 100);
+  const word = parseShiftText('mon 8-4 manager', '2026-12-14');
+  ok('the word manager marks the shift too', word.shifts[0].manager, true);
+  ok('and leaves the note empty', word.shifts[0].note, '');
+  const plainLine = parseShiftText('mon 8-4 stock take', '2026-12-14');
+  ok('a plain line is not a manager shift', 'manager' in plainLine.shifts[0], false);
+  const weekOff = parseShiftText('week off 7h MG', '2026-12-14');
+  ok('a week-off line can be marked manager', weekOff.shifts[0].manager, true);
+  ok('and its hours stay stated', weekOff.shifts[0].hours, 7);
+}
+
+// ============================================================
+// 12. Manager flag: edit sheet, storage, CSV round trip, settings
+// ============================================================
+{
+  const row = { id: 'm1', date: '2026-10-12', hours: 7, note: '', special: false };
+  const on = applyShiftEdit(row, { manager: true });
+  ok('the edit sheet can tick manager pay', on.shift.manager, true);
+  const off = applyShiftEdit(on.shift, { manager: false });
+  ok('and can untick it', 'manager' in off.shift, false);
+  ok('an untouched row keeps no manager key', 'manager' in applyShiftEdit(row, { note: 'x' }).shift, false);
+
+  const doc = validateState({ schemaVersion: 2, entries: [], settings: { managerPayPerHour: 5, managerPayDefault: true }, tesco: { shifts: [{ id: 's1', date: '2026-10-12', start: '07:00', end: '15:00', manager: true }] } });
+  ok('the validator keeps the manager flag', doc.tesco.shifts[0].manager, true);
+  ok('and the manager settings', [doc.settings.managerPayPerHour, doc.settings.managerPayDefault], [5, true]);
+  ok('a fresh document defaults to no manager pay', [validateState({ entries: [], settings: {} }).settings.managerPayPerHour, validateState({ entries: [], settings: {} }).settings.managerPayDefault], [0, false]);
+
+  const csv = tescoCsv([{ id: 'm1', date: '2026-10-12', start: '07:00', end: '15:00', manager: true, note: 'closing' }], [], tescoRatesFor({ managerPayPerHour: 5 }), {});
+  ok('the export has a Manager column', csv.split(/\r?\n/)[0].split(',').includes('Manager'), true);
+  const back = parseTescoCsv(csv);
+  ok('a manager shift survives export and import', back.shifts[0].manager, true);
+  ok('and still prices with manager pay', shiftPay(back.shifts[0], tescoRatesFor({ managerPayPerHour: 5 })).gross, Math.round(7 * (normal + 5) * 100) / 100);
+  const old = parseTescoCsv(['Date,Start Time,End Time','2026-10-13,07:00,15:00'].join('\r\n'));
+  ok('a file with no Manager column imports no manager flag', 'manager' in old.shifts[0], false);
+  ok('storedShift keeps the flag', storedShift({ date: '2026-10-12', start: '07:00', end: '15:00', manager: true }, 'id', '2026-12-14T00:00:00.000Z').manager, true);
+}
+
+// ============================================================
+// 13. Recurring shifts: a weekly repeat becomes real shifts
+// ============================================================
+{
+  const at = '2026-12-20T10:00:00.000Z';
+  // 21 Dec 2026 is a Monday, 3 Jan 2027 a Sunday.
+  const made = applyRepeatRule({ id: 'rr_test', weekdays: [1, 3, 5], start: '08:00', end: '16:00', note: 'closing', manager: true, from: '2026-12-21', until: '2027-01-03' }, at);
+  ok('a valid rule is accepted', made.ok, true);
+  ok('weekdays are sorted and kept', made.rule.weekdays, [1, 3, 5]);
+  ok('the matching dates are every Mon, Wed and Fri in the range', repeatDates(made.rule), ['2026-12-21', '2026-12-23', '2026-12-25', '2026-12-28', '2026-12-30', '2027-01-01']);
+  const rows = repeatShifts(made.rule, at).map(r => storedShift(r, r.id, at));
+  ok('each repeat date becomes a real shift', rows.length, 6);
+  ok('with a stable id per rule and date', rows[0].id, 'repeat:rr_test:2026-12-21');
+  ok('and the manager flag on every row', rows.every(r => r.manager === true), true);
+  const rates = tescoRatesFor({ managerPayPerHour: 5 });
+  const weeks = buildPayWeeks(rows, [], rates);
+  ok('the repeats land in two pay weeks', weeks.length, 2);
+  const weekOf21 = weeks.find(w => w.weekStart === '2026-12-20');
+  ok('that week has three shifts and 21 paid hours', [weekOf21.shifts.length, weekOf21.hours], [3, 21]);
+  ok('and its gross includes manager pay on every shift', weekOf21.gross, Math.round(21 * (normal + 5) * 100) / 100);
+  // The week off card is unaffected by repeats, and a payslip week number is derived from the week start.
+  ok('a payslip week number can be read for a repeat week', typeof weeks[0].weekStart, 'string');
+
+  for (const [label, fields, field] of [
+    ['no weekdays', { weekdays: [], start: '08:00', end: '16:00', from: '2026-12-21', until: '2027-01-03' }, 'weekdays'],
+    ['a bad start time', { weekdays: [1], start: 'nope', end: '16:00', from: '2026-12-21', until: '2027-01-03' }, 'start'],
+    ['an end before the start', { weekdays: [1], start: '08:00', end: '16:00', from: '2027-01-03', until: '2026-12-21' }, 'until'],
+    ['a range over a year', { weekdays: [1], start: '08:00', end: '16:00', from: '2026-12-21', until: '2028-01-15' }, 'until'],
+    ['no matching weekday in range', { weekdays: [2], start: '08:00', end: '16:00', from: '2026-12-21', until: '2026-12-21' }, 'weekdays'],
+  ]) {
+    const res = applyRepeatRule(fields, at);
+    ok(`a repeat with ${label} is refused`, res.ok === false && res.field, field);
+  }
+
+  const saved = validateState({ schemaVersion: 2, entries: [], settings: { tescoRepeats: [made.rule, { id: 'bad', weekdays: [], start: '08:00', end: '16:00', from: '2026-12-21', until: '2027-01-03' }] }, tesco: { shifts: rows } });
+  ok('the validator keeps a valid repeat rule', saved.settings.tescoRepeats.length, 1);
+  ok('and drops a rule with no weekdays', saved.settings.tescoRepeats[0].id, 'rr_test');
+  ok('a fresh document has no repeats', validateState({ entries: [], settings: {} }).settings.tescoRepeats, []);
 }
 
 if (fails.length) {

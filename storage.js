@@ -6,7 +6,7 @@
    One device has one ledger. These keys are fixed: the old profile
    namespace is migrated once, below, and never read afterwards.
    ============================================================ */
-import { SEED_SETTINGS, RECURRING_FREQUENCIES, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX } from './seed.js';
+import { SEED_SETTINGS, RECURRING_FREQUENCIES, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX, MANAGER_PAY_MAX } from './seed.js';
 // The one settings-shape description: which fields exist and their defaults.
 import { SETTINGS_FIELDS, SETTINGS_KEYS, settingDefault } from './settings-shape.js';
 // The money rules live in money.js so the sync endpoint shares them; they are
@@ -786,6 +786,8 @@ function normalizeTesco(raw) {
         ...(bankPay === undefined ? {} : { bankPay }),
         note: typeof s.note === 'string' ? s.note.slice(0, 120) : '',
         special: !!s.special,
+        // A manager shift gets manager pay per hour added on top of its base.
+        ...(s.manager ? { manager: true } : {}),
         createdAt: typeof s.createdAt === 'string' ? s.createdAt : undefined,
         // The edit stamp the sync merge ranks by. Dropping it here made an
         // edited shift tie with the older copy on the other device, and the
@@ -910,6 +912,10 @@ export function validateState(s) {
     basePay: Number.isFinite(+safeSettings.basePay) && +safeSettings.basePay >= 0
       ? Math.min(Math.round(+safeSettings.basePay * 100) / 100, MAX_ENTRY_AMOUNT)
       : SEED_SETTINGS.basePay,
+    managerPayPerHour: Number.isFinite(+safeSettings.managerPayPerHour) && +safeSettings.managerPayPerHour >= 0
+      ? Math.min(Math.round(+safeSettings.managerPayPerHour * 100) / 100, MANAGER_PAY_MAX)
+      : SEED_SETTINGS.managerPayPerHour,
+    managerPayDefault: typeof safeSettings.managerPayDefault === 'boolean' ? safeSettings.managerPayDefault : SEED_SETTINGS.managerPayDefault,
     tescoVoucherLimit: normalizeVoucherLimit(safeSettings.tescoVoucherLimit),
     tescoVouchers: normalizeVoucherAmount(safeSettings.tescoVouchers),
     tescoVoucherCounts: normalizeVoucherCounts(safeSettings.tescoVoucherCounts),
@@ -927,6 +933,7 @@ export function validateState(s) {
     tescoRates: normalizeTescoRates(safeSettings.tescoRates),
     tescoWeekNos: normalizeWeekNos(safeSettings.tescoWeekNos),
     tescoHoliday: normalizeTescoHoliday(safeSettings.tescoHoliday),
+    tescoRepeats: normalizeTescoRepeats(safeSettings.tescoRepeats),
     tescoPayLedger: normalizeTescoPayLedger(safeSettings.tescoPayLedger),
     settingUpdatedAt: normalizeSettingTimes(safeSettings.settingUpdatedAt),
     deletedEntryIds: normalizeDeletedEntryIds(safeSettings.deletedEntryIds),
@@ -961,6 +968,45 @@ export function validateState(s) {
 }
 
 // Editable pay rules for the Tesco tab - scalars only, bounded.
+// Saved weekly repeats (settings.tescoRepeats): each rule names weekdays, a
+// start and end time, a date range and the manager flag. The shifts a rule
+// produced are ordinary rows in tesco.shifts, so this only keeps the rule list
+// itself bounded and safe to re-read. Bad rules are dropped, never thrown.
+function normalizeTescoRepeats(raw) {
+  const src = Array.isArray(raw) ? raw : [];
+  const out = [];
+  const seen = new Set();
+  const time = (v) => {
+    if (typeof v !== 'string' || !/^\d{1,2}:\d{2}$/.test(v)) return null;
+    const [h, m] = v.split(':').map(Number);
+    if (h > 23 || m > 59) return null;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  };
+  for (const r of src) {
+    if (out.length >= 50) break;
+    if (!r || typeof r !== 'object' || Array.isArray(r)) continue;
+    const id = typeof r.id === 'string' && r.id && r.id.length <= 200 ? r.id : null;
+    if (!id || seen.has(id)) continue;
+    const weekdays = Array.isArray(r.weekdays)
+      ? [...new Set(r.weekdays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort((a, b) => a - b)
+      : [];
+    if (!weekdays.length) continue;
+    const start = time(r.start), end = time(r.end);
+    if (!start || !end) continue;
+    const from = String(r.from || ''), until = String(r.until || '');
+    if (!isRealDate(from) || !isRealDate(until) || until < from) continue;
+    seen.add(id);
+    out.push({
+      id, weekdays, start, end,
+      note: typeof r.note === 'string' ? r.note.slice(0, 120) : '',
+      manager: !!r.manager,
+      from, until,
+      ...(typeof r.createdAt === 'string' ? { createdAt: r.createdAt } : {}),
+    });
+  }
+  return out;
+}
+
 function normalizeTescoRates(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const out = {};
