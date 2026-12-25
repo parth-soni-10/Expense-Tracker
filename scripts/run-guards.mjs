@@ -36,6 +36,7 @@ const GUARDS = [
   'check-receipt-photo.mjs',   // receipt pixels stay local, and the Tesseract assets stay same-origin
   'check-csp-hashes.mjs',      // every inline boot script is hashed in the CSP
   'check-freshness.mjs',       // a deploy always reaches the device
+  'check-pages-routing.mjs',   // static assets skip the Worker, API routes never do
   'check-icon-refs.mjs',       // every icon name app.js looks up exists
   'check-boot-payload.mjs',    // the boot path stays the shell and the arithmetic
   'check-esm-syntax.mjs',      // every module the browser loads parses as a module

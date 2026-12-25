@@ -90,6 +90,11 @@ const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const matches = (pattern, path) =>
   pattern === path || new RegExp(`^${pattern.split('*').map(escapeRx).join('.*')}$`).test(path);
 const revalidates = cc => /no-cache|no-store|max-age=0/i.test(cc);
+// Fonts and images are stable in place and are long-cached for a year instead
+// of revalidating. Everything that can change under the same URL (HTML, JS,
+// CSS, JSON, WASM, the language model) must still revalidate.
+const LONG_CACHE_EXT = new Set(['.png', '.svg', '.ico', '.webp', '.jpg', '.jpeg', '.woff2', '.woff']);
+const immutable = cc => /public/i.test(cc) && /max-age=31536000/.test(cc) && /immutable/i.test(cc);
 
 // What actually ships: the assets directory is the repository root, so a file is
 // public unless `.assetsignore` says otherwise - and unlike the old 404 rules,
@@ -154,6 +159,14 @@ const rootDir = fileURLToPath(root);
 
 for (const path of assets) {
   const matching = rules.filter(r => matches(r.pattern, path));
+  if (LONG_CACHE_EXT.has(extname(path).toLowerCase())) {
+    if (!matching.some(r => immutable(r.cacheControl))) {
+      fail(`${path} ships but no _headers rule that matches it sets ` +
+        `Cache-Control: public, max-age=31536000, immutable - fonts and images are long-cached ` +
+        `(matched: ${matching.map(r => `"${r.pattern}" → ${r.cacheControl || 'no Cache-Control'}`).join(', ') || 'nothing'}).`);
+    }
+    continue;
+  }
   if (!matching.some(r => revalidates(r.cacheControl))) {
     fail(`${path} ships but no _headers rule that matches it sets a revalidating ` +
       `Cache-Control - it would inherit the platform default ` +
@@ -298,7 +311,7 @@ if (problems.length) {
   for (const p of problems) console.error('  ' + p);
   process.exit(1);
 }
-console.log(`check-freshness: OK - ${assets.size} published app asset(s), each revalidating; `
+console.log(`check-freshness: OK - ${assets.size} published app asset(s), code revalidating and fonts/images immutable; `
   + `${ignoreRules.length} ignore rule(s), none of them matching an app file; `
   + `all ${ships.size} published file(s) classified; `
   + 'the worker is network-first and its script is never served from cache.');

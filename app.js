@@ -352,7 +352,6 @@ function startInitSync() {
   if (syncBootStarted) return;
   syncBootStarted = true;
   initSync().finally(() => setSyncPulsing(false));
-  startSyncPolling();
 }
 
 // Personal PINs are stored as PBKDF2-SHA256 (310k iterations) with a per-
@@ -2165,9 +2164,8 @@ async function confirmPendingSetupLink() {
   patchSyncSettings({ endpoint: pending.endpoint, password: secret, enabled: true, lastError: null, lastErrorAt: null });
   pendingSetupLinkToast = 'Cloud sync configured from link.';
   notifySyncChange();
-  // Boot's startInitSync already ran with the pre-link settings; kick the
-  // reconciliation loop so data flows both ways now that sync is enabled.
-  startSyncPolling();
+  // Boot's startInitSync already ran with the pre-link settings; pull once
+  // now so data flows both ways as soon as sync is enabled.
   silentSyncPoll();
   toast(pendingSetupLinkToast);
   pendingSetupLinkToast = null;
@@ -2403,19 +2401,10 @@ async function initSync() {
 }
 
 // ---------- background reconciliation ----------
-// Polls the cloud every 30s and re-syncs when the tab regains focus, so a
-// change made on another device appears here without a reload or manual pull.
-let syncPollTimer = null;
-function startSyncPolling() {
-  stopSyncPolling();
-  syncPollTimer = setInterval(silentSyncPoll, 30000);
-}
-function stopSyncPolling() {
-  if (syncPollTimer) {
-    clearInterval(syncPollTimer);
-    syncPollTimer = null;
-  }
-}
+// No background poll: the app pulls on open (initSync), when the tab becomes
+// visible again (onTabVisible below), and when the user taps the header's
+// Refresh button (manualRefresh below). A 30 s setInterval used to run here;
+// it was removed so an idle tab makes no periodic Worker requests.
 // True while the user is focused in a form field inside the app mount.
 // Adopting + re-rendering then would destroy the in-progress draft (render
 // restores focus, not the typed value), so polls defer until focus leaves.
@@ -2487,6 +2476,22 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') onTabVisible();
 });
 window.addEventListener('focus', onTabVisible);
+
+// The header's visible refresh control: one manual pull/push plus a service
+// worker update check. requestUpdateCheck is wired up where the service worker
+// block boots (below); until then it is a no-op.
+let requestUpdateCheck = () => {};
+function manualRefresh() {
+  const s = getSyncSettings();
+  if (s.enabled && s.endpoint && s.password) {
+    toast('Refreshing…');
+    silentSyncPoll();
+    scheduleSyncPush();
+  } else {
+    toast('Refreshed. Cloud sync is off - data is stored on this device.');
+  }
+  requestUpdateCheck();
+}
 
 /** Set sync dot to pulsing while a push/pull is in flight. */
 let _syncActive = false;
@@ -5612,6 +5617,7 @@ function renderHeader() {
     ),
     $('div', { class: 'header-actions', style: locked ? 'display:none;' : '' },
       $('span', { id: 'sync-indicator', style: 'display:inline-flex;align-items:center;gap:7px;font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-size:14px;color:var(--muted);' }),
+      $('button', { type: 'button', id: 'refresh-button', class: 'refresh-trigger', title: 'Refresh', 'aria-label': 'Refresh data and check for updates', onClick: manualRefresh }, iconSpan('refresh', 'sm')),
       $('span', { class: 'header-notif', id: 'header-notif' }, notificationTrigger()),
       $('button', { type: 'button', class: 'menu-trigger', title: 'Menu', 'aria-label': 'Open menu', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onClick: toggleAppMenu },
         $('span', { class: 'menu-trigger-icon icon-burger', 'aria-hidden': 'true', innerHTML: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>' }),
@@ -8247,9 +8253,8 @@ function openSyncSettings() {
       saveBtnLabel.textContent = 'Save & test';
       if (r.ok) {
         patchSyncSettings({ endpoint: newEndpoint, password: newPassword, enabled: true, lastError: null, lastErrorAt: null });
-        // Start background reconciliation immediately so data flows both ways
-        // as soon as the connection is established.
-        startSyncPolling();
+        // Pull once immediately so data flows both ways as soon as the
+        // connection is established.
         silentSyncPoll();
         // Say so when the stored value is not quite what was typed: silently
         // keeping a different string than the one on screen is how the next
@@ -8389,7 +8394,6 @@ function openSyncSettings() {
           // timer must not revive a disconnected sync if the user reconnects
           // quickly; an in-flight request is protected by revision checks.
           cancelScheduledSyncPush();
-          stopSyncPolling();
           syncRevision++;
           clearSyncSettings();
           toast('Sync disabled.');
@@ -9498,24 +9502,22 @@ window.addEventListener('DOMContentLoaded', () => {
           } catch (e) {}
         });
       }
-      // Ask the worker to re-diff index.html when the tab comes back into
-      // use, plus a slow periodic sweep while visible. PWAs opened from a
-      // home-screen icon can run for days without a navigation, so without
-      // this a long-lived phone session never sees a redeploy.
+      // Ask the worker to re-diff index.html when the tab comes back into use,
+      // and when the user taps the header's Refresh button. The 60 s periodic
+      // sweep that used to sit here was removed: an idle tab now makes no
+      // periodic requests of its own.
       let lastUpdateCheck = 0;
       function askWorkerToCheckForUpdate() {
         if (!navigator.serviceWorker.controller) return;
         lastUpdateCheck = Date.now();
         navigator.serviceWorker.controller.postMessage({ type: 'centsCheckUpdate' });
       }
+      requestUpdateCheck = askWorkerToCheckForUpdate;
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && Date.now() - lastUpdateCheck > 30000) {
           askWorkerToCheckForUpdate();
         }
       });
-      setInterval(() => {
-        if (!document.hidden && Date.now() - lastUpdateCheck > 30000) askWorkerToCheckForUpdate();
-      }, 60000);
       // Warm the offline shell after first paint instead of during install, so
       // activating the worker never waits on 61 cache fills.
       let shellWarmed = false;

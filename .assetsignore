@@ -36,6 +36,7 @@ netlify/
 functions/
 wrangler.toml
 _headers
+_routes.json
 .assetsignore
 .wranglerignore
 
