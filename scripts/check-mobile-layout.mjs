@@ -354,6 +354,25 @@ const funBasis = /style:\s*'flex:1 1 (\d+)px;min-width:0;'/.exec(funBannerSrc)?.
 ok('its text sets a flex basis wide enough to take a phone row', Number(funBasis) >= 160, true);
 ok('and the old zero-basis squeeze is gone', /style:\s*'flex:1;min-width:0;'/.test(funBannerSrc), false);
 
+// ---- 11. print, long text and forced colours -------------------------------
+// Pass 2 of the tear-apart series went at the layers pass 1 skipped. Four
+// real misses were measured on the served app and are pinned here.
+ok('a split slice prints as a plain label instead of an empty Method cell',
+  /body\.printing-history \.split-leg\s*\{[^}]*display:\s*inline-flex !important;/.test(css), true);
+ok('the wide history row drops its 1,304px floor beside the sidebar',
+  /@media \(min-width: 1700px\) \{\s*body\[data-sidebar\]\[data-wide\] \.history-row,\s*body\[data-sidebar\]\[data-wide\] \.history-head-row \{[^}]*min-width:\s*0;/.test(css), true);
+ok('a long unbroken description wraps inside its History cell',
+  /\.history-details\s*\{[^}]*overflow-wrap:\s*anywhere;/.test(css)
+  && /\.history-category\s*\{[^}]*overflow-wrap:\s*anywhere;/.test(css), true);
+ok('the pass-2 History and Insights fixes are text-checked',
+  /methodShort\(topMethodEntry\[0\]\)/.test(insights)
+  && !/methodShort\(topMethodEntry\[0\]\)\.split/.test(insights), true);
+ok('forced colours keep the states and heatmap drawn by background alone',
+  /@media \(forced-colors: active\)\s*\{[\s\S]*?\.heat-cell,\s*\.heat-swatch,\s*\.pill-cat\[data-active="true"\],/.test(css)
+  && /\.heat-swatch[^}]*forced-color-adjust:\s*none;/.test(css), true);
+ok('and both heat legends emit the swatch class that rule targets',
+  /class: 'heat-swatch'/.test(insights) && /class: 'heat-swatch'/.test(screenHistory), true);
+
 console.log(fails.length
   ? `check-mobile-layout: ${fails.length} FAILED\n\n${fails.join('\n')}`
   : `check-mobile-layout: OK - ${pass} assertions passed (a figure reaches its card formatted, at a size its own length chose; the card and the value can neither push their track wider nor spill; six dock tabs compress instead of hanging off the screen; a history row's action buttons cannot starve the column its labels sit in, and the account meta line wraps where the row stacks; net worth reads today's checkpoint-aware balance, never the last entry's book value; and the three cards that only break on a wide shell - the month grid, the pulse figures and the net worth strip - keep their measure there; and the voucher pill reads €0.00 instead of disappearing)`);

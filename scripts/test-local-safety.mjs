@@ -253,6 +253,30 @@ const KEY = STATE_KEY;
     oldHiddenKept.settings.methodHidden, { AG: true });
 }
 
+// ---- a merged document keeps entries in chronological order ------------------
+// A restore or sync merge appends the other side's entries after the local
+// ones; computeBalance()'s sparkline walks the array from the end assuming the
+// newest dates are there, and read the points out of order (measured: Dec 20,
+// Dec 10, Dec 15, Dec 5 after restoring a backup onto a seeded ledger).
+{
+  const local = { schemaVersion: 2, settings: {}, tesco: {}, entries: [
+    { id: 'loc1', date: '2026-12-20', createdAt: '2026-12-20T09:00:00.000Z', type: 'expense', category: 'gro', details: 'Local', amount: 1, method: 'AIB', note: '' },
+    { id: 'loc2', date: '2026-12-10', createdAt: '2026-12-10T09:00:00.000Z', type: 'expense', category: 'gro', details: 'Local', amount: 1, method: 'AIB', note: '' },
+  ] };
+  const cloud = { schemaVersion: 2, settings: {}, tesco: {}, entries: [
+    { id: 'bak1', date: '2026-12-05', createdAt: '2026-12-05T09:00:00.000Z', type: 'expense', category: 'gro', details: 'Backup', amount: 1, method: 'AIB', note: '' },
+    { id: 'bak2', date: '2026-12-15', createdAt: '2026-12-15T09:00:00.000Z', type: 'expense', category: 'gro', details: 'Backup', amount: 1, method: 'AIB', note: '' },
+  ] };
+  const mergedDates = mergeStates(local, cloud).entries.map(e => e.date);
+  ok('a merge with an older backup puts entries in date order', mergedDates,
+    ['2026-12-05', '2026-12-10', '2026-12-15', '2026-12-20']);
+  const sameDay = mergeStates(
+    { schemaVersion: 2, settings: {}, tesco: {}, entries: [{ id: 'b', date: '2026-12-01', createdAt: '2026-12-01T10:00:00.000Z', amount: 1 }] },
+    { schemaVersion: 2, settings: {}, tesco: {}, entries: [{ id: 'a', date: '2026-12-01', createdAt: '2026-12-01T09:00:00.000Z', amount: 1 }] },
+  ).entries.map(e => e.id);
+  ok('and breaks a same-day tie by creation time', sameDay, ['a', 'b']);
+}
+
 if (fails.length) {
   console.error(`\ntest-local-safety: ${fails.length} failed, ${pass} passed\n`);
   for (const f of fails) console.error(`  ✗ ${f}\n`);

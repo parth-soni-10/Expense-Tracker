@@ -785,7 +785,7 @@ function calendarCard(activeMonth, activeDay, onDayChange) {
       ...cells,
     ),
     $('div', { class: 'cal-legend' },
-      $('span', null, 'Less'), ...[0.2, 0.4, 0.6, 0.8, 1].map(p => $('span', { style: `display:inline-block;width:10px;height:10px;border-radius:50%;background:${heatColor(p)};opacity:0.85;` })), $('span', null, 'More'),
+      $('span', null, 'Less'), ...[0.2, 0.4, 0.6, 0.8, 1].map(p => $('span', { class: 'heat-swatch', style: `display:inline-block;width:10px;height:10px;border-radius:50%;background:${heatColor(p)};opacity:0.85;` })), $('span', null, 'More'),
     ),
     ),
   );
