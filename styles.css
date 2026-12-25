@@ -404,6 +404,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .tesco-quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 
 .quick-chip:hover { border-color: var(--accent); color: var(--accent); }
+.quick-chip-on, .quick-chip-on:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .quick-chip:active { transform: scale(0.97); }
 .quick-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 

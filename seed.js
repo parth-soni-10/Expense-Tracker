@@ -3,7 +3,7 @@
    Entries start empty; populate via the app or import a JSON file.
    ============================================================ */
 import { SETTINGS_FIELDS, SETTINGS_KEYS, settingDefault } from './settings-shape.js';
-export { VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX } from './settings-shape.js';
+export { VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX, MANAGER_PAY_MAX } from './settings-shape.js';
 
 export const CATEGORIES = [
   { id: 'gro',     label: 'Groceries' },

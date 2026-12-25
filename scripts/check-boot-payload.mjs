@@ -81,8 +81,11 @@ const DEFERRED_MODULES = ['/tesco.js', '/insights.js'];
 // component pass (segmented period control, chart tooltip, shared empty state
 // and ARIA budget meters): app.js and screen-dashboard.js grew together by
 // more than the 7 KB of headroom left, with no new module and the same
-// deferred set.
-const BOOT_JS_BUDGET = 856 * 1024;
+// deferred set. It moved to 864 KB for the manager-pay and repeat pass: the
+// Settings manager fields in app.js and the manager/repeat arithmetic in
+// tesco-pay.js added ~2 KB to the boot closure (858 KB measured), with no new
+// module and the same deferred set.
+const BOOT_JS_BUDGET = 864 * 1024;
 
 /** Every static dependency of a module's own text: `import … from 'x'`,
  *  `import 'x'` and `export … from 'x'` (a re-export loads the module just as

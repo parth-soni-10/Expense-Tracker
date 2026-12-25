@@ -41,7 +41,23 @@ export const TESCO_RATE_DEFAULTS = Object.freeze({
   // this field is where the new one is typed, rather than a default that would
   // silently rewrite the tax on every week the sheet was built from.
   prsiRate: 4.2,          // % class A1 - 4.35% from 1 Oct 2026
+  // Manager pay per hour added on top of a marked shift's rate. It is not on
+  // the rates card: it comes from settings.managerPayPerHour through
+  // tescoRatesFor(). 0 means "not set" and adds nothing.
+  managerPay: 0,
 });
+// The full rate card for a set of settings: the defaults, the user's own card
+// edits, and the manager pay per hour from Settings. One function so the Tesco
+// tab, the dashboard and the app shell all price a manager shift the same way.
+export function tescoRatesFor(settings) {
+  const s = settings && typeof settings === 'object' ? settings : {};
+  const mgr = Number(s.managerPayPerHour);
+  return {
+    ...TESCO_RATE_DEFAULTS,
+    ...(s.tescoRates || {}),
+    managerPay: Number.isFinite(mgr) && mgr > 0 ? r2(mgr) : 0,
+  };
+}
 export const PAY_LAG_DAYS = 11;   // the sheet's pay-date formula: week start + 11 (Thursday)
 // 0=Sun..6=Sat. The workbook anchors each pay week on its **Sunday**: the
 // weekly SUM block (L = SUM(J…:J…)) sits on the Sunday row and sums Sunday →
@@ -176,8 +192,20 @@ export function shiftPay(shift, rates) {
   const card = r2(special ? R.normal * R.specialMultiplier : R.normal);
   const ownRate = statedRate(shift.rate);
   const paid = shift.gross == null || !Number.isFinite(Number(shift.gross)) ? null : r2(shift.gross);
-  const gross = ownRate != null ? r2(hours * ownRate) : paid == null ? r2(hours * card) : paid;
-  return { hours, special, rate: hours > 0 ? r2(gross / hours) : (ownRate == null ? card : ownRate), gross };
+  // Manager pay is a flat hourly amount added ON TOP of the shift's base rate
+  // (the card rate, the Sunday rate, or the shift's own Rate override), then
+  // multiplied by the paid hours. It only applies when the shift is marked as
+  // manager AND Settings holds a manager rate: with no rate set it adds nothing.
+  const mgrRate = shift.manager ? Math.max(0, Number(R.managerPay) || 0) : 0;
+  const gross = ownRate != null ? r2(hours * (ownRate + mgrRate))
+    : paid == null ? r2(hours * (card + mgrRate))
+    : r2(paid + hours * mgrRate);
+  return {
+    hours, special,
+    rate: hours > 0 ? r2(gross / hours) : (ownRate == null ? card : ownRate),
+    gross,
+    ...(mgrRate > 0 ? { manager: true, managerPay: mgrRate } : {}),
+  };
 }
 
 // The spreadsheet's Potential Tax formula, ported 1:1 (all €/week figures).
@@ -283,6 +311,43 @@ export function nextWeekStart(afterIso) {
   const d = isoToUtcMidnight(weekStartOf(afterIso));
   d.setUTCDate(d.getUTCDate() + 7);
   return d.toISOString().slice(0, 10);
+}
+
+// ---------- weekly repeats ----------
+// Every date a repeat rule matches, oldest first: each weekday in rule.weekdays
+// between rule.from and rule.until, both included. Days are 0=Sun..6=Sat, the
+// same numbering weekStartOf uses. A rule longer than a year, or with no
+// weekdays, matches nothing.
+export function repeatDates(rule) {
+  if (!rule || typeof rule !== 'object') return [];
+  if (!Array.isArray(rule.weekdays) || !rule.weekdays.length) return [];
+  if (!dateOk(rule.from) || !dateOk(rule.until) || rule.until < rule.from) return [];
+  const days = new Set(rule.weekdays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6));
+  if (!days.size) return [];
+  const first = isoToUtcMidnight(rule.from);
+  const last = isoToUtcMidnight(rule.until);
+  const span = Math.round((last - first) / 86400000);
+  if (span > 366) return [];
+  const out = [];
+  for (let i = 0; i <= span; i++) {
+    const d = new Date(first.getTime() + i * 86400000);
+    if (days.has(d.getUTCDay())) out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
+// The real shift rows a repeat rule produces. The id carries the rule's id and
+// the date (`repeat:<ruleId>:<date>`), so stopping a repeat can find its own
+// future shifts, and a duplicate save can never make two rows for one day.
+export function repeatShifts(rule, at = new Date().toISOString()) {
+  if (!rule || typeof rule !== 'object') return [];
+  const base = {
+    start: rule.start, end: rule.end,
+    note: String(rule.note || '').slice(0, 120),
+    special: false,
+    ...(rule.manager ? { manager: true } : {}),
+    createdAt: at,
+  };
+  return repeatDates(rule).map(date => ({ ...base, id: `repeat:${rule.id}:${date}`, date }));
 }
 
 // Group shifts and payslips into Sunday→Saturday pay weeks. A payslip's typed

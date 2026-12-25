@@ -67,7 +67,7 @@ const seedSchema = Object.entries(SETTINGS_FIELDS).filter(([, field]) => field.s
   // Every field present in the incoming copy is normalized into the output
   // (none is silently dropped, and no key outside the schema appears).
   const sample = {
-    monthlyBudget: 900, currency: '€', basePay: 14.44, tescoVoucherLimit: 12.5, tescoVouchers: 15,
+    monthlyBudget: 900, currency: '€', basePay: 14.44, managerPayPerHour: 5.5, managerPayDefault: true, tescoVoucherLimit: 12.5, tescoVouchers: 15,
     tescoVoucherCounts: { '15': 3, '25': 5, custom: 1.5 },
     cashBase: 42.5, coinsManual: false, categoryBudgets: { gro: 240 }, funIncomeRates: [{ from: '2026-01-01', pct: 3 }],
     customCategories: [{ id: 'fixcat', label: 'Fixture category' }],
@@ -76,6 +76,7 @@ const seedSchema = Object.entries(SETTINGS_FIELDS).filter(([, field]) => field.s
     coins: { '1': 2 }, tescoGiftCard: { last4: '1234', since: '2026-01-01' },
     lidlGiftCard: { last4: '', since: '' }, tescoRates: { normal: 14.44 }, tescoWeekNos: { '2026-10-05': 41 },
     tescoHoliday: { anchorDate: '2026-01-01', anchorHours: 10, taken: 2 },
+    tescoRepeats: [{ id: 'rr1', weekdays: [1, 3], start: '08:00', end: '16:00', note: '', manager: true, from: '2026-12-21', until: '2027-01-31', createdAt: '2026-12-20T00:00:00.000Z' }],
     tescoPayLedger: { '2026-10-07': { id: 'x', amount: 312.4, by: 'fill' } },
     settingUpdatedAt: { monthlyBudget: '2026-12-01T10:00:00.000Z' },
     deletedEntryIds: ['gone-1'], onboarded: true,

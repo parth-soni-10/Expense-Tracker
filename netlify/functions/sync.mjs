@@ -253,6 +253,7 @@ function validIncomingTesco(tesco) {
     }
     if (shift.note != null && (typeof shift.note !== 'string' || shift.note.length > 120)) return false;
     if (shift.special != null && typeof shift.special !== 'boolean') return false;
+    if (shift.manager != null && typeof shift.manager !== 'boolean') return false;
     if (!validStamp(shift.createdAt) || !validStamp(shift.updatedAt)) return false;
   }
   const payslipIds = new Set();
@@ -310,6 +311,13 @@ const SETTING_CHECKS = Object.freeze({
   basePay(value) {
     return Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= MAX_AMOUNT
       && roundMoney(Number(value)) === Number(value);
+  },
+  managerPayPerHour(value) {
+    return Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1000
+      && roundMoney(Number(value)) === Number(value);
+  },
+  managerPayDefault(value) {
+    return typeof value === 'boolean';
   },
   tescoVoucherLimit(value) {
     const limit = Number(value);
@@ -456,6 +464,29 @@ const SETTING_CHECKS = Object.freeze({
         if (typeof key !== 'string' || key.length > 200 || !/^(credit|weekOff):/.test(key)
           || !Number.isFinite(hours) || hours < 0 || hours > 1000) return false;
       }
+    }
+    return true;
+  },
+  tescoRepeats(value) {
+    if (!Array.isArray(value) || value.length > 50) return false;
+    const ids = new Set();
+    for (const rule of value) {
+      if (!plainSettingObject(rule)) return false;
+      if (typeof rule.id !== 'string' || !rule.id || rule.id.length > 200 || ids.has(rule.id)) return false;
+      ids.add(rule.id);
+      if (!Array.isArray(rule.weekdays) || rule.weekdays.length < 1 || rule.weekdays.length > 7) return false;
+      const days = new Set();
+      for (const day of rule.weekdays) {
+        const n = Number(day);
+        if (!Number.isInteger(n) || n < 0 || n > 6 || days.has(n)) return false;
+        days.add(n);
+      }
+      if (typeof rule.start !== 'string' || !validTescoTime(rule.start)) return false;
+      if (typeof rule.end !== 'string' || !validTescoTime(rule.end)) return false;
+      if (!validDate(rule.from) || !validDate(rule.until) || rule.until < rule.from) return false;
+      if (rule.note != null && (typeof rule.note !== 'string' || rule.note.length > 120)) return false;
+      if (rule.manager != null && typeof rule.manager !== 'boolean') return false;
+      if (!validStamp(rule.createdAt)) return false;
     }
     return true;
   },

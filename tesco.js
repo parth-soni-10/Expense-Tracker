@@ -37,12 +37,12 @@ import { csvCell, csvUnquote, csvDocument, csvRows, csvDate } from './csv.js';
 // the screen) be fetched on first visit instead of on
 // boot.
 import {
-  TESCO_RATE_DEFAULTS, PAY_LAG_DAYS,
+  TESCO_RATE_DEFAULTS, PAY_LAG_DAYS, tescoRatesFor,
   r2, pad2, isoLocal, todayIso, parseHM, fmtHM, isoToUtcMidnight, dateOk, MAX_SHIFT_HOURS,
   isOvernight, statedHours, statedRate, shiftPay, simulateTax,
   weekStartOf, payDateOf, weekNumberOf, payslipWeekNumberOf,
   nextWeekStart, buildPayWeeks, weekBankWrite, monthSummary, lifetimeTotals, payslipTotal,
-  weekVsEstimate, rawHours,
+  weekVsEstimate, rawHours, repeatDates, repeatShifts,
   HOLIDAY_ACCRUAL_PCT, HOLIDAY_DEFAULT, holidayBalance, holidayIncome,
 } from './tesco-pay.js';
 
@@ -62,6 +62,9 @@ const TESCO_CSV_HEADER = Object.freeze([
   'Date', 'Effective Date', 'Week', 'Day', 'Start Time', 'End Time', 'Hours',
   'Normal or Special', 'Total', 'Received?', 'Gross Income', 'Potential Tax',
   'Pension', 'Calculated Income', 'Final Bank Pay', 'Description', 'Rate',
+  // This app's own column too: a manager shift carries its manager flag so an
+  // export/import round trip keeps the manager pay on the row.
+  'Manager',
 ]);
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // The sheet keeps its actual tax figures in a second table (the Summary's
@@ -97,6 +100,11 @@ export function tescoCsv(shifts, payslips, rates, weekNos) {
   const rows = [TESCO_CSV_HEADER];
   for (const s of shifts.slice().sort((a, b) => b.date.localeCompare(a.date) || String(b.start).localeCompare(String(a.start)))) {
     const p = shiftPay(s, rates);
+    // A manager row's own Total cell is its base pay: the Manager column beside
+    // it carries the flag, and the importer adds manager pay per hour back on
+    // top of that base. Writing the gross here would add manager pay twice on
+    // a round trip. The week's Gross Income column still includes manager pay.
+    const basePay = s.manager ? shiftPay({ ...s, manager: false }, rates) : p;
     const ws = weekStartOf(s.date);
     const w = weeks.get(ws);
     const row = [
@@ -104,7 +112,7 @@ export function tescoCsv(shifts, payslips, rates, weekNos) {
       // shares one, the way the sheet's Week column groups a week.
       s.date, s.date, weekNumberOf(ws, weekNos), DAY_NAMES[isoToUtcMidnight(s.date).getUTCDay()],
       s.start, s.end, csvNum(p ? p.hours : ''), p && p.special ? 'Special' : 'Normal',
-      csvNum(p ? p.gross : ''),
+      csvNum(basePay ? basePay.gross : ''),
       // The app's record that the pay landed is the week's payslip.
       w && w.payslip ? 'Yes' : '',
     ];
@@ -125,6 +133,7 @@ export function tescoCsv(shifts, payslips, rates, weekNos) {
     // answer to a question the row did not ask.
     const ownRate = statedRate(s.rate);
     row.push(ownRate == null ? '' : csvNum(ownRate));
+    row.push(s.manager ? 'Yes' : '');
     rows.push(row);
   }
   const slips = (payslips || []).slice().sort((a, b) => weekStartOf(a.weekStart).localeCompare(weekStartOf(b.weekStart)));
@@ -225,6 +234,7 @@ export function parseTescoCsv(text) {
     // without the column reads no rate, so its stated Total still decides the
     // pay, cent for cent - which is what keeps old exports importable.
     const iRate = at(head, 'rate', 'hourly rate');
+    const iManager = at(head, 'manager', 'manager pay');
     // The file's own week number, so a sheet's hand-typed count comes across
     // with the shifts instead of being replaced by the ISO number.
     const iWeekNo = at(head, 'week');
@@ -253,6 +263,9 @@ export function parseTescoCsv(text) {
         // "Special" and the sheet's "BH" for a bank holiday both mean the
         // premium rate; anything else (blank included) is a normal shift.
         special: /^(s|bh)/i.test(String(r[iSpecial] == null ? '' : r[iSpecial]).trim()),
+        // The app's own manager flag from an export; a file without the column
+        // reads no manager pay, so old exports import unchanged.
+        ...(iManager >= 0 && /^(y|yes|true|1|mg|manager)$/i.test(String(r[iManager] == null ? '' : r[iManager]).trim()) ? { manager: true } : {}),
         note: iNote < 0 ? '' : csvUnquote(String(r[iNote] == null ? '' : r[iNote]).trim()).slice(0, 120),
       });
       const no = iWeekNo < 0 ? 0 : Math.trunc(Number(String(r[iWeekNo] == null ? '' : r[iWeekNo]).trim()));
@@ -392,6 +405,7 @@ export function storedShift(s, id, at) {
     ...(bankPay == null ? {} : { bankPay }),
     note: String(s.note || '').slice(0, 120),
     special: !!s.special,
+    ...(s.manager ? { manager: true } : {}),
     createdAt: at,
   };
 }
@@ -423,6 +437,35 @@ function weekOffShift(date, hours) {
     return { ok: false, field: 'hours', error: 'Hours of pay should be more than 0 and up to 168.' };
   }
   return { ok: true, shift: { date: weekStartOf(raw), start: '', end: '', hours: n, note: 'week off', special: false } };
+}
+
+// ---------- weekly repeat rules ----------
+// One rule, checked the same way applyShiftEdit checks a row. Returns
+// `{ ok: true, rule }` or `{ ok: false, field, error }`. Pure so the harness can
+// pin every rule without a DOM. Days are 0=Sun..6=Sat (weekStartOf's order).
+export function applyRepeatRule(fields, at = new Date().toISOString()) {
+  const f = fields && typeof fields === 'object' ? fields : {};
+  const weekdays = [...new Set((Array.isArray(f.weekdays) ? f.weekdays : []).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort((a, b) => a - b);
+  if (!weekdays.length) return { ok: false, field: 'weekdays', error: 'Pick at least one weekday.' };
+  const start = parseHM(f.start), end = parseHM(f.end);
+  if (start == null) return { ok: false, field: 'start', error: 'Start time should read like 08:00.' };
+  if (end == null) return { ok: false, field: 'end', error: 'End time should read like 16:00.' };
+  const from = String(f.from ?? '').trim(), until = String(f.until ?? '').trim();
+  if (!dateOk(from)) return { ok: false, field: 'from', error: 'Pick a start date.' };
+  if (!dateOk(until)) return { ok: false, field: 'until', error: 'Pick an end date.' };
+  if (until < from) return { ok: false, field: 'until', error: 'The end date must be on or after the start date.' };
+  const span = Math.round((isoToUtcMidnight(until) - isoToUtcMidnight(from)) / 86400000);
+  if (span > 366) return { ok: false, field: 'until', error: 'Keep the repeat to a year or less.' };
+  const rule = {
+    id: typeof f.id === 'string' && f.id ? f.id : `rr_${uid()}`,
+    weekdays,
+    start: fmtHM(start), end: fmtHM(end),
+    note: String(f.note ?? '').slice(0, 120).trim(),
+    manager: !!f.manager,
+    from, until, createdAt: at,
+  };
+  if (!repeatDates(rule).length) return { ok: false, field: 'weekdays', error: 'No matching weekday in that date range.' };
+  return { ok: true, rule };
 }
 
 // ---------- editing: what a hand edit may change on a stored shift ----------
@@ -500,6 +543,9 @@ export function applyShiftEdit(shift, fields, others = []) {
     note: String(pick('note') ?? '').slice(0, 120).trim(),
     special: !!pick('special'),
   };
+  // Manager pay is a per-shift flag: present only when ticked, so an untouched
+  // row keeps whatever it had and a cleared box removes the key.
+  if (pick('manager')) next.manager = true; else delete next.manager;
   // Blanking a field has to remove the key, not just omit it from the spread:
   // an inherited `hours` would keep out-ranking the clock times in shiftPay.
   if (hours == null) delete next.hours; else next.hours = hours;
@@ -591,6 +637,9 @@ const HOURS_RE = /\b(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:h|hr|hrs|hours)\b/i;
 // than stored with the typo left in the note.
 const RATE_RE = /(?:^|\s)@\s*(\d{1,6}(?:[.,]\d{1,2})?)/;
 const SPECIAL_RE = /\b(special|bh|bank\s*holiday|double\s*time|time\s*and\s*a\s*half)\b/i;
+// Manager marker: "MG" or "manager" anywhere in the line marks that shift as a
+// manager shift. It is lifted out of the note, so it never reads as a note word.
+const MANAGER_RE = /\b(mg|manager)\b/i;
 const WEEKDAY_RE = /\b(last|next)?\s*(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues|tue|weds|wed|thurs|thur|thu|fri|sat)\b/i;
 const NAMED_DAY_RE = /\b(today|tonight|yesterday|yday)\b/i;
 const SPELLED_DAY_FIRST = /\b(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})\b/i;
@@ -822,6 +871,8 @@ export function parseShiftText(text, today) {
 
     const specialMatch = SPECIAL_RE.exec(rest);
     if (specialMatch) take(specialMatch[0]);
+    const managerMatch = MANAGER_RE.exec(rest);
+    if (managerMatch) take(managerMatch[0]);
     const note = rest.replace(/[\s,;·|]+/g, ' ').replace(/^[\s–:-]+|[\s–:-]+$/g, '').slice(0, 120);
     shifts.push({
       date: date ? date.iso : day,
@@ -830,6 +881,7 @@ export function parseShiftText(text, today) {
       ...(hours == null ? {} : { hours }),
       ...(rate == null ? {} : { rate }),
       special: !!specialMatch,
+      ...(managerMatch ? { manager: true } : {}),
       note,
     });
   });
@@ -854,6 +906,7 @@ function shiftPreviewLine(shift, pay, money) {
     bits.push(`${pay ? pay.hours : shift.hours}h stated, no clock times`);
   }
   if (pay) bits.push(`${pay.special ? 'special' : 'normal'} ${money(pay.rate)}/h, ${money(pay.gross)}`);
+  if (shift.manager) bits.push(pay && pay.manager ? `manager +${money(pay.managerPay)}/h` : 'manager');
   // The note is part of the row that gets written, so it belongs in the
   // preview - otherwise the only unverified part of the row is the one the
   // user typed in their own words.
@@ -935,7 +988,7 @@ export function screenTesco(ctx) {
   // Fold state lives in app.js's storage (see foldCard above).
   const fold = (card, id, open = false) => foldCard(card, id, open, ctx.foldGet, ctx.foldSet);
   const t = state().tesco || { shifts: [], payslips: [] };
-  const rates = { ...TESCO_RATE_DEFAULTS, ...(state().settings.tescoRates || {}) };
+  const rates = tescoRatesFor(state().settings);
   const now = new Date();
   // Debounced repaint for the payslip fields, at screen scope because the row
   // builder is a sibling of the card builder, not a child. A keystroke updates
@@ -1446,6 +1499,8 @@ export function screenTesco(ctx) {
   // resolve, then add it. Same grammar-shaped chips and example chips, because
   // the two fields teach the same habit - say it, check it, save it.
   screen.appendChild(fold(buildQuickCard(), 'quick-entry', true));
+  // ----- repeat weekly -----
+  screen.appendChild(fold(buildRepeatCard(), 'repeat-weekly', true));
   // ----- pay weeks -----
   // Stays open: it is the screen's answer - the week you were paid for - and
   // the shift rows it holds are the only way to edit one from here.
@@ -1462,18 +1517,36 @@ export function screenTesco(ctx) {
 
   // ================= add shift =================
   function buildAddCard() {
-    const draft = { date: todayIso(), start: '07:00', end: '15:00', note: '' };
+    const draft = { date: todayIso(), start: '07:00', end: '15:00', note: '', manager: !!ctx.getState().settings.managerPayDefault };
     const dateIn = $('input', { type: 'date', value: draft.date, 'aria-label': 'Shift date', class: 'tesco-in', onInput: e => { draft.date = e.target.value; } });
     const startIn = $('input', { type: 'time', value: draft.start, 'aria-label': 'Start time', class: 'tesco-in', onInput: e => { draft.start = e.target.value; } });
     const endIn = $('input', { type: 'time', value: draft.end, 'aria-label': 'End time', class: 'tesco-in', onInput: e => { draft.end = e.target.value; } });
     const noteIn = $('input', { type: 'text', placeholder: 'Note (optional)', 'aria-label': 'Shift note', class: 'tesco-in tesco-in-grow', maxLength: 120, onInput: e => { draft.note = e.target.value; } });
+    // Optional hourly rate override for this shift: it replaces the base rate,
+    // and manager pay is still added on top of it.
+    const rateIn = $('input', { type: 'number', min: '0', step: '0.01', placeholder: 'Rate override €/h', 'aria-label': 'Shift rate override', class: 'tesco-in', onInput: e => { refreshPreview(); } });
+    const managerIn = $('input', { type: 'checkbox', checked: draft.manager, 'aria-label': 'Manager pay', onChange: e => { draft.manager = e.target.checked; refreshPreview(); } });
+    const managerLabel = $('label', { style: 'display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);cursor:pointer;flex:1 1 auto;' },
+      managerIn, $('span', null, 'Manager pay'));
     const preview = $('div', { class: 'muted', style: 'font-size:12px;min-height:16px;' });
+    const typedRate = () => {
+      const raw = rateIn.value.trim();
+      if (raw === '') return { ok: true, rate: null };
+      const rate = statedRate(raw);
+      return rate == null ? { ok: false, rate: null } : { ok: true, rate };
+    };
     const refreshPreview = () => {
       preview.textContent = '';
       if (!draft.date || !dateOk(draft.date)) { preview.textContent = 'Pick a date.'; return; }
-      const p = shiftPay({ ...draft, special: false }, rates);
+      const typed = typedRate();
+      if (!typed.ok) { preview.textContent = 'Rate override should be an hourly rate in euros, €0 or more.'; return; }
+      const row = { ...draft, special: false, manager: draft.manager, ...(typed.rate == null ? {} : { rate: typed.rate }) };
+      const p = shiftPay(row, rates);
       if (!p) { preview.textContent = 'Check the times.'; return; }
-      preview.textContent = `Paid ${p.hours}h, ${p.special ? 'special' : 'normal'} ${fmt(p.rate)}/h, ${fmt(p.gross)}`;
+      const mgr = p.manager ? `, includes manager +${fmt(p.managerPay)}/h`
+        : (draft.manager && !(Number(rates.managerPay) > 0) ? ' (set manager pay in Settings)' : '');
+      const rateNote = typed.rate == null ? '' : ` (rate override ${fmt(typed.rate)}/h)`;
+      preview.textContent = `Paid ${p.hours}h, ${p.special ? 'special' : 'normal'} ${fmt(p.rate)}/h${rateNote}, ${fmt(p.gross)}${mgr}`;
     };
     [dateIn, startIn, endIn].forEach(i => i.addEventListener('input', refreshPreview));
     refreshPreview();
@@ -1481,14 +1554,17 @@ export function screenTesco(ctx) {
     const addBtn = $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
       if (!dateOk(draft.date)) { toast('Pick a valid date.'); return; }
       if (parseHM(draft.start) == null || parseHM(draft.end) == null) { toast('Check the times.'); return; }
-      addShifts([{ date: draft.date, start: draft.start, end: draft.end, note: draft.note.trim() }]);
-      draft.note = ''; noteIn.value = '';
+      const typed = typedRate();
+      if (!typed.ok) { toast('Rate override should be an hourly rate in euros, €0 or more.'); rateIn.focus(); return; }
+      addShifts([{ date: draft.date, start: draft.start, end: draft.end, note: draft.note.trim(), manager: draft.manager, ...(typed.rate == null ? {} : { rate: typed.rate }) }]);
+      draft.note = ''; noteIn.value = ''; rateIn.value = '';
     } }, 'Add shift');
 
     return $('div', { class: 'card' },
       $('div', { class: 'tesco-card-title' }, 'Add shift'),
       $('div', { class: 'tesco-form-row' }, dateIn, startIn, endIn),
-      $('div', { class: 'tesco-form-row' }, noteIn, addBtn),
+      $('div', { class: 'tesco-form-row' }, rateIn, noteIn),
+      $('div', { class: 'tesco-form-row' }, managerLabel, addBtn),
       preview,
     );
   }
@@ -1521,7 +1597,7 @@ export function screenTesco(ctx) {
     function refreshPreview() {
       const result = weekOffShift(draft.date, draft.hours);
       if (!result.ok) { preview.textContent = result.error; return; }
-      const ratesNow = { ...TESCO_RATE_DEFAULTS, ...(ctx.getState().settings.tescoRates || {}) };
+      const ratesNow = tescoRatesFor(ctx.getState().settings);
       preview.textContent = shiftPreviewLine(result.shift, shiftPay(result.shift, ratesNow), fmt);
     }
     refreshPreview();
@@ -1550,7 +1626,7 @@ export function screenTesco(ctx) {
   function buildQuickCard() {
     const preview = $('div', { class: 'muted', style: 'font-size:12px;min-height:18px;margin-bottom:10px;' });
     const detectRow = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px;' });
-    const detectParts = ['Date', 'Start', 'End', 'Rate', 'Special'].map(name => {
+    const detectParts = ['Date', 'Start', 'End', 'Rate', 'Special', 'Manager'].map(name => {
       const el = $('span', { class: 'quick-detect-chip', 'aria-hidden': 'true' }, name);
       detectRow.append(el);
       return { name, el };
@@ -1567,6 +1643,7 @@ export function screenTesco(ctx) {
         End: shifts.some(s => !!s.end),
         Rate: shifts.some(s => s.rate != null),
         Special: shifts.some(s => !!s.special),
+        Manager: shifts.some(s => !!s.manager),
       };
       for (const part of detectParts) {
         part.el.classList.toggle('quick-detect-chip-on', !!on[part.name]);
@@ -1575,6 +1652,9 @@ export function screenTesco(ctx) {
       }
     };
 
+    // "Manager pay on by default" marks every new typed shift (a shift with
+    // clock times, not a booked week off) without any extra typing in the line.
+    const applyDefaultManager = list => list.map(s => ((s.manager || (!!ctx.getState().settings.managerPayDefault && s.start && s.end)) ? { ...s, manager: true } : s));
     const line = (text, bad) => $('div', { style: bad ? 'color:var(--negative);' : '' }, text);
     const renderPreview = (text) => {
       if (!String(text || '').trim()) {
@@ -1583,6 +1663,7 @@ export function screenTesco(ctx) {
         return;
       }
       const parsed = parseShiftText(text, todayIso());
+      parsed.shifts = applyDefaultManager(parsed.shifts);
       syncDetectChips(parsed);
       const lines = [];
       for (const problem of parsed.problems) lines.push(line(`Line ${problem.line}: ${problem.error}`, true));
@@ -1606,6 +1687,7 @@ export function screenTesco(ctx) {
       { label: 'week off 7h', hint: 'a booked week off, no clock times' },
       { label: 'sun 7h @14.50', hint: 'your own hourly rate' },
       { label: '13/09 9-5 special', hint: 'a bank holiday abroad or a Sunday you worked' },
+      { label: 'sat 9-5 MG', hint: 'manager pay on that shift' },
     ];
     const chips = $('div', { class: 'tesco-quick-chips' },
       ...examples.map(ex => $('button', { type: 'button', class: 'quick-chip', 'aria-label': `Example: ${ex.label} (${ex.hint})`, onClick: () => {
@@ -1627,11 +1709,115 @@ export function screenTesco(ctx) {
           const parsed = parseShiftText(input.value, todayIso());
           if (parsed.problems.length) { toast('Check the lines marked above, then try again.'); return; }
           if (!parsed.shifts.length) { toast('Describe a shift first - try “mon 8-4”.'); input.focus(); return; }
-          if (addShifts(parsed.shifts, 'shift')) { input.value = ''; renderPreview(''); }
+          if (addShifts(applyDefaultManager(parsed.shifts), 'shift')) { input.value = ''; renderPreview(''); }
           input.focus();
         } }, 'Add shifts'),
       ),
     );
+  }
+
+  // ================= repeat weekly =================
+  // A plain weekly repeat: pick weekdays and times, save the rule, and every
+  // matching day from the start date to the end date is written as a real
+  // shift into Pay weeks. Stopping a rule removes it and its shifts from today
+  // onwards; shifts already worked (before today) stay.
+  function buildRepeatCard() {
+    const today = todayIso();
+    const draft = {
+      weekdays: new Set(), start: '08:00', end: '16:00', note: '',
+      manager: !!ctx.getState().settings.managerPayDefault,
+      from: today, until: isoAddDays(today, 84),
+    };
+    const dayButtons = [['Sun', 0], ['Mon', 1], ['Tue', 2], ['Wed', 3], ['Thu', 4], ['Fri', 5], ['Sat', 6]].map(([label, day]) => {
+      const btn = $('button', { type: 'button', class: 'quick-chip', 'aria-pressed': 'false', 'aria-label': `Repeat weekday ${label}`, onClick: () => {
+        if (draft.weekdays.has(day)) draft.weekdays.delete(day); else draft.weekdays.add(day);
+        paint();
+      } }, label);
+      btn.dataset.day = String(day);
+      return btn;
+    });
+    const fromIn = $('input', { type: 'date', value: draft.from, 'aria-label': 'Repeat from date', class: 'tesco-in', onInput: e => { draft.from = e.target.value; paint(); } });
+    const untilIn = $('input', { type: 'date', value: draft.until, 'aria-label': 'Repeat until date', class: 'tesco-in', onInput: e => { draft.until = e.target.value; paint(); } });
+    const startIn = $('input', { type: 'time', value: draft.start, 'aria-label': 'Repeat start time', class: 'tesco-in', onInput: e => { draft.start = e.target.value; paint(); } });
+    const endIn = $('input', { type: 'time', value: draft.end, 'aria-label': 'Repeat end time', class: 'tesco-in', onInput: e => { draft.end = e.target.value; paint(); } });
+    const noteIn = $('input', { type: 'text', placeholder: 'Note (optional)', 'aria-label': 'Repeat note', class: 'tesco-in tesco-in-grow', maxLength: 120, onInput: e => { draft.note = e.target.value; } });
+    const managerIn = $('input', { type: 'checkbox', checked: draft.manager, 'aria-label': 'Repeat manager pay', onChange: e => { draft.manager = e.target.checked; paint(); } });
+    const managerLabel = $('label', { style: 'display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);cursor:pointer;flex:1 1 auto;' },
+      managerIn, $('span', null, 'Manager pay'));
+    const preview = $('div', { class: 'muted', style: 'font-size:12px;min-height:16px;margin-bottom:4px;' });
+    function paint() {
+      for (const btn of dayButtons) {
+        const on = draft.weekdays.has(Number(btn.dataset.day));
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.classList.toggle('quick-chip-on', on);
+      }
+      if (!dateOk(draft.from) || !dateOk(draft.until)) { preview.textContent = 'Pick a start and an end date.'; return; }
+      if (draft.until < draft.from) { preview.textContent = 'The end date must be on or after the start date.'; return; }
+      if (!draft.weekdays.size) { preview.textContent = 'Pick at least one weekday.'; return; }
+      const dates = repeatDates({ weekdays: [...draft.weekdays], from: draft.from, until: draft.until });
+      if (!dates.length) { preview.textContent = 'No matching weekday in that date range.'; return; }
+      preview.textContent = `${dates.length} shift${dates.length === 1 ? '' : 's'}: ${prettyDate(dates[0])} to ${prettyDate(dates[dates.length - 1])}${draft.manager ? ', manager pay' : ''}`;
+    }
+    paint();
+
+    const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
+      const at = new Date().toISOString();
+      const result = applyRepeatRule({
+        id: `rr_${uid()}`, weekdays: [...draft.weekdays], start: draft.start, end: draft.end,
+        from: draft.from, until: draft.until, note: draft.note, manager: draft.manager,
+      }, at);
+      if (!result.ok) { preview.textContent = result.error; toast(result.error); return; }
+      const before = snapshot();
+      const seen = new Set(before.shifts.map(s => `${s.date}|${s.start}|${s.end}`));
+      const ids = new Set(before.shifts.map(s => s.id));
+      const fresh = [];
+      for (const g of repeatShifts(result.rule, at)) {
+        const key = `${g.date}|${g.start}|${g.end}`;
+        if (seen.has(key) || ids.has(g.id)) continue;
+        const row = storedShift(g, g.id, at);
+        if (!row) continue;
+        seen.add(key); ids.add(g.id); fresh.push(row);
+      }
+      if (!fresh.length) { toast('Nothing new to add - those shifts already exist.'); return; }
+      if (before.shifts.length + fresh.length > TESCO_MAX_SHIFTS) {
+        toast(`That repeat adds ${fresh.length} shift${fresh.length === 1 ? '' : 's'}, and Tesco Pay keeps at most ${TESCO_MAX_SHIFTS}. Nothing was added - shorten the repeat or delete some weeks first.`);
+        return;
+      }
+      commitTesco(before, { ...before, shifts: [...before.shifts, ...fresh], repeats: [...before.repeats, result.rule] },
+        'Add repeat', `Added ${fresh.length} repeat shift${fresh.length === 1 ? '' : 's'}.`);
+    } }, 'Save repeat');
+
+    const saved = repeats();
+    const rulesEl = $('div', { style: 'margin-top:12px;display:flex;flex-direction:column;gap:8px;' });
+    if (!saved.length) rulesEl.appendChild($('div', { class: 'muted', style: 'font-size:12px;' }, 'No repeats saved yet.'));
+    for (const r of saved) {
+      const desc = repeatDescription(r);
+      rulesEl.appendChild($('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;' },
+        $('span', { style: 'font-size:12px;line-height:1.5;' }, desc),
+        $('button', { type: 'button', class: 'btn btn-ghost', style: 'font-size:12px;', 'aria-label': `Stop repeat ${desc}`, onClick: () => stopRepeat(r.id) }, 'Stop repeat')));
+    }
+
+    return $('div', { class: 'card' },
+      $('div', { class: 'tesco-card-title' }, 'Repeat weekly'),
+      $('div', { class: 'muted', style: 'font-size:12px;margin-bottom:10px;' }, 'Pick the weekdays and times. Every matching day between the dates is added as a real shift in Pay weeks.'),
+      $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;' }, ...dayButtons),
+      $('div', { class: 'tesco-form-row' }, fromIn, untilIn, startIn, endIn),
+      $('div', { class: 'tesco-form-row' }, noteIn, managerLabel, saveBtn),
+      preview,
+      rulesEl,
+    );
+  }
+
+  // Stop a repeat: drop the rule and its generated shifts from today onwards.
+  // Shifts dated before today are real worked days and stay.
+  function stopRepeat(id) {
+    const before = snapshot();
+    if (!before.repeats.some(r => r.id === id)) return;
+    const prefix = `repeat:${id}:`;
+    const today = todayIso();
+    const kept = before.shifts.filter(s => !(s.id.startsWith(prefix) && s.date >= today));
+    commitTesco(before, { ...before, shifts: kept, repeats: before.repeats.filter(r => r.id !== id) },
+      'Stop repeat', 'Repeat stopped.');
   }
 
   // Normalise a batch and drop anything already stored or repeated inside it -
@@ -1652,14 +1838,16 @@ export function screenTesco(ctx) {
   }
   // Everything a Tesco action can touch, so `before` is a clean undo snapshot
   // and `next` is the state to write - one step per action, however much it did.
+  function repeats() { return Array.isArray(ctx.getState().settings.tescoRepeats) ? ctx.getState().settings.tescoRepeats : []; }
   function snapshot() {
-    return { shifts: [...shifts()], payslips: [...payslips()], weekNos: { ...weekNos() } };
+    return { shifts: [...shifts()], payslips: [...payslips()], weekNos: { ...weekNos() }, repeats: [...repeats()] };
   }
   function commitTesco(before, next, label, message) {
     const table = ctx.getState().tesco;
     table.shifts = [...next.shifts].sort((a, b) => a.date.localeCompare(b.date));
     table.payslips = [...next.payslips].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
     ctx.getState().settings.tescoWeekNos = { ...next.weekNos };
+    ctx.getState().settings.tescoRepeats = [...(next.repeats || [])];
     // The ledger's half of the recording, in the SAME undo step and read from the
     // tables just written: a week Tesco Pay has recorded pay for gets (or
     // follows) its Balances line here, so recording the pay IS the line landing
@@ -1672,6 +1860,7 @@ export function screenTesco(ctx) {
       cur.tesco.shifts = before.shifts;
       cur.tesco.payslips = before.payslips;
       cur.settings.tescoWeekNos = { ...before.weekNos };
+      cur.settings.tescoRepeats = [...(before.repeats || [])];
       if (ledger) ledger.undo();
       persist(); render();
     };
@@ -1765,6 +1954,7 @@ export function screenTesco(ctx) {
       cur.tesco.shifts = before.shifts;
       cur.tesco.payslips = before.payslips;
       cur.settings.tescoWeekNos = { ...before.weekNos };
+      cur.settings.tescoRepeats = [...(before.repeats || [])];
       shiftIds.forEach(id => tombstone('deletedShiftIds', id, false));
       slipIds.forEach(id => tombstone('deletedPayslipIds', id, false));
       persist(); render();
@@ -1772,6 +1962,7 @@ export function screenTesco(ctx) {
     ctx.getState().tesco.shifts = [];
     ctx.getState().tesco.payslips = [];
     ctx.getState().settings.tescoWeekNos = {};
+    ctx.getState().settings.tescoRepeats = [];
     shiftIds.forEach(id => tombstone('deletedShiftIds', id, true));
     slipIds.forEach(id => tombstone('deletedPayslipIds', id, true));
     trackAction(restore, 'Delete all Tesco Pay weeks');
@@ -1861,6 +2052,7 @@ export function screenTesco(ctx) {
     const rateIn = $('input', { type: 'number', class: inCls, min: '0', step: '0.01', value: initialRate, placeholder: 'hourly rate', 'aria-label': 'Edit shift rate override' });
     const noteIn = $('input', { type: 'text', class: inCls, maxLength: 120, value: target.note || '', placeholder: 'e.g. stock take', 'aria-label': 'Edit shift note' });
     const specialIn = $('input', { type: 'checkbox', checked: !!target.special, 'aria-label': 'Edit shift special' });
+    const managerIn = $('input', { type: 'checkbox', checked: !!target.manager, 'aria-label': 'Edit shift manager pay' });
     const errorEl = $('div', { style: 'font-size:12px;line-height:1.5;min-height:17px;margin-top:10px;color:var(--negative);' });
     const previewEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:2px;' });
     const saveBtn = $('button', { type: 'button', class: 'btn btn-primary' }, 'Save');
@@ -1876,7 +2068,7 @@ export function screenTesco(ctx) {
       return {
         date: dateIn.value, start: startIn.value, end: endIn.value,
         ...(hoursIn.value === initialHours ? {} : { hours: hoursIn.value }),
-        note: noteIn.value, special: specialIn.checked,
+        note: noteIn.value, special: specialIn.checked, manager: managerIn.checked,
         ...(rate === initialRate ? {} : { rate }),
       };
     };
@@ -1895,6 +2087,7 @@ export function screenTesco(ctx) {
     };
     for (const input of [dateIn, startIn, endIn, hoursIn, rateIn, noteIn]) input.addEventListener('input', check);
     specialIn.addEventListener('change', check);
+    managerIn.addEventListener('change', check);
 
     // Save re-checks rather than trusting the last keystroke, and says so out
     // loud when it refuses: the message sits beside its field, which on a phone
@@ -1943,6 +2136,9 @@ export function screenTesco(ctx) {
       $('label', { style: 'display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;' },
         specialIn,
         $('span', { class: 'muted', style: 'font-size:12px;' }, 'Special rate ×1.5 - a Sunday is paid special whether or not this is ticked.')),
+      $('label', { style: 'display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;' },
+        managerIn,
+        $('span', { class: 'muted', style: 'font-size:12px;' }, 'Manager pay - adds manager pay per hour on top of the shift rate (set it in Settings).')),
       errorEl,
       previewEl,
       $('div', { class: 'tesco-edit-actions' },
@@ -2111,6 +2307,7 @@ export function screenTesco(ctx) {
       // Badge the *computed* rate type: a Sunday shift is special even when the
       // stored flag was never set by hand.
       p && p.special ? $('span', { class: 'tesco-chip' }, 'special') : null,
+      s.manager ? $('span', { class: 'tesco-chip' }, 'manager') : null,
       $('span', { class: 'muted', style: 'font-size:12px;' }, `${p ? p.hours : '?'}h`),
       // The row's tail: the shift's gross and its two buttons, as ONE group.
       // The group wraps whole to its own line when the row runs out of room,
@@ -2319,7 +2516,10 @@ export function screenTesco(ctx) {
           refreshSundayRate();
           clearTimeout(timer);
           timer = setTimeout(() => {
-            ctx.getState().settings.tescoRates = { ...rates };
+            // Manager pay is a setting of its own (settings.managerPayPerHour),
+            // not part of the editable rate card, so it is left out here.
+            const { managerPay: _managerPay, ...cardRates } = rates;
+            ctx.getState().settings.tescoRates = { ...cardRates };
             persist(); render();
           }, 500);
         },
@@ -2415,7 +2615,7 @@ export function screenTesco(ctx) {
       onClick: async () => {
         const ok = await swalConfirm({
           title: 'Delete all Tesco Pay weeks?',
-          text: `${count(nShifts, 'shift')} and ${count(nSlips, 'payslip week')} are removed, with the week numbers that go with them. Your pay rules and rates stay. You can undo it straight after.`,
+          text: `${count(nShifts, 'shift')} and ${count(nSlips, 'payslip week')} are removed, with the week numbers and saved repeats that go with them. Your pay rules and rates stay. You can undo it straight after.`,
           danger: true, confirmButtonText: 'Delete everything',
         });
         if (ok) clearAllTesco();
@@ -2430,6 +2630,13 @@ export function screenTesco(ctx) {
   }
 
   return screen;
+}
+
+const REPEAT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// One saved repeat in words: "Mon, Wed, Fri 08:00–16:00, 25 Dec to 19 Mar, manager pay".
+function repeatDescription(r) {
+  const days = (Array.isArray(r.weekdays) ? r.weekdays : []).map(d => REPEAT_DAYS[d]).filter(Boolean).join(', ');
+  return `${days} ${r.start}–${r.end}, ${prettyDate(r.from)} to ${prettyDate(r.until)}${r.manager ? ', manager pay' : ''}${r.note ? `, ${r.note}` : ''}`;
 }
 
 function weekdayShort(dateStr) {
