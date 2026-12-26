@@ -18,6 +18,7 @@
 
 import { downloadText } from './storage.js';
 import { csvDocument, CSV_BOM, isRealDate } from './csv.js';
+import { allTimeRange } from './dashboard-data.js';
 // The shell's own names. `state` is a live binding, so the screen keeps
 // reading the current document across a reload or a cloud merge.
 import {
@@ -105,8 +106,10 @@ export function screenInsights() {
     { label: 'Year to date', from: `${new Date().getFullYear()}-01-01`, to: today() },
     // Whole ledger. The start is the earliest entry rather than a floor, so the
     // pill lights up the moment it is chosen and the range reads as a span of
-    // real data instead of a 1970 the pickers have to swallow.
-    { label: 'All time', from: state.entries.reduce((min, e) => (e.date < min ? e.date : min), today()), to: today() },
+    // real data instead of a 1970 the pickers have to swallow. The end is the
+    // latest entry when it is future dated, so a future-only ledger still has
+    // a real range instead of from = to = today (which showed nothing).
+    { label: 'All time', ...allTimeRange(state.entries, today()) },
   ];
   const presetRow = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px;' },
     $('span', { class: 'eyebrow', style: 'align-self:center;margin-right:4px;' }, 'Range'),
@@ -342,18 +345,21 @@ export function screenInsights() {
       const right = i === points.length - 1 ? chartW - padR : (xAt(i) + xAt(i + 1)) / 2;
       return $('rect', {
         class: 'abh-hit', x: left.toFixed(1), y: padT, width: Math.max(1, right - left).toFixed(1), height: plotH, fill: 'transparent',
-        'data-chart-tip': `${monthLabel(point.key)}: ` + methods.map(m => `${methodShort(m.id)} ${fmt(point.balances[m.id])}`).join(', '),
+        'data-chart-tip': `${monthLabel(point.key)}${point.current ? ' (as of today)' : ''}: ` + methods.map(m => `${methodShort(m.id)} ${fmt(point.balances[m.id])}`).join(', '),
       });
     });
     const last = points[points.length - 1];
     const chartCard = $('div', { class: 'card', style: 'overflow:hidden;' },
       $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:18px;' },
-        $('div', { class: 'card-title' }, 'Account balance history'),
+        $('div', null,
+          $('div', { class: 'card-title' }, 'Account balance history'),
+          last.current ? $('div', { class: 'muted card-sub' }, 'This month is shown as of today.') : null,
+        ),
         $('div', { class: 'abh-legend' }, ...methods.map((m, i) => $('span', { class: 'abh-legend-item' }, $('span', { class: 'abh-legend-dot', style: `background:${palette[i % palette.length]};` }), methodShort(m.id)))),
       ),
       $('svg', {
         viewBox: `0 0 ${chartW} ${chartH}`, role: 'img',
-        'aria-label': `Account balance history from ${monthLabel(points[0].key)} to ${monthLabel(last.key)}: ${methods.map(m => `${methodShort(m.id)} ${fmt(last.balances[m.id])}`).join(', ')}.`,
+        'aria-label': `Account balance history from ${monthLabel(points[0].key)} to ${monthLabel(last.key)}${last.current ? ' (as of today)' : ''}: ${methods.map(m => `${methodShort(m.id)} ${fmt(last.balances[m.id])}`).join(', ')}.`,
         style: 'display:block;width:100%;height:auto;overflow:visible;',
       },
         ...grid,

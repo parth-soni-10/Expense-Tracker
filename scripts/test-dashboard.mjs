@@ -12,7 +12,7 @@
  */
 import { readFileSync } from 'node:fs';
 import {
-  CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowTotals, hasCashFlow, cashFlowMax, paceState, segmentStep,
+  CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowTotals, hasCashFlow, cashFlowMax, paceState, segmentStep, allTimeRange,
 } from '../dashboard-data.js';
 
 let pass = 0;
@@ -401,10 +401,18 @@ const sample = [
       && /function confirmImport\(result\)/.test(bank);
   })());
   okTrue('whole rows are the tap target',
-    /class: 'balance-editor-row', style: rowStyle, onClick: \(ev\) => \{ if \(mode \|\| ev\.target\.closest\('button, a, input, select, label'\)\) return; mode = 'balance'; draw\(\); \}/.test(app)
+    /class: 'balance-editor-row', style: rowStyle, role: 'button', tabindex: '0',/.test(app)
+    && /onClick: \(ev\) => \{ if \(mode \|\| ev\.target\.closest\('button, a, input, select, label'\)\) return; mode = 'balance'; draw\(\); \}/.test(app)
     && /\$\('a', \{ href: '#balances', class: 'balance-editor-row', style: rowStyle \}\)/.test(app)
-    && /class: 'tesco-shiftrow', onClick: \(ev\) => \{ if \(ev\.target\.closest\('button, a, input, select, label'\)\) return; openShiftEditor\(s\.id\); \}/.test(tesco)
+    && /class: 'tesco-shiftrow', role: 'button', tabindex: '0',/.test(tesco)
+    && /onClick: \(ev\) => \{ if \(ev\.target\.closest\('button, a, input, select, label'\)\) return; openShiftEditor\(s\.id\); \}/.test(tesco)
     && /\.tesco-shiftrow \{[^}]*cursor: pointer;/.test(css));
+  okTrue('both whole-row buttons are operable by keyboard with a visible focus ring',
+    /onKeydown: \(ev\) => \{\s*if \(ev\.target !== ev\.currentTarget\) return;\s*if \(ev\.key === 'Enter' \|\| ev\.key === ' '\) \{ ev\.preventDefault\(\); if \(mode\) return; mode = 'balance'; draw\(\); \}/.test(app)
+    && /'aria-label': `Edit balance for \$\{label\}`/.test(app)
+    && /onKeydown: \(ev\) => \{\s*if \(ev\.target !== ev\.currentTarget\) return;\s*if \(ev\.key === 'Enter' \|\| ev\.key === ' '\) \{ ev\.preventDefault\(\); openShiftEditor\(s\.id\); \}/.test(tesco)
+    && /'aria-label': `Open shift \$\{prettyDate\(s\.date\)\} \$\{times\}\$\{s\.manager \? ', manager pay' : ''\}`/.test(tesco)
+    && /\.balance-editor-row\[role="button"\]:focus-visible,\s*\.tesco-shiftrow:focus-visible \{[^}]*outline: 2px solid var\(--accent\);[^}]*outline-offset: -2px;/.test(css));
   okTrue('the check pass deleted filler copy and the empty destructive card',
     !/You’re starting fresh/.test(add)
     && !/Where it goes\./.test(insightsFile) && /\$\('h1', \{ class: 'page-title' \}, 'Insights'\)/.test(insightsFile)
@@ -439,6 +447,37 @@ const sample = [
   okTrue('the Tesco week header draws the week-number field instead of the object',
     /\$\('span', null, `Pay date \$\{prettyDateLong\(payDateOf\(w\.weekStart\)\)\}, week `\), weekNo\)/.test(tesco)
     && !/week \$\{weekNo\}/.test(tesco));
+}
+
+// ============================================================
+// 9. All time with future entries, and balance history as of today
+// ============================================================
+{
+  const insightsFile = readFileSync(new URL('../insights.js', import.meta.url), 'utf8');
+  const appFile = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  ok('All time starts at the earliest entry and ends at today for a past ledger',
+    allTimeRange([{ date: '2026-10-01' }, { date: '2026-12-20' }], '2026-12-26'), { from: '2026-10-01', to: '2026-12-26' });
+  ok('All time covers a ledger whose entries are all future dated',
+    allTimeRange([{ date: '2027-01-05' }, { date: '2027-02-01' }], '2026-12-26'), { from: '2027-01-05', to: '2027-02-01' });
+  ok('All time spans past and future entries together',
+    allTimeRange([{ date: '2026-10-01' }, { date: '2027-02-01' }], '2026-12-26'), { from: '2026-10-01', to: '2027-02-01' });
+  ok('All time with no usable dates stays on today',
+    allTimeRange([{ date: 'not-a-date' }], '2026-12-26'), { from: '2026-12-26', to: '2026-12-26' });
+  okTrue('the All time pill uses the whole-ledger range helper, not a today-seeded minimum',
+    /import \{ allTimeRange \} from '\.\/dashboard-data\.js'/.test(insightsFile)
+    && /label: 'All time', \.\.\.allTimeRange\(state\.entries, today\(\)\)/.test(insightsFile)
+    && !/label: 'All time', from: state\.entries\.reduce/.test(insightsFile));
+  const start = appFile.indexOf('function accountBalanceHistory() {');
+  const end = start < 0 ? -1 : appFile.indexOf('\n}\n', start);
+  const historySrc = start < 0 || end < 0 ? '' : appFile.slice(start, end + 2);
+  okTrue('account balance history ignores future-dated entries and future months',
+    historySrc.includes("state.entries.filter(e => e.date <= todayKey)")
+    && !historySrc.includes('monthEnd'));
+  okTrue('the current month reads as of today, not month-end, and says so on the chart',
+    /const asOf = isCurrent \? todayKey :/.test(historySrc)
+    && /current: isCurrent,/.test(historySrc)
+    && /This month is shown as of today\./.test(insightsFile)
+    && /point\.current \? ' \(as of today\)' : ''/.test(insightsFile));
 }
 
 const total = pass + fails.length;

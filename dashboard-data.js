@@ -171,6 +171,24 @@ export function segmentStep(key, index, count) {
   return -1;
 }
 
+/** The range the Insights "All time" pill selects: the whole ledger, from its
+ *  earliest entry to today or its latest entry when that is later. Starting
+ *  the search at today() (the old reduce seed) dropped every future-dated
+ *  entry, so a ledger whose entries were all future dated produced an empty
+ *  from = to = today range and a blank screen. Future months belong to the
+ *  ledger, so the end moves out to the latest date instead. */
+export function allTimeRange(entries, todayDate) {
+  const dates = (Array.isArray(entries) ? entries : [])
+    .map(e => e && e.date)
+    .filter(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+  const todayKey = typeof todayDate === 'string' ? todayDate : '';
+  if (!dates.length) return { from: todayKey, to: todayKey };
+  const earliest = dates[0];
+  const latest = dates[dates.length - 1];
+  return { from: earliest, to: latest > todayKey ? latest : todayKey };
+}
+
 /** Where the month stands against its budget, and how far through it is. */
 export function paceState({ spent = 0, budget = 0, day = 1, totalDays = 1 } = {}) {
   const spentN = Number(spent) || 0;

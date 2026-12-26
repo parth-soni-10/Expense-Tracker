@@ -54,14 +54,16 @@
   --radius-xl: 12px;
   --radius-pill: 999px;
 
-  /* Motion - calm and quick: hovers 0.15s, presses 0.12s, reveals 0.5s */
+  /* Motion - calm and quick: hovers 0.15s, presses 0.12s, reveals and chart
+     growth 0.25s, all inside the 120-250ms micro-effect budget. The spinner is
+     a looping loading indicator, not a transition. */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur-fast: 0.12s;
   --dur-base: 0.15s;
   --dur-slow: 0.2s;
   --dur-page: 0.22s;
-  --dur-grow: 0.5s;
-  --dur-reveal: 0.5s;
+  --dur-grow: 0.25s;
+  --dur-reveal: 0.25s;
   --dur-spin: 1.2s;
   --reveal-distance: 12px;
 }
@@ -84,8 +86,19 @@
    context row on a phone and pushed the cards under it down 34px - measured
    CLS 0.17 at 390 wide, 0 at 1440. size-adjust and the matching ascent and
    descent make the fallback occupy the same space, so nothing moves when the
-   real face lands. Where none of these local faces exist the browser falls
-   through to system-ui exactly as it did before. */
+   real face lands.
+
+   The first family covers Windows (Segoe UI) and Apple (Helvetica Neue,
+   Arial). A phone often has none of those: Android ships Roboto and Linux
+   ships DejaVu Sans, so each gets its own metric-matched face below. The
+   earlier single face listed only Segoe UI/Helvetica Neue/Arial/Liberation
+   Sans, so on Android its src matched nothing at all and the app fell through
+   to an unadjusted system-ui - which is where the 0.061 CLS came from. The
+   ratios are measured from the shipped woff2 and each system face's own hmtx,
+   weighted by English letter frequency: Space Grotesk averages 0.4958em per
+   character, Roboto 0.4479em and DejaVu Sans 0.5119em. Ascent and descent are
+   Space Grotesk's 0.984em / 0.292em divided by the same size-adjust so the
+   line box matches too. */
 @font-face {
   font-family: 'Space Grotesk Fallback';
   font-weight: 300 700;
@@ -93,6 +106,24 @@
   size-adjust: 109.7%;
   ascent-override: 89.3%;
   descent-override: 26.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Space Grotesk Fallback Roboto';
+  font-weight: 300 700;
+  src: local('Roboto');
+  size-adjust: 109.7%;
+  ascent-override: 89.7%;
+  descent-override: 26.6%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Space Grotesk Fallback DejaVu';
+  font-weight: 300 700;
+  src: local('DejaVu Sans');
+  size-adjust: 96.8%;
+  ascent-override: 101.7%;
+  descent-override: 30.2%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -208,7 +239,7 @@ body:has(#screen) .skip-link { display: block; }
   -webkit-user-select: none; user-select: none;
 }
 body {
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, -apple-system, sans-serif;
   font-size: var(--text-base);
   line-height: 1.5;
   min-height: 100dvh;
@@ -237,7 +268,7 @@ button { font-family: inherit; cursor: pointer; }
 
 /* Display font - Space Grotesk - the cents. brand voice */
 .serif {
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   font-style: normal;
   letter-spacing: -0.01em;
 }
@@ -543,7 +574,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   background: var(--accent);
   color: #FFFFFF;
   display: grid; place-items: center;
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   font-size: var(--text-xl); font-weight: 500;
   box-shadow: none;
 }
@@ -615,7 +646,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   padding: 48px 24px;
   text-align: center;
   color: var(--muted);
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   
   font-size: 17px;
 }
@@ -631,7 +662,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .es .empty-icon svg { width: 26px; height: 26px; display: block; }
 .es.is-compact .empty-icon { width: 42px; height: 42px; border-radius: 13px; margin-bottom: 8px; }
 .es.is-compact .empty-icon svg { width: 21px; height: 21px; }
-.es-title { font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif; font-size: 17px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); overflow-wrap: anywhere; }
+.es-title { font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif; font-size: 17px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); overflow-wrap: anywhere; }
 .es-blurb { font-size: 13px; line-height: 1.5; color: var(--muted); max-width: 340px; overflow-wrap: anywhere; }
 .es-action { margin-top: 12px; }
 .es.is-compact .es-title { font-size: 15px; }
@@ -654,7 +685,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   margin-bottom: var(--page-title-gap);
 }
 .page-title {
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   font-style: normal;
   font-weight: 600;
   font-size: 38px; line-height: 1.05;
@@ -729,7 +760,7 @@ body[data-dashboard] .app-header { padding-bottom: 16px; margin-bottom: 18px; }
   .dash-side-nav { display: flex; flex-direction: column; gap: 10px; }
 }
 .dash-side-brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 1px 2px 1px 4px; }
-.dash-side-logo { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif; font-weight: 600; font-size: 20px; letter-spacing: -0.03em; }
+.dash-side-logo { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif; font-weight: 600; font-size: 20px; letter-spacing: -0.03em; }
 .dash-side-mark { width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: var(--accent); color: #FFFFFF; display: grid; place-items: center; }
 .dash-side-mark svg { width: 18px; height: 18px; display: block; }
 .dash-side-toggle { width: 28px; height: 28px; flex-shrink: 0; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background var(--dur-base), color var(--dur-base); }
@@ -786,7 +817,7 @@ body[data-dashboard] .app-header { padding-bottom: 16px; margin-bottom: 18px; }
   .dash-layout.is-collapsed .dash-side-toggle .icon svg { transform: rotate(180deg); }
 }
 .dash-topbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
-.dash-title { margin: 4px 0 0; font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif; font-size: var(--text-3xl); line-height: 1.05; letter-spacing: -0.02em; font-weight: 600; }
+.dash-title { margin: 4px 0 0; font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif; font-size: var(--text-3xl); line-height: 1.05; letter-spacing: -0.02em; font-weight: 600; }
 .dash-topbar-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .dash-context { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex-basis: 100%; margin: 2px 0 0; }
 .dash-context-item { display: inline-flex; align-items: baseline; gap: 8px; min-height: 34px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; line-height: 1.2; white-space: nowrap; }
@@ -830,7 +861,7 @@ body[data-dashboard] .app-header { padding-bottom: 16px; margin-bottom: 18px; }
 .dash-cf-summary { min-height: 18px; }
 .dash-section { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .dash-section > * { min-width: 0; margin-top: 0 !important; margin-bottom: 0 !important; }
-.dash-section-title { margin: 0; font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif; font-size: 16px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+.dash-section-title { margin: 0; font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif; font-size: 16px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
 .dash-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .dash-pace-card, .dash-recent-card { min-width: 0; }
 .dash-pace-card { padding: 20px; }
@@ -960,7 +991,7 @@ body[data-dashboard] .dash-summary-grid {
 .dash-hero-chip { font-size: 12px; font-weight: 500; color: var(--ink); padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.62); white-space: nowrap; }
 .dash-hero-figure { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
 .dash-hero-balance {
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   font-size: clamp(34px, 4.2vw, 52px); line-height: 1.02; font-weight: 600;
   letter-spacing: -0.03em; color: var(--ink); overflow-wrap: anywhere;
 }
@@ -981,7 +1012,7 @@ body[data-dashboard] .dash-summary-grid {
 .dash-mini-period { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .dash-mini-figure {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px;
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   font-size: clamp(26px, 2.6vw, 34px); line-height: 1.08; font-weight: 600;
   letter-spacing: -0.02em; min-width: 0; overflow-wrap: anywhere;
 }
@@ -1028,7 +1059,7 @@ body[data-dashboard] .dash-cashflow { padding: 22px; min-width: 0; }
 .dash-goal-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .dash-goal-label { font-size: 13px; font-weight: 600; color: #F7F7F4; }
 .dash-goal-figure {
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   font-size: clamp(28px, 3vw, 36px); line-height: 1.05; font-weight: 600;
   letter-spacing: -0.02em; color: #FFFFFF; overflow-wrap: anywhere;
 }
@@ -1045,7 +1076,7 @@ body[data-dashboard] .dash-cashflow { padding: 22px; min-width: 0; }
 .dash-goal-feature .dash-ring-track { stroke: rgba(255, 255, 255, 0.18); stroke-width: 9; }
 .dash-goal-feature .dash-ring-fill { stroke: #FFFFFF; stroke-width: 9; }
 .dash-goal-feature .dash-ring-fill.is-over { stroke: #F08A6B; }
-.dash-goal-feature .dash-pace-ring-pct { font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif; font-size: 16px; line-height: 1.1; font-weight: 600; color: #FFFFFF; }
+.dash-goal-feature .dash-pace-ring-pct { font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif; font-size: 16px; line-height: 1.1; font-weight: 600; color: #FFFFFF; }
 .dash-goal-feature .dash-pace-ring-center .muted { color: rgba(255, 255, 255, 0.74); }
 .dash-cat-list { display: flex; flex-direction: column; gap: 14px; }
 .dash-cat-track { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
@@ -1232,7 +1263,7 @@ body[data-dashboard] .dash-recent-table .tl-meta {
 .dashboard-hero > * { position: relative; }
 .dashboard-hero .dashboard-total { line-height: 1; margin: 8px 0 0; }
 .dashboard-hero .dashboard-budget {
-  color: var(--muted); font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  color: var(--muted); font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   font-style: normal; margin-left: 8px;
 }
 .dashboard-hero .dashboard-context {
@@ -1328,7 +1359,7 @@ body[data-dashboard] .dash-recent-table .tl-meta {
   background: var(--ink);
   color: var(--bg);
   padding: 13px 22px; border-radius: 999px;
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;  font-size: 16px;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;  font-size: 16px;
   animation: toastIn var(--dur-slow) cubic-bezier(0.22, 1, 0.36, 1);
   display: flex; align-items: center; gap: 14px;
   box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,0.15);
@@ -1336,7 +1367,7 @@ body[data-dashboard] .dash-recent-table .tl-meta {
 }
 .toast:hover { transform: translateY(-2px); box-shadow: var(--shadow-xl); }
 .toast .toast-undo {
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   font-style: normal; font-size: 12px;
   color: var(--accent); cursor: pointer; font-weight: 700;
   white-space: nowrap; padding: 3px 10px;
@@ -2293,6 +2324,28 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
   body { background: white; color: black; background-image: none; }
   body::before, body::after { display: none; }
   .card { border: 1px solid #ddd; box-shadow: none; }
+  /* Every route prints as the page, not the app: the sticky header, tab bar,
+     sidebar, pinned date bar and overlays are screen chrome. They used to be
+     hidden only for the History screen's Print button (body.printing-history)
+     and the year-in-review sheet, so printing from the dashboard, Insights,
+     Balances, Add or Tesco Pay kept the header and its 127px band on paper.
+     These rules apply to every route, including a browser Ctrl+P that never
+     sets the printing- class. The History-only row formatting below keeps
+     its class contract. */
+  .app-header,
+  .bottom-tab-bar,
+  .dash-sidebar,
+  .tlc,
+  .skip-link,
+  .toast-host,
+  #splash,
+  .menu-backdrop,
+  .no-print,
+  .dash-hero-glow { display: none !important; }
+  .dash-layout { display: block !important; }
+  .page-main { min-width: 0; }
+  button, input { display: none !important; }
+  .card { overflow: visible !important; }
   /* The year-in-review sheet is the only thing this app prints. The class is
      set for the duration of window.print() (and cleared on afterprint), so a
      print from anywhere else still prints the page as it always did. */
@@ -2404,11 +2457,11 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
   padding: 30px;
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   box-shadow: var(--shadow-xl);
 }
 .swal-title {
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   font-weight: 600;
   font-size: 24px;
   color: var(--ink);
@@ -2436,7 +2489,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 8px 12px;
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   font-size: 12px; line-height: 1.45;
   box-shadow: var(--shadow-md);
 }
@@ -2473,7 +2526,7 @@ body .flatpickr-calendar {
   border: 1px solid var(--line);
   border-radius: 16px;
   box-shadow: var(--shadow-xl);
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
 }
 body .flatpickr-calendar.arrowTop:before { border-bottom-color: var(--line); }
 body .flatpickr-calendar.arrowTop:after { border-bottom-color: var(--card); }
@@ -3058,7 +3111,7 @@ p, li, .muted { text-wrap: pretty; }
    cell's figure sat a line lower than its neighbours'. */
 .tesco-stat { display: flex; flex-direction: column; }
 .tesco-stat-value {
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   font-size: 20px; font-weight: 600; letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums; margin-top: 2px;
 }
@@ -3110,7 +3163,7 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-weekno::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .tesco-weekno { -moz-appearance: textfield; appearance: textfield; }
 .tesco-week-gross {
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif; font-weight: 600; font-size: 15px;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif; font-weight: 600; font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 .tesco-shiftlist { margin-top: 8px; display: flex; flex-direction: column; }
@@ -3121,6 +3174,14 @@ p, li, .muted { text-wrap: pretty; }
   cursor: pointer;
 }
 .tesco-shiftrow:last-child { border-bottom: none; }
+/* Both whole-row buttons (the balance row and the shift row) take focus
+   themselves; the ring stays inside the row so the card padding does not clip it. */
+.balance-editor-row[role="button"]:focus-visible,
+.tesco-shiftrow:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius);
+}
 .tesco-shift-day { width: 30px; color: var(--muted); }
 .tesco-shift-time { font-variant-numeric: tabular-nums; min-width: 92px; }
 /* The row's tail - the shift's gross and its two buttons - as one group: day +
@@ -3375,7 +3436,7 @@ p, li, .muted { text-wrap: pretty; }
 
 /* Card titles come from the type scale, not from a small caps label. */
 .card-title {
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   font-size: 17px;
   line-height: 1.25;
   font-weight: 600;
@@ -3383,7 +3444,7 @@ p, li, .muted { text-wrap: pretty; }
   color: var(--ink);
 }
 .card-title-sm {
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.3;
   font-weight: 600;
