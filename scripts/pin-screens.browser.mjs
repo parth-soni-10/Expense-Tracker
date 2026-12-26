@@ -124,8 +124,8 @@ const kindOf = e => (e.type === 'note' ? 'note' : (e.type === 'transfer' || e.tr
 const typeCount = kind => entries.filter(e => kindOf(e) === kind).length;
 const tombstone = fixture.settings.deletedEntryIds?.[0];
 
-const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY',
-  'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+  'August', 'September', 'October', 'November', 'December'];
 /* Pin the clock inside the fixture's month: one day after its newest entry, or
    on that entry when it is already the month's last day. */
 const latestDate = entries.map(e => e.date).sort().at(-1);
@@ -275,6 +275,9 @@ try {
   await page.locator('input[aria-label="PIN"]').fill(PIN);
   await page.locator('.pin-lock').waitFor({ state: 'detached', timeout: 15000 });
   await page.locator('.net-worth-head .display-num').waitFor({ timeout: 15000 });
+  /* The figure counts up to its value; wait for it to come to rest so the
+     assertion below reads the settled figure, not a frame of the count. */
+  await page.waitForFunction(m => document.querySelector('.net-worth-head .display-num')?.innerText.trim() === m, money(netWorth), { timeout: 8000 });
 
   const appText = async () => (await page.locator('#app').innerText()).replace(/\s+/g, ' ').trim();
   const openScreen = async (hash, marker) => {
@@ -283,15 +286,18 @@ try {
   };
 
   /* 3. Dashboard - the figures the document holds, in the fixture's month. */
+  /* The summary figures count up to their values; let them settle before
+     reading the screen, or a check can catch a frame of the count. */
+  await page.waitForFunction(([m, v]) => (document.querySelector('#app')?.innerText || '').replace(/\s+/g, ' ').includes(`Income ${m} ${v}`), [expectedMonth, money(income)], { timeout: 8000 });
   const dash = await appText();
   equal("net worth is the document's net worth", (await page.locator('.net-worth-head .display-num').innerText()).trim(), money(netWorth));
   includes("the dashboard is in the fixture's month", dash, expectedMonth);
-  includes("budget spent is the month's spending, of the stored budget", dash, `${money(spend)}/ ${money(budget)}`);
-  includes("the ledger count is the document's entry count", dash, `${entries.length} ENTRIES LOGGED`);
-  includes("income is the month's non-transfer credits", dash, `Income ${money(income)}`);
-  const net = spend - income; /* the app prints the balance as signed money */
-  const signed = n => `${n < 0 ? MINUS : n > 0 ? '+' : ''}${money(Math.abs(n))}`;
-  includes('net is spending minus income', dash, `Net ${signed(net)}`);
+  includes("budget spent is the month's spending, of the stored budget", dash, `${money(spend)} / ${money(budget)}`);
+  includes("the ledger count is the document's entry count", dash, `${entries.length} entries stored locally`);
+  includes("income is the month's non-transfer credits", dash, `Income ${expectedMonth} ${money(income)}`);
+  includes("expense is the month's non-transfer spending", dash, `Expense ${expectedMonth} ${money(spend)}`);
+  includes("the number of income entries is the month's non-transfer credits", dash,
+    `${entries.filter(e => e.type === 'credit' && !e.transferId).length} income entries this month`);
   includes('paper vouchers are the stored count', dash, `Vouchers ${money(vouchers)}`);
   includes('the leading category total is on the dashboard', dash, money(topCategory[1]));
 
@@ -304,7 +310,7 @@ try {
   equal('one pulse card mounts', await pulse.count(), 1);
   const pulseText = (await pulse.innerText()).replace(/\s+/g, ' ').trim();
   check("the pulse card's spent figure is the month's spending",
-    pulseText.includes(`SPENT\u24be ${money(spend)}`) && /RUNWAY\u24be \d+ days/.test(pulseText),
+    pulseText.includes(`Spent ${money(spend)}`) && /Runway \d+ days/.test(pulseText),
     `got ${JSON.stringify(pulseText.slice(0, 220))}, expected ${money(spend)} spent and a runway in whole days`);
   includes('the by-category card measures a funded category against its own target',
     dash, `of ${money(fundedBudgets[0][1])}`);
@@ -345,7 +351,7 @@ try {
   includes('the transfer in credits the receiving account', histText, `+${money(transfers.find(e => e.type === 'credit').amount)}`);
 
   /* 5. Balances - each account's running total, and nothing about a checkpoint. */
-  await openScreen('#balances', 'ACCOUNT BALANCES');
+  await openScreen('#balances', 'Account balances');
   const balanceRows = await page.evaluate(() => [...document.querySelectorAll('.balance-editor-row')]
     .map(el => el.textContent.replace(/\s+/g, ' ').trim()));
   const balanceRow = label => balanceRows.find(text => text.startsWith(label)) || '';
@@ -372,24 +378,24 @@ try {
   includes('paper vouchers are on the balances screen', await appText(), money(vouchers));
 
   /* 6. Insights - the month's totals from the same entries. */
-  await openScreen('#insights', 'THE SHORT VERSION');
+  await openScreen('#insights', 'You spent');
   const insights = await appText();
   const led = /led by (.+?) at €([\d,]+\.\d{2})/.exec(insights);
   check("insights names the month's spend and its leading category",
     !!led && Number(led[2].replace(/,/g, '')) === topCategory[1] && insights.includes(`You spent ${money(spend)} in this range`),
     `got ${JSON.stringify(led ? led[0] : insights.slice(0, 160))}, expected the leading total ${money(topCategory[1])}`);
-  includes('insights counts the spending entries', insights, `SPENDING ENTRIES ${entries.filter(e => e.type === 'expense' && !e.transferId).length}`);
-  includes("insights totals the month's spend", insights, `BY CATEGORY ${money(spend)} spent`);
+  includes('insights counts the spending entries', insights, `Spending entries ${entries.filter(e => e.type === 'expense' && !e.transferId).length}`);
+  includes("insights totals the month's spend", insights, `By category ${money(spend)} spent`);
 
   /* 7. Tesco - the shift the document stores. */
-  await openScreen('#tesco', 'HOURS THIS MONTH');
+  await openScreen('#tesco', 'Holiday hours');
   const tesco = await appText();
   const shift = fixture.tesco?.shifts?.[0];
   if (shift) includes('the Tesco shift is on its week', tesco, `${shift.start}`);
   includes('the Tesco screen reads the stored shift end', tesco, `${shift.end.replace('-', '\u2013')}`);
 
   /* 8. Add - the document's custom category and method reach the form. */
-  await openScreen('#add', 'QUICK CAPTURE');
+  await openScreen('#add', 'From a photo');
   const customCategory = fixture.settings.customCategories?.[0];
   const customMethod = fixture.settings.customMethods?.[0];
   if (customCategory) equal(`the custom category "${customCategory.label}" is offered`, await page.locator('.pill-cat', { hasText: customCategory.label }).count(), 1);

@@ -362,6 +362,10 @@ ok('a split slice prints as a plain label instead of an empty Method cell',
 ok('the printed History hides the desktop sidebar and the pinned date bar',
   /body\.printing-history \.dash-sidebar,\s*body\.printing-history \.tlc,/.test(css)
   && /body\.printing-history \.dash-layout \{ display: block !important; \}/.test(css), true);
+ok('every route prints without the sticky header and the rest of the chrome',
+  /@media print \{[\s\S]*?\.app-header,\s*\.bottom-tab-bar,\s*\.dash-sidebar,\s*\.tlc,\s*\.skip-link,\s*\.toast-host,\s*#splash,\s*\.menu-backdrop,\s*\.no-print,\s*\.dash-hero-glow \{ display: none !important; \}/.test(css)
+  && /@media print \{[\s\S]*?\.dash-layout \{ display: block !important; \}\s*\.page-main \{ min-width: 0; \}/.test(css)
+  && /@media print \{[\s\S]*?button, input \{ display: none !important; \}/.test(css), true);
 ok('the wide history row drops its 1,304px floor beside the sidebar',
   /@media \(min-width: 1700px\) \{\s*body\[data-sidebar\]\[data-wide\] \.history-row,\s*body\[data-sidebar\]\[data-wide\] \.history-head-row \{[^}]*min-width:\s*0;/.test(css), true);
 ok('a long unbroken description wraps inside its History cell',

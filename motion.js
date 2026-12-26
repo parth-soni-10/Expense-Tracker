@@ -25,6 +25,14 @@ export function prefersReducedMotion() {
    that wait used to be the browser's whole fallback budget. */
 export const VT_BUDGET = 90;
 
+/* The transition currently running, so a second route change during it can stop
+   it first. Leaving the old one live made the browser throw "Transition was
+   skipped. New ViewTransition started" on a quick back/forward or two route
+   taps - an uncaught error that the shell's error listener saved under
+   cents-last-error. Skipping the old transition explicitly is the browser's own
+   contract for starting a new one. */
+let activeTransition = null;
+
 /** Run an update inside a View Transition when the browser supports it,
  *  with an instant fallback when it does not or motion is reduced. */
 export function withViewTransition(update, fallback) {
@@ -40,14 +48,22 @@ export function withViewTransition(update, fallback) {
     update();
   };
   try {
+    if (activeTransition) {
+      try { activeTransition.skipTransition(); } catch (e) { /* already done */ }
+      activeTransition = null;
+    }
     const transition = document.startViewTransition(runOnce);
+    activeTransition = transition;
     const timer = setTimeout(() => {
       if (ran) return;
       // No frame was captured inside the budget: update now and skip.
       try { transition.skipTransition(); } catch (e) { /* nothing to skip */ }
       runOnce();
     }, VT_BUDGET);
-    const clear = () => clearTimeout(timer);
+    const clear = () => {
+      clearTimeout(timer);
+      if (activeTransition === transition) activeTransition = null;
+    };
     if (transition && transition.finished && typeof transition.finished.then === 'function') {
       transition.finished.then(clear, clear);
     } else {

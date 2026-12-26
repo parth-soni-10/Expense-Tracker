@@ -941,7 +941,7 @@ function showPrivacyCover() {
     id: 'privacy-cover',
     'aria-hidden': 'true',
     style: 'position:fixed;inset:0;z-index:100000;background:var(--bg, #F5F5F2);display:flex;align-items:center;justify-content:center;pointer-events:none;',
-  }, $('span', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-size:20px;letter-spacing:-0.02em;color:var(--muted, #6E6E67);' }, 'cents.'));
+  }, $('span', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-size:20px;letter-spacing:-0.02em;color:var(--muted, #6E6E67);' }, 'cents.'));
   document.body.appendChild(privacyCover);
 }
 function hidePrivacyCover() {
@@ -2701,7 +2701,15 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
   // dashboard's read-only rows are whole-row links to Balances.
   const rowStyle = `display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;${indent ? `padding-left:${isNarrow() ? '26px' : '32px'};` : ''}border-bottom:1px solid var(--line);font-size:13px;${editable ? '' : 'text-decoration:none;color:inherit;'}`;
   const row = editable
-    ? $('div', { class: 'balance-editor-row', style: rowStyle, onClick: (ev) => { if (mode || ev.target.closest('button, a, input, select, label')) return; mode = 'balance'; draw(); } })
+    ? $('div', {
+        class: 'balance-editor-row', style: rowStyle, role: 'button', tabindex: '0',
+        'aria-label': `Edit balance for ${label}`,
+        onClick: (ev) => { if (mode || ev.target.closest('button, a, input, select, label')) return; mode = 'balance'; draw(); },
+        onKeydown: (ev) => {
+          if (ev.target !== ev.currentTarget) return;
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); if (mode) return; mode = 'balance'; draw(); }
+        },
+      })
     : $('a', { href: '#balances', class: 'balance-editor-row', style: rowStyle });
   const isGiftCard = GIFT_CARD_IDS.includes(methodId);
   const outLabel = isGiftCard ? 'Spend' : 'Withdraw';
@@ -2773,14 +2781,15 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
         toast(`${cardName} balance set to ${fmt(target)}.`);
         render();
       }
-      balanceInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); saveBalance(); } if (ev.key === 'Escape') { mode = null; draw(); } });
+      const closeEditor = () => { mode = null; draw(); queueMicrotask(() => { if (row.isConnected) row.focus({ preventScroll: true }); }); };
+      balanceInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); saveBalance(); } if (ev.key === 'Escape') { closeEditor(); } });
       row.append(
         $('div', { style: 'flex:1 1 100%;display:flex;flex-direction:column;gap:8px;min-width:0;' },
           $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;min-width:0;' },
             $('span', { style: 'font-weight:500;white-space:nowrap;' }, label),
             $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;' },
               balanceInput, saveBtn,
-              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:12px;', onClick: () => { mode = null; draw(); } }, 'Cancel'),
+              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:12px;', onClick: closeEditor }, 'Cancel'),
             ),
           ),
           $('div', { class: 'muted balance-editor-help', style: 'font-size:12px;line-height:1.35;' }, `Corrects this balance to the figure you type. The difference from ${fmt(current)} is recorded as one entry dated today.`),
@@ -3482,7 +3491,7 @@ function openGiftCardHistoryModal(methodId) {
 
   // Header
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;' },
-    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;' }, `${cardName}`),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:24px;' }, `${cardName}`),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
 
@@ -4342,7 +4351,7 @@ function openTescoFillModal(prefillDate, unpaidThursdays) {
   const amtInput = $('input', { type: 'text', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Amount', autocomplete: 'off', onInput: (e) => data.amount = e.target.value });
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;' },
-    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:22px;' }, 'Tesco pay amount'),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:22px;' }, 'Tesco pay amount'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   modal.appendChild($('div', { style: 'margin-bottom:20px;' },
@@ -4684,7 +4693,7 @@ function openDuplicateConfirm(entry, dup, onConfirm) {
   const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); };
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
-  modal.appendChild($('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin-bottom:8px;' }, 'Possible duplicate'));
+  modal.appendChild($('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:24px;margin-bottom:8px;' }, 'Possible duplicate'));
   modal.appendChild($('p', { class: 'muted', style: 'font-size:13px;line-height:1.5;margin-bottom:20px;' },
     `You already have “${dup.details}” - ${fmt(dup.amount)} on ${friendlyDate(dup.date)}. Add this one anyway?`));
   modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;' },
@@ -5273,16 +5282,23 @@ function duplicateGroups(entries = state.entries) {
 
 function accountBalanceHistory() {
   const methods = METHODS.filter(m => ACCOUNT_METHOD_IDS.includes(m.id));
-  const monthKeys = [...new Set(state.entries.map(e => monthKey(e.date)))];
-  const current = monthKey(today());
+  const todayKey = today();
+  const current = monthKey(todayKey);
+  // History is what the balance was, not what it might become: a future-dated
+  // entry is not counted, and a future month is not a point on the chart. The
+  // current month is read as of today rather than projected to month-end - a
+  // month-end figure that silently included tomorrow's rent read as history.
+  const monthKeys = [...new Set(state.entries.filter(e => e.date <= todayKey).map(e => monthKey(e.date)))];
   if (!monthKeys.includes(current)) monthKeys.push(current);
   monthKeys.sort((a, b) => a.localeCompare(b));
-  if (!monthKeys.length) return { methods, points: [] };
   const points = monthKeys.map(key => {
-    const monthEnd = `${key}-${String(daysInMonth(key)).padStart(2, '0')}`;
+    const isCurrent = key === current;
+    const asOf = isCurrent ? todayKey : `${key}-${String(daysInMonth(key)).padStart(2, '0')}`;
     return {
       key,
-      balances: Object.fromEntries(methods.map(method => [method.id, balanceAt(method.id, monthEnd)])),
+      asOf,
+      current: isCurrent,
+      balances: Object.fromEntries(methods.map(method => [method.id, balanceAt(method.id, asOf)])),
     };
   });
   return { methods, points };
@@ -5613,7 +5629,7 @@ function renderHeader() {
   return $('header', { class: 'app-header', 'aria-label': 'App header' },
     $('div', { class: 'logo' },
       $('div', { class: 'mark' }, $('span', { class: 'mark-icon', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 6.5A7 7 0 1 0 17 17.5"/><line x1="2.5" y1="8" x2="12" y2="8"/><line x1="2.5" y1="16" x2="12" y2="16"/></svg>' })),
-      $('a', { href: '#dashboard', class: 'logo-wordmark', style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-size:30px;letter-spacing:-0.03em;' }, 'cents.'),
+      $('a', { href: '#dashboard', class: 'logo-wordmark', style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-size:30px;letter-spacing:-0.03em;' }, 'cents.'),
     ),
     $('nav', { class: 'nav', 'aria-label': 'Primary', 'data-gooey-nav': '', style: locked ? 'display:none;' : '' },
       ...ROUTES.map(r => $('a', { href: `#${r}`, class: 'nav-link', 'aria-current': r === route ? 'page' : null },
@@ -5621,7 +5637,7 @@ function renderHeader() {
         titleFor(r))),
     ),
     $('div', { class: 'header-actions', style: locked ? 'display:none;' : '' },
-      $('span', { id: 'sync-indicator', style: 'display:inline-flex;align-items:center;gap:7px;font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-size:14px;color:var(--muted);' }),
+      $('span', { id: 'sync-indicator', style: 'display:inline-flex;align-items:center;gap:7px;font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-size:14px;color:var(--muted);' }),
       $('button', { type: 'button', id: 'refresh-button', class: 'refresh-trigger', title: 'Refresh', 'aria-label': 'Refresh data and check for updates', onClick: manualRefresh }, iconSpan('refresh', 'sm')),
       $('span', { class: 'header-notif', id: 'header-notif' }, notificationTrigger()),
       $('button', { type: 'button', class: 'menu-trigger', title: 'Menu', 'aria-label': 'Open menu', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onClick: toggleAppMenu },
@@ -6704,7 +6720,7 @@ function openStatInfo(label, hint, opener) {
   document.addEventListener('keydown', onEsc, true);
   modal.append(
     $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;' },
-      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:22px;line-height:1.25;margin:0;' }, label),
+      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:22px;line-height:1.25;margin:0;' }, label),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ),
     $('p', { class: 'muted', style: 'font-size:14px;line-height:1.6;margin:0;overflow-wrap:anywhere;' }, hint),
@@ -6963,7 +6979,7 @@ function openMethodManager() {
   modal.append(
     $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;' },
       $('div', null,
-        $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Payment methods'),
+        $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Payment methods'),
         $('div', { class: 'muted', style: 'font-size:12px;margin-top:4px;line-height:1.45;' },
           'What the entry form offers and what the Balances screen lists. Removing a method hides it from the entry form; accounts and gift cards also leave Balances. Records you already saved keep it.'),
       ),
@@ -7066,7 +7082,7 @@ function openRecurringManager() {
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-shrink:0;' },
     $('div', { style: 'display:flex;align-items:center;gap:10px;' },
-      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, 'Recurring'),
+      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:26px;' }, 'Recurring'),
       countEl,
     ),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
@@ -7170,7 +7186,7 @@ function openNewRecurring(existing = null, onClosed = null) {
   }
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;' },
-    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, existing ? 'Edit recurring' : 'New recurring'),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:26px;' }, existing ? 'Edit recurring' : 'New recurring'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   modal.appendChild(typeTabs);
@@ -7288,7 +7304,7 @@ function openCashEditor() {
   });
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
-    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, 'Cash breakdown'),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:26px;' }, 'Cash breakdown'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   const coinList = $('div', { style: 'display:flex;flex-direction:column;margin-bottom:12px;' }, ...rows);
@@ -7405,7 +7421,7 @@ function openSettings() {
     $('span', null, label), ...content);
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
-    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, 'Settings'),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:26px;' }, 'Settings'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:16px;' },
@@ -7636,7 +7652,7 @@ function openVoucherEditor() {
   );
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
-    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, 'Tesco paper vouchers'),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:26px;' }, 'Tesco paper vouchers'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-bottom:12px;' },
@@ -7936,7 +7952,7 @@ function openEdit(id) {
   let formNode;
   const formContainer = $('div');
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;' },
-    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:26px;' }, 'Edit entry'),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:26px;' }, 'Edit entry'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   formNode = formView({
@@ -8066,7 +8082,7 @@ function openLegEditor(leg) {
   modal.append(
     $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;' },
       $('div', null,
-        $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Edit slice'),
+        $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Edit slice'),
         $('div', { class: 'muted', style: 'font-size:12px;' }, 'Adjust just this part of the split. Undoable.'),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
@@ -8138,7 +8154,7 @@ function openSplitEditor(legs) {
   modal.append(
     $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;' },
       $('div', null,
-        $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin:0;' }, isCredit ? 'Split income' : 'Split payment'),
+        $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:24px;margin:0;' }, isCredit ? 'Split income' : 'Split payment'),
         $('div', { class: 'muted', style: 'font-size:12px;' }, 'Pay across several methods at once. Undoable.'),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
@@ -8261,7 +8277,7 @@ function openSyncSettings() {
     const status = syncStatus();
 
     modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;' },
-      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:28px;' }, 'Sync'),
+      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:28px;' }, 'Sync'),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ));
 
@@ -8271,7 +8287,7 @@ function openSyncSettings() {
         : 'Sync is off. Paste your password and save.',
     ));
     if (s.lastError) {
-      modal.appendChild($('p', { style: 'font-size:13px;color:var(--negative);margin:0 0 18px;font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;' }, 'Last error: ', s.lastError));
+      modal.appendChild($('p', { style: 'font-size:13px;color:var(--negative);margin:0 0 18px;font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;' }, 'Last error: ', s.lastError));
     }
     // The merge rule, said where a person setting sync up will read it.
     modal.appendChild($('p', { class: 'muted', style: 'font-size:12px;line-height:1.45;margin:0 0 18px;' },
@@ -8439,7 +8455,7 @@ function openSyncSettings() {
       }
 
       modal.appendChild($('div', { style: 'margin-top:24px;padding-top:18px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;' },
-        $('span', { class: 'muted', style: 'font-size:12px;font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;' }, 'Disconnect to wipe sync settings from this device.'),
+        $('span', { class: 'muted', style: 'font-size:12px;font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;' }, 'Disconnect to wipe sync settings from this device.'),
         $('button', { type: 'button', class: 'btn btn-danger', onClick: () => {
           // Stop queued automatic pushes before removing credentials. A pending
           // timer must not revive a disconnected sync if the user reconnects
@@ -8944,7 +8960,7 @@ function openNotifications() {
   modal.append(
     $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px;' },
       $('div', null,
-        $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Notifications'),
+        $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Notifications'),
         sub,
       ),
       $('div', { style: 'display:flex;gap:12px;flex-shrink:0;' },

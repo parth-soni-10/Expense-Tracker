@@ -2301,7 +2301,15 @@ export function screenTesco(ctx) {
       ? `${s.start}–${s.end}${isOvernight(parseHM(s.start), parseHM(s.end)) ? '+1' : ''}`
       : 'week off';
 
-    const row = $('div', { class: 'tesco-shiftrow', onClick: (ev) => { if (ev.target.closest('button, a, input, select, label')) return; openShiftEditor(s.id); } },
+    const row = $('div', {
+      class: 'tesco-shiftrow', role: 'button', tabindex: '0',
+      'aria-label': `Open shift ${prettyDate(s.date)} ${times}${s.manager ? ', manager pay' : ''}`,
+      onClick: (ev) => { if (ev.target.closest('button, a, input, select, label')) return; openShiftEditor(s.id); },
+      onKeydown: (ev) => {
+        if (ev.target !== ev.currentTarget) return;
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openShiftEditor(s.id); }
+      },
+    },
       $('span', { class: 'tesco-shift-day' }, weekdayShort(s.date)),
       $('span', { class: 'tesco-shift-time' }, times),
       // Badge the *computed* rate type: a Sunday shift is special even when the

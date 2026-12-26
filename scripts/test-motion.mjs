@@ -236,7 +236,7 @@ ok('one token block at the top defines type, spacing, radius, colour and motion'
   /Design tokens - type, spacing, radius, colour and motion/.test(css)
   && /--text-base: 15px/.test(css) && /--space-4: 16px/.test(css)
   && /--radius-card: 8px/.test(css) && /--accent: #157A4A/.test(css)
-  && /--dur-reveal: 0\.5s/.test(css), true);
+  && /--dur-reveal: 0\.25s/.test(css) && /--dur-grow: 0\.25s/.test(css), true);
 ok('no previously scattered transition timing is left as a raw duration',
   (() => {
     const decls = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|[;{\s])(?:transition|animation)[^:]*:\s*([^;}]+)/g)].map(m => m[1]);

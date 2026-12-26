@@ -167,6 +167,39 @@ if (strays.length) {
 }
 fails.push(['no declaration sits outside a rule', strays, []]);
 
+/* ── 5. font fallbacks cover the phones and desktops the first face misses ──
+   Space Grotesk Fallback lists Windows and Apple local faces only. Android
+   ships Roboto and Linux ships DejaVu Sans; with no metric-matched face for
+   those, the swap from system-ui to Space Grotesk moved the dashboard's
+   hero and cards (0.061 CLS on a real phone). Pin the three fallback faces
+   with their size-adjust/ascent/descent overrides and that every font stack
+   uses them before system-ui. */
+const fontProblems = [];
+const faceBlock = (name) => {
+  const at = css.indexOf(`font-family: '${name}';`);
+  return at < 0 ? '' : css.slice(Math.max(0, css.lastIndexOf('@font-face', at)), css.indexOf('}', at) + 1);
+};
+for (const [name, local, adjust] of [
+  ['Space Grotesk Fallback Roboto', "local('Roboto')", '109.7%'],
+  ['Space Grotesk Fallback DejaVu', "local('DejaVu Sans')", '96.8%'],
+]) {
+  const block = faceBlock(name);
+  if (!block.includes(local) || !block.includes(`size-adjust: ${adjust};`)
+    || !/ascent-override: [\d.]+%;/.test(block) || !/descent-override: [\d.]+%;/.test(block)) {
+    fontProblems.push(`${name} is missing its local face (${local}) or metric overrides`);
+  }
+}
+const stackNeedle = "'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui";
+if (!css.includes(stackNeedle)) fontProblems.push('styles.css has no font stack that reaches both new fallback faces before system-ui');
+if (/font-family:\s*'Space Grotesk', 'Space Grotesk Fallback', system-ui/.test(css)) {
+  fontProblems.push("a styles.css font stack still stops at the Windows/Apple fallback and falls through to unadjusted system-ui");
+}
+const appMatches = read('app.js').match(/"Space Grotesk","Space Grotesk Fallback",/g) || [];
+const appCovered = read('app.js').match(/"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif/g) || [];
+if (appMatches.length !== appCovered.length) fontProblems.push('an app.js inline Space Grotesk stack skips the Roboto/DejaVu fallback faces');
+if (fontProblems.length) problems.push(`font fallback faces:\n    ${fontProblems.join('\n    ')}`);
+fails.push(['Roboto and DejaVu fallback faces cover stacks the first face misses', fontProblems, []]);
+
 /* ── report ────────────────────────────────────────────────────────────────── */
 
 let pass = 0;
