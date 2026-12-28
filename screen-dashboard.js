@@ -1114,7 +1114,7 @@ export function screenDashboard() {
     ),
     $('div', { class: 'dash-pace-ring-center' },
       $('div', { class: 'dash-pace-ring-pct display-num countup', 'data-countup-key': 'dash-pace-pct' }, pace.hasBudget ? `${leftPctRounded}%` : '—'),
-      $('div', { class: 'muted', style: 'font-size:12px;' }, pace.hasBudget ? 'of budget' : 'No budget'),
+      $('div', { class: 'muted' }, pace.hasBudget ? 'of budget' : 'No budget'),
     ),
   );
   const paceLead = pace.hasBudget
