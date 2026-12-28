@@ -2738,6 +2738,11 @@ function balanceAt(methodId, targetDate = today()) {
   return balanceAtForEntries(state.entries, methodId, targetDate);
 }
 
+// A balance editor that saves through a full `render()` asks for focus after
+// the repaint: the row that was used is replaced with the fresh screen, so
+// `_render` reads this once the new screen is mounted. Null means no request.
+let pendingBalanceFocus = null;
+
 function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secondary = '', secondaryHint = '', editable = false, canLoad = false, indent = false, startInLoad = false } = {}) {
   // An editable row opens the balance editor from anywhere on the row; the
   // dashboard's read-only rows are whole-row links to Balances.
@@ -2745,11 +2750,12 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
   const row = editable
     ? $('div', {
         class: 'balance-editor-row', style: rowStyle, role: 'button', tabindex: '0',
+        'data-balance-method': methodId,
         'aria-label': `Edit balance for ${label}`,
-        onClick: (ev) => { if (mode || ev.target.closest('button, a, input, select, label')) return; mode = 'balance'; draw(); },
+        onClick: (ev) => { if (mode || ev.target.closest('button, a, input, select, label')) return; opener = { button: null }; mode = 'balance'; draw(); },
         onKeydown: (ev) => {
           if (ev.target !== ev.currentTarget) return;
-          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); if (mode) return; mode = 'balance'; draw(); }
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); if (mode) return; opener = { button: null }; mode = 'balance'; draw(); }
         },
       })
     : $('a', { href: '#balances', class: 'balance-editor-row', style: rowStyle });
@@ -2762,6 +2768,22 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
   // inside one editor; it is two buttons on the row now, so the editor opens
   // already facing the way the reader asked for.
   let mode = startInLoad && (isGiftCard || canLoad) ? 'load' : null;
+  // Which control opened the editor, so closing or saving puts keyboard focus
+  // back on it rather than dropping the reader at the top of the page.
+  // `button` is the opener's aria-label; null means the whole row was used.
+  let opener = null;
+  const focusOpener = () => {
+    if (!row.isConnected) return;
+    const target = opener?.button
+      ? [...row.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === opener.button)
+      : null;
+    (target || row).focus({ preventScroll: true });
+  };
+  const closeEditor = () => {
+    mode = null;
+    draw();
+    queueMicrotask(() => { if (row.isConnected) focusOpener(); });
+  };
   const draw = () => {
     row.innerHTML = '';
     if (mode === 'balance') {
@@ -2795,7 +2817,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
         }
         const cardName = label || methodShort(methodId);
         const delta = roundMoney(target - currentBalance());
-        if (!delta) { mode = null; toast(`${cardName} is already ${fmt(target)}.`); draw(); return; }
+        if (!delta) { toast(`${cardName} is already ${fmt(target)}.`); closeEditor(); return; }
         // One entry cannot hold more than MAX_ENTRY_AMOUNT, and a correction
         // from −1,000,000 to +1,000,000 is a 2,000,000 movement, so it is
         // written as the fewest entries that still add up to the figure typed.
@@ -2820,10 +2842,10 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
           persist();
         }, `${cardName} balance ${fmt(target)}`, entries);
         mode = null;
+        pendingBalanceFocus = { methodId, control: opener?.button || null };
         toast(`${cardName} balance set to ${fmt(target)}.`);
         render();
       }
-      const closeEditor = () => { mode = null; draw(); queueMicrotask(() => { if (row.isConnected) row.focus({ preventScroll: true }); }); };
       balanceInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); saveBalance(); } if (ev.key === 'Escape') { closeEditor(); } });
       row.append(
         $('div', { style: 'flex:1 1 100%;display:flex;flex-direction:column;gap:8px;min-width:0;' },
@@ -2876,6 +2898,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
         persist();
         trackAction(() => { state.entries = state.entries.filter(e => e.id !== eid); tombstoneIds([eid]); persist(); }, `${cardName} ${kind} ${fmt(amt)}`, [loadEntry]);
         mode = null;
+        pendingBalanceFocus = { methodId, control: opener?.button || null };
         toast(isDebit ? `Removed ${fmt(amt)} from ${cardName}.` : `Loaded ${fmt(amt)} onto ${cardName}.`);
         render();
       }
@@ -2906,8 +2929,8 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
         syncDirection();
       };
       loadAmount.addEventListener('input', syncLoadSign);
-      loadAmount.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadSave(); } if (ev.key === 'Escape') { mode = null; draw(); } });
-      loadDate.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadSave(); } if (ev.key === 'Escape') { mode = null; draw(); } });
+      loadAmount.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadSave(); } if (ev.key === 'Escape') closeEditor(); });
+      loadDate.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadSave(); } if (ev.key === 'Escape') closeEditor(); });
       syncDirection();
       row.append(
         $('div', { style: 'flex:1 1 100%;display:flex;flex-direction:column;gap:8px;min-width:0;' },
@@ -2918,7 +2941,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
             ),
             $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;' },
               loadAmount, loadDate, saveBtn,
-              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:12px;', onClick: () => { mode = null; draw(); } }, 'Cancel'),
+              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:12px;', onClick: closeEditor }, 'Cancel'),
             ),
           ),
           $('div', { class: 'muted balance-editor-help', style: 'font-size:12px;line-height:1.35;' }, isGiftCard ? 'Tops up this card, or records spend against it.' : 'Adds money to this account, or withdraws from it.'),
@@ -2939,9 +2962,9 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
           $('div', { class: 'display-num', style: `font-size:14px;color:${balance >= 0 ? 'var(--positive)' : 'var(--negative)'};` }, fmt(balance)),
         ),
         editable && (isGiftCard || canLoad) ? $('span', { class: 'balance-row-actions' },
-          $('button', { type: 'button', class: 'btn-link', onClick: () => { mode = 'balance'; draw(); }, 'aria-label': `Edit ${label} balance` }, iconSpan('pencil', 'sm')),
-          $('button', { type: 'button', class: 'btn-link', onClick: () => { mode = 'load'; draw(); }, 'aria-label': `Load ${label}` }, iconSpan('plus', 'sm'), 'Load'),
-          $('button', { type: 'button', class: 'btn-link', onClick: () => { mode = 'out'; draw(); }, 'aria-label': `${outLabel} ${label}` }, iconSpan('minus', 'sm'), outLabel),
+          $('button', { type: 'button', class: 'btn-link', onClick: () => { opener = { button: `Edit ${label} balance` }; mode = 'balance'; draw(); }, 'aria-label': `Edit ${label} balance` }, iconSpan('pencil', 'sm')),
+          $('button', { type: 'button', class: 'btn-link', onClick: () => { opener = { button: `Load ${label}` }; mode = 'load'; draw(); }, 'aria-label': `Load ${label}` }, iconSpan('plus', 'sm'), 'Load'),
+          $('button', { type: 'button', class: 'btn-link', onClick: () => { opener = { button: `${outLabel} ${label}` }; mode = 'out'; draw(); }, 'aria-label': `${outLabel} ${label}` }, iconSpan('minus', 'sm'), outLabel),
           isGiftCard ? $('button', { type: 'button', class: 'btn-link', onClick: () => openGiftCardHistoryModal(methodId), 'aria-label': `${label} history` }, iconSpan('clipboard', 'sm')) : null,
         ) : null,
       ),
@@ -9452,6 +9475,8 @@ function _render() {
   const main = document.getElementById('app');
   if (!main) return;
   const focusedField = captureFocusedField();
+  const pendingFocusTarget = pendingBalanceFocus;
+  pendingBalanceFocus = null;
   // Keep the app mount completely empty while locked. The PIN overlay is
   // deliberately mounted before the first render, so a refresh never paints
   // financial UI behind it or briefly exposes the header/navigation.
@@ -9635,6 +9660,16 @@ function _render() {
   // Rebuilding a same-route screen should not make typing/searching lose focus
   // or move the caret. Newly opened forms still manage their own initial focus.
   if (!routeChanged) restoreFocusedField(focusedField);
+  // A saved balance editor asks for its row control back after the repaint,
+  // by method id, because the old row element was replaced with the screen.
+  if (!routeChanged && pendingFocusTarget) {
+    const targetRow = [...main.querySelectorAll('.balance-editor-row[data-balance-method]')]
+      .find(candidate => candidate.getAttribute('data-balance-method') === pendingFocusTarget.methodId);
+    const targetControl = pendingFocusTarget.control && targetRow
+      ? [...targetRow.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === pendingFocusTarget.control)
+      : null;
+    (targetControl || targetRow)?.focus({ preventScroll: true });
+  }
 
   // Sticky header - register the scroll listener once. The header is rebuilt on
   // every render, so the cached element is refreshed here on each render. The
