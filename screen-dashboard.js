@@ -26,11 +26,8 @@ import {
 import { CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowMax, cashFlowTotals, hasCashFlow, paceState, segmentStep } from './dashboard-data.js';
 
 let cfRo, rApi;
-export function relDash() {
-  if (cfRo) cfRo.disconnect();
-  if (rApi) rApi.destroy();
-  cfRo = rApi = null;
-}
+export function relDash(){if(cfRo)cfRo.disconnect();if(rApi)rApi.destroy();cfRo=rApi=null;}
+if (typeof matchMedia === 'function') matchMedia('(min-width: 1024px)').addEventListener('change', () => render());
 
 // ── Fenris dashboard helpers ────────────────────────────────────────────────
 // Layout and look rebuild Sheikh Shihab's "Fenris" AI finance dashboard concept
@@ -133,6 +130,7 @@ function expenseArea(vals, width = 118, height = 44) {
 let pendingSideJump = null;
 
 export function dashboardSidebar({ budget = 0, spent = 0, route = 'dashboard' } = {}) {
+  if (window.innerWidth < 1024) return null;
   const entryCount = state.entries.length;
   const recurringCount = (Array.isArray(state.settings.recurring) ? state.settings.recurring : []).length;
   const item = (icon, label, el, { count = null, active = false } = {}) => {

@@ -116,11 +116,7 @@ async function swalConfirm({ title, text, confirmButtonText = 'Yes', cancelButto
   return result.isConfirmed;
 }
 
-// Themed date picker. Falls back to the native <input type="date">. The
-// element's own "change" listeners still fire, so existing handlers keep
-// working with or without the library. flatpickr is fetched on first use;
-// the input is usable with the native picker meanwhile and is enhanced in
-// place once the library arrives (re-rendered elements are skipped).
+// Themed date picker; flatpickr loads lazily, native input works meanwhile.
 function wireFlatpickr(el, opts = {}) {
   if (!el) return null;
   if (typeof flatpickr !== 'undefined') return _wireFlatpickrNow(el, opts);
@@ -566,13 +562,26 @@ function closePinOverlay() {
   if (pinOverlay) { pinOverlay.remove(); pinOverlay = null; }
 }
 
-// The post-unlock sequence shared by the PIN path and the biometric path:
-// sync boot and the persisted-undo offer both wait until the lock is open.
+// Post-unlock sequence for the PIN and biometric paths.
+let _vendorsWarm = false;
+function warmModalVendors() {
+  if (_vendorsWarm || document.hidden) return;
+  _vendorsWarm = true;
+  const c = navigator.connection;
+  if (c && (c.saveData || /2g$/.test(c.effectiveType || ''))) return;
+  loadVendor('flatpickr', { js: 'vendor/flatpickr.min.js', css: 'vendor/flatpickr.min.css' }).catch(() => {});
+  loadVendor('tabbable', { js: 'vendor/tabbable.umd.min.js' }).then(() => loadVendor('focus-trap', { js: 'vendor/focus-trap.umd.min.js' })).catch(() => {});
+}
+function warmModalVendorsSoon() {
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warmModalVendors, { timeout: 200 });
+  else setTimeout(warmModalVendors, 150);
+}
 function completeUnlock() {
   pinUnlocked = true;
   pinFailures.length = 0;   // a correct PIN is the end of a guessing run
   closePinOverlay();
   render();
+  warmModalVendorsSoon();
   startInitSync();
   offerPersistedUndo();
   flushNotices();
@@ -1132,15 +1141,8 @@ window.addEventListener('popstate', () => {
   if (!closeTopBackSurface()) backDepth++; // nothing to close: not our press to spend
 });
 
-/* ── text shared into the app from the share sheet ──
-   manifest.json registers a share_target, so another app's Share → cents.
-   arrives as a query on this URL (?title=…&text=…&url=…), ahead of the #add
-   fragment the target names. It is PUT IN the Quick entry, never saved: the
-   text is whatever the other app chose to send ("€18.50 at Tesco 12/09"), and
-   the parser plus its live preview is what turns that into an entry the user
-   can read and confirm first. Consumed once, in the Add screen, because the
-   app may still be locked when it arrives  the screen does not exist until it
-   is unlocked  and because a reload must not prefill it a second time. */
+/* Text shared into the app from the share sheet: consumed once by the Add
+   screen and never saved (see manifest.json share_target). */
 let pendingShare = null;
 function readSharedText() {
   let text = '';
@@ -9578,10 +9580,7 @@ function _render() {
   if (route === 'dashboard') {
     screen.appendChild(view);
   } else {
-    // Every other page gets the same desktop sidebar. Below 1024px the
-    // sidebar is display:none and .dash-layout is block, so the phone and
-    // tablet layout is unchanged. The month figures feed the sidebar's
-    // "This month" card from the same ledger rules the dashboard uses.
+    // Desktop sidebar only (>=1024px); phones skip building its hidden DOM.
     const sideMonth = entriesForMonth(monthKey(localDateKey(new Date()))).filter(isBudgetSpendingEntry);
     const sideSpent = sideMonth.reduce((sum, e) => sum + e.amount, 0);
     screen.appendChild($('div', { class: 'dash-layout' },
@@ -9820,8 +9819,7 @@ window.addEventListener('DOMContentLoaded', () => {
           askWorkerToCheckForUpdate();
         }
       });
-      // Warm the offline shell after first paint instead of during install, so
-      // activating the worker never waits on 61 cache fills.
+      // Warm the offline shell after first paint, never during install.
       let shellWarmed = false;
       const warmShell = () => {
         if (shellWarmed || !navigator.serviceWorker.controller) return;
