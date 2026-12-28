@@ -44,6 +44,7 @@ const GUARDS = [
   'check-esm-syntax.mjs',      // every module the browser loads parses as a module
   'check-a11y.mjs',            // the accessibility harness still audits everything
   'check-mobile-layout.mjs',   // a figure cannot leave the box it is drawn in
+  'check-balances-cls.mjs',    // Balances rows reserve no placeholder height, so the Gift cards card cannot shift after first paint
   'check-css-tokens.mjs',      // the stylesheets' tokens stay in step
   'check-pin-screens.mjs',     // the browser leg that loads the app behind the PIN stays honest (it needs Playwright, so it runs by hand)
   'test-cloud.mjs',            // the document store migrates, mirrors, conflicts
