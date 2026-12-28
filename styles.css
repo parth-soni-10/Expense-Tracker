@@ -294,6 +294,7 @@ button { font-family: inherit; cursor: pointer; }
    the number's own width shifting as the digits roll, which is what makes a
    counting figure read as one figure moving rather than text being retyped. */
 .dashboard-total { font-variant-numeric: tabular-nums; }
+
 /* Metrics - IBM Plex Mono 18/24 medium, -0.1px tracking (the ledger face) */
 .display-num {
   font-family: 'IBM Plex Mono', 'IBM Plex Mono Fallback', 'Space Grotesk', monospace;
@@ -718,7 +719,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
   letter-spacing: -0.02em;
   color: var(--ink);
 }
-.page-lede { color: var(--muted); font-size: var(--text-md); }
+
 .page-section > .card, .dashboard-section > .card { margin-bottom: var(--page-gap) !important; }
 .page-section > .card:last-child, .dashboard-section > .card:last-child { margin-bottom: 0 !important; }
 
@@ -855,12 +856,11 @@ body[data-dashboard] .app-header { padding-bottom: var(--space-4); margin-bottom
 .dash-summary-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 @media (min-width: 760px) { .dash-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .dash-summary-card { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; padding: 18px var(--space-5); }
-.dash-summary-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: clamp(24px, 3vw, 32px); line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; min-width: 0; overflow-wrap: anywhere; }
+
 .dash-summary-budget { font-size: var(--text-md); font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .dash-summary-note { font-size: var(--text-xs); line-height: 1.4; }
-.dash-summary-card.is-dark { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.dash-summary-card.is-dark .eyebrow, .dash-summary-card.is-dark .dash-summary-note { color: var(--bg); opacity: .72; }
-.dash-summary-card.is-dark .dash-summary-value { color: var(--bg); }
+
+
 .dash-card-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px var(--space-4); margin-bottom: 14px; }
 .dash-cashflow { padding: var(--space-5); min-width: 0; }
 .dash-cf-legend { display: flex; align-items: center; gap: var(--space-4); font-size: var(--text-xs); color: var(--muted); margin-bottom: var(--space-2); }
@@ -869,7 +869,7 @@ body[data-dashboard] .app-header { padding-bottom: var(--space-4); margin-bottom
 .dash-cf-dot.is-income { background: var(--accent); }
 .dash-cf-dot.is-spending { background: var(--ink); opacity: .65; }
 .dash-cf-chart { min-width: 0; overflow: hidden; }
-.cf-plot { position: relative; display: flex; align-items: stretch; gap: var(--space-2); height: 190px; padding-top: var(--space-2); border-bottom: 1px solid var(--line); }
+
 .cf-avg-line { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed var(--accent); pointer-events: none; z-index: 2; }
 .cf-avg-line.is-spending { border-top-color: var(--ink); opacity: .65; }
 .dash-cf-avg { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) 14px; font-size: var(--text-xs); color: var(--muted); margin: -2px 0 var(--space-2); }
@@ -878,22 +878,18 @@ body[data-dashboard] .app-header { padding-bottom: var(--space-4); margin-bottom
 .dash-cf-avg-val { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .dash-cf-dash { display: inline-block; width: 16px; height: 0; border-top: 2px dashed var(--accent); }
 .dash-cf-dash.is-spending { border-top-color: var(--ink); opacity: .65; }
-.cf-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
-.cf-bars { display: flex; align-items: flex-end; justify-content: center; gap: var(--space-1); height: 156px; min-height: 0; }
-.cf-bar { flex: 1 1 0; min-width: 2px; max-width: 20px; border-radius: 2px 2px 0 0; }
-.cf-bar.is-income { background: var(--accent); }
-.cf-bar.is-spending { background: var(--ink); opacity: .65; }
-.cf-label { font-size: var(--text-xs); line-height: 1.3; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+
 .dash-cf-summary { min-height: 18px; }
 .dash-section { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .dash-section > * { min-width: 0; margin-top: 0 !important; margin-bottom: 0 !important; }
 .dash-section-title { margin: 0; font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif; font-size: 16px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
-.dash-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
 .dash-pace-card, .dash-recent-card { min-width: 0; }
 .dash-pace-card { padding: var(--space-5); }
 .dash-pace-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
 @media (min-width: 640px) { .dash-pace-body { grid-template-columns: 180px minmax(0, 1fr); align-items: start; } }
-.dash-pace-ring-col { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+
 .dash-pace-ring { position: relative; width: 136px; height: 136px; flex: 0 0 auto; }
 .dash-pace-ring svg { display: block; width: 100%; height: 100%; }
 .dash-ring-track { stroke: var(--line); stroke-width: 10; }
@@ -1276,37 +1272,11 @@ body[data-dashboard] .dash-recent-table .tl-meta {
   }
 }
 
-/* ── Dashboard hero - gradient bento panel with glow blob ── */
-.dashboard-hero {
-  position: relative;
-  align-items: flex-end;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xl);
-  padding: 26px 30px;
-  overflow: hidden;
-  margin-bottom: var(--space-7);
-}
-.dashboard-hero > * { position: relative; }
-.dashboard-hero .dashboard-total { line-height: 1; margin: var(--space-2) 0 0; }
-.dashboard-hero .dashboard-budget {
-  color: var(--muted); font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;
-  font-style: normal; margin-left: var(--space-2);
-}
-.dashboard-hero .dashboard-context {
-  display: flex; align-items: center; flex-wrap: wrap;
-  color: var(--muted); margin: 6px 0 0;
-}
-/* On a narrow phone the Balance chip, the Cash pill and the Vouchers pill do
-   not fit on one line, and the row only wraps once the webfont has landed and
-   the figures have counted up - so the cards under the hero moved 34px after
-   the first paint (measured CLS 0.17 at 390 wide). The row is two lines at
-   that width in its settled state, so the height is reserved here and the
-   wrap no longer moves anything. Above 440px it is one line and untouched. */
+
 @media (max-width: 440px) {
-  .dashboard-hero .dashboard-context { min-height: 66px; align-content: flex-start; }
+  
 }
-.dashboard-hero .dashboard-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+
 
 /* ── Net worth strip ──
    One card, two halves: the figure it labels and the trend behind it. The
@@ -1331,7 +1301,7 @@ body[data-dashboard] .dash-recent-table .tl-meta {
   .net-worth-chart { flex: 0 0 auto; width: 320px; }
 }
 @media (max-width: 639px) {
-  .dashboard-hero { align-items: flex-start; margin-bottom: var(--page-title-gap); padding: var(--space-5) 18px; border-radius: var(--radius-lg); }
+  
 }
 
 /* ============================================================
@@ -2247,7 +2217,7 @@ body[data-dashboard] .dash-recent-table .tl-meta {
 }
 
 /* ── Add and insights page rhythm ── */
-.add-flow-heading .page-lede { margin: var(--space-2) 0 0; font-size: var(--text-sm); }
+
 .add-flow-heading { max-width: 540px; margin-left: auto; margin-right: auto; }
 .insight-narrative {
   position: relative;
@@ -3537,7 +3507,7 @@ p, li, .muted { text-wrap: pretty; }
   color: var(--ink);
 }
 .card-sub { margin-top: var(--space-1); font-size: var(--text-xs); line-height: 1.45; color: var(--muted); }
-.stat-sub { margin-top: var(--space-1); font-size: var(--text-xs); line-height: 1.4; color: var(--muted); }
+
 
 /* Room to breathe: more space between sections than inside cards. */
 .card { padding: var(--space-6); }
@@ -3563,7 +3533,7 @@ p, li, .muted { text-wrap: pretty; }
 .dash-recent-head .card-sub { margin-top: var(--space-1); }
 .dash-recent-head { align-items: baseline; margin-bottom: var(--space-4); }
 .insight-narrative-text { margin-top: 0; }
-.page-title + .page-lede { margin-top: var(--space-1); }
+
 
 /* Sidebar group labels read as words, not as eyebrow caps. */
 .dash-side-heading,
@@ -3603,7 +3573,7 @@ p, li, .muted { text-wrap: pretty; }
 .budget-detail-stats { border-top: none; border-bottom: none; padding: 0; margin: var(--space-5) 0 var(--space-2); }
 .budget-card { padding: var(--space-6); }
 @media (max-width: 639px) { .budget-card { padding: var(--space-5) 18px; margin-bottom: var(--space-6); } }
-.app-foot { padding: var(--space-7) var(--space-6) 64px; }
+
 .rec-row:last-child,
 .dash-mini-list > :last-child { border-bottom: none; }
 
