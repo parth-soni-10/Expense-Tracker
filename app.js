@@ -9600,12 +9600,6 @@ function _render() {
   main.appendChild($('footer', { style: 'max-width:var(--shell-max,980px);margin:0 auto;padding:40px 28px calc(96px + env(safe-area-inset-bottom, 0px));color:var(--muted);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;' },
     $('span', null, String(state.entries.length), ` entr${state.entries.length === 1 ? 'y' : 'ies'} `, getSyncSettings().enabled ? 'cloud-synced' : 'stored locally'),
     $('span', { style: 'display:flex;justify-content:flex-end;flex-wrap:wrap;gap:0 8px;align-items:center;' },
-      $('a', {
-        class: 'footer-action',
-        href: 'https://parth-portfolio-wb.pages.dev/',
-        target: '_blank',
-        rel: 'noopener noreferrer',
-      }, 'Parth Soni Portfolio'),
       $('button', { type: 'button', class: 'footer-action', onClick: () => {
         const startY = window.scrollY;
         if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
