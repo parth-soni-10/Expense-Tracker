@@ -183,6 +183,15 @@ export function screenHistory() {
     navRight,
   ));
 
+  // Print-only sheet heading: a direct Ctrl+P never runs the Print button's
+  // class toggler, so the printed page carries its own title, date frame and
+  // the count of rows it is about to print. Hidden on screen.
+  const printFrame = inRange ? `${friendlyDate(rangeFrom)} – ${friendlyDate(rangeTo)}` : monthLabel(activeMonth);
+  c.appendChild($('div', { class: 'history-print-head', 'aria-hidden': 'true' },
+    $('div', { class: 'history-print-title' }, 'History'),
+    $('div', { class: 'history-print-meta' }, `${printFrame} · ${visible.length} ${visible.length === 1 ? 'entry' : 'entries'}`),
+  ));
+
   if (!inRange) c.appendChild(calendarCard(activeMonth, activeDay, (ds) => update({ day: activeDay === ds ? '' : ds })));
 
   // Search bar
@@ -753,8 +762,67 @@ export function screenHistory() {
     $('span', { class: 'eyebrow' }, inRange ? 'Expenses in range' : 'Expenses this month'),
     histSumEl,
   ));
+  syncHistoryPrintSheet(tableWrap);
 
   return c;
+}
+
+/** Build a native <table> for paper from the rows the screen table just made.
+ *  Chrome repeats a real thead and keeps a real tr whole across pages; a CSS
+ *  table made of divs does neither. The table lives outside #app so screen
+ *  text, roles and tests see the History screen once, and is hidden on screen;
+ *  the History print rules swap it in for the on-screen table. */
+function syncHistoryPrintSheet(tableWrap) {
+  let host = document.getElementById('history-print-root');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'history-print-root';
+    host.className = 'history-print-root';
+    host.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(host);
+  }
+  host.replaceChildren();
+  const rows = [...tableWrap.querySelectorAll('.history-row')];
+  if (!rows.length) return;
+  const table = document.createElement('table');
+  table.className = 'history-print-sheet';
+  const thead = document.createElement('thead');
+  const headTr = document.createElement('tr');
+  for (const [cls, label] of [['hp-date', 'Date'], ['hp-desc', 'Description'], ['hp-amount', 'Amount'], ['hp-balance', 'After entry'], ['hp-method', 'Method']]) {
+    const th = document.createElement('th');
+    th.className = cls;
+    th.textContent = label;
+    headTr.appendChild(th);
+  }
+  thead.appendChild(headTr);
+  const tbody = document.createElement('tbody');
+  for (const row of rows) {
+    const tr = document.createElement('tr');
+    const cell = (cls, text) => {
+      const td = document.createElement('td');
+      td.className = cls;
+      td.textContent = text;
+      tr.appendChild(td);
+      return td;
+    };
+    cell('hp-date', row.querySelector('.history-date')?.textContent.trim() || '');
+    const desc = cell('hp-desc', '');
+    const d1 = document.createElement('div');
+    d1.className = 'hp-details';
+    d1.textContent = row.querySelector('.history-details')?.textContent.trim() || '';
+    const d2 = document.createElement('div');
+    d2.className = 'hp-category';
+    d2.textContent = row.querySelector('.history-category')?.textContent.trim() || '';
+    desc.append(d1, d2);
+    cell('hp-amount', row.querySelector('.history-amount')?.textContent.trim() || '');
+    cell('hp-balance', row.querySelector('.history-balance')?.textContent.trim() || '');
+    const methods = [...row.querySelectorAll('.history-method-wrap .history-method, .history-method-wrap .split-leg')]
+      .map(el => el.textContent.trim()).filter(Boolean);
+    cell('hp-method', methods.length ? methods.join(' + ') : (row.querySelector('.history-method-wrap')?.textContent.trim() || ''));
+    tbody.appendChild(tr);
+  }
+  table.append(thead, tbody);
+  host.appendChild(table);
 }
 
 function calendarCard(activeMonth, activeDay, onDayChange) {

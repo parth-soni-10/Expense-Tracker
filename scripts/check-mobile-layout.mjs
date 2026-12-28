@@ -357,11 +357,12 @@ ok('and the old zero-basis squeeze is gone', /style:\s*'flex:1;min-width:0;'/.te
 // ---- 11. print, long text and forced colours -------------------------------
 // Pass 2 of the tear-apart series went at the layers pass 1 skipped. Four
 // real misses were measured on the served app and are pinned here.
+const historySrc = readFileSync(new URL('../screen-history.js', import.meta.url), 'utf8');
 ok('a split slice prints as a plain label instead of an empty Method cell',
-  /body\.printing-history \.split-leg\s*\{[^}]*display:\s*inline-flex !important;/.test(css), true);
-ok('the printed History hides the desktop sidebar and the pinned date bar',
-  /body\.printing-history \.dash-sidebar,\s*body\.printing-history \.tlc,/.test(css)
-  && /body\.printing-history \.dash-layout \{ display: block !important; \}/.test(css), true);
+  /\.history-method-wrap \.history-method, \.history-method-wrap \.split-leg/.test(historySrc), true);
+ok('the printed History is keyed on the route so Ctrl+P gets the same sheet as the Print button',
+  /body\[data-route="history"\] \.history-print-sheet\s*\{[^}]*display:\s*table !important;[^}]*width:\s*100% !important;/.test(css)
+  && /body\[data-route="history"\] \.history-print-sheet thead\s*\{\s*display:\s*table-header-group !important;/.test(css), true);
 ok('every route prints without the sticky header and the rest of the chrome',
   /@media print \{[\s\S]*?\.app-header,\s*\.bottom-tab-bar,\s*\.dash-sidebar,\s*\.tlc,\s*\.skip-link,\s*\.toast-host,\s*#splash,\s*\.menu-backdrop,\s*\.no-print,\s*\.dash-hero-glow \{ display: none !important; \}/.test(css)
   && /@media print \{[\s\S]*?\.dash-layout \{ display: block !important; \}\s*\.page-main \{ min-width: 0; \}/.test(css)

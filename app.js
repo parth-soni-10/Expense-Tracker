@@ -9492,6 +9492,9 @@ function _render() {
   // only applies from 1024px, where the sidebar is shown; phone and tablet stay
   // exactly as they were.
   document.body.setAttribute('data-sidebar', '');
+  // The printed History sheet keys on the route, so a direct Ctrl+P gets the same
+  // layout as the screen's Print button. No screen rule reads this attribute.
+  document.body.setAttribute('data-route', route);
   // Whether this render is a route change or a repaint of the screen already up.
   // It no longer decides an animation  a route change animates nothing  only
   // where the page sits and who holds focus once it has drawn.
@@ -9508,6 +9511,8 @@ function _render() {
   if (!['add', 'history', 'balances', 'insights', 'tesco'].includes(route)) {
     screen.appendChild($('h1', { class: 'sr-only' }, titleFor(route)));
   }
+  // A previous History render may have left its print-only table outside #app.
+  document.getElementById('history-print-root')?.remove();
   let view;
   switch (route) {
     case 'add':      view = screenAdd(); break;
