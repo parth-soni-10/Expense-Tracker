@@ -1094,11 +1094,18 @@ export function screenDashboard() {
   const totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const daysLeft = Math.max(1, totalDays - now.getDate() + 1);
   const pace = paceState({ spent: expenseSum, budget, day: now.getDate(), totalDays });
+  // The headline is what is LEFT this month, so the bar and ring both show
+  // that share. paceState keeps its spent share for the budget details; over
+  // budget means nothing is left (0%).
+  const leftPct = pace.hasBudget
+    ? Math.max(0, Math.min(100, (Math.max(0, pace.remaining) / budget) * 100))
+    : 0;
+  const leftPctRounded = Math.round(leftPct);
   const RING_R = 42;
   const RING_C = 2 * Math.PI * RING_R;
-  const ringOffset = RING_C * (1 - pace.clampedPct / 100);
+  const ringOffset = RING_C * (1 - leftPct / 100);
   const ring = $('div', { class: 'dash-pace-ring', 'data-grow-key': 'pace-ring' },
-    $('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': pace.hasBudget ? `${Math.round(pace.pct)}% of the monthly budget spent` : 'No monthly budget set' },
+    $('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': pace.hasBudget ? `${leftPctRounded}% of the monthly budget left` : 'No monthly budget set' },
       $('circle', { class: 'dash-ring-track', cx: '60', cy: '60', r: String(RING_R), fill: 'none' }),
       pace.hasBudget ? $('circle', {
         class: 'dash-ring-fill' + (pace.over ? ' is-over' : ''), 'data-grow': 'ring', cx: '60', cy: '60', r: String(RING_R), fill: 'none',
@@ -1106,13 +1113,14 @@ export function screenDashboard() {
       }) : null,
     ),
     $('div', { class: 'dash-pace-ring-center' },
-      $('div', { class: 'dash-pace-ring-pct display-num countup', 'data-countup-key': 'dash-pace-pct' }, pace.hasBudget ? `${Math.round(pace.pct)}%` : '—'),
+      $('div', { class: 'dash-pace-ring-pct display-num countup', 'data-countup-key': 'dash-pace-pct' }, pace.hasBudget ? `${leftPctRounded}%` : '—'),
       $('div', { class: 'muted', style: 'font-size:12px;' }, pace.hasBudget ? 'of budget' : 'No budget'),
     ),
   );
-  const paceCopy = pace.hasBudget
-    ? `${pace.over ? `${fmt(-pace.remaining)} over budget` : `${fmt(pace.remaining)} left`}, ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`
+  const paceLead = pace.hasBudget
+    ? `${pace.over ? `${fmt(-pace.remaining)} over budget` : `${fmt(pace.remaining)} left`}, `
     : 'Set a monthly budget in the field above to see your pace.';
+  const paceDays = `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`;
   const budgetDetailsBtn = pace.hasBudget
     ? $('button', {
       type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;',
@@ -1140,13 +1148,16 @@ export function screenDashboard() {
           role: pace.hasBudget ? 'progressbar' : 'img',
           'aria-valuemin': pace.hasBudget ? '0' : null,
           'aria-valuemax': pace.hasBudget ? '100' : null,
-          'aria-valuenow': pace.hasBudget ? String(Math.round(pace.pct)) : null,
-          'aria-label': pace.hasBudget ? 'Monthly budget used' : 'No monthly budget set',
+          'aria-valuenow': pace.hasBudget ? String(leftPctRounded) : null,
+          'aria-label': pace.hasBudget ? 'Monthly budget left' : 'No monthly budget set',
         },
-          $('span', { class: 'dash-goal-bar-fill' + (pace.over ? ' is-over' : ''), style: `width:${pace.clampedPct}%` }),
+          $('span', { class: 'dash-goal-bar-fill' + (pace.over ? ' is-over' : ''), style: `width:${leftPct}%` }),
         ),
         $('div', { class: 'dash-goal-foot' },
-          $('span', null, paceCopy),
+          $('span', null,
+            paceLead,
+            pace.hasBudget ? $('span', { class: 'dash-goal-days' }, paceDays) : null,
+          ),
           ring,
         ),
       ),
