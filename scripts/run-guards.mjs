@@ -47,6 +47,7 @@ const GUARDS = [
   'test-cloud.mjs',            // the document store migrates, mirrors, conflicts
   'test-failure-throttle.mjs', // the failed-auth damper sees the caller on this host
   'test-motion.mjs',           // a headline figure only counts when it changed
+  'test-ui-details.mjs',       // the UI-details audit: tabular figures, error shake, and the points already in place
   'test-ui-libs.mjs',          // the vendored UI libraries still behave
   'test-tesco-holiday.mjs',    // holiday hours: 8% a week, posted on the Thursday, and never counted twice
   'test-tesco-rate.mjs',       // a shift's rate override: hours × rate, and an old pay override keeps its pay

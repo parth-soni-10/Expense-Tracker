@@ -288,6 +288,14 @@ button { font-family: inherit; cursor: pointer; }
 }
 .tnum { font-variant-numeric: tabular-nums; font-family: 'IBM Plex Mono', 'Space Grotesk', monospace; font-weight: 500; letter-spacing: -0.1px; }
 
+/* Live counters, dates and table-like figures share the same steady digit
+   width as .display-num/.tnum, so nothing beside them shifts when a value
+   changes. */
+.hero-balance, .dash-goal-figure, .dash-goal-caption, .dash-summary-budget,
+.notif-trigger-count, .history-date, .tlc-item-label, .cal-num, .split-leg {
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── Shared micro-interaction timing ──
    Calm and fast: hovers glide at 0.14–0.15s, presses land in ~0.12s. The old
    bouncy curve (1.56 overshoot) wobbled on every pill/button and read as
@@ -1239,7 +1247,7 @@ body[data-dashboard] .dash-recent-table .tl-meta {
 /* Users who opt out of motion get instant, animation-free navigation. */
 @media (prefers-reduced-motion: reduce) {
   .screen, .dashboard-hero, .card, .btn, .pill, .nav-link,
-  .modal-bg, .modal, .toast, .menu-backdrop, .menu-panel, .menu-level, .menu-row,
+  .modal-bg, .modal, .toast, .error-shake, .menu-backdrop, .menu-panel, .menu-level, .menu-row,
   .rec-row, .heat-cell, .heat-cell-wrap,
   .swal-popup, .swal-confirm, .swal-cancel, .tippy-box, .flatpickr-calendar,
   .insight-bar-row, .balance-editor-row, .empty-state, .chart-fade,
@@ -1340,6 +1348,18 @@ body[data-dashboard] .dash-recent-table .tl-meta {
   to   { transform: none; opacity: 1; }
 }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Invalid input: a short horizontal wobble on the visible error line. Only
+   transform moves, so the form around it stays put; the text beside it always
+   says what is wrong. */
+@keyframes errorShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+.error-shake { animation: errorShake var(--dur-slow) var(--ease-out); }
 
 /* ============================================================
    Toast

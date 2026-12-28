@@ -23,7 +23,7 @@ import { screenDashboard, dashboardSidebar } from './screen-dashboard.js';
 // the roster reader, the photo pipeline and the workbook importer live in
 // tesco.js and are fetched on the first visit to #tesco (see tescoScreen()).
 import { monthSummary, holidayBalance, TESCO_RATE_DEFAULTS, TESCO_PAY_METHOD, weekStartOf, shiftPay, r2, isoLocal, receivedByPayDate, tescoPayLedgerWrites, tescoPayWriteWindow, tescoRatesFor, basePayOn, basePayList, backfillBasePayRates, lockDueShifts, previewBasePayChange, basePayEntryUsage, PAY_LOCK_DAYS } from './tesco-pay.js';
-import { withViewTransition, initScreenMotion } from './motion.js';
+import { withViewTransition, initScreenMotion, shakeError } from './motion.js';
 
 // ---------- optional UI libraries (vendor/*) ----------
 // Every integration below degrades gracefully: if a vendor file fails to
@@ -7607,30 +7607,34 @@ function openSettings() {
     $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'When this is on, every new Tesco shift is marked as manager without ticking it.'),
     errorEl,
   ));
+  // Invalid input: show the reason beside the fields, then a short wobble on
+  // that line (transform only; shakeError is a no-op under reduced motion).
+  const settingsError = (msg) => {
+    errorEl.hidden = false;
+    errorEl.textContent = msg;
+    shakeError(errorEl);
+  };
   const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
     const cur = curInput.value.trim();
-    if (!cur) { errorEl.hidden = false; errorEl.textContent = 'Enter a currency symbol.'; curInput.focus(); return; }
-    if (cur.length > 8) { errorEl.hidden = false; errorEl.textContent = 'Currency symbol can be up to 8 characters.'; curInput.focus(); return; }
+    if (!cur) { settingsError('Enter a currency symbol.'); curInput.focus(); return; }
+    if (cur.length > 8) { settingsError('Currency symbol can be up to 8 characters.'); curInput.focus(); return; }
     const rawLimit = limitInput.value.trim();
     const limit = roundMoney(Number(rawLimit));
     if (rawLimit === '' || !Number.isFinite(limit) || limit < VOUCHER_LIMIT_MIN || limit > VOUCHER_LIMIT_MAX) {
-      errorEl.hidden = false;
-      errorEl.textContent = `Enter a voucher alert threshold between ${fmt(VOUCHER_LIMIT_MIN)} and ${fmt(VOUCHER_LIMIT_MAX)}.`;
+      settingsError(`Enter a voucher alert threshold between ${fmt(VOUCHER_LIMIT_MIN)} and ${fmt(VOUCHER_LIMIT_MAX)}.`);
       limitInput.focus();
       return;
     }
     const rawManager = managerPayInput.value.trim();
     const managerPay = rawManager === '' ? 0 : roundMoney(Number(rawManager));
     if (!Number.isFinite(managerPay) || managerPay < 0 || managerPay > MANAGER_PAY_MAX) {
-      errorEl.hidden = false;
-      errorEl.textContent = `Enter a manager pay between 0 and ${MANAGER_PAY_MAX}.`;
+      settingsError(`Enter a manager pay between 0 and ${MANAGER_PAY_MAX}.`);
       managerPayInput.focus();
       return;
     }
     const res = computeDraft();
     if (!res.ok) {
-      errorEl.hidden = false;
-      errorEl.textContent = res.error;
+      settingsError(res.error);
       const target = res.field === 'pay' ? payInput : res.field === 'nextRate' ? nextRateIn : res.field === 'nextDate' ? nextDateIn : null;
       if (target) target.focus();
       return;
