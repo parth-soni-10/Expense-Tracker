@@ -115,10 +115,21 @@ if (!/mounted = mounted\.filter\(function \(m\) \{ return m !== api; \}\);/.test
 if (!/!m\.root\.isConnected\) m\.destroy\(\)/.test(timeline)) {
   fail('timeline-calendar.js: prune no longer destroys timelines whose root left the DOM');
 }
+if (!/if \(window\.innerWidth < 1024\) return null;/.test(dash) || !/matchMedia\('\(min-width: 1024px\)'\)\.addEventListener\('change'/.test(dash)) {
+  fail('screen-dashboard.js: the desktop sidebar must be skipped below 1024px and rebuilt on crossing the breakpoint');
+}
+if (!/function warmModalVendors\(\)/.test(app)
+  || !/warmModalVendorsSoon\(\);[\s\S]{0,120}startInitSync\(\);/.test(app)
+  || !/requestIdleCallback\(warmModalVendors/.test(app)
+  || !/loadVendor\('tabbable'[\s\S]{0,180}loadVendor\('focus-trap'/.test(app)
+  || !/loadVendor\('flatpickr', \{ js: 'vendor\/flatpickr\.min\.js', css: 'vendor\/flatpickr\.min\.css' \}\)/.test(app)) {
+  fail('app.js: modal vendors (flatpickr, and tabbable before focus-trap) must warm on idle after unlock, not inside the first modal open');
+}
+
 
 if (fails.length) {
   console.error('check-deep-perf: FAILED');
   for (const f of fails) console.error('  - ' + f);
   process.exit(1);
 }
-console.log('check-deep-perf: ok - warm shell skips cached entries with bounded concurrency; component, chart, dashboard and timeline resources are pruned on detach');
+console.log('check-deep-perf: ok - warm shell skips cached entries with bounded concurrency; modal vendors warm on idle; component, chart, dashboard and timeline resources are pruned on detach');
