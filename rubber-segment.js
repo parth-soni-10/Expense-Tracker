@@ -58,6 +58,10 @@
     ? matchMedia('(prefers-reduced-motion: reduce)')
     : { matches: false, addEventListener: function () {} };
   var instances = new WeakMap();
+  // Every live instance, so a re-render can destroy the ones whose group left
+  // the DOM. Without this each render left a detached group pinned by its
+  // window resize listener, ResizeObserver and MutationObserver.
+  var live = [];
   // One entry per data-rs-key: the chip the previous instance of that row sat
   // on. Session-scoped and tiny (a chip key per row), never persisted.
   var seats = new Map();
@@ -146,6 +150,7 @@
     this.bind();
     this.watch();
     instances.set(group, this);
+    live.push(this);
     this.settle();
   }
 
@@ -259,7 +264,8 @@
         attributeFilter: ['class', 'aria-checked', 'aria-selected', 'aria-pressed', 'data-on', 'disabled', 'hidden'],
       });
     }
-    if (REDUCE.addEventListener) REDUCE.addEventListener('change', function () { self.settle(); });
+    this.onReduce = function () { self.settle(); };
+    if (REDUCE.addEventListener) REDUCE.addEventListener('change', this.onReduce);
   };
 
   /* offsetLeft is already measured from the padding edge, which is the same
@@ -494,6 +500,7 @@
     this.observer && this.observer.disconnect();
     this.resize && this.resize.disconnect();
     window.removeEventListener('resize', this.onResize);
+    if (this.onReduce && REDUCE.removeEventListener) REDUCE.removeEventListener('change', this.onReduce);
     if (this.raf) cancelAnimationFrame(this.raf);
     this.thumb.remove();
     this.group.classList.remove('rubber-segment');
@@ -503,6 +510,7 @@
       this.items[i].removeAttribute('data-on');
     }
     instances.delete(this.group);
+    for (var li = live.length - 1; li >= 0; li--) if (live[li] === this) live.splice(li, 1);
   };
 
   function enhance(group, options) {
@@ -512,6 +520,9 @@
   }
 
   function autoInit(root) {
+    for (var p = live.length - 1; p >= 0; p--) {
+      if (!live[p].group || !live[p].group.isConnected) live[p].destroy();
+    }
     var nodes = (root || document).querySelectorAll('[data-rubber-segment]');
     for (var i = 0; i < nodes.length; i++) enhance(nodes[i]);
   }

@@ -34,6 +34,9 @@
   var NATIVE = 'glide-select-native';
   var uid = 0;
   var instances = new WeakMap();
+  // Live instances, so a re-render can destroy the ones whose select left the
+  // DOM and disconnect their observers and document listeners.
+  var live = [];
 
   function textOf(node) {
     return (node.textContent || '').trim().replace(/\s+/g, ' ');
@@ -192,6 +195,7 @@
     this.refresh();
     this.watch();
     instances.set(el, this);
+    live.push(this);
   }
 
   GlideSelect.prototype.bind = function () {
@@ -603,6 +607,7 @@
   };
 
   GlideSelect.prototype.destroy = function () {
+    this.close('instant');
     this.optionObserver && this.optionObserver.disconnect();
     this.stateObserver && this.stateObserver.disconnect();
     this.root.remove();
@@ -611,6 +616,7 @@
     this.el.removeAttribute('tabindex');
     if (this._nativeLabel) this.el.setAttribute('aria-label', this._nativeLabel);
     instances.delete(this.el);
+    for (var li = live.length - 1; li >= 0; li--) if (live[li] === this) live.splice(li, 1);
   };
 
   function enhance(el, opts) {
@@ -626,6 +632,9 @@
   }
 
   function autoInit(root) {
+    for (var p = live.length - 1; p >= 0; p--) {
+      if (!live[p].el || !live[p].el.isConnected) live[p].destroy();
+    }
     var nodes = (root || document).querySelectorAll('[data-glide]');
     for (var i = 0; i < nodes.length; i++) enhance(nodes[i]);
   }

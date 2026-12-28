@@ -55,6 +55,10 @@
     lg: { h: 44, font: 14, px: 20 },
   };
   var instances = new WeakMap();
+  // Every live instance, so a re-render can destroy the ones whose group left
+  // the DOM. Without this each render left a detached group pinned by its
+  // window resize listener, ResizeObserver and MutationObserver.
+  var live = [];
   var uid = 0;
   var reduce = typeof matchMedia === 'function'
     ? matchMedia('(prefers-reduced-motion: reduce)')
@@ -130,6 +134,7 @@
     this.bind();
     this.watch();
     instances.set(group, this);
+    live.push(this);
     this.settle();
   }
 
@@ -260,7 +265,8 @@
         attributeFilter: ['class', 'aria-checked', 'aria-selected', 'aria-pressed', 'data-on', 'data-active', 'disabled', 'hidden'],
       });
     }
-    if (reduce.addEventListener) reduce.addEventListener('change', function () { self.settle(); });
+    this.onReduce = function () { self.settle(); };
+    if (reduce.addEventListener) reduce.addEventListener('change', this.onReduce);
   };
 
   JellyRadio.prototype.measure = function () {
@@ -412,6 +418,7 @@
     this.observer && this.observer.disconnect();
     this.resizeObserver && this.resizeObserver.disconnect();
     if (typeof window.removeEventListener === 'function') window.removeEventListener('resize', this.onResize);
+    if (this.onReduce && reduce.removeEventListener) reduce.removeEventListener('change', this.onReduce);
     if (this.raf) cancelAnimationFrame(this.raf);
     var group = this.group;
     group.classList.remove('jelly-radio');
@@ -422,6 +429,7 @@
       el.removeAttribute('data-jelly-index');
     }
     instances.delete(group);
+    for (var li = live.length - 1; li >= 0; li--) if (live[li] === this) live.splice(li, 1);
   };
 
   function enhance(group, opts) {
@@ -431,6 +439,9 @@
   }
 
   function autoInit(root) {
+    for (var p = live.length - 1; p >= 0; p--) {
+      if (!live[p].group || !live[p].group.isConnected) live[p].destroy();
+    }
     var nodes = (root || document).querySelectorAll('[data-jelly-radio]');
     for (var i = 0; i < nodes.length; i++) enhance(nodes[i]);
   }
