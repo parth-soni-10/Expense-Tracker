@@ -9,9 +9,10 @@
  * stylesheet from creeping back into index.html.
  *
  * What it covers: the stylesheet links in index.html (each must exist and keep
- * data-async-css + media="print") and the woff2 fonts referenced by url() in
- * styles.css (each must exist); their combined raw byte total must stay at or
- * below the pinned figure.
+ * data-async-css + media="print"), the woff2 fonts referenced by url() in
+ * styles.css (each must exist), the metric-matched IBM Plex Mono fallback face
+ * and its use in the mono figure stacks; their combined raw byte total must
+ * stay at or below the pinned figure.
  * What it does not cover: compressed transfer size, JS bundle size (the boot
  * guard pins that), unused CSS rules, images, or runtime layout/timing.
  *
@@ -25,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const STYLE_FONT_BUDGET = 305128; // measured 2026-12-28: 253244 CSS + 51884 fonts
+const STYLE_FONT_BUDGET = 306158; // measured 2026-12-28: 254274 CSS + 51884 fonts
 
 const fails = [];
 const fail = (msg) => fails.push(msg);
@@ -50,6 +51,12 @@ for (const tag of links) {
 const css = readFileSync(join(root, 'styles.css'), 'utf8');
 const fontHrefs = [...new Set([...css.matchAll(/url\(\s*['"]?(fonts\/[^'")\s]+)['"]?\s*\)/g)].map(m => m[1]))].sort();
 if (!fontHrefs.length) fail('styles.css references no fonts/ files');
+if (!/@font-face\s*\{[^}]*font-family:\s*['"]IBM Plex Mono Fallback['"]/.test(css)) {
+  fail('styles.css is missing the metric-matched IBM Plex Mono Fallback face');
+}
+if (!/font-family:\s*'IBM Plex Mono',\s*'IBM Plex Mono Fallback'/.test(css)) {
+  fail('the mono figure stacks no longer list IBM Plex Mono Fallback');
+}
 let fontBytes = 0;
 for (const href of fontHrefs) {
   const file = join(root, href);
