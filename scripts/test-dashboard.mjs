@@ -185,11 +185,13 @@ const sample = [
         .replace(/\.dash-skel::after\s*\{[^}]*\}/g, '');
       return !/gradient/.test(stripped);
     })(), true);
-  okTrue('the dashboard skin still keeps the sidebar and the flat budget colours',
+  okTrue('the dashboard skin still keeps the sidebar, flat budget colours and M3 container hero washes',
     /\.dash-pace-ring\s*\{/.test(css)
     && /\.dash-sidebar\s*\{\s*display:\s*none;/.test(css)
     && /\.dash-budget-fill\s*\{[^}]*background: var\(--dash-warm\)/.test(css)
-    && /\.dash-hero-glow\s*\{[^}]*radial-gradient[^}]*rgba\(43, 155, 100/.test(css));
+    && /\.dash-hero-glow\s*\{[^}]*radial-gradient[^}]*var\(--md-sys-color-primary-container\)/.test(css)
+    && /\.dash-hero-glow\s*\{[^}]*radial-gradient[^}]*var\(--md-sys-color-tertiary-container\)/.test(css)
+    && !/\.dash-hero-glow\s*\{[^}]*rgba?\(/.test(css));
   okTrue('the helpers stay pure (no DOM, no storage)', !/\bdocument\.|\blocalStorage\b|\bwindow\./.test(data));
 
   // ── Homepage cleanup and the sidebar reference ──

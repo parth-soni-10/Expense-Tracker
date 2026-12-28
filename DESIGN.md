@@ -5,10 +5,10 @@ warm off-white paper, white cards, hairline rules, tabular money, Space Grotesk
 for UI and IBM Plex Mono for amounts, with one emerald accent. Dark mode is not
 a product requirement; `color-scheme: light` is set on `:root`.
 
-The token layer is the first `:root` block in `styles.css` (lines 12-69),
-followed by the shared component and layout tokens (lines 143-180), the
-dashboard skin tokens (lines 899-906), and the final spacing overrides
-(lines 3501-3504). Component stylesheets consume these tokens; they must not
+The token layer is the first `:root` block in `styles.css` (lines 11-73),
+followed by the shared component and layout tokens (lines 165-202), the
+dashboard skin tokens (lines 917-924), and the final spacing overrides
+(lines 3491-3494). Component stylesheets consume these tokens; they must not
 bring in a second palette or a second spacing/radius scale.
 
 ## Tokens that already exist
@@ -32,11 +32,14 @@ bring in a second palette or a second spacing/radius scale.
 | `--chart-bar` | `#157A4A` | Bar chart fill. |
 | `--hairline-a` | `rgba(21, 122, 74, 0.30)` | Accent hairline used by the focus/edge ring. |
 | `--bar-soft` | `var(--line)` | Neutral track for bars and meters. |
+| `--md-sys-color-primary-container` | `#EADDFF` | Material 3 primary container: soft lavender wash in the bottom-left corner of the My balance card. |
+| `--md-sys-color-tertiary-container` | `#C2E7FF` | Material 3 tertiary container: cool blue wash in the top-right corner of the My balance card. |
 
-The dashboard skin adds its own scoped colour tokens (lines 900-905):
+The dashboard skin adds its own scoped colour tokens (lines 917-924):
 `--dash-warm: #C84214`, `--dash-warm-soft: #FBEDE4`,
-`--dash-green-soft: #E9F4EE`. They are for the dashboard hero glow, warm
-highlights and summary accents only; they are not a second global accent.
+`--dash-green-soft: #E9F4EE`. They are for warm highlights and summary
+accents only; they are not a second global accent. The My balance hero
+washes use the two Material 3 container roles above, not these warm tokens.
 
 ### Type
 
