@@ -248,11 +248,22 @@ const sample = [
     /\.dash-pill-tab \{[^}]*color: #4A4A44;/.test(css)
     && !/\.dash-pill-tab \{[^}]*color: var\(--muted\)/.test(css)
     && /\.dash-pill-tabs \{[^}]*background: #ECECE7;/.test(css));
-  okTrue('the goal bar is a labelled progressbar so it does not repeat the pace ring label',
+  okTrue('the goal bar is a labelled progressbar showing the share left',
     /role: pace\.hasBudget \? 'progressbar' : 'img'/.test(screen)
-    && /'aria-valuenow': pace\.hasBudget \? String\(Math\.round\(pace\.pct\)\) : null/.test(screen)
-    && /'aria-label': pace\.hasBudget \? 'Monthly budget used' : 'No monthly budget set'/.test(screen)
-    && /\.dash-goal-feature \.dash-pace-ring \{ width: 92px; height: 92px;/.test(css));
+    && /'aria-valuenow': pace\.hasBudget \? String\(leftPctRounded\) : null/.test(screen)
+    && /'aria-label': pace\.hasBudget \? 'Monthly budget left' : 'No monthly budget set'/.test(screen)
+    && /\.dash-goal-feature \.dash-pace-ring \{ width: 110px; height: 110px;/.test(css)
+    && /\.dash-goal-days \{ white-space: nowrap; \}/.test(css)
+    && /\.dash-goal-feature \.dash-pace-ring-center \.muted \{[^}]*white-space: nowrap;[^}]*line-height: 1\.2;/.test(css));
+  okTrue('the pace bar and ring show the share left, matching the Left this month figure',
+    /const leftPct = pace\.hasBudget\s*\?\s*Math\.max\(0, Math\.min\(100, \(Math\.max\(0, pace\.remaining\) \/ budget\) \* 100\)\)\s*:\s*0;/.test(screen)
+    && /const leftPctRounded = Math\.round\(leftPct\);/.test(screen)
+    && /const ringOffset = RING_C \* \(1 - leftPct \/ 100\);/.test(screen)
+    && screen.includes('${leftPctRounded}% of the monthly budget left')
+    && screen.includes("pace.hasBudget ? `${leftPctRounded}%` : '—'")
+    && screen.includes('style: `width:${leftPct}%`')
+    && /class: 'dash-goal-days'/.test(screen)
+    && !/of the monthly budget spent/.test(screen));
   okTrue('the balance, cash and voucher figures share one summary chip style',
     /class: 'dash-context'/.test(screen)
     && /class: 'dash-context-item dash-context-btn'/.test(app)

@@ -1080,12 +1080,13 @@ body[data-dashboard] .dash-cashflow { padding: 22px; min-width: 0; }
 .dash-goal-bar-fill { display: block; height: 100%; border-radius: 999px; background: #FFFFFF; }
 .dash-goal-bar-fill.is-over { background: #F08A6B; }
 .dash-goal-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; font-size: 12px; color: rgba(255, 255, 255, 0.80); }
-.dash-goal-feature .dash-pace-ring { width: 92px; height: 92px; flex: 0 0 auto; }
+.dash-goal-days { white-space: nowrap; }
+.dash-goal-feature .dash-pace-ring { width: 110px; height: 110px; flex: 0 0 auto; }
 .dash-goal-feature .dash-ring-track { stroke: rgba(255, 255, 255, 0.18); stroke-width: 9; }
 .dash-goal-feature .dash-ring-fill { stroke: #FFFFFF; stroke-width: 9; }
 .dash-goal-feature .dash-ring-fill.is-over { stroke: #F08A6B; }
 .dash-goal-feature .dash-pace-ring-pct { font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif; font-size: 16px; line-height: 1.1; font-weight: 600; color: #FFFFFF; }
-.dash-goal-feature .dash-pace-ring-center .muted { color: rgba(255, 255, 255, 0.74); }
+.dash-goal-feature .dash-pace-ring-center .muted { color: rgba(255, 255, 255, 0.74); white-space: nowrap; line-height: 1.2; }
 .dash-cat-list { display: flex; flex-direction: column; gap: 14px; }
 .dash-cat-track { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .dash-cat-fill { transition: width var(--dur-grow) var(--ease-out); }
