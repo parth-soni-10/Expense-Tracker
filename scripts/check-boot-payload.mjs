@@ -84,8 +84,11 @@ const DEFERRED_MODULES = ['/tesco.js', '/insights.js'];
 // deferred set. It moved to 864 KB for the manager-pay and repeat pass: the
 // Settings manager fields in app.js and the manager/repeat arithmetic in
 // tesco-pay.js added ~2 KB to the boot closure (858 KB measured), with no new
-// module and the same deferred set.
-const BOOT_JS_BUDGET = 864 * 1024;
+// module and the same deferred set. It moved to 896 KB for dated base pay: the
+// rate-list helpers in tesco-pay.js and the Settings rate controls and lock
+// migration in app.js added ~20 KB to the boot closure (884 KB measured), with
+// no new module and the same deferred set.
+const BOOT_JS_BUDGET = 896 * 1024;
 
 /** Every static dependency of a module's own text: `import … from 'x'`,
  *  `import 'x'` and `export … from 'x'` (a re-export loads the module just as

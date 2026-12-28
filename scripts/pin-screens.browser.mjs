@@ -62,6 +62,10 @@ const FIXTURE = resolve(here, process.env.CENTS_FIXTURE || 'fixtures/expense-tra
 /* The ledger's key, imported from storage.js rather than typed here: a leg that
    spells it itself keeps seeding a key the app may have renamed away from. */
 const { STATE_KEY: KEY } = await import('../storage.js');
+/* The app stamps existing shifts with the rate for their date and locks any
+   shift past the pay cutoff at boot, so the stored document is the seeded one
+   after that same migration - computed with the app's own helpers. */
+const { backfillBasePayRates, lockDueShifts } = await import('../tesco-pay.js');
 const PRIVACY_KEY = 'cents:privacySettings';
 /* A PIN this run invents. The app ships no credential of its own, so the lock
    this leg exercises is one it seeds exactly as the Privacy lock screen would;
@@ -406,12 +410,20 @@ try {
 
   /* 9. Nothing else was written, and the document was not altered. */
   const keys = (await page.evaluate(() => Object.keys(localStorage))).sort();
-  equal('the context holds only the document and its PIN', JSON.stringify(keys), JSON.stringify([KEY, PRIVACY_KEY].sort()));
+  equal('the context holds only the document, its PIN and the migration notice',
+    JSON.stringify(keys), JSON.stringify([KEY, PRIVACY_KEY, 'cents:notifs'].sort()));
   const stored = await page.evaluate(key => localStorage.getItem(key), KEY);
   const storedDocument = JSON.parse(stored);
   delete storedDocument._checksum;
-  equal('the stored document still deep-equals the validated fixture',
-    canonical(storedDocument), canonical(seededDocument));
+  /* Expected: the validated fixture after the boot backfill and pay lock. */
+  const expectedDocument = JSON.parse(JSON.stringify(seededDocument));
+  if (expectedDocument.tesco && Array.isArray(expectedDocument.tesco.shifts)) {
+    const shifted = backfillBasePayRates(expectedDocument.tesco.shifts, expectedDocument.settings);
+    const day = `${frozen.getFullYear()}-${String(frozen.getMonth() + 1).padStart(2, '0')}-${String(frozen.getDate()).padStart(2, '0')}`;
+    expectedDocument.tesco.shifts = lockDueShifts(shifted.shifts, expectedDocument.settings, day).shifts;
+  }
+  equal('the stored document deep-equals the fixture after the dated-base-pay backfill',
+    canonical(storedDocument), canonical(expectedDocument));
 
   equal('no page error', pageErrors.length, 0);
   equal('no CSP refusal', cspRefusals.length, 0);

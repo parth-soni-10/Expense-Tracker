@@ -22,7 +22,7 @@ import { screenDashboard, dashboardSidebar } from './screen-dashboard.js';
 // The Tesco Pay ENGINE only: what the dashboard's Tesco line needs. The screen,
 // the roster reader, the photo pipeline and the workbook importer live in
 // tesco.js and are fetched on the first visit to #tesco (see tescoScreen()).
-import { monthSummary, holidayBalance, TESCO_RATE_DEFAULTS, TESCO_PAY_METHOD, weekStartOf, shiftPay, r2, isoLocal, receivedByPayDate, tescoPayLedgerWrites, tescoPayWriteWindow, tescoRatesFor } from './tesco-pay.js';
+import { monthSummary, holidayBalance, TESCO_RATE_DEFAULTS, TESCO_PAY_METHOD, weekStartOf, shiftPay, r2, isoLocal, receivedByPayDate, tescoPayLedgerWrites, tescoPayWriteWindow, tescoRatesFor, basePayOn, basePayList, backfillBasePayRates, lockDueShifts, previewBasePayChange, basePayEntryUsage, PAY_LOCK_DAYS } from './tesco-pay.js';
 import { withViewTransition, initScreenMotion } from './motion.js';
 
 // ---------- optional UI libraries (vendor/*) ----------
@@ -239,6 +239,36 @@ function _wireChipSortableNow(containerEl) {
 }// ---------- state ----------
 
 let state = loadState();
+
+// Dated base pay, set up by itself. A document from before dated base pay has
+// one scalar in settings.basePay: that becomes the opening entry in the rate
+// list. Existing shifts are stamped with the rate for their date (so a later
+// rate-list edit cannot reprice them), and any shift older than the two-week
+// cutoff gets its pay frozen. The Settings modal also shows the shift count
+// before it saves a rate, so the migration is never invisible.
+let basePaySetupNote = null;
+(function setupBasePay() {
+  const settings = state.settings || (state.settings = {});
+  let changed = false;
+  const list = basePayList(settings);
+  const storedList = Array.isArray(settings.basePayRates) ? settings.basePayRates : [];
+  if (JSON.stringify(storedList) !== JSON.stringify(list) && list.length) {
+    settings.basePayRates = list;
+    settings.settingUpdatedAt = { ...(settings.settingUpdatedAt || {}), basePayRates: new Date().toISOString() };
+    changed = true;
+  }
+  const t = state.tesco;
+  if (t && Array.isArray(t.shifts) && t.shifts.length) {
+    const backfill = backfillBasePayRates(t.shifts, settings);
+    const locked = lockDueShifts(backfill.shifts, settings, localDateKey(new Date()));
+    if (backfill.stamped > 0 || locked.locked > 0) {
+      t.shifts = locked.shifts;
+      changed = true;
+      basePaySetupNote = `Base pay set up: ${backfill.stamped} existing shift${backfill.stamped === 1 ? '' : 's'} kept the rate for their date, and ${locked.locked} locked after ${PAY_LOCK_DAYS} days.`;
+    }
+  }
+  if (changed) saveState(state);
+})();
 
 // The settings values as they were last written. persist() compares against
 // this to stamp only the fields a person actually changed; the stamps are what
@@ -1314,7 +1344,19 @@ function stampSettingChanges() {
 
 let persistFlushQueued = false;
 let persistDirtyAgain = false;
+// Freeze any Tesco shift that has passed the two-week cutoff, and stamp any
+// shift that arrived without its date's rate (a sync merge from an older
+// device). Runs on every save and once at boot, so the lock happens by itself.
+function applyBasePayLocks() {
+  const t = state.tesco;
+  if (!t || !Array.isArray(t.shifts) || !t.shifts.length) return;
+  const backfill = backfillBasePayRates(t.shifts, state.settings);
+  const locked = lockDueShifts(backfill.shifts, state.settings, today());
+  if (backfill.stamped > 0 || locked.locked > 0) t.shifts = locked.shifts;
+}
+
 function persist() {
+  applyBasePayLocks();
   // Track the last local edit before writing so conflict detection survives reloads.
   state.lastLocalChangeAt = new Date().toISOString();
   // If cash entries auto-follow the balance, recompute the coin breakdown so
@@ -7382,9 +7424,19 @@ function openSettings() {
   const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); render(); };
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
-  const savedPay = Number(state.settings.basePay);
+  const todayStr = today();
+  const savedSettings = state.settings;
+  const savedRates = basePayList(savedSettings);
+  const savedPay = basePayOn(todayStr, savedSettings);
   const savedLimit = voucherLimit();
   const savedManagerPay = Number(state.settings.managerPayPerHour);
+  const nextYearDate = `${Number(todayStr.slice(0, 4)) + 1}-01-01`;
+  const plainRateDate = (iso) => (isRealDate(String(iso || ''))
+    ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    : '');
+  let draftRates = savedRates.map(e => ({ ...e }));
+  let pastArmed = false;
+  const shiftsNow = () => (state.tesco && Array.isArray(state.tesco.shifts) ? state.tesco.shifts : []);
   const curInput = $('input', {
     type: 'text', value: typeof state.settings.currency === 'string' ? state.settings.currency : '€', maxlength: '8',
     'aria-label': 'Currency symbol', autocomplete: 'off',
@@ -7417,6 +7469,112 @@ function openSettings() {
   const suffixEl = $('span', { style: 'font-size:13px;color:var(--muted);' }, `${curInput.value.trim() || '€'}/hour`);
   curInput.addEventListener('input', () => { suffixEl.textContent = `${curInput.value.trim() || '€'}/hour`; });
   const errorEl = $('div', { style: 'font-size:12px;line-height:1.5;color:var(--negative);min-height:17px;margin-top:8px;', hidden: true });
+  // The small "New base pay from a date" row: the next rate in the same list,
+  // start date prefilled 1 January next year. Nothing else to manage.
+  const nextRateIn = $('input', {
+    type: 'text', inputmode: 'decimal', value: '', placeholder: '0.00',
+    'aria-label': 'New base pay per hour', autocomplete: 'off',
+    style: 'width:110px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:8px 10px;transition:border-color .15s;',
+    onFocus: (e) => e.target.select(),
+    onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
+  });
+  const nextDateIn = $('input', {
+    type: 'date', value: nextYearDate,
+    'aria-label': 'New base pay start date',
+    style: 'width:150px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:14px;padding:7px 8px;transition:border-color .15s;',
+  });
+  const statusEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' });
+  const upcomingWrap = $('div', { style: 'display:flex;flex-direction:column;gap:4px;' });
+  const warningEl = $('div', { hidden: true, style: 'font-size:12px;line-height:1.5;color:var(--negative);' });
+
+  // What Save would write, computed once for both the live plain-words status
+  // and the save itself. The rate list is append-only: changing the active
+  // rate adds an entry dated today; the next-rate row adds the next entry; an
+  // entry can be removed only when no shift uses it.
+  function computeDraft() {
+    const rates = draftRates.map(e => ({ ...e }));
+    const rawPay = payInput.value.trim();
+    const pay = rawPay === '' ? 0 : roundMoney(Number(rawPay));
+    if (!Number.isFinite(pay) || pay < 0 || pay > MAX_ENTRY_AMOUNT) {
+      return { ok: false, field: 'pay', error: `Enter a base pay between 0 and ${MAX_ENTRY_AMOUNT}.` };
+    }
+    const put = (from, rate) => {
+      const i = rates.findIndex(e => e.from === from);
+      if (i >= 0) rates[i] = { from, rate };
+      else rates.push({ from, rate });
+    };
+    const prevActive = basePayOn(todayStr, savedSettings);
+    if (pay !== prevActive) {
+      if (pay === 0) {
+        const used = rates.some(e => basePayEntryUsage(shiftsNow(), e, { basePayRates: rates }) > 0);
+        if (used) return { ok: false, field: 'pay', error: 'Existing shifts use this base pay. Add a new rate instead of clearing it.' };
+        rates.length = 0;
+      } else {
+        put(todayStr, pay);
+      }
+    }
+    const rawNextRate = nextRateIn.value.trim();
+    const rawNextDate = nextDateIn.value.trim();
+    if (rawNextRate !== '') {
+      const nextRate = roundMoney(Number(rawNextRate));
+      if (!Number.isFinite(nextRate) || nextRate <= 0 || nextRate > MAX_ENTRY_AMOUNT) {
+        return { ok: false, field: 'nextRate', error: `Enter a new base pay rate above 0 and up to ${MAX_ENTRY_AMOUNT}.` };
+      }
+      if (!isRealDate(rawNextDate)) return { ok: false, field: 'nextDate', error: 'Pick the date the new rate starts.' };
+      put(rawNextDate, nextRate);
+    } else if (rawNextDate !== '' && !isRealDate(rawNextDate)) {
+      return { ok: false, field: 'nextDate', error: 'Pick the date the new rate starts.' };
+    }
+    const sorted = basePayList(rates);
+    const nextPay = basePayOn(todayStr, { basePayRates: sorted, basePay: pay });
+    const savedMap = new Map(savedRates.map(e => [e.from, e.rate]));
+    const pastChanged = sorted.some(e => e.from < todayStr && savedMap.get(e.from) !== e.rate)
+      || savedRates.some(e => e.from < todayStr && !sorted.some(x => x.from === e.from));
+    const preview = pastChanged
+      ? previewBasePayChange(shiftsNow(), savedSettings, { ...savedSettings, basePayRates: sorted, basePay: nextPay })
+      : null;
+    return { ok: true, rates: sorted, pay: nextPay, pastChanged, preview };
+  }
+
+  function refreshRateUi() {
+    const res = computeDraft();
+    const planned = res.ok ? res.rates : savedRates;
+    const active = basePayOn(todayStr, { basePayRates: planned, basePay: res.ok ? res.pay : savedPay });
+    const cur = curInput.value.trim() || '€';
+    const upcoming = planned.find(e => e.from > todayStr) || null;
+    statusEl.textContent = (active > 0 ? `Active now: ${cur}${active.toFixed(2)}/hour.` : 'Base pay is not set.')
+      + (upcoming ? ` Upcoming: ${cur}${upcoming.rate.toFixed(2)}/hour from ${plainRateDate(upcoming.from)}.` : ' No upcoming rate yet.');
+    // Existing upcoming entries, each removable only when no shift uses it.
+    upcomingWrap.replaceChildren();
+    for (const entry of planned.filter(e => e.from > todayStr)) {
+      const used = basePayEntryUsage(shiftsNow(), entry, { basePayRates: planned });
+      const removeBtn = used
+        ? $('span', { class: 'muted', style: 'font-size:12px;' }, `used by ${used} shift${used === 1 ? '' : 's'}`)
+        : $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;padding:0;', 'aria-label': `Remove rate from ${plainRateDate(entry.from)}`, onClick: () => {
+            draftRates = draftRates.filter(e => e.from !== entry.from);
+            pastArmed = false;
+            refreshRateUi();
+          } }, 'Remove');
+      upcomingWrap.appendChild($('div', { style: 'display:flex;align-items:center;gap:8px;font-size:12px;' },
+        $('span', null, `${cur}${entry.rate.toFixed(2)}/hour from ${plainRateDate(entry.from)}`), removeBtn));
+    }
+    // Past-dated rate warning with the before/after preview.
+    const pastInput = res.ok && res.pastChanged;
+    warningEl.hidden = !pastInput;
+    if (pastInput) {
+      const p = res.preview;
+      warningEl.textContent = p && p.count > 0
+        ? `This rate date is in the past. ${p.count} shift${p.count === 1 ? '' : 's'} would change by ${fmt(p.delta)} (before ${fmt(p.before)}, after ${fmt(p.after)}). Saved shifts keep the rate stamped on them.`
+        : 'This rate date is in the past. Saved shifts keep the rate stamped on them, so their pay does not change. New shifts dated from that day use the new rate.';
+    }
+    return res;
+  }
+  for (const input of [payInput, nextRateIn, nextDateIn, curInput]) {
+    input.addEventListener('input', () => {
+      if (pastArmed) { pastArmed = false; saveBtn.textContent = 'Save'; }
+      refreshRateUi();
+    });
+  }
   const field = (label, ...content) => $('label', { style: 'display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);' },
     $('span', null, label), ...content);
 
@@ -7425,10 +7583,19 @@ function openSettings() {
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:16px;' },
-    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Currency and base pay are used for the holiday income figure on Tesco Pay. The voucher limit sets the alert above your paper vouchers.'),
+    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Base pay is one dated rate list. Each shift uses the rate in force on its date, and a shift is locked two weeks after it is paid so later changes cannot rewrite it. Currency and base pay feed the holiday income figure on Tesco Pay. The voucher limit sets the alert above your paper vouchers.'),
     field('Currency symbol', curInput),
     field('Base pay per hour', $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, payInput, suffixEl)),
-    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Leave base pay blank if it is not set. Holiday income is holiday hours multiplied by this rate.'),
+    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'This is the rate in force now. Leave it blank only if base pay is not set.'),
+    $('div', { style: 'display:flex;flex-direction:column;gap:6px;' },
+      $('span', { style: 'font-size:13px;color:var(--muted);' }, 'New base pay from a date'),
+      $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, nextRateIn,
+        $('span', { style: 'font-size:13px;color:var(--muted);' }, 'per hour from'), nextDateIn),
+      $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Leave this blank unless you are adding a new rate. The date starts at 1 January next year; change it if the new rate starts on another day.'),
+    ),
+    statusEl,
+    upcomingWrap,
+    warningEl,
     field('Tesco voucher alert threshold', $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, limitInput,
       $('span', { style: 'font-size:13px;color:var(--muted);' }, 'euros'))),
     $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, `Warn when paper vouchers are above this amount (${fmt(VOUCHER_LIMIT_MIN)} to ${fmt(VOUCHER_LIMIT_MAX)}).`),
@@ -7440,46 +7607,71 @@ function openSettings() {
     $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'When this is on, every new Tesco shift is marked as manager without ticking it.'),
     errorEl,
   ));
+  const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
+    const cur = curInput.value.trim();
+    if (!cur) { errorEl.hidden = false; errorEl.textContent = 'Enter a currency symbol.'; curInput.focus(); return; }
+    if (cur.length > 8) { errorEl.hidden = false; errorEl.textContent = 'Currency symbol can be up to 8 characters.'; curInput.focus(); return; }
+    const rawLimit = limitInput.value.trim();
+    const limit = roundMoney(Number(rawLimit));
+    if (rawLimit === '' || !Number.isFinite(limit) || limit < VOUCHER_LIMIT_MIN || limit > VOUCHER_LIMIT_MAX) {
+      errorEl.hidden = false;
+      errorEl.textContent = `Enter a voucher alert threshold between ${fmt(VOUCHER_LIMIT_MIN)} and ${fmt(VOUCHER_LIMIT_MAX)}.`;
+      limitInput.focus();
+      return;
+    }
+    const rawManager = managerPayInput.value.trim();
+    const managerPay = rawManager === '' ? 0 : roundMoney(Number(rawManager));
+    if (!Number.isFinite(managerPay) || managerPay < 0 || managerPay > MANAGER_PAY_MAX) {
+      errorEl.hidden = false;
+      errorEl.textContent = `Enter a manager pay between 0 and ${MANAGER_PAY_MAX}.`;
+      managerPayInput.focus();
+      return;
+    }
+    const res = computeDraft();
+    if (!res.ok) {
+      errorEl.hidden = false;
+      errorEl.textContent = res.error;
+      const target = res.field === 'pay' ? payInput : res.field === 'nextRate' ? nextRateIn : res.field === 'nextDate' ? nextDateIn : null;
+      if (target) target.focus();
+      return;
+    }
+    // A rate dated in the past needs one clear confirmation; the warning and
+    // the before/after preview are already on screen while it is typed.
+    if (res.pastChanged && !pastArmed) {
+      pastArmed = true;
+      saveBtn.textContent = 'Confirm past-dated rate';
+      errorEl.hidden = true;
+      refreshRateUi();
+      return;
+    }
+    errorEl.hidden = true;
+    const pay = res.pay;
+    const prev = { basePay: savedSettings.basePay, basePayRates: savedRates.map(e => ({ ...e })) };
+    state.settings.currency = cur;
+    state.settings.basePay = pay;
+    state.settings.basePayRates = res.rates;
+    state.settings.tescoVoucherLimit = limit;
+    state.settings.managerPayPerHour = managerPay;
+    state.settings.managerPayDefault = managerDefaultInput.checked;
+    persist();
+    const ratesChanged = JSON.stringify(prev.basePayRates) !== JSON.stringify(res.rates) || prev.basePay !== pay;
+    if (ratesChanged) {
+      const undo = () => {
+        state.settings.basePay = prev.basePay;
+        state.settings.basePayRates = prev.basePayRates;
+        persist();
+        render();
+      };
+      toast('Settings saved.', undo, 'Undo');
+    } else {
+      toast('Settings saved.');
+    }
+    close();
+  } }, 'Save');
+  refreshRateUi();
   modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
-    $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
-      const cur = curInput.value.trim();
-      if (!cur) { errorEl.hidden = false; errorEl.textContent = 'Enter a currency symbol.'; curInput.focus(); return; }
-      if (cur.length > 8) { errorEl.hidden = false; errorEl.textContent = 'Currency symbol can be up to 8 characters.'; curInput.focus(); return; }
-      const raw = payInput.value.trim();
-      const pay = raw === '' ? 0 : roundMoney(Number(raw));
-      if (!Number.isFinite(pay) || pay < 0 || pay > MAX_ENTRY_AMOUNT) {
-        errorEl.hidden = false;
-        errorEl.textContent = `Enter a base pay between 0 and ${MAX_ENTRY_AMOUNT}.`;
-        payInput.focus();
-        return;
-      }
-      const rawLimit = limitInput.value.trim();
-      const limit = roundMoney(Number(rawLimit));
-      if (rawLimit === '' || !Number.isFinite(limit) || limit < VOUCHER_LIMIT_MIN || limit > VOUCHER_LIMIT_MAX) {
-        errorEl.hidden = false;
-        errorEl.textContent = `Enter a voucher alert threshold between ${fmt(VOUCHER_LIMIT_MIN)} and ${fmt(VOUCHER_LIMIT_MAX)}.`;
-        limitInput.focus();
-        return;
-      }
-      const rawManager = managerPayInput.value.trim();
-      const managerPay = rawManager === '' ? 0 : roundMoney(Number(rawManager));
-      if (!Number.isFinite(managerPay) || managerPay < 0 || managerPay > MANAGER_PAY_MAX) {
-        errorEl.hidden = false;
-        errorEl.textContent = `Enter a manager pay between 0 and ${MANAGER_PAY_MAX}.`;
-        managerPayInput.focus();
-        return;
-      }
-      errorEl.hidden = true;
-      state.settings.currency = cur;
-      state.settings.basePay = pay;
-      state.settings.tescoVoucherLimit = limit;
-      state.settings.managerPayPerHour = managerPay;
-      state.settings.managerPayDefault = managerDefaultInput.checked;
-      persist();
-      toast('Settings saved.');
-      close();
-    } }, 'Save'),
+    saveBtn,
   ));
   queueMicrotask(() => curInput.focus());
 }
@@ -9638,6 +9830,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // reported once the UI is up; raiseNotice defers it behind any overlay.
   const storageNotice = takeStorageNotice();
   if (storageNotice) raiseNotice(storageNotice);
+  if (basePaySetupNote) { raiseNotice(basePaySetupNote); basePaySetupNote = null; }
   // A saved voucher threshold the validator had to change is the same class of
   // thing - a number the user set, replaced by the app - so it is said once,
   // beside the storage notice and before anything else is drawn.

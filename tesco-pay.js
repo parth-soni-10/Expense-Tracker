@@ -28,6 +28,175 @@
 import { isRealDate } from './csv.js';
 
 // ---------- constants ----------
+// ---------- dated base pay ----------
+// Base pay is ONE small list of rates, each with the day it starts from:
+//   [{ from: '2000-01-01', rate: 14.44 }, { from: '2027-01-01', rate: 15.00 }]
+// basePayOn() is the one reader every income calculation calls: the rate in
+// force on a shift's date. The list is append-only; changing a rate adds a
+// dated entry rather than rewriting history.
+//
+// A shift older than the pay cutoff (two weeks after its date) is frozen: its
+// stamped base rate and a snapshot of its computed pay live on the shift, so
+// later edits to the rate list or the rules cannot reprice it.
+export const BASE_PAY_EPOCH = '2000-01-01';
+export const PAY_LOCK_DAYS = 14;
+export const BASE_PAY_MAX = 100000;
+
+/** A stored rate list in one shape: real dates, usable rates, one entry per
+ *  date (the last duplicate wins), oldest first. Never throws. */
+export function normalizeBasePayRates(raw) {
+  const list = Array.isArray(raw) ? raw : [];
+  const byDate = new Map();
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    if (!dateOk(entry.from)) continue;
+    const rate = Number(entry.rate);
+    if (!Number.isFinite(rate) || rate < 0 || rate > BASE_PAY_MAX) continue;
+    byDate.set(entry.from, { from: entry.from, rate: r2(rate) });
+  }
+  return [...byDate.values()].sort((a, b) => a.from.localeCompare(b.from));
+}
+
+/** The rate list from anything that carries one: an array, settings, or the
+ *  rates object tescoRatesFor() builds. A document from before dated base pay
+ *  keeps one scalar in settings.basePay; that becomes the one opening entry. */
+export function basePayList(source) {
+  if (Array.isArray(source)) return normalizeBasePayRates(source);
+  const s = source && typeof source === 'object' ? source : {};
+  let list = normalizeBasePayRates(s.basePayRates);
+  if (!list.length) {
+    const legacy = Number(s.basePay);
+    if (Number.isFinite(legacy) && legacy > 0) list = [{ from: BASE_PAY_EPOCH, rate: r2(legacy) }];
+  }
+  return list;
+}
+
+/** The ONE helper: the base pay in force on a date. Looks up the latest entry
+ *  whose `from` is on or before the date; a date before the first entry takes
+ *  the earliest rate, so adding a first entry never leaves old dates unpriced.
+ *  An empty list falls back to the legacy scalar basePay, then the rate card's
+ *  normal rate (what shift pricing has always used with nothing set). */
+export function basePayOn(date, source) {
+  const list = basePayList(source);
+  if (list.length) {
+    const iso = dateOk(date) ? date : '';
+    let pick = null;
+    if (iso) {
+      for (const entry of list) {
+        if (entry.from <= iso) pick = entry;
+        else break;
+      }
+    }
+    if (!pick) pick = list[0];
+    return pick.rate;
+  }
+  const s = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
+  const scalar = Number(s.basePay);
+  if (Number.isFinite(scalar) && scalar > 0) return r2(scalar);
+  const normal = Number(s.normal);
+  if (Number.isFinite(normal) && normal > 0) return r2(normal);
+  return 0;
+}
+
+function isoPlusDays(iso, days) {
+  const d = isoToUtcMidnight(iso);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The day a shift's pay freezes: two weeks after the shift. */
+export function payLockCutoff(date) {
+  return dateOk(date) ? isoPlusDays(date, PAY_LOCK_DAYS) : '';
+}
+
+/** Is this shift older than the pay cutoff on `today`? */
+export function isPayLocked(shift, today = todayIso()) {
+  const date = shift && shift.date;
+  return dateOk(date) && dateOk(today) && isoPlusDays(date, PAY_LOCK_DAYS) < today;
+}
+
+/** Give every shift without a stamped rate the base pay in force on its date.
+ *  The migration path for shifts saved before dated base pay existed, and the
+ *  stamp every new shift gets when it is saved (see storedShift in tesco.js). */
+export function backfillBasePayRates(shifts, settings) {
+  const rates = tescoRatesFor(settings);
+  let stamped = 0;
+  const out = (Array.isArray(shifts) ? shifts : []).map(s => {
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return s;
+    if (statedRate(s.baseRate) != null) return s;
+    const rate = basePayOn(s.date, rates);
+    if (!(rate > 0)) return s;
+    stamped++;
+    return { ...s, baseRate: r2(rate) };
+  });
+  return { shifts: out, stamped };
+}
+
+/** Freeze every shift past the pay cutoff: stamp its base rate where missing,
+ *  then snapshot the pay it computes (hours × rate, Sunday premium and the
+ *  manager part included) on the shift. A frozen shift ignores later rate and
+ *  rule changes; an explicit edit re-snapshots it (applyShiftEdit). */
+export function lockDueShifts(shifts, settings, today = todayIso()) {
+  const rates = tescoRatesFor(settings);
+  let locked = 0;
+  const out = (Array.isArray(shifts) ? shifts : []).map(s => {
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return s;
+    if (!isPayLocked(s, today)) return s;
+    const stamped = statedRate(s.baseRate);
+    const hasSnapshot = s.lockedGross != null && Number.isFinite(Number(s.lockedGross));
+    if (hasSnapshot && stamped != null) return s;
+    const baseRate = stamped != null ? stamped : basePayOn(s.date, rates);
+    const pay = shiftPay({ ...s, baseRate, lockedGross: undefined }, rates);
+    if (!pay) return s;
+    locked++;
+    return { ...s, baseRate: r2(baseRate), lockedGross: r2(pay.gross), lockedAt: today };
+  });
+  return { shifts: out, locked };
+}
+
+/** How many shifts use a rate entry: a stamped shift that carries its rate, or
+ *  an unstamped shift whose date falls inside the entry's span. An entry no
+ *  shift uses can be deleted from the list; one that is used cannot. */
+export function basePayEntryUsage(shifts, entry, source) {
+  if (!entry || !dateOk(entry.from)) return 0;
+  const list = basePayList(source);
+  const at = list.findIndex(e => e.from === entry.from);
+  const nextFrom = at >= 0 && list[at + 1] ? list[at + 1].from : null;
+  const rate = r2(entry.rate);
+  let used = 0;
+  for (const s of Array.isArray(shifts) ? shifts : []) {
+    if (!s || typeof s !== 'object' || Array.isArray(s) || !dateOk(s.date)) continue;
+    const stamped = statedRate(s.baseRate);
+    if (stamped != null) {
+      if (r2(stamped) === rate) used++;
+    } else if (s.date >= entry.from && (!nextFrom || s.date < nextFrom)) used++;
+  }
+  return used;
+}
+
+/** Before/after of a rate-list change over saved shifts. A stamped or frozen
+ *  shift keeps its rate, so in normal use nothing changes (count 0); the preview
+ *  exists for a document whose old shifts were never stamped. */
+export function previewBasePayChange(shifts, beforeSource, afterSource) {
+  const before = tescoRatesFor(beforeSource);
+  const after = tescoRatesFor(afterSource);
+  let count = 0, beforeTotal = 0, afterTotal = 0;
+  for (const s of Array.isArray(shifts) ? shifts : []) {
+    if (!s || typeof s !== 'object' || Array.isArray(s)) continue;
+    if (statedRate(s.baseRate) != null) continue;
+    if (s.lockedGross != null && Number.isFinite(Number(s.lockedGross))) continue;
+    const a = shiftPay(s, before);
+    const b = shiftPay(s, after);
+    if (!a || !b || r2(a.gross) === r2(b.gross)) continue;
+    count++;
+    beforeTotal += a.gross;
+    afterTotal += b.gross;
+  }
+  beforeTotal = r2(beforeTotal);
+  afterTotal = r2(afterTotal);
+  return { count, before: beforeTotal, after: afterTotal, delta: r2(afterTotal - beforeTotal) };
+}
+
 export const TESCO_RATE_DEFAULTS = Object.freeze({
   normal: 14.44,          // €/h Monday–Saturday
   specialMultiplier: 1.5, // Sunday & bank holidays
@@ -56,6 +225,9 @@ export function tescoRatesFor(settings) {
     ...TESCO_RATE_DEFAULTS,
     ...(s.tescoRates || {}),
     managerPay: Number.isFinite(mgr) && mgr > 0 ? r2(mgr) : 0,
+    // The dated rate list travels with the rates so shiftPay can ask
+    // basePayOn(shift.date) without every caller passing settings as well.
+    basePayRates: basePayList(s),
   };
 }
 export const PAY_LAG_DAYS = 11;   // the sheet's pay-date formula: week start + 11 (Thursday)
@@ -189,7 +361,13 @@ export function shiftPay(shift, rates) {
   // The edit sheet's rate override is an hourly rate the user typed, so it sits
   // on top of both: the pay is hours × rate, and neither the card rate nor a
   // stated pay applies any more.
-  const card = r2(special ? R.normal * R.specialMultiplier : R.normal);
+  // The normal rate is the one basePayOn() answers for the shift's date - the
+  // stamped rate when the shift already carries one (so a later rate-list edit
+  // never reprices it), else the rate in force on its date. An old document
+  // whose rates carry none falls back to the card's normal rate there.
+  const stampedBase = statedRate(shift.baseRate);
+  const baseRate = stampedBase != null ? stampedBase : basePayOn(shift.date, R);
+  const card = r2(special ? baseRate * R.specialMultiplier : baseRate);
   const ownRate = statedRate(shift.rate);
   const paid = shift.gross == null || !Number.isFinite(Number(shift.gross)) ? null : r2(shift.gross);
   // Manager pay is a flat hourly amount added ON TOP of the shift's base rate
@@ -197,7 +375,12 @@ export function shiftPay(shift, rates) {
   // multiplied by the paid hours. It only applies when the shift is marked as
   // manager AND Settings holds a manager rate: with no rate set it adds nothing.
   const mgrRate = shift.manager ? Math.max(0, Number(R.managerPay) || 0) : 0;
-  const gross = ownRate != null ? r2(hours * (ownRate + mgrRate))
+  // A frozen shift (past the two-week cutoff) pays its own snapshot: later
+  // rule changes cannot rewrite what it already earned. An explicit pay or
+  // shift edit re-snapshots it (see applyShiftEdit / applyShiftPayEdit).
+  const locked = shift.lockedGross != null && Number.isFinite(Number(shift.lockedGross)) ? r2(shift.lockedGross) : null;
+  const gross = locked != null ? locked
+    : ownRate != null ? r2(hours * (ownRate + mgrRate))
     : paid == null ? r2(hours * (card + mgrRate))
     : r2(paid + hours * mgrRate);
   return {
@@ -746,9 +929,13 @@ export const HOLIDAY_DEFAULT = Object.freeze({ anchorDate: '', anchorHours: 0, t
  * caller shows a prompt instead of a made-up money figure. The currency is not
  * part of this calculation - the card prefixes the currency from settings.
  */
-export function holidayIncome(hours, basePay) {
+export function holidayIncome(hours, basePay, date) {
   const h = Number(hours);
-  const pay = Number(basePay);
+  // `basePay` is normally the rate the caller read from basePayOn(). It may
+  // also be the settings/rates object plus a date, in which case the one
+  // helper answers the rate for that date - the shift date whose hours earned
+  // the holiday. Either way the arithmetic is the same multiply and round.
+  const pay = basePay && typeof basePay === 'object' ? basePayOn(date, basePay) : Number(basePay);
   if (!Number.isFinite(h) || !Number.isFinite(pay) || pay <= 0) return null;
   return r2(h * pay);
 }

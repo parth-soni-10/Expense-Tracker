@@ -110,7 +110,11 @@ function mergeRecurring(older = [], newer = []) {
   return out;
 }
 
-/** Fun income rate steps, unioned by date; a date on both sides keeps `newer`. */
+/** Dated rate steps, unioned by date; a date on both sides keeps `newer`. Used
+ *  by fun income ({ from, pct }) and dated base pay ({ from, rate }) for the
+ *  same reason: a rate added on either device is history that must survive.
+ *  The base-pay list is append-only, so a dated entry the other side lacks is
+ *  pulled in rather than lost to a whole-field overwrite. */
 function mergeFunIncomeRates(older, newer) {
   const byDate = new Map();
   for (const step of [...(Array.isArray(older) ? older : []), ...(Array.isArray(newer) ? newer : [])]) {
@@ -142,7 +146,7 @@ const SETTINGS_WITH_OWN_RULE = new Set([
   'customCategories', 'customMethods', 'methodHidden', 'recurring',
   'categoryBudgets', 'tescoWeekNos', 'tescoHoliday', 'tescoGiftCard',
   'lidlGiftCard', 'tescoPayLedger', 'deletedEntryIds', 'funIncomeRates',
-  'settingUpdatedAt',
+  'basePayRates', 'settingUpdatedAt',
 ]);
 
 /** `methodHidden` in its one shape (`{ [id]: boolean }`). An older save stored
@@ -186,6 +190,9 @@ function mergeSettings(localSettings = {}, cloudSettings = {}, cloudFresher) {
     // Fun income rate steps are dated history: a step set on either device
     // survives. The same date on both sides keeps the newer side's rate.
     funIncomeRates: mergeFunIncomeRates(older.funIncomeRates, newer.funIncomeRates),
+    // Dated base pay is history too: every entry either device holds survives,
+    // and the same start date keeps the newer side's rate.
+    basePayRates: mergeFunIncomeRates(older.basePayRates, newer.basePayRates),
     // customMethods is additive for the same reason customCategories is - a
     // method added on either device survives. Note what is NOT here: removing a
     // method must not delete it from this list, because the union would pull it

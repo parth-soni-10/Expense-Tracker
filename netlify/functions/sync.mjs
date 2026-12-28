@@ -246,11 +246,13 @@ function validIncomingTesco(tesco) {
       // a booked week off, which can legitimately state up to a week.
       if (hasTimes && hours > MAX_SHIFT_HOURS) return false;
     }
-    for (const moneyKey of ['gross', 'rate', 'bankPay']) {
+    for (const moneyKey of ['gross', 'rate', 'bankPay', 'baseRate', 'lockedGross']) {
       if (shift[moneyKey] == null) continue;
       const money = Number(shift[moneyKey]);
       if (!Number.isFinite(money) || money < 0 || money > 100000) return false;
     }
+    if (shift.lockedAt != null && !(typeof shift.lockedAt === 'string' && validDate(shift.lockedAt))) return false;
+    if (shift.payNote != null && (typeof shift.payNote !== 'string' || shift.payNote.length > 120)) return false;
     if (shift.note != null && (typeof shift.note !== 'string' || shift.note.length > 120)) return false;
     if (shift.special != null && typeof shift.special !== 'boolean') return false;
     if (shift.manager != null && typeof shift.manager !== 'boolean') return false;
@@ -311,6 +313,18 @@ const SETTING_CHECKS = Object.freeze({
   basePay(value) {
     return Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= MAX_AMOUNT
       && roundMoney(Number(value)) === Number(value);
+  },
+  basePayRates(value) {
+    if (!Array.isArray(value) || value.length > 1000) return false;
+    const dates = new Set();
+    for (const entry of value) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+      if (!validDate(entry.from) || dates.has(entry.from)) return false;
+      dates.add(entry.from);
+      const rate = Number(entry.rate);
+      if (!Number.isFinite(rate) || rate < 0 || rate > MAX_AMOUNT || roundMoney(rate) !== rate) return false;
+    }
+    return true;
   },
   managerPayPerHour(value) {
     return Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1000
