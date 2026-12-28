@@ -19,6 +19,18 @@ export function prefersReducedMotion() {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+/** One short horizontal wobble on an error line after a refused submit.
+ *  Restarts the CSS animation even on a repeat refusal; no-op under reduced
+ *  motion. Transform-only, so nothing around the message shifts. */
+export function shakeError(el) {
+  if (!el || prefersReducedMotion()) return false;
+  el.classList.remove('error-shake');
+  void el.offsetWidth;
+  el.classList.add('error-shake');
+  el.addEventListener('animationend', () => el.classList.remove('error-shake'), { once: true });
+  return true;
+}
+
 /* How long a View Transition may wait for the browser to capture the old
    state before the update runs anyway. The API will not call its callback
    until it has a compositor frame; on a document that cannot produce one,

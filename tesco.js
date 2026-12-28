@@ -29,6 +29,7 @@ import { uid, downloadText, TESCO_MAX_SHIFTS, TESCO_MAX_PAYSLIPS } from './stora
 // so it lives in csv.js rather than in two places free to disagree. The
 // apostrophe guard in it is what stops a note being read as a formula.
 import { csvCell, csvUnquote, csvDocument, csvRows, csvDate } from './csv.js';
+import { shakeError } from './motion.js';
 
 // ---------- the pay engine lives in tesco-pay.js ----------
 // Rates, paid hours, the Sunday premium, the tax simulation and the week/month
@@ -1436,11 +1437,13 @@ export function screenTesco(ctx) {
           const n = raw === '' ? null : r2(Number(raw));
           if (n == null) {
             errorEl.textContent = 'Enter the hours.';
+            shakeError(errorEl);
             f.input.focus();
             return;
           }
           if (!(n >= 0 && n <= 168)) {
             errorEl.textContent = 'Hours should be a number between 0 and 168.';
+            shakeError(errorEl);
             f.input.focus();
             return;
           }
@@ -2195,6 +2198,7 @@ export function screenTesco(ctx) {
     saveBtn.addEventListener('click', () => {
       const res = check();
       if (!res.ok) {
+        shakeError(errorEl);
         toast(res.error);
         const bad = inputs[res.field];
         if (bad) bad.focus();
@@ -2247,7 +2251,7 @@ export function screenTesco(ctx) {
     }
     paySaveBtn.addEventListener('click', () => {
       const res = payCheck();
-      if (!res.ok) { toast(res.error); return; }
+      if (!res.ok) { shakeError(payErrorEl); toast(res.error); return; }
       if (!payArmed || payKey() !== payArmedKey) {
         payArmed = true;
         payArmedKey = payKey();
