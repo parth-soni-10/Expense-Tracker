@@ -402,17 +402,29 @@ const sample = [
   })());
   okTrue('whole rows are the tap target',
     /class: 'balance-editor-row', style: rowStyle, role: 'button', tabindex: '0',/.test(app)
-    && /onClick: \(ev\) => \{ if \(mode \|\| ev\.target\.closest\('button, a, input, select, label'\)\) return; mode = 'balance'; draw\(\); \}/.test(app)
+    && /onClick: \(ev\) => \{ if \(mode \|\| ev\.target\.closest\('button, a, input, select, label'\)\) return; opener = \{ button: null \}; mode = 'balance'; draw\(\); \}/.test(app)
     && /\$\('a', \{ href: '#balances', class: 'balance-editor-row', style: rowStyle \}\)/.test(app)
     && /class: 'tesco-shiftrow', role: 'button', tabindex: '0',/.test(tesco)
     && /onClick: \(ev\) => \{ if \(ev\.target\.closest\('button, a, input, select, label'\)\) return; openShiftEditor\(s\.id\); \}/.test(tesco)
     && /\.tesco-shiftrow \{[^}]*cursor: pointer;/.test(css));
   okTrue('both whole-row buttons are operable by keyboard with a visible focus ring',
-    /onKeydown: \(ev\) => \{\s*if \(ev\.target !== ev\.currentTarget\) return;\s*if \(ev\.key === 'Enter' \|\| ev\.key === ' '\) \{ ev\.preventDefault\(\); if \(mode\) return; mode = 'balance'; draw\(\); \}/.test(app)
+    /onKeydown: \(ev\) => \{\s*if \(ev\.target !== ev\.currentTarget\) return;\s*if \(ev\.key === 'Enter' \|\| ev\.key === ' '\) \{ ev\.preventDefault\(\); if \(mode\) return; opener = \{ button: null \}; mode = 'balance'; draw\(\); \}/.test(app)
     && /'aria-label': `Edit balance for \$\{label\}`/.test(app)
     && /onKeydown: \(ev\) => \{\s*if \(ev\.target !== ev\.currentTarget\) return;\s*if \(ev\.key === 'Enter' \|\| ev\.key === ' '\) \{ ev\.preventDefault\(\); openShiftEditor\(s\.id\); \}/.test(tesco)
     && /'aria-label': `Open shift \$\{prettyDate\(s\.date\)\} \$\{times\}\$\{s\.manager \? ', manager pay' : ''\}`/.test(tesco)
     && /\.balance-editor-row\[role="button"\]:focus-visible,\s*\.tesco-shiftrow:focus-visible \{[^}]*outline: 2px solid var\(--accent\);[^}]*outline-offset: -2px;/.test(css));
+  okTrue('saving or cancelling a balance editor returns keyboard focus to its row control',
+    /let pendingBalanceFocus = null;/.test(app)
+    && /'data-balance-method': methodId,/.test(app)
+    && /const focusOpener = \(\) => \{[\s\S]{0,420}?\(target \|\| row\)\.focus\(\{ preventScroll: true \}\);/.test(app)
+    && /opener = \{ button: `Edit \$\{label\} balance` \}; mode = 'balance'; draw\(\);/.test(app)
+    && /const closeEditor = \(\) => \{\s*mode = null;\s*draw\(\);\s*queueMicrotask\(\(\) => \{ if \(row\.isConnected\) focusOpener\(\); \}\);/.test(app)
+    && /if \(!delta\) \{ toast\(`\$\{cardName\} is already \$\{fmt\(target\)\}\.`\); closeEditor\(\); return; \}/.test(app)
+    && /pendingBalanceFocus = \{ methodId, control: opener\?\.button \|\| null \};[\s\S]{0,160}?render\(\);/.test(app)
+    && /const pendingFocusTarget = pendingBalanceFocus;/.test(app)
+    && /if \(!routeChanged\) restoreFocusedField\(focusedField\);\s*\/\/ A saved balance editor[\s\S]{0,700}?\(targetControl \|\| targetRow\)\?\.focus\(\{ preventScroll: true \}\);/.test(app)
+    && /onClick: closeEditor \}, 'Cancel'\)/.test(app)
+    && !/queueMicrotask\(\(\) => \{ if \(row\.isConnected\) row\.focus\(\{ preventScroll: true \}\); \}\);/.test(app));
   okTrue('the check pass deleted filler copy and the empty destructive card',
     !/You’re starting fresh/.test(add)
     && !/Where it goes\./.test(insightsFile) && /\$\('h1', \{ class: 'page-title' \}, 'Insights'\)/.test(insightsFile)
