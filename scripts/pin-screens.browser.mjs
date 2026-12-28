@@ -425,6 +425,41 @@ try {
   equal('the stored document deep-equals the fixture after the dated-base-pay backfill',
     canonical(storedDocument), canonical(expectedDocument));
 
+  /* 10. The Monthly pace ring scales with its container at the narrowest and
+     widest phone widths and on desktop, and its text stays inside the stroke. */
+  await page.evaluate(() => { location.hash = '#dashboard'; });
+  await page.waitForTimeout(500);
+  for (const width of [320, 480, 1280]) {
+    await page.setViewportSize({ width, height: 1200 });
+    await page.waitForTimeout(400);
+    const pace = await page.evaluate(() => {
+      const q = s => document.querySelector(s);
+      const ring = q('#dash-pace .dash-goal-feature .dash-pace-ring');
+      const pct = q('#dash-pace .dash-goal-feature .dash-pace-ring-pct');
+      const small = pct?.nextElementSibling;
+      const feature = q('#dash-pace .dash-goal-feature');
+      const card = q('#dash-pace');
+      const r = ring.getBoundingClientRect(), pr = pct.getBoundingClientRect(), sr = small.getBoundingClientRect();
+      const fr = feature.getBoundingClientRect(), cr = card.getBoundingClientRect();
+      const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+      const innerR = (42 - 4.5) / 120 * r.width;
+      const corner = x => Math.max(...[[x.x, x.y], [x.right, x.y], [x.x, x.bottom], [x.right, x.bottom]]
+        .map(([px, py]) => Math.hypot(px - cx, py - cy)));
+      return {
+        width: innerWidth, doc: document.documentElement.scrollWidth,
+        ring: r.width,
+        ringInside: r.x >= fr.x - 0.05 && r.right <= fr.right + 0.05 && r.y >= fr.y - 0.05 && r.bottom <= fr.bottom + 0.05
+          && cr.x >= 0 && cr.right <= innerWidth + 0.05,
+        innerR, text: Math.max(corner(pr), corner(sr)),
+        pctFont: parseFloat(getComputedStyle(pct).fontSize), smallFont: parseFloat(getComputedStyle(small).fontSize),
+      };
+    });
+    check(`pace ring at ${width}px stays within its card and scales 110..136px`,
+      pace.ring >= 110 - 0.05 && pace.ring <= 136 + 0.05 && pace.ringInside && pace.doc <= width, JSON.stringify(pace));
+    check(`pace ring text at ${width}px stays inside the stroke`,
+      pace.text <= pace.innerR + 0.05 && pace.smallFont >= 12 && pace.pctFont >= 16, JSON.stringify(pace));
+  }
+
   equal('no page error', pageErrors.length, 0);
   equal('no CSP refusal', cspRefusals.length, 0);
 } finally {

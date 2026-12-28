@@ -252,9 +252,14 @@ const sample = [
     /role: pace\.hasBudget \? 'progressbar' : 'img'/.test(screen)
     && /'aria-valuenow': pace\.hasBudget \? String\(leftPctRounded\) : null/.test(screen)
     && /'aria-label': pace\.hasBudget \? 'Monthly budget left' : 'No monthly budget set'/.test(screen)
-    && /\.dash-goal-feature \.dash-pace-ring \{ width: 110px; height: 110px;/.test(css)
     && /\.dash-goal-days \{ white-space: nowrap; \}/.test(css)
     && /\.dash-goal-feature \.dash-pace-ring-center \.muted \{[^}]*white-space: nowrap;[^}]*line-height: 1\.2;/.test(css));
+  okTrue('the pace ring scales with its container and its label size follows the ring',
+    /\.dash-goal-feature \{[^}]*container-type: inline-size;/.test(css)
+    && /\.dash-goal-feature \.dash-pace-ring \{ width: clamp\(110px, 34cqi, 136px\); height: clamp\(110px, 34cqi, 136px\); flex: 0 0 auto; container-type: inline-size; \}/.test(css)
+    && /\.dash-goal-feature \.dash-pace-ring-pct \{[^}]*font-size: clamp\(16px, 14\.5cqi, 19px\);/.test(css)
+    && /\.dash-goal-feature \.dash-pace-ring-center \.muted \{[^}]*font-size: clamp\(12px, 10\.5cqi, 14px\);[^}]*letter-spacing: -0\.02em;[^}]*white-space: nowrap;[^}]*line-height: 1\.2;/.test(css)
+    && !/style: 'font-size:12px;' \}, pace\.hasBudget \? 'of budget'/.test(screen));
   okTrue('the pace bar and ring show the share left, matching the Left this month figure',
     /const leftPct = pace\.hasBudget\s*\?\s*Math\.max\(0, Math\.min\(100, \(Math\.max\(0, pace\.remaining\) \/ budget\) \* 100\)\)\s*:\s*0;/.test(screen)
     && /const leftPctRounded = Math\.round\(leftPct\);/.test(screen)
