@@ -18,7 +18,7 @@ import { mergeStates } from './sync-merge.js';
 import { screenBalances } from './screen-balances.js';
 import { screenAdd } from './screen-add.js';
 import { screenHistory } from './screen-history.js';
-import { screenDashboard, dashboardSidebar } from './screen-dashboard.js';
+import { screenDashboard, dashboardSidebar, relDash } from './screen-dashboard.js';
 // The Tesco Pay ENGINE only: what the dashboard's Tesco line needs. The screen,
 // the roster reader, the photo pipeline and the workbook importer live in
 // tesco.js and are fetched on the first visit to #tesco (see tescoScreen()).
@@ -9478,6 +9478,7 @@ function renderRoute() {
 function _render() {
   const main = document.getElementById('app');
   if (!main) return;
+  relDash();
   const focusedField = captureFocusedField();
   const pendingFocusTarget = pendingBalanceFocus;
   pendingBalanceFocus = null;

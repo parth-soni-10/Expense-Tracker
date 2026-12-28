@@ -380,7 +380,12 @@
 
   function scan(root) {
     for (var i = sessions.length - 1; i >= 0; i--) {
-      if (doc.contains(sessions[i].el)) continue;
+      var dead = sessions[i];
+      if (doc.contains(dead.el)) continue;
+      if (observers) {
+        var deadRo = observers.get(dead.el);
+        if (deadRo) { deadRo.disconnect(); observers.delete(dead.el); }
+      }
       sessions.splice(i, 1);
     }
     var list = root.matches && root.matches('[data-analytics-chart]') ? [root] : [];

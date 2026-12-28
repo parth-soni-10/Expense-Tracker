@@ -25,6 +25,13 @@ import {
 } from './app.js';
 import { CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowMax, cashFlowTotals, hasCashFlow, paceState, segmentStep } from './dashboard-data.js';
 
+let cfRo, rApi;
+export function relDash() {
+  if (cfRo) cfRo.disconnect();
+  if (rApi) rApi.destroy();
+  cfRo = rApi = null;
+}
+
 // ── Fenris dashboard helpers ────────────────────────────────────────────────
 // Layout and look rebuild Sheikh Shihab's "Fenris" AI finance dashboard concept
 // (Dribbble shot 28000044, 22 Dec 2026) with cents' own real data. Component
@@ -311,7 +318,11 @@ function buildCashFlowCard() {
     ev.preventDefault();
     selectPeriod(CASH_FLOW_PERIODS[next].id, true);
   });
-  if (typeof ResizeObserver === 'function') new ResizeObserver(placeThumb).observe(periodGroup);
+  if (cfRo) cfRo.disconnect();
+  if (typeof ResizeObserver === 'function') {
+    cfRo = new ResizeObserver(placeThumb);
+    cfRo.observe(periodGroup);
+  }
 
   const chartHost = $('div', { class: 'dash-cf-chart' });
   // Chart tooltip (uispace tooltip idea): one real-value popup per bucket,
@@ -1202,11 +1213,10 @@ export function screenDashboard() {
     note: e.note || '',
     actions: [{ label: e.splitId ? 'Edit split' : 'Edit', value: 'edit' }],
   }));
-  let recentApi = null;
   const mountRecent = (items) => {
-    if (recentApi) { recentApi.destroy(); recentApi = null; }
+    if (rApi) { rApi.destroy(); rApi = null; }
     if (!globalThis.TransactionList) return;
-    recentApi = globalThis.TransactionList.mount(recentListHost, {
+    rApi = globalThis.TransactionList.mount(recentListHost, {
       label: 'Recent entries',
       items,
       onAction: (item) => {

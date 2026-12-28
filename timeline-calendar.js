@@ -307,7 +307,7 @@
       root.__timelineCalendar = null;
       root.__tlTeardown = true;
       teardown.push(root);
-      mounted = mounted.filter(function (m) { return m.api !== api; });
+      mounted = mounted.filter(function (m) { return m !== api; });
     }
 
     var api = {
