@@ -229,6 +229,23 @@ ok('chart growth runs once per key and then clears the class',
   /_grownKeys/.test(motionSrc) && /classList\.remove\('grow-bar', 'grow-bar-x'\)/.test(motionSrc), true);
 ok('every screen mount runs the motion initialiser',
   /initScreenMotion\(screen\)/.test(src), true);
+const revealAt = motionSrc.indexOf('export function initScrollReveal');
+const revealEnd = motionSrc.indexOf('/* ---------- chart growth', revealAt);
+const revealSrc = revealAt >= 0 && revealEnd > revealAt ? motionSrc.slice(revealAt, revealEnd) : '';
+ok('scroll reveal classifies cards without reading layout in the render task',
+  revealSrc.length > 200 && !/getBoundingClientRect|offsetHeight|clientHeight|offsetTop|getClientRects/.test(revealSrc), true);
+ok('scroll reveal hides below-the-fold cards from the observer result',
+  /!entry\.isIntersecting/.test(revealSrc) && /classList\.add\('motion-reveal'\)/.test(revealSrc), true);
+const growAt = motionSrc.indexOf('export function initChartGrowth');
+const growEnd = motionSrc.indexOf('/** Run every motion initialiser', growAt);
+const growSrc = growAt >= 0 && growEnd > growAt ? motionSrc.slice(growAt, growEnd) : '';
+ok('chart growth starts its ring without a synchronous layout read',
+  growSrc.length > 200 && !/getBoundingClientRect|offsetHeight|clientHeight|offsetTop|getClientRects/.test(growSrc), true);
+const gooeySrc = readFileSync(new URL('../gooey-nav.js', import.meta.url), 'utf8');
+ok('gooey nav skips its hidden phone and desktop nav and re-scans when the nav band appears',
+  /matchMedia\('\(max-width: 639px\)'\)\.matches/.test(gooeySrc)
+  && /matchMedia\('\(min-width: 1024px\)'\)\.matches/.test(gooeySrc)
+  && /matchMedia\('\(min-width: 640px\) and \(max-width: 1023px\)'\)\.addEventListener\('change'/.test(gooeySrc), true);
 
 // The CSS half: one token block, reveals and growth only when motion is allowed,
 // and the reduce block switches them off.
