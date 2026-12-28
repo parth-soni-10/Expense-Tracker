@@ -3077,7 +3077,11 @@ function paintFigure(el, key, value, format = fmt) {
   }
   // First sight counts up from zero; a later change counts from where the
   // reader last saw the figure. The final frame always writes the exact target.
+  // Write the starting text before the first frame so the element already has
+  // its line box on the first paint (an empty headline figure shifts everything
+  // below it when the first rAF fills it in). The count-up still runs normally.
   const from = Number.isFinite(prev) ? prev : 0, span = value - from, started = performance.now(), dur = 420;
+  el.textContent = format(from);
   let raf = 0;
   const step = () => {
     const k = Math.min(1, (performance.now() - started) / dur);

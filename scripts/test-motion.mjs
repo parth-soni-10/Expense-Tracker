@@ -119,6 +119,7 @@ let app = build(false);
 let a = el(); clock = 0;
 app.paintFigure(a, 'month', 24);
 ok('first sight queues one count-up frame', queue.length, 1);
+ok('first sight writes its starting figure before the first frame', a.textContent, '€0.00');
 const firstFrames = drain(a);
 ok('first sight counts through intermediate values',
   [firstFrames.length > 5, firstFrames.some(f => f !== '€24.00' && f !== '€0.00'), firstFrames.includes('€24.00')].join(),

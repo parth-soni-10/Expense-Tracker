@@ -39,6 +39,7 @@ const GUARDS = [
   'check-pages-routing.mjs',   // static assets skip the Worker, API routes never do
   'check-icon-refs.mjs',       // every icon name app.js looks up exists
   'check-boot-payload.mjs',    // the boot path stays the shell and the arithmetic
+  'check-css-payload.mjs',     // CSS + font bytes stay pinned and no stylesheet blocks the first paint
   'check-esm-syntax.mjs',      // every module the browser loads parses as a module
   'check-a11y.mjs',            // the accessibility harness still audits everything
   'check-mobile-layout.mjs',   // a figure cannot leave the box it is drawn in
