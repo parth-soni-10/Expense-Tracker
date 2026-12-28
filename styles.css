@@ -1709,6 +1709,9 @@ body[data-dashboard] .dash-recent-table .tl-meta {
   min-width: 0;
 }
 .history-timeline > [data-tl-header] { margin-bottom: 10px; }
+/* Print-only History sheet: heading and native table, hidden on screen. */
+.history-print-head,
+.history-print-root { display: none; }
 
 .history-head-row {
   display: grid;
@@ -2384,58 +2387,103 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
   /* Every control on the sheet is a control the reader has already used. */
   body.printing-review .modal button { display: none !important; }
 
-  /* The History screen prints too, keyed on its own class for the same reason
-     and with the same contract (set around window.print(), cleared on
-     afterprint). Two things it needs that the review sheet does not:
-       * paper is ~816px and the desktop table's min-width is 1310px, so rows
-         go block - date, description, amount, balance, method read as one
-         wrapped line instead of being clipped mid-column;
-       * rows carry content-visibility: auto, and a below-the-fold row that
-         was never laid out prints BLANK - the whole point of the sheet - so
-         visibility is lifted for the print. */
-  body.printing-history .app-header,
-  body.printing-history .bottom-tab-bar,
-  body.printing-history .dash-sidebar,
-  body.printing-history .tlc,
-  body.printing-history .skip-link,
-  body.printing-history .toast-host,
-  body.printing-history #splash,
-  body.printing-history .menu-backdrop,
-  body.printing-history .no-print { display: none !important; }
-  /* The desktop sidebar and the pinned date bar sat on top of the printed
-     rows (sticky, still visible on paper). Print the list alone, full width. */
-  body.printing-history .dash-layout { display: block !important; }
-  body.printing-history .page-main { min-width: 0; }
-  body.printing-history button,
-  body.printing-history input { display: none !important; }
-  /* A split payment's slices are buttons, so the rule above left the Method
-     cell empty on paper. Each slice prints as its plain label instead. */
-  body.printing-history .split-leg {
-    display: inline-flex !important;
-    border: 0; padding: 0; margin: 0 8px 0 0;
-    background: none; color: #000; font-size: 12px;
+  /* History prints as its own sheet for both the Print button and a direct
+     Ctrl+P: it keys on the route attribute app.js sets on every render
+     (body[data-route="history"]), not on a class only the button adds. The
+     table stops being the 1310px desktop grid and becomes a print-width
+     table: five data columns, one repeated header group, rows kept together,
+     no screen-only checkboxes, Edit buttons or calendar. */
+  body[data-route="history"] .history-print-head {
+    display: block !important;
+    margin: 0 0 12px;
+    color: #000;
   }
-  body.printing-history .history-head-row,
-  body.printing-history .history-cell-check { display: none !important; }
-  body.printing-history .history-row {
-    display: block;
-    min-width: 0;
-    padding: 8px 2px;
+  body[data-route="history"] .history-print-title {
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  body[data-route="history"] .history-print-meta {
+    margin-top: 3px;
+    font-size: 12px;
+    color: #333;
+  }
+  body[data-route="history"] .page-title-row,
+  body[data-route="history"] .cal-card,
+  body[data-route="history"] .history-timeline,
+  body[data-route="history"] .summary-row,
+  body[data-route="history"] #app > footer { display: none !important; }
+  body[data-route="history"] main.shell { padding-bottom: 0 !important; }
+  /* The print-only sheet sits outside #app, under the same side padding as the
+     shell so it lines up with the heading above it. */
+  body[data-route="history"] .history-print-root {
+    display: block !important;
+    padding: 0 28px;
+  }
+  /* A real table: Chrome repeats a native thead on every page and keeps a
+     native tr together; fixed layout plus 100% width fits the printed page. */
+  body[data-route="history"] .history-print-sheet {
+    display: table !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed;
+    border-collapse: collapse;
+    border: 1px solid #ddd;
+    color: #000;
+  }
+  body[data-route="history"] .history-print-sheet thead { display: table-header-group !important; }
+  body[data-route="history"] .history-print-sheet tbody { display: table-row-group !important; }
+  body[data-route="history"] .history-print-sheet tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  body[data-route="history"] .history-print-sheet th,
+  body[data-route="history"] .history-print-sheet td {
+    padding: 6px 8px;
     border-bottom: 1px solid #ddd;
-    content-visibility: visible;
-    contain-intrinsic-size: auto;
-  }
-  body.printing-history .history-row > * {
-    display: inline-block;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.35;
+    text-align: left;
     vertical-align: top;
-    margin-right: 10px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #000;
   }
-  body.printing-history .history-amount,
-  body.printing-history .history-balance,
-  body.printing-history .display-num { font-size: 13px !important; }
-  body.printing-history .history-balance { color: #333 !important; }
-  body.printing-history .card { overflow: visible !important; }
+  body[data-route="history"] .history-print-sheet th {
+    border-bottom: 1px solid #bbb;
+    color: #333;
+    font-weight: 600;
+    vertical-align: bottom;
+  }
+  body[data-route="history"] .history-print-sheet .hp-date { width: 15%; }
+  body[data-route="history"] .history-print-sheet .hp-desc { width: 33%; }
+  body[data-route="history"] .history-print-sheet .hp-amount { width: 17%; text-align: right; }
+  body[data-route="history"] .history-print-sheet .hp-balance { width: 17%; text-align: right; }
+  body[data-route="history"] .history-print-sheet .hp-method { width: 18%; }
+  body[data-route="history"] .history-print-sheet .hp-details { font-size: 12px; }
+  body[data-route="history"] .history-print-sheet .hp-category { font-size: 12px; color: #555; }
 }
+@media print and (min-width: 760px) {
+  body[data-route="history"] .history-print-root { padding: 0 40px; }
+}
+@media print and (min-width: 1024px) {
+  body[data-route="history"] .history-print-root { padding: 0 32px; }
+}
+@media print and (max-width: 639px) {
+  body[data-route="history"] .history-print-root { padding: 0 14px; }
+  body[data-route="history"] .history-print-sheet th,
+  body[data-route="history"] .history-print-sheet td { padding: 4px 5px; }
+}
+@media print and (max-width: 479px) {
+  body[data-route="history"] .history-print-root { padding: 0 10px; }
+}
+
 
 /* ── Forced colours (Windows High Contrast) ──
    Backgrounds become Canvas in this mode, so every state drawn by a
