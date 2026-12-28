@@ -181,7 +181,7 @@ where one exists.
 
 ## What was migrated in this pass
 
-Only exact, pixel-identical replacements were made. The pass touched 17 root
+Only exact, pixel-identical replacements were made. The pass touched 12 root
 stylesheets and 9 inline-style JavaScript files (21 app files in total):
 
 - Spacing: exact matches for `4/8/12/16/20/24/32px` became
