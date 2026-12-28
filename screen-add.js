@@ -10,7 +10,7 @@
 
 import {
   $, state, openReceiptScan, iconSpan, parseNaturalLanguage, methodShort,
-  fmt, friendlyDate, categoryLabel, toast, quickEntryLegs, cashAutoFollow,
+  fmt, friendlyDate, categoryLabel, toast, quickEntryLegs, magicEntryPreview, cashAutoFollow,
   commitAdded, isNarrow, formView, takePendingShare,
 } from './app.js';
 
@@ -35,7 +35,20 @@ export function screenAdd() {
   // Natural-language and structured voice entry. The preview is a live parse:
   // a gentle on-ramp hint when empty, the parser's guidance when it can't find
   // an amount, and the fully resolved entry the moment it can.
-  const quickPreview = $('div', { class: 'muted', style: 'font-size:var(--text-xs);min-height:18px;margin-bottom:10px;' });
+  const quickPreview = $('div', { class: 'muted', role: 'status', 'aria-live': 'polite', style: 'font-size:var(--text-xs);min-height:18px;margin-bottom:10px;' });
+  let addQuickButton = null;
+  const setAddQuickButton = (preview, hasText) => {
+    if (!addQuickButton) return;
+    if (!hasText) { addQuickButton.disabled = true; addQuickButton.textContent = 'Add entry'; return; }
+    if (!preview || !preview.ok) {
+      const failed = preview?.failed?.length || 0;
+      addQuickButton.disabled = true;
+      addQuickButton.textContent = failed === 1 ? 'Fix line first' : `Fix ${failed} lines first`;
+      return;
+    }
+    addQuickButton.disabled = false;
+    addQuickButton.textContent = preview.good.length > 1 ? `Add ${preview.good.length} entries` : 'Add entry';
+  };
   // Live detection chips - each part of the grammar lights up the moment the
   // parser resolves it, so the input teaches itself as you type.
   const detectRow = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:0 0 var(--space-2);' });
@@ -60,33 +73,61 @@ export function screenAdd() {
     }
   };
   const renderQuickPreview = (text) => {
-    const parsed = parseNaturalLanguage(text);
-    if (!String(text || '').trim()) {
-      quickPreview.textContent = 'Start with an amount - the preview fills in as you type.';
-      quickPreview.style.color = '';
-      syncDetectChips(null);
-      return;
-    }
-    if (parsed?.error) {
-      quickPreview.textContent = parsed.error;
-      quickPreview.style.color = 'var(--negative)';
-      syncDetectChips(null);
-      return;
-    }
+    const preview = magicEntryPreview(text);
+    const hasText = String(text || '').trim().length > 0;
+    quickPreview.replaceChildren();
     quickPreview.style.color = '';
-    syncDetectChips(parsed);
-    // A transfer never touches the budget, so the note only makes sense on a
-    // spending/income entry.
-    const budgetNote = parsed?.budgetExcluded && parsed.type !== 'transfer' ? ', excluded from budget' : '';
-    quickPreview.textContent = parsed
-      ? (parsed.type === 'transfer'
+    if (!hasText) {
+      quickPreview.textContent = 'Start with an amount - put each entry on its own line.';
+      syncDetectChips(null);
+      setAddQuickButton(null, false);
+      return;
+    }
+    const single = preview.lines.length === 1 ? preview.rows[0] : null;
+    if (single) {
+      if (!single.ok) {
+        quickPreview.textContent = single.error;
+        quickPreview.style.color = 'var(--negative)';
+        syncDetectChips(null);
+        setAddQuickButton(preview, true);
+        return;
+      }
+      const parsed = single.parsed;
+      syncDetectChips(parsed);
+      // A transfer never touches the budget, so the note only makes sense on a
+      // spending/income entry.
+      const budgetNote = parsed.budgetExcluded && parsed.type !== 'transfer' ? ', excluded from budget' : '';
+      quickPreview.textContent = parsed.type === 'transfer'
         ? `Transfer, ${methodShort(parsed.transfer.from)} to ${methodShort(parsed.transfer.to)}, ${fmt(parsed.amount)}, ${parsed.details}, ${friendlyDate(parsed.date)}`
         : (parsed.split && parsed.split.length >= 2
           ? `${parsed.type === 'credit' ? 'Income' : 'Expense'}, ${fmt(parsed.amount)}, ${parsed.details}, ${categoryLabel(parsed.category)}, split ${parsed.split.map(s => `${fmt(s.amount)} ${methodShort(s.method)}`).join(' + ')}, ${friendlyDate(parsed.date)}${budgetNote}`
-          : `${parsed.type === 'credit' ? 'Income' : 'Expense'}, ${fmt(parsed.amount)}, ${parsed.details}, ${categoryLabel(parsed.category)}, ${methodShort(parsed.method)}, ${friendlyDate(parsed.date)}${budgetNote}`))
-      : '';
+          : `${parsed.type === 'credit' ? 'Income' : 'Expense'}, ${fmt(parsed.amount)}, ${parsed.details}, ${categoryLabel(parsed.category)}, ${methodShort(parsed.method)}, ${friendlyDate(parsed.date)}${budgetNote}`);
+      setAddQuickButton(preview, true);
+      return;
+    }
+    syncDetectChips(preview.ok ? { amount: preview.total, category: true, method: true, date: true } : null);
+    const summary = $('div', { class: 'magic-preview-summary' },
+      $('span', null, preview.failed.length
+        ? `${preview.good.length} of ${preview.lines.length} lines ready`
+        : `${preview.good.length} entries`),
+      $('span', { class: 'magic-preview-total' }, `Total ${fmt(preview.total)}`),
+    );
+    const rows = $('ul', { class: 'magic-preview-lines' },
+      ...preview.rows.map(row => row.ok
+        ? $('li', { class: 'magic-preview-line' },
+            $('span', { class: 'magic-preview-line-no' }, `Line ${row.lineNo}`),
+            $('span', { class: 'magic-preview-line-amount' }, fmt(row.amount)),
+            $('span', { class: 'magic-preview-line-desc' }, row.description || 'Entry'),
+            $('span', { class: 'magic-preview-line-cat' }, categoryLabel(row.category)))
+        : $('li', { class: 'magic-preview-line is-bad' },
+            $('span', { class: 'magic-preview-line-no' }, `Line ${row.lineNo}`),
+            $('span', { class: 'magic-preview-line-desc' }, row.text),
+            $('span', { class: 'magic-preview-line-error' }, row.error))),
+    );
+    quickPreview.append(summary, rows);
+    setAddQuickButton(preview, true);
   };
-  const quickInput = $('textarea', { id: 'f-quick', placeholder: 'Try: Spent €18.50 at Tesco from Revolut yesterday', 'aria-label': 'Natural-language entry', rows: '2', style: 'width:100%;font-size:var(--text-sm);margin-bottom:var(--space-2);', onInput: (e) => renderQuickPreview(e.target.value) });
+  const quickInput = $('textarea', { id: 'f-quick', placeholder: 'Try: 5 coffee on line one, 12 lunch on line two', 'aria-label': 'Natural-language entry', rows: '3', style: 'width:100%;font-size:var(--text-sm);margin-bottom:var(--space-2);', onInput: (e) => renderQuickPreview(e.target.value) });
   const quickExamples = [
     { label: 'coffee 3.50 cash', hint: 'paid in cash' },
     { label: 'groceries 24: 10 cash, 14 revolut', hint: 'split payment' },
@@ -117,20 +158,36 @@ export function screenAdd() {
     toast('Shared into the quick entry - check the preview, then Add.');
   }
   const addQuick = () => {
-    const parsed = parseNaturalLanguage(quickInput.value);
-    if (!parsed || parsed.error) { toast(parsed?.error || 'Describe an entry first.'); quickInput.focus(); return; }
-    const legs = quickEntryLegs(parsed);
-    const isTransfer = parsed.type === 'transfer';
-    const isSplit = legs.length > 1 && !isTransfer;
-    const single = legs.length === 1 ? legs[0] : null;
-    if (single?.method === 'Cash') cashAutoFollow();
-    const label = isTransfer ? `${parsed.details} transfer`
-      : isSplit ? `${parsed.details} split payment`
-      : (single.details || 'entry');
-    commitAdded(legs, label, () => {
-      toast(isTransfer ? 'Gift card loaded - transfer created from your description.'
-        : isSplit ? 'Split payment created from your description.'
-        : 'Entry created from your description.');
+    const preview = magicEntryPreview(quickInput.value);
+    if (!preview.lines.length) { toast('Describe an entry first.'); quickInput.focus(); return; }
+    if (!preview.ok) {
+      const bad = preview.failed[0];
+      toast(`Line ${bad.lineNo}: ${bad.error} Fix it before adding.`);
+      quickInput.focus();
+      return;
+    }
+    if (preview.good.length === 1) {
+      const parsed = preview.good[0].parsed;
+      const legs = quickEntryLegs(parsed);
+      const isTransfer = parsed.type === 'transfer';
+      const isSplit = legs.length > 1 && !isTransfer;
+      const single = legs.length === 1 ? legs[0] : null;
+      if (single?.method === 'Cash') cashAutoFollow();
+      const label = isTransfer ? `${parsed.details} transfer`
+        : isSplit ? `${parsed.details} split payment`
+        : (single.details || 'entry');
+      commitAdded(legs, label, () => {
+        toast(isTransfer ? 'Gift card loaded - transfer created from your description.'
+          : isSplit ? 'Split payment created from your description.'
+          : 'Entry created from your description.');
+        location.hash = '#dashboard';
+      });
+      return;
+    }
+    const legs = preview.good.flatMap(line => quickEntryLegs(line.parsed));
+    if (legs.some(leg => leg.method === 'Cash')) cashAutoFollow();
+    commitAdded(legs, `${preview.good.length} entries`, () => {
+      toast(`${preview.good.length} entries added from your description.`);
       location.hash = '#dashboard';
     });
   };
@@ -146,13 +203,15 @@ export function screenAdd() {
     recognition.onend = () => { restoreVoiceLabel(); voiceInputBtn.disabled = false; };
     recognition.start();
   } }, iconSpan('mic', 'sm'), ' Voice');
+  addQuickButton = $('button', { type: 'button', class: 'btn btn-primary magic-add-btn', disabled: true, onClick: addQuick }, 'Add entry');
+  renderQuickPreview(quickInput.value);
   const quickCard = $('div', { class: 'card', style: 'max-width:540px;margin:0 auto var(--space-6);' },
     $('div', { class: 'card-title', style: 'margin-bottom:var(--space-4);' }, 'Quick entry'),
     quickChips,
     quickInput,
     detectRow,
     quickPreview,
-    $('div', { style: 'display:flex;justify-content:flex-end;gap:var(--space-2);' }, voiceInputBtn, $('button', { type: 'button', class: 'btn btn-primary', onClick: addQuick }, 'Add entry')),
+    $('div', { style: 'display:flex;justify-content:flex-end;gap:var(--space-2);' }, voiceInputBtn, addQuickButton),
   );
   // The screen the route focuses while the structured form is folded away.
   quickCard.dataset.routeInitialFocus = 'true';

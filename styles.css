@@ -470,6 +470,37 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .quick-chip:active { transform: scale(0.97); }
 .quick-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* Multi-line Quick entry preview: one row per line, a single total, and a
+   clearly marked failed line that blocks saving until it is fixed. */
+.magic-preview-summary {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: var(--space-2); margin-bottom: var(--space-2);
+  color: var(--ink); font-size: var(--text-sm); font-weight: 600;
+}
+.magic-preview-total { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.magic-preview-lines {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: var(--space-2);
+}
+.magic-preview-line {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line); border-radius: var(--radius-card);
+  background: var(--bg); color: var(--ink); font-size: var(--text-xs);
+}
+.magic-preview-line.is-bad {
+  border-color: var(--negative);
+  background: color-mix(in srgb, var(--negative) 8%, transparent);
+  color: var(--negative);
+}
+.magic-preview-line-no { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.magic-preview-line.is-bad .magic-preview-line-no { color: var(--negative); }
+.magic-preview-line-amount { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.magic-preview-line-desc { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.magic-preview-line-cat { color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.magic-preview-line-error { flex-basis: 100%; font-weight: 500; overflow-wrap: anywhere; }
+.magic-add-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
 /* ============================================================
    Pills
    ============================================================ */

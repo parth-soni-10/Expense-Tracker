@@ -64,6 +64,7 @@ const GUARDS = [
   'test-receipt.mjs',          // receipt parser: totals, day-first dates and per-card balance blocks
   'test-dashboard.mjs',        // dashboard redesign: cash flow buckets, pace ring, and the screen still keeps every feature
   'test-design-tokens.mjs',    // new raw spacing, radius and font-size values fail; DESIGN.md documents the tokens
+  'test-magic-entry.mjs',      // multi-line Magic entry: per-line parse, preview, single total, bad-line block, duplicates
 ];
 
 const root = fileURLToPath(new URL('../', import.meta.url));

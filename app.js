@@ -5318,6 +5318,43 @@ function quickEntryLegs(parsed) {
   }];
 }
 
+/** Split the natural-language entry into non-empty lines, keeping the typed line number. */
+function magicEntryLines(text) {
+  return String(text || '').split(/\r?\n/)
+    .map((raw, i) => ({ lineNo: i + 1, text: raw.trim() }))
+    .filter(line => line.text);
+}
+
+/** Parse each non-empty line with the same single-entry parser; one line is one entry. */
+function parseMagicEntryLines(text) {
+  const lines = magicEntryLines(text).map(({ lineNo, text: lineText }) => {
+    const parsed = parseNaturalLanguage(lineText);
+    if (!parsed || parsed.error) {
+      return { lineNo, text: lineText, ok: false, error: parsed?.error || 'Could not read this line.' };
+    }
+    return { lineNo, text: lineText, ok: true, parsed };
+  });
+  const good = lines.filter(line => line.ok);
+  const failed = lines.filter(line => !line.ok);
+  const total = roundMoney(good.reduce((sum, line) => sum + line.parsed.amount, 0));
+  return { lines, good, failed, count: good.length, total, ok: failed.length === 0 && good.length > 0 };
+}
+
+/** The preview rows: amount, description and category per valid line, or the line's error. */
+function magicEntryPreview(text) {
+  const result = parseMagicEntryLines(text);
+  return {
+    ...result,
+    rows: result.lines.map(line => line.ok
+      ? {
+          lineNo: line.lineNo, text: line.text, ok: true, parsed: line.parsed,
+          amount: line.parsed.amount, description: line.parsed.details,
+          category: line.parsed.category, type: line.parsed.type,
+        }
+      : { lineNo: line.lineNo, text: line.text, ok: false, error: line.error }),
+  };
+}
+
 function duplicateGroups(entries = state.entries) {
   const groups = new Map();
   const transferGroups = new Map();
@@ -9899,7 +9936,7 @@ export {
   accountProjectionText, methodIsHidden, funIncomeRow, methodById,
   computeGiftCardBalance, renderBalanceEditorRow, voucherAmount, openVoucherEditor,
   // screen-add.js (the #add screen moved out of this file)
-  openReceiptScan, parseNaturalLanguage, quickEntryLegs, cashAutoFollow,
+  openReceiptScan, parseNaturalLanguage, quickEntryLegs, magicEntryPreview, cashAutoFollow,
   commitAdded, formView, takePendingShare,
   // screen-history.js (the #history screen moved out of this file)
   ACCOUNT_GROUPS, accountGroupForKey, allCategories, allMethods, balanceForEntry,
