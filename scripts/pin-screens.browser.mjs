@@ -460,6 +460,56 @@ try {
       pace.text <= pace.innerR + 0.05 && pace.smallFont >= 12 && pace.pctFont >= 16, JSON.stringify(pace));
   }
 
+  /* 11. Balances first paint at a 390px phone: the screen's own content must
+     not shift after paint. Measured before the fix: CLS 0.04227, of which
+     0.03280 was the Gift cards card moving down 108px because `.balance-
+     editor-row` used `content-visibility: auto` with a 54px intrinsic size
+     while table rows stack to 95px/133px on a phone. The boot opens without
+     a PIN here so the Balances screen is the very first paint. */
+  const paintContext = await browser.newContext({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.75, isMobile: true, hasTouch: true,
+  });
+  const paintPage = await paintContext.newPage();
+  const paintErrors = [];
+  paintPage.on('pageerror', error => paintErrors.push(error.message));
+  await paintPage.addInitScript(() => {
+    window.__balanceShifts = [];
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (entry.hadRecentInput) continue;
+        const inBalances = (entry.sources || []).some((source) => {
+          const node = source.node;
+          return node && node.nodeType === 1 && !!(node.closest && node.closest('.balances-section'));
+        });
+        if (inBalances) window.__balanceShifts.push(entry.value);
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await paintPage.clock.setFixedTime(frozen);
+  const paintCdp = await paintContext.newCDPSession(paintPage);
+  await paintCdp.send('Network.enable');
+  await paintCdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await paintPage.goto(`${base}/404.html`, { waitUntil: 'load' });
+  await paintPage.evaluate(async raw => {
+    const { saveState, validateState } = await import('/storage.js');
+    const document = validateState(JSON.parse(raw));
+    if (!saveState(document)) throw new Error('could not seed the first-paint document');
+  }, JSON.stringify(fixture));
+  // Same phone throttling as the measurement: 150ms RTT, 1638.4kbps down,
+  // 750kbps up, 4x CPU. Without it the row layout finishes before first paint
+  // and the shift the guard exists to catch never gets a chance to happen.
+  await paintCdp.send('Network.emulateNetworkConditions', {
+    offline: false, latency: 150, downloadThroughput: 1638.4 * 1024 / 8, uploadThroughput: 750 * 1024 / 8,
+  });
+  await paintPage.goto(`${base}/#balances`, { waitUntil: 'load', timeout: 60000 });
+  await paintPage.waitForSelector('.balances-section', { timeout: 15000 });
+  await paintPage.waitForTimeout(4000);
+  const balanceShift = await paintPage.evaluate(() => window.__balanceShifts.reduce((sum, value) => sum + value, 0));
+  check('Balances first paint at 390px shifts its own content by no more than 0.01', balanceShift <= 0.01,
+    `got ${balanceShift.toFixed(5)}`);
+  equal('no page error on the Balances first paint', paintErrors.length, 0);
+  await paintContext.close();
+
   equal('no page error', pageErrors.length, 0);
   equal('no CSP refusal', cspRefusals.length, 0);
 } finally {

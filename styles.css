@@ -2227,8 +2227,6 @@ body[data-dashboard] .dash-recent-table .tl-meta {
 .history-action-btn:active { transform: scale(.95); }
 .balance-editor-row {
   min-width: 0;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 54px;
 }
 .balance-editor-edit-controls { flex: 1 1 auto; }
 /* The meta line beside an account's name ("recorded loads €0.00 · spending …").
