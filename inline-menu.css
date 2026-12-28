@@ -20,7 +20,7 @@
   z-index: 90;
   min-width: 172px;
   max-width: min(260px, calc(100vw - 16px));
-  padding: 4px;
+  padding: var(--space-1);
   margin: 0;
   display: flex;
   flex-direction: column;
@@ -57,7 +57,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 34px;
   padding: 7px 10px;
@@ -66,7 +66,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 500;
   line-height: 1.2;
   text-align: left;
@@ -121,7 +121,7 @@
 
 .im-hint {
   color: var(--im-muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }

@@ -1139,15 +1139,15 @@ export function screenTesco(ctx) {
   const statHours = $('div', { class: 'tesco-stat-value' });
   const statAnticipated = $('div', { class: 'tesco-stat-value' });
   const statReceived = $('div', { class: 'tesco-stat-value tesco-stat-kpi' });
-  const lifetimeLine = $('div', { class: 'muted', style: 'font-size:12px;margin-top:10px;' });
+  const lifetimeLine = $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:10px;' });
 
   // Month navigator state - defaults to current month
   let selectedMonth = { year: now.getFullYear(), monthIdx: now.getMonth() };
-  const monthLabelEl = $('span', { class: 'tesco-month-label', style: 'font-weight:600;font-size:13px;' });
-  const navLeft = $('button', { type: 'button', class: 'btn btn-ghost tesco-month-nav', 'aria-label': 'Previous month', style: 'padding:2px 8px;font-size:14px;', onClick: () => changeMonth(-1) }, '←');
-  const navRight = $('button', { type: 'button', class: 'btn btn-ghost tesco-month-nav', 'aria-label': 'Next month', style: 'padding:2px 8px;font-size:14px;', onClick: () => changeMonth(1) }, '→');
+  const monthLabelEl = $('span', { class: 'tesco-month-label', style: 'font-weight:600;font-size:var(--text-sm);' });
+  const navLeft = $('button', { type: 'button', class: 'btn btn-ghost tesco-month-nav', 'aria-label': 'Previous month', style: 'padding:2px var(--space-2);font-size:var(--text-md);', onClick: () => changeMonth(-1) }, '←');
+  const navRight = $('button', { type: 'button', class: 'btn btn-ghost tesco-month-nav', 'aria-label': 'Next month', style: 'padding:2px var(--space-2);font-size:var(--text-md);', onClick: () => changeMonth(1) }, '→');
   // Mode indicator (Current/History) - updated by paintStats
-  const statsModeEl = $('span', { class: 'muted', style: 'font-size:12px;' });
+  const statsModeEl = $('span', { class: 'muted', style: 'font-size:var(--text-xs);' });
 
   function monthKeyStr(y, m) { return `${y}-${String(m + 1).padStart(2, '0')}`; }
   function monthLabelStr(y, m) { return new Date(Date.UTC(y, m, 1)).toLocaleString('en-IE', { month: 'long', year: 'numeric', timeZone: 'UTC' }); }
@@ -1180,8 +1180,8 @@ export function screenTesco(ctx) {
   derivedRefreshers.push(paintStats);
 
   const statsCard = $('div', { class: 'card tesco-stats' },
-    $('div', { class: 'tesco-stats-header', style: 'display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;' },
-      $('div', { style: 'display:flex;align-items:center;gap:12px;' },
+    $('div', { class: 'tesco-stats-header', style: 'display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-2);' },
+      $('div', { style: 'display:flex;align-items:center;gap:var(--space-3);' },
         navLeft,
         monthLabelEl,
         navRight,
@@ -1198,7 +1198,7 @@ export function screenTesco(ctx) {
   screen.appendChild(statsCard);
   function statCell(label, value) {
     return $('div', { class: 'tesco-stat' },
-      $('div', { style: 'font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;' }, label),
+      $('div', { style: 'font-size:var(--text-xs);color:var(--muted);text-transform:none;letter-spacing:0;' }, label),
       value,
     );
   }
@@ -1217,16 +1217,16 @@ export function screenTesco(ctx) {
     // Two decimals, because a holiday balance is read against a payslip - "2.4h"
     // leaves the reader to decide whether that is 2.40 or 2.04.
     const hoursText = (v) => `${r2(Number(v) || 0).toFixed(2)}h`;
-    const valueEl = $('div', { class: 'display-num countup', 'data-countup-key': 'tesco-holiday-hours', style: 'font-size:28px;line-height:1.1;margin-top:2px;' });
-    const incomeValueEl = $('div', { class: 'display-num countup', 'data-countup-key': 'tesco-holiday-income', style: 'font-size:28px;line-height:1.1;margin-top:2px;' });
-    const incomeNoteEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:4px;' });
+    const valueEl = $('div', { class: 'display-num countup', 'data-countup-key': 'tesco-holiday-hours', style: 'font-size:var(--text-2xl);line-height:1.1;margin-top:2px;' });
+    const incomeValueEl = $('div', { class: 'display-num countup', 'data-countup-key': 'tesco-holiday-income', style: 'font-size:var(--text-2xl);line-height:1.1;margin-top:2px;' });
+    const incomeNoteEl = $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;margin-top:var(--space-1);' });
     const incomeBtn = $('button', {
-      type: 'button', class: 'btn-link', style: 'font-size:12px;margin-top:4px;padding:0;',
+      type: 'button', class: 'btn-link', style: 'font-size:var(--text-xs);margin-top:var(--space-1);padding:0;',
       onClick: () => { if (typeof ctx.openSettings === 'function') ctx.openSettings(); },
     }, 'Set base pay');
-    const sumEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:4px;' });
-    const takenEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' });
-    const nextEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:6px;' });
+    const sumEl = $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;margin-top:var(--space-1);' });
+    const takenEl = $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' });
+    const nextEl = $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;margin-top:6px;' });
 
     // The working, line by line - the opening figure, each Thursday's credit,
     // each week off and the typed figure, with the balance after each. Every
@@ -1425,7 +1425,7 @@ export function screenTesco(ctx) {
         });
         return { ...target, input };
       });
-      const errorEl = $('div', { style: 'font-size:12px;line-height:1.5;min-height:17px;margin-top:8px;color:var(--negative);' });
+      const errorEl = $('div', { style: 'font-size:var(--text-xs);line-height:1.5;min-height:17px;margin-top:var(--space-2);color:var(--negative);' });
       const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); };
       const onKey = ev => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
 
@@ -1459,7 +1459,7 @@ export function screenTesco(ctx) {
 
       const field = (f) => $('label', { class: 'tesco-edit-field' },
         $('span', null, f.label),
-        f.note ? $('span', { class: 'muted', style: 'font-size:12px;line-height:1.4;' }, f.note) : null,
+        f.note ? $('span', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.4;' }, f.note) : null,
         f.input,
       );
       for (const f of fields) f.input.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); save(); } });
@@ -1468,12 +1468,12 @@ export function screenTesco(ctx) {
         $('div', { style: 'display:flex;justify-content:space-between;align-items:center;' },
           $('h2', { class: 'serif', style: 'font-size:26px;font-weight:400;margin:0;' }, title),
           $('button', { type: 'button', class: 'btn-link', onClick: close }, 'Close')),
-        $('p', { class: 'muted', style: 'font-size:12px;line-height:1.5;' },
+        $('p', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' },
           'This changes the holiday figure only; no shift or clock time is touched.'),
         $('div', { class: 'tesco-edit-sheet' }, ...fields.map(field)),
         errorEl,
         $('div', { class: 'tesco-edit-actions' },
-          $('span', { style: 'margin-left:auto;display:flex;gap:8px;' },
+          $('span', { style: 'margin-left:auto;display:flex;gap:var(--space-2);' },
             $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
             $('button', { type: 'button', class: 'btn btn-primary', onClick: save }, 'Save'))),
       );
@@ -1537,16 +1537,16 @@ export function screenTesco(ctx) {
         if (n !== null) write({ taken: n });
       },
     });
-    const field = (label, input) => $('label', { style: 'display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);flex:1 1 120px;min-width:0;' },
+    const field = (label, input) => $('label', { style: 'display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--text-xs);color:var(--muted);flex:1 1 120px;min-width:0;' },
       $('span', null, label), input);
 
     const kpiRow = $('div', { class: 'tesco-holiday-kpis' },
       $('div', { class: 'tesco-kpi' },
-        $('div', { style: 'font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;' }, 'Holiday hours'),
+        $('div', { style: 'font-size:var(--text-xs);color:var(--muted);text-transform:none;letter-spacing:0;' }, 'Holiday hours'),
         valueEl,
       ),
       $('div', { class: 'tesco-kpi' },
-        $('div', { style: 'font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;' }, 'Income'),
+        $('div', { style: 'font-size:var(--text-xs);color:var(--muted);text-transform:none;letter-spacing:0;' }, 'Income'),
         incomeValueEl,
         incomeNoteEl,
         incomeBtn,
@@ -1559,12 +1559,12 @@ export function screenTesco(ctx) {
       sumEl,
       takenEl,
       nextEl,
-      $('div', { class: 'tesco-form-row', style: 'margin-top:12px;' },
+      $('div', { class: 'tesco-form-row', style: 'margin-top:var(--space-3);' },
         field('Hours Tesco shows', openIn),
         field('As of', dateIn),
         field('Taken (typed)', takenIn),
       ),
-      $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:2px;' },
+      $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;margin-top:2px;' },
         `A week off written on this tab comes off automatically on the day it starts. Type anything else Tesco has recorded as taken - the two are added together.`),
       $('div', { class: 'tesco-ledger-wrap' }, ledgerToggle, ledgerBody),
     );
@@ -1609,9 +1609,9 @@ export function screenTesco(ctx) {
     // and manager pay is still added on top of it.
     const rateIn = $('input', { type: 'number', min: '0', step: '0.01', placeholder: 'Rate override €/h', 'aria-label': 'Shift rate override', class: 'tesco-in', onInput: e => { refreshPreview(); } });
     const managerIn = $('input', { type: 'checkbox', checked: draft.manager, 'aria-label': 'Manager pay', onChange: e => { draft.manager = e.target.checked; refreshPreview(); } });
-    const managerLabel = $('label', { style: 'display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);cursor:pointer;flex:1 1 auto;' },
+    const managerLabel = $('label', { style: 'display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-xs);color:var(--muted);cursor:pointer;flex:1 1 auto;' },
       managerIn, $('span', null, 'Manager pay'));
-    const preview = $('div', { class: 'muted', style: 'font-size:12px;min-height:16px;' });
+    const preview = $('div', { class: 'muted', style: 'font-size:var(--text-xs);min-height:16px;' });
     const typedRate = () => {
       const raw = rateIn.value.trim();
       if (raw === '') return { ok: true, rate: null };
@@ -1674,7 +1674,7 @@ export function screenTesco(ctx) {
     // figure (7.3) that this app's own rule accepts - the two would disagree, and
     // the app's rule is the one that writes the row.
     const hoursIn = $('input', { type: 'number', min: '0', max: '168', step: 'any', value: draft.hours, 'aria-label': 'Week off hours', class: 'tesco-in', onInput: e => { draft.hours = e.target.value; refreshPreview(); } });
-    const preview = $('div', { class: 'muted', style: 'font-size:12px;min-height:16px;' });
+    const preview = $('div', { class: 'muted', style: 'font-size:var(--text-xs);min-height:16px;' });
     // Rates are read live off the tab's own settings: a preview that captured
     // them would keep quoting the card rate from before an edit.
     function refreshPreview() {
@@ -1695,7 +1695,7 @@ export function screenTesco(ctx) {
 
     return $('div', { class: 'card' },
       $('div', { class: 'tesco-card-title' }, 'Week off'),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-bottom:10px;' }, 'The whole week off: pick any day of that week and the hours it pays - no clock times needed.'),
+      $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-bottom:10px;' }, 'The whole week off: pick any day of that week and the hours it pays - no clock times needed.'),
       $('div', { class: 'tesco-form-row' }, dateIn, hoursIn, addBtn),
       preview,
     );
@@ -1707,8 +1707,8 @@ export function screenTesco(ctx) {
   // more here than on the Add tab: a mis-read time is a mis-paid week, and the
   // row it writes is worth real money.
   function buildQuickCard() {
-    const preview = $('div', { class: 'muted', style: 'font-size:12px;min-height:18px;margin-bottom:10px;' });
-    const detectRow = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px;' });
+    const preview = $('div', { class: 'muted', style: 'font-size:var(--text-xs);min-height:18px;margin-bottom:10px;' });
+    const detectRow = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 var(--space-3);' });
     const detectParts = ['Date', 'Start', 'End', 'Rate', 'Special', 'Manager'].map(name => {
       const el = $('span', { class: 'quick-detect-chip', 'aria-hidden': 'true' }, name);
       detectRow.append(el);
@@ -1758,7 +1758,7 @@ export function screenTesco(ctx) {
 
     const input = $('textarea', {
       placeholder: 'Try: mon 8-4 stock take', 'aria-label': 'Quick shift entry', rows: '2',
-      class: 'tesco-in', style: 'width:100%;font-size:13px;margin-bottom:8px;',
+      class: 'tesco-in', style: 'width:100%;font-size:var(--text-sm);margin-bottom:var(--space-2);',
       onInput: e => renderPreview(e.target.value),
     });
     const examples = [
@@ -1787,8 +1787,8 @@ export function screenTesco(ctx) {
       input,
       detectRow,
       preview,
-      $('div', { style: 'display:flex;justify-content:flex-end;gap:8px;margin-top:10px;' },
-        $('button', { type: 'button', class: 'btn btn-primary', style: 'font-size:12px;', onClick: () => {
+      $('div', { style: 'display:flex;justify-content:flex-end;gap:var(--space-2);margin-top:10px;' },
+        $('button', { type: 'button', class: 'btn btn-primary', style: 'font-size:var(--text-xs);', onClick: () => {
           const parsed = parseShiftText(input.value, todayIso());
           if (parsed.problems.length) { toast('Check the lines marked above, then try again.'); return; }
           if (!parsed.shifts.length) { toast('Describe a shift first - try “mon 8-4”.'); input.focus(); return; }
@@ -1825,9 +1825,9 @@ export function screenTesco(ctx) {
     const endIn = $('input', { type: 'time', value: draft.end, 'aria-label': 'Repeat end time', class: 'tesco-in', onInput: e => { draft.end = e.target.value; paint(); } });
     const noteIn = $('input', { type: 'text', placeholder: 'Note (optional)', 'aria-label': 'Repeat note', class: 'tesco-in tesco-in-grow', maxLength: 120, onInput: e => { draft.note = e.target.value; } });
     const managerIn = $('input', { type: 'checkbox', checked: draft.manager, 'aria-label': 'Repeat manager pay', onChange: e => { draft.manager = e.target.checked; paint(); } });
-    const managerLabel = $('label', { style: 'display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);cursor:pointer;flex:1 1 auto;' },
+    const managerLabel = $('label', { style: 'display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-xs);color:var(--muted);cursor:pointer;flex:1 1 auto;' },
       managerIn, $('span', null, 'Manager pay'));
-    const preview = $('div', { class: 'muted', style: 'font-size:12px;min-height:16px;margin-bottom:4px;' });
+    const preview = $('div', { class: 'muted', style: 'font-size:var(--text-xs);min-height:16px;margin-bottom:var(--space-1);' });
     function paint() {
       for (const btn of dayButtons) {
         const on = draft.weekdays.has(Number(btn.dataset.day));
@@ -1871,19 +1871,19 @@ export function screenTesco(ctx) {
     } }, 'Save repeat');
 
     const saved = repeats();
-    const rulesEl = $('div', { style: 'margin-top:12px;display:flex;flex-direction:column;gap:8px;' });
-    if (!saved.length) rulesEl.appendChild($('div', { class: 'muted', style: 'font-size:12px;' }, 'No repeats saved yet.'));
+    const rulesEl = $('div', { style: 'margin-top:var(--space-3);display:flex;flex-direction:column;gap:var(--space-2);' });
+    if (!saved.length) rulesEl.appendChild($('div', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'No repeats saved yet.'));
     for (const r of saved) {
       const desc = repeatDescription(r);
-      rulesEl.appendChild($('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;' },
-        $('span', { style: 'font-size:12px;line-height:1.5;' }, desc),
-        $('button', { type: 'button', class: 'btn btn-ghost', style: 'font-size:12px;', 'aria-label': `Stop repeat ${desc}`, onClick: () => stopRepeat(r.id) }, 'Stop repeat')));
+      rulesEl.appendChild($('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap;' },
+        $('span', { style: 'font-size:var(--text-xs);line-height:1.5;' }, desc),
+        $('button', { type: 'button', class: 'btn btn-ghost', style: 'font-size:var(--text-xs);', 'aria-label': `Stop repeat ${desc}`, onClick: () => stopRepeat(r.id) }, 'Stop repeat')));
     }
 
     return $('div', { class: 'card' },
       $('div', { class: 'tesco-card-title' }, 'Repeat weekly'),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-bottom:10px;' }, 'Pick the weekdays and times. Every matching day between the dates is added as a real shift in Pay weeks.'),
-      $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;' }, ...dayButtons),
+      $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-bottom:10px;' }, 'Pick the weekdays and times. Every matching day between the dates is added as a real shift in Pay weeks.'),
+      $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--space-2);' }, ...dayButtons),
       $('div', { class: 'tesco-form-row' }, fromIn, untilIn, startIn, endIn),
       $('div', { class: 'tesco-form-row' }, noteIn, managerLabel, saveBtn),
       preview,
@@ -2156,8 +2156,8 @@ export function screenTesco(ctx) {
     const noteIn = $('input', { type: 'text', class: inCls, maxLength: 120, value: target.note || '', placeholder: 'e.g. stock take', 'aria-label': 'Edit shift note' });
     const specialIn = $('input', { type: 'checkbox', checked: !!target.special, 'aria-label': 'Edit shift special' });
     const managerIn = $('input', { type: 'checkbox', checked: !!target.manager, 'aria-label': 'Edit shift manager pay' });
-    const errorEl = $('div', { style: 'font-size:12px;line-height:1.5;min-height:17px;margin-top:10px;color:var(--negative);' });
-    const previewEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:2px;' });
+    const errorEl = $('div', { style: 'font-size:var(--text-xs);line-height:1.5;min-height:17px;margin-top:10px;color:var(--negative);' });
+    const previewEl = $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;margin-top:2px;' });
     const saveBtn = $('button', { type: 'button', class: 'btn btn-primary' }, 'Save');
 
     const inputs = { date: dateIn, start: startIn, end: endIn, hours: hoursIn, rate: rateIn };
@@ -2225,8 +2225,8 @@ export function screenTesco(ctx) {
       type: 'text', class: inCls, maxLength: 120, value: target.payNote || '',
       'aria-label': 'Edit shift pay note', placeholder: 'Note (optional)',
     });
-    const payErrorEl = $('div', { style: 'font-size:12px;line-height:1.5;min-height:17px;color:var(--negative);' });
-    const payPreviewEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' });
+    const payErrorEl = $('div', { style: 'font-size:var(--text-xs);line-height:1.5;min-height:17px;color:var(--negative);' });
+    const payPreviewEl = $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' });
     const paySaveBtn = $('button', { type: 'button', class: 'btn btn-primary' }, 'Change pay');
     const payFields = () => ({ rate: payRateIn.value.trim(), amount: payRateIn.value.trim() ? '' : payAmountIn.value, note: payNoteIn.value });
     const payCheck = () => {
@@ -2262,20 +2262,20 @@ export function screenTesco(ctx) {
       if (!applied.ok) { toast(applied.error); return; }
       close();
     });
-    const payEditor = $('div', { style: 'margin-top:8px;', hidden: true },
+    const payEditor = $('div', { style: 'margin-top:var(--space-2);', hidden: true },
       $('div', { class: 'tesco-edit-row' }, field('New pay amount €', payAmountIn), field('Or new rate €/h', payRateIn)),
       field('Note for this correction (optional)', payNoteIn),
       payPreviewEl,
       payErrorEl,
       $('div', { style: 'display:flex;justify-content:flex-end;margin-top:6px;' }, paySaveBtn),
     );
-    const editPayBtn = $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;margin-top:4px;padding:0;',
+    const editPayBtn = $('button', { type: 'button', class: 'btn-link', style: 'font-size:var(--text-xs);margin-top:var(--space-1);padding:0;',
       'aria-controls': 'tesco-edit-pay', onClick: () => { payEditor.hidden = !payEditor.hidden; if (!payEditor.hidden) { payCheck(); payAmountIn.focus(); } } }, 'Edit pay');
     const lockedPayPanel = $('div', {
-      style: 'margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;',
+      style: 'margin-top:var(--space-3);padding:10px var(--space-3);border:1px solid var(--line);border-radius:var(--radius-lg);',
       'data-locked-pay': 'true',
     },
-      $('div', { style: 'font-size:12px;line-height:1.5;color:var(--muted);' },
+      $('div', { style: 'font-size:var(--text-xs);line-height:1.5;color:var(--muted);' },
         `Pay is locked at ${fmt(lockedGross)} because the shift is older than two weeks. Editing base pay or the rates will not change it.`),
       editPayBtn,
       $('div', { id: 'tesco-edit-pay' }, payEditor),
@@ -2298,9 +2298,9 @@ export function screenTesco(ctx) {
 
     modal.append(
       $('div', { style: 'display:flex;justify-content:space-between;align-items:center;' },
-        $('h2', { class: 'serif', style: 'font-size:28px;font-weight:400;' }, 'Edit shift'),
+        $('h2', { class: 'serif', style: 'font-size:var(--text-2xl);font-weight:400;' }, 'Edit shift'),
         $('button', { type: 'button', class: 'btn-link', onClick: () => close() }, 'Close')),
-      $('p', { class: 'muted', style: 'font-size:12px;line-height:1.5;' },
+      $('p', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' },
         'Leave the times blank for a week off. A rate override pays hours × rate.'),
       // A row per pair, the date and the note across the full width: a date
       // control clips its own text below about 145px, which three fields across
@@ -2311,18 +2311,18 @@ export function screenTesco(ctx) {
         $('div', { class: 'tesco-edit-row' }, field('Start', startIn), field('End', endIn)),
         $('div', { class: 'tesco-edit-row' }, field('Hours', hoursIn), locked ? null : field('Rate override €/h', rateIn)),
         field('Note', noteIn, 'tesco-edit-field-wide')),
-      $('label', { style: 'display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;' },
+      $('label', { style: 'display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-3);cursor:pointer;' },
         specialIn,
-        $('span', { class: 'muted', style: 'font-size:12px;' }, 'Special rate ×1.5 - a Sunday is paid special whether or not this is ticked.')),
-      $('label', { style: 'display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;' },
+        $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'Special rate ×1.5 - a Sunday is paid special whether or not this is ticked.')),
+      $('label', { style: 'display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-2);cursor:pointer;' },
         managerIn,
-        $('span', { class: 'muted', style: 'font-size:12px;' }, 'Manager pay - adds manager pay per hour on top of the shift rate (set it in Settings).')),
+        $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'Manager pay - adds manager pay per hour on top of the shift rate (set it in Settings).')),
       locked ? lockedPayPanel : null,
       errorEl,
       previewEl,
       $('div', { class: 'tesco-edit-actions' },
         deleteBtn,
-        $('span', { style: 'margin-left:auto;display:flex;gap:8px;' },
+        $('span', { style: 'margin-left:auto;display:flex;gap:var(--space-2);' },
           $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => close() }, 'Cancel'),
           saveBtn)),
     );
@@ -2343,7 +2343,7 @@ export function screenTesco(ctx) {
     const card = $('div', { class: 'card' });
     card.appendChild($('div', { class: 'tesco-card-title' }, 'Pay weeks'));
     if (!weeks.length) {
-      card.appendChild($('div', { class: 'muted', style: 'font-size:13px;' }, 'No shifts yet - add one above, or describe one in Quick entry.'));
+      card.appendChild($('div', { class: 'muted', style: 'font-size:var(--text-sm);' }, 'No shifts yet - add one above, or describe one in Quick entry.'));
       return card;
     }
     const shown = showAllWeeks ? weeks : weeks.slice(0, 8);
@@ -2397,8 +2397,8 @@ export function screenTesco(ctx) {
     }) : null;
     const head = $('div', { class: 'tesco-week-head' },
       $('div', {},
-        $('div', { style: 'font-weight:600;font-size:13px;' }, `Week of ${prettyDate(w.weekStart)}`),
-        $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;display:flex;align-items:center;gap:4px;' },
+        $('div', { style: 'font-weight:600;font-size:var(--text-sm);' }, `Week of ${prettyDate(w.weekStart)}`),
+        $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:2px;display:flex;align-items:center;gap:var(--space-1);' },
           // Same words and the same full date as the payslips card below, so one
           // figure isn't called "Payslip 24 Sep" here and "Pay date" there. The
           // week number input is appended as a node, not interpolated (which
@@ -2407,7 +2407,7 @@ export function screenTesco(ctx) {
       ),
       $('div', { style: 'text-align:right;' },
         $('div', { class: 'tesco-week-gross' }, w.gross > 0 ? fmt(w.gross) : '-'),
-        $('div', { class: 'muted', style: 'font-size:12px;' }, w.rawHours && w.rawHours !== w.hours ? `${w.hours}h (${w.rawHours}h worked)` : `${w.hours}h`),
+        $('div', { class: 'muted', style: 'font-size:var(--text-xs);' }, w.rawHours && w.rawHours !== w.hours ? `${w.hours}h (${w.rawHours}h worked)` : `${w.hours}h`),
         bankIn ? $('label', { class: 'tesco-week-bank' },
           $('span', { class: 'tesco-week-bank-label' }, 'Bank'),
           bankIn,
@@ -2422,7 +2422,7 @@ export function screenTesco(ctx) {
       box.appendChild(list);
     }
     if (sim) {
-      box.appendChild($('div', { class: 'muted', style: 'font-size:12px;margin-top:8px;' },
+      box.appendChild($('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:var(--space-2);' },
         `Est. PAYE ${fmt(sim.paye)}, USC ${fmt(sim.usc)}, PRSI ${fmt(sim.prsi)}, pension ${fmt(sim.pension)}. Net ${fmt(sim.net)}`));
     }
     // Shown whenever the week recorded anything - its payslips' tax, a net typed
@@ -2464,7 +2464,7 @@ export function screenTesco(ctx) {
     if (actual == null && received == null) return [];
     const vs = weekVsEstimate(w, rates);
     return [
-      actual == null ? null : $('span', { style: 'font-weight:600;font-size:12px;' }, `Tax + pension paid ${fmt(actual)}`),
+      actual == null ? null : $('span', { style: 'font-weight:600;font-size:var(--text-xs);' }, `Tax + pension paid ${fmt(actual)}`),
       received == null ? null : $('span', { class: 'tesco-derived' }, `Received ${fmt(received)}`),
       vs == null ? null
         : $('span', { class: `tesco-chip ${Math.abs(vs.delta) < 1 ? 'tesco-chip-good' : 'tesco-chip-warn'}` },
@@ -2496,7 +2496,7 @@ export function screenTesco(ctx) {
       p && p.special ? $('span', { class: 'tesco-chip' }, 'special') : null,
       s.manager ? $('span', { class: 'tesco-chip' }, 'manager') : null,
       isPayLocked(s, todayIso()) ? $('span', { class: 'tesco-chip', title: `Locked: pay is frozen ${PAY_LOCK_DAYS} days after the shift` }, 'locked') : null,
-      $('span', { class: 'muted', style: 'font-size:12px;' }, `${p ? p.hours : '?'}h`),
+      $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, `${p ? p.hours : '?'}h`),
       // The row's tail: the shift's gross and its two buttons, as ONE group.
       // The group wraps whole to its own line when the row runs out of room,
       // which keeps the buttons on screen at a phone width.
@@ -2522,7 +2522,7 @@ export function screenTesco(ctx) {
     const card = $('div', { class: 'card tesco-payslips-card' });
     const list = $('div', {});
     const slips = [...payslips()].sort((a, b) => b.weekStart.localeCompare(a.weekStart));
-    if (!slips.length) list.appendChild($('div', { class: 'muted', style: 'font-size:13px;' }, 'Enter the tax figures from each payslip. Refunds go in as negatives.'));
+    if (!slips.length) list.appendChild($('div', { class: 'muted', style: 'font-size:var(--text-sm);' }, 'Enter the tax figures from each payslip. Refunds go in as negatives.'));
     // A year of payslips is a lot of number inputs, so the list folds like the
     // weeks card does.
     for (const p of (showAllSlips ? slips : slips.slice(0, 6))) list.appendChild(payslipRow(p));
@@ -2539,7 +2539,7 @@ export function screenTesco(ctx) {
     } }, '+ Add payslip week');
 
     // Header row: the card title beside the add-payslip button.
-    card.appendChild($('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;' },
+    card.appendChild($('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);' },
       $('div', { class: 'tesco-card-title' }, 'Payslips'),
       addBtn,
     ));
@@ -2630,11 +2630,11 @@ export function screenTesco(ctx) {
         // weekday is the point of it: the money lands on the Thursday. Named and
         // dated in full for that reason - a bare "24 Sep" left it unclear which
         // year the row belonged to and which day to look for it on a statement.
-        $('span', { class: 'muted', style: 'font-size:12px;' }, `Pay date ${prettyDateLong(payDateOf(ws))}`),
+        $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, `Pay date ${prettyDateLong(payDateOf(ws))}`),
         // Labelled, because a bare number after four input fields was the thing
         // that read as ambiguous: this is what the week's payslip withheld.
         $('span', { class: 'tesco-payslip-tax' },
-          $('span', { class: 'muted', style: 'font-size:12px;' }, 'Tax + pension paid'),
+          $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'Tax + pension paid'),
           total,
         ),
         $('button', { type: 'button', class: 'icon-btn tesco-del', title: 'Delete payslip', 'aria-label': `Delete payslip week of ${prettyDate(p.weekStart)}`, onClick: async () => {
@@ -2725,7 +2725,7 @@ export function screenTesco(ctx) {
     grid.appendChild(field('PAYE credit €', 'payeCredit'));
     grid.appendChild(field('PAYE cutoff €', 'payeCutoff'));
     grid.appendChild(field('PRSI %', 'prsiRate'));
-    details.appendChild($('div', { class: 'muted', style: 'font-size:12px;margin-top:8px;' },
+    details.appendChild($('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:var(--space-2);' },
       `Pay week runs Sunday → Saturday; the payslip lands ${PAY_LAG_DAYS} days after the week starts (Thursday). USC bands are statutory and fixed; PRSI is exempt at €352 a week or less and its €12 credit tapers away by €424. The default rate above is 4.2% (before 1 October 2026); for weeks from 1 October 2026, change PRSI % to 4.35.`));
     details.appendChild(grid);
     return details;
@@ -2793,7 +2793,7 @@ export function screenTesco(ctx) {
     return $('div', { class: 'card' },
       $('div', { class: 'tesco-card-title' }, 'Import / export'),
       $('div', { class: 'tesco-form-row' }, exportBtn, importBtn, fileIn),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-top:8px;' },
+      $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:var(--space-2);' },
         'CSV or the workbook itself (.xlsx), in the sheet’s own columns: one row per shift, newest first, each week’s figures on its first row. A workbook’s sheets are read as they are - the tax table may sit above or below the shifts.'),
     );
   }
@@ -2817,7 +2817,7 @@ export function screenTesco(ctx) {
     return $('div', { class: 'card' },
       $('div', { class: 'tesco-card-title' }, 'Delete all weeks'),
       $('div', { class: 'tesco-form-row' }, button),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-top:8px;' },
+      $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:var(--space-2);' },
         `${count(nShifts, 'shift')} and ${count(nSlips, 'payslip week')} are stored, on this device and every device it syncs with.`),
     );
   }

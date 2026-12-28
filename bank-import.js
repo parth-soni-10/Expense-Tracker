@@ -383,8 +383,8 @@ export function openBankImport(ctx) {
       $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;' },
         $('div', null,
           $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:26px;margin:0;' }, 'Import bank statement'),
-          $('div', { class: 'muted', style: 'font-size:12px;' }, 'An import adds rows. It never removes one.'),
-          $('div', { class: 'muted', style: 'font-size:12px;' }, parsed ? fileName : 'A CSV your bank exported. Nothing is written until you say so.'),
+          $('div', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'An import adds rows. It never removes one.'),
+          $('div', { class: 'muted', style: 'font-size:var(--text-xs);' }, parsed ? fileName : 'A CSV your bank exported. Nothing is written until you say so.'),
         ),
         $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
       ),
@@ -410,24 +410,24 @@ export function openBankImport(ctx) {
   }
 
   const select = (label, value, onPick, noneLabel) => {
-    const sel = $('select', { 'aria-label': label, style: 'font-size:12px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;max-width:190px;' });
+    const sel = $('select', { 'aria-label': label, style: 'font-size:var(--text-xs);padding:6px var(--space-2);border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;max-width:190px;' });
     sel.append($('option', { value: '-1' }, noneLabel));
     parsed.columns.forEach((name, i) => sel.append($('option', { value: String(i) }, name)));
     sel.value = String(value);
     sel.addEventListener('change', () => { onPick(Number(sel.value)); drawPreview(); });
     return $('div', null,
-      $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:4px;' }, label),
+      $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:var(--space-1);' }, label),
       sel,
     );
   };
 
   const accountSelect = () => {
-    const sel = $('select', { 'aria-label': 'Account these transactions belong to', style: 'font-size:12px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;max-width:190px;' });
+    const sel = $('select', { 'aria-label': 'Account these transactions belong to', style: 'font-size:var(--text-xs);padding:6px var(--space-2);border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;max-width:190px;' });
     for (const m of (methods || [])) sel.append($('option', { value: m.id }, m.label));
     sel.value = account;
     sel.addEventListener('change', () => { account = sel.value; drawPreview(); });
     return $('div', null,
-      $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:4px;' }, 'Account'),
+      $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:var(--space-1);' }, 'Account'),
       sel,
     );
   };
@@ -451,7 +451,7 @@ export function openBankImport(ctx) {
     if (!previewEl || !previewEl.isConnected) return;
     const result = build();
     if (!result) {
-      previewEl.replaceChildren($('div', { class: 'muted', style: 'font-size:12px;margin-top:12px;' },
+      previewEl.replaceChildren($('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:var(--space-3);' },
         BANK_REFUSAL[mapping && mapping.date < 0 ? 'no-date' : 'no-amount']));
       return;
     }
@@ -460,15 +460,15 @@ export function openBankImport(ctx) {
     // replaceChildren() turns a null argument into the text "null", so only
     // real children are passed - an empty summary or empty list is left out.
     const children = [
-      $('div', { style: 'font-size:13px;margin-top:14px;font-weight:600;' },
+      $('div', { style: 'font-size:var(--text-sm);margin-top:14px;font-weight:600;' },
         result.entries.length ? `${result.entries.length} transaction${result.entries.length === 1 ? '' : 's'} ready` : 'Nothing to import yet'),
     ];
     if (summary) {
-      children.push($('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;' }, summary));
+      children.push($('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:3px;' }, summary));
     }
     if (shown.length) {
-      children.push($('div', { style: 'margin-top:8px;display:flex;flex-direction:column;gap:4px;' },
-        ...shown.map(e => $('div', { style: 'display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0;border-bottom:1px solid var(--line);' },
+      children.push($('div', { style: 'margin-top:var(--space-2);display:flex;flex-direction:column;gap:var(--space-1);' },
+        ...shown.map(e => $('div', { style: 'display:flex;justify-content:space-between;gap:10px;font-size:var(--text-xs);padding:5px 0;border-bottom:1px solid var(--line);' },
           $('span', { style: 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' },
             `${friendlyDate(e.date)} · ${e.details}`),
           $('span', { class: 'tnum', style: `flex-shrink:0;color:${e.type === 'credit' ? 'var(--positive)' : 'var(--negative)'};` },
@@ -477,7 +477,7 @@ export function openBankImport(ctx) {
       ));
     }
     children.push(
-      $('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap;' },
+      $('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:var(--space-4);flex-wrap:wrap;' },
         $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { parsed = null; mapping = null; drawPick(); } }, 'Choose another file'),
         $('button', {
           type: 'button', class: 'btn btn-primary',
@@ -505,7 +505,7 @@ export function openBankImport(ctx) {
   const modeBtn = (label, active, onClick) => $('button', {
     type: 'button',
     'aria-pressed': active ? 'true' : 'false',
-    style: `font-size:12px;padding:5px 10px;border-radius:999px;cursor:pointer;font-family:inherit;`
+    style: `font-size:var(--text-xs);padding:5px 10px;border-radius:var(--radius-pill);cursor:pointer;font-family:inherit;`
       + `border:1px solid ${active ? 'var(--accent)' : 'var(--line)'};`
       + `background:${active ? 'var(--accent-soft)' : 'transparent'};`
       + `color:${active ? 'var(--accent)' : 'var(--muted)'};`,
@@ -528,17 +528,17 @@ export function openBankImport(ctx) {
       drawMapping();
     };
     body.replaceChildren(
-      $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;' },
+      $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;margin-top:10px;' },
         $('span', { class: 'eyebrow' }, 'Amounts'),
         modeBtn('One signed column', !pair, () => retype(false)),
         modeBtn('Debit and credit', pair, () => retype(true)),
       ),
-      $('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:12px;' },
+      $('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:var(--space-3);margin-top:var(--space-3);' },
         select('Date column', mapping.date, v => { mapping.date = v; }, '- choose -'),
         select('Description column', mapping.description, v => { mapping.description = v; }, '- none -'),
         pair
           ? $('div', null,
-              $('div', { style: 'display:flex;gap:8px;' },
+              $('div', { style: 'display:flex;gap:var(--space-2);' },
                 select('Debit column', mapping.debit, v => { mapping.debit = v; }, '- none -'),
                 select('Credit column', mapping.credit, v => { mapping.credit = v; }, '- none -'),
               ),
@@ -553,7 +553,7 @@ export function openBankImport(ctx) {
 
   function drawPick() {
     body.replaceChildren(
-      $('p', { class: 'muted', style: 'font-size:13px;line-height:1.6;margin:8px 0 16px;' },
+      $('p', { class: 'muted', style: 'font-size:var(--text-sm);line-height:1.6;margin:var(--space-2) 0 var(--space-4);' },
         'Export a CSV from your bank (AIB, Revolut, anything with a date, a description and an amount), then choose it here. You will see which column means what before anything is added.'),
       $('button', { type: 'button', class: 'btn btn-primary', onClick: () => input.click() }, iconSpan('download', 'md'), ' Choose CSV file'),
     );

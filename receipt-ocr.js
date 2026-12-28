@@ -314,10 +314,10 @@ export function openReceiptScan(ctx) {
   };
   document.addEventListener('keydown', onEsc, true);
 
-  const header = $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px;' },
+  const header = $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);margin-bottom:var(--space-2);' },
     $('div', null,
       $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:26px;margin:0;' }, 'Scan a receipt'),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, 'Tesco, Lidl or Aldi · the photo stays on this device'),
+      $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:2px;' }, 'Tesco, Lidl or Aldi · the photo stays on this device'),
     ),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   );
@@ -328,7 +328,7 @@ export function openReceiptScan(ctx) {
       URL.revokeObjectURL(previewUrl);
       previewUrl = '';
     }
-    preview.replaceChildren($('div', { class: 'muted', style: 'font-size:12px;padding:16px;text-align:center;' }, 'No photo yet.'));
+    preview.replaceChildren($('div', { class: 'muted', style: 'font-size:var(--text-xs);padding:var(--space-4);text-align:center;' }, 'No photo yet.'));
   };
   clearPreview();
 
@@ -340,15 +340,15 @@ export function openReceiptScan(ctx) {
     type: 'file', accept: 'image/*', style: 'display:none;',
     'aria-label': 'Choose a receipt photo',
   });
-  const status = $('div', { class: 'muted', style: 'font-size:12px;min-height:18px;margin-top:8px;' });
+  const status = $('div', { class: 'muted', style: 'font-size:var(--text-xs);min-height:18px;margin-top:var(--space-2);' });
   const resultsHost = $('div', { style: 'margin-top:14px;' });
-  const picker = $('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;' },
-    $('button', { type: 'button', class: 'btn btn-primary', style: 'font-size:12px;', onClick: () => takeInput.click() }, iconSpan('photo', 'sm'), ' Take photo'),
-    $('button', { type: 'button', class: 'btn btn-ghost', style: 'font-size:12px;', onClick: () => chooseInput.click() }, iconSpan('download', 'sm'), ' Choose photo'),
+  const picker = $('div', { style: 'display:flex;gap:var(--space-2);flex-wrap:wrap;margin-top:14px;' },
+    $('button', { type: 'button', class: 'btn btn-primary', style: 'font-size:var(--text-xs);', onClick: () => takeInput.click() }, iconSpan('photo', 'sm'), ' Take photo'),
+    $('button', { type: 'button', class: 'btn btn-ghost', style: 'font-size:var(--text-xs);', onClick: () => chooseInput.click() }, iconSpan('download', 'sm'), ' Choose photo'),
   );
 
   modal.append(header,
-    $('p', { class: 'muted', style: 'font-size:12px;line-height:1.55;margin:0 0 10px;' },
+    $('p', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.55;margin:0 0 10px;' },
       'Take a clear photo of the whole receipt. The total, date, shop and any gift-card balances are filled in below for you to check against the photo.'),
     preview, picker, status, resultsHost, takeInput, chooseInput);
 
@@ -490,9 +490,9 @@ export function openReceiptScan(ctx) {
       })),
     };
 
-    const field = (label, control) => $('label', { style: 'display:flex;flex-direction:column;gap:4px;min-width:0;' },
-      $('span', { class: 'eyebrow', style: 'font-size:12px;' }, label), control);
-    const inputStyle = 'width:100%;font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;';
+    const field = (label, control) => $('label', { style: 'display:flex;flex-direction:column;gap:var(--space-1);min-width:0;' },
+      $('span', { class: 'eyebrow', style: 'font-size:var(--text-xs);' }, label), control);
+    const inputStyle = 'width:100%;font:inherit;font-size:var(--text-sm);padding:var(--space-2) 10px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;';
     const storeInput = $('input', { type: 'text', value: form.store, placeholder: 'Lidl', 'aria-label': 'Receipt store', autocomplete: 'off', style: inputStyle });
     const dateInput = $('input', { type: 'date', value: form.date, 'aria-label': 'Receipt date', style: inputStyle });
     const totalInput = $('input', { type: 'text', inputmode: 'decimal', value: form.total, placeholder: '0.00', 'aria-label': 'Receipt total', autocomplete: 'off', style: inputStyle });
@@ -502,15 +502,15 @@ export function openReceiptScan(ctx) {
     const categorySelect = $('select', { 'aria-label': 'Receipt category', style: inputStyle });
     for (const category of categories) categorySelect.append($('option', { value: category.id, selected: category.id === form.category ? 'selected' : null }, category.label));
 
-    const paidWrap = $('div', { style: 'display:flex;flex-direction:column;gap:4px;' });
+    const paidWrap = $('div', { style: 'display:flex;flex-direction:column;gap:var(--space-1);' });
     const paidSelect = $('select', { 'aria-label': 'Gift card used for this receipt', style: inputStyle });
 
-    const cardHost = $('div', { style: 'display:flex;flex-direction:column;gap:8px;' });
+    const cardHost = $('div', { style: 'display:flex;flex-direction:column;gap:var(--space-2);' });
     const cardViews = form.cards.map((card, index) => {
       const last4Input = $('input', { type: 'text', inputmode: 'numeric', maxlength: '4', value: card.last4, placeholder: '1234', 'aria-label': `Gift card ${index + 1} last 4 digits`, style: `${inputStyle}width:90px;text-align:center;letter-spacing:.1em;` });
       const printedInput = $('input', { type: 'text', inputmode: 'decimal', value: card.printed, placeholder: '0.00', 'aria-label': `Gift card ${index + 1} printed balance`, style: `${inputStyle}width:110px;text-align:right;` });
       const updateInput = $('input', { type: 'checkbox', checked: card.update ? 'checked' : null, 'aria-label': `Update gift card ${index + 1} balance` });
-      const summary = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' });
+      const summary = $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' });
       last4Input.addEventListener('input', () => {
         card.last4 = last4Input.value.replace(/\D/g, '').slice(0, 4);
         if (last4Input.value !== card.last4) last4Input.value = card.last4;
@@ -518,14 +518,14 @@ export function openReceiptScan(ctx) {
       });
       printedInput.addEventListener('input', () => { card.printed = printedInput.value; refresh(); });
       updateInput.addEventListener('change', () => { card.update = updateInput.checked; refresh(); });
-      cardHost.append($('div', { style: 'border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;display:flex;flex-direction:column;gap:7px;' },
+      cardHost.append($('div', { style: 'border:1px solid var(--line);border-radius:var(--radius);padding:10px var(--space-3);display:flex;flex-direction:column;gap:7px;' },
         $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' },
-          $('span', { style: 'font-size:12px;font-weight:600;' }, `Gift card${card.last4 ? ` •${card.last4}` : ''}`),
-          $('label', { style: 'display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);' }, updateInput, 'Update to the receipt'),
+          $('span', { style: 'font-size:var(--text-xs);font-weight:600;' }, `Gift card${card.last4 ? ` •${card.last4}` : ''}`),
+          $('label', { style: 'display:inline-flex;align-items:center;gap:6px;font-size:var(--text-xs);color:var(--muted);' }, updateInput, 'Update to the receipt'),
         ),
         $('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;' },
-          $('label', { style: 'font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;' }, 'Card', last4Input),
-          $('label', { style: 'font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;' }, 'Receipt balance', printedInput),
+          $('label', { style: 'font-size:var(--text-xs);color:var(--muted);display:inline-flex;align-items:center;gap:5px;' }, 'Card', last4Input),
+          $('label', { style: 'font-size:var(--text-xs);color:var(--muted);display:inline-flex;align-items:center;gap:5px;' }, 'Receipt balance', printedInput),
         ),
         summary,
       ));
@@ -540,10 +540,10 @@ export function openReceiptScan(ctx) {
       paidSelect.replaceChildren();
       for (const card of choices) paidSelect.append($('option', { value: card.last4, selected: card.last4 === form.paidCard ? 'selected' : null }, `••${card.last4}`));
       paidWrap.style.display = choices.length ? '' : 'none';
-      paidWrap.replaceChildren($('div', { style: 'display:flex;flex-direction:column;gap:4px;' },
-        $('span', { class: 'eyebrow', style: 'font-size:12px;' }, 'Card used'),
+      paidWrap.replaceChildren($('div', { style: 'display:flex;flex-direction:column;gap:var(--space-1);' },
+        $('span', { class: 'eyebrow', style: 'font-size:var(--text-xs);' }, 'Card used'),
         paidSelect,
-        $('span', { class: 'muted', style: 'font-size:12px;' }, 'The expense and the balance correction stay on this card.'),
+        $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'The expense and the balance correction stay on this card.'),
       ));
     };
 
@@ -594,9 +594,9 @@ export function openReceiptScan(ctx) {
 
     const addBtn = $('button', { type: 'button', class: 'btn btn-primary', onClick: add }, 'Add expense');
     const result = $('div', null,
-      $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;' },
+      $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:var(--space-2);' },
         $('div', { class: 'eyebrow' }, 'Check the figures'),
-        confidence != null ? $('span', { class: 'muted', style: 'font-size:12px;' }, `Reader confidence ${Math.round(confidence)}%`) : null,
+        confidence != null ? $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, `Reader confidence ${Math.round(confidence)}%`) : null,
       ),
       $('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;' },
         field('Store', storeInput),
@@ -607,20 +607,20 @@ export function openReceiptScan(ctx) {
         field('Category', categorySelect),
         paidWrap,
       ),
-      form.cards.length ? $('div', { style: 'margin-top:12px;' },
+      form.cards.length ? $('div', { style: 'margin-top:var(--space-3);' },
         $('div', { class: 'eyebrow', style: 'margin-bottom:6px;' }, 'Gift card balances on this receipt'),
         cardHost,
-        $('div', { class: 'muted', style: 'font-size:12px;margin-top:5px;' }, 'A ticked card gets a correction dated to this receipt, in the same undo as the expense.'),
+        $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:5px;' }, 'A ticked card gets a correction dated to this receipt, in the same undo as the expense.'),
       ) : null,
-      parsed.warnings.length ? $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;margin-top:8px;' }, parsed.warnings.join(' ')) : null,
-      error ? $('div', { style: 'font-size:12px;color:var(--negative);margin-top:8px;' }, error) : null,
-      $('div', { style: 'display:flex;justify-content:flex-end;gap:8px;margin-top:14px;' },
+      parsed.warnings.length ? $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;margin-top:var(--space-2);' }, parsed.warnings.join(' ')) : null,
+      error ? $('div', { style: 'font-size:var(--text-xs);color:var(--negative);margin-top:var(--space-2);' }, error) : null,
+      $('div', { style: 'display:flex;justify-content:flex-end;gap:var(--space-2);margin-top:14px;' },
         $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
         addBtn,
       ),
       $('details', { style: 'margin-top:10px;' },
-        $('summary', { class: 'muted', style: 'font-size:12px;cursor:pointer;' }, 'Receipt text'),
-        $('pre', { style: 'white-space:pre-wrap;font-size:12px;line-height:1.45;max-height:180px;overflow:auto;margin:6px 0 0;color:var(--muted);' }, text || 'No text was read.'),
+        $('summary', { class: 'muted', style: 'font-size:var(--text-xs);cursor:pointer;' }, 'Receipt text'),
+        $('pre', { style: 'white-space:pre-wrap;font-size:var(--text-xs);line-height:1.45;max-height:180px;overflow:auto;margin:6px 0 0;color:var(--muted);' }, text || 'No text was read.'),
       ),
     );
     resultsHost.replaceChildren(result);

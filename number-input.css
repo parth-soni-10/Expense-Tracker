@@ -81,7 +81,7 @@
 /* Steppers sit inside the field's own box, so mounting never changes the host's
    layout or pushes its content sideways. */
 .ni-has-steps > .ni-field {
-  padding-right: calc(var(--ni-step-w, 22px) + 4px);
+  padding-right: calc(var(--ni-step-w, 22px) + var(--space-1));
 }
 
 .ni-steps {
@@ -105,7 +105,7 @@
   border-radius: 3px;
   background: var(--ni-step-bg, transparent);
   color: var(--ni-step-fg, currentColor);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1;
   cursor: pointer;
   opacity: .72;

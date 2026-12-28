@@ -85,7 +85,7 @@
   background: transparent;
   color: var(--it-ink, #161712);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.35;
 }
 
