@@ -216,6 +216,28 @@ else {
   if (missingDocs.length) failures.push(`DESIGN.md does not document: ${[...new Set(missingDocs)].join(', ')}`);
 }
 
+// 4. The My balance hero washes stay on the Material 3 container tokens.
+//    A raw orange/green hex or rgba value coming back to this card fails here.
+const glowMatch = /\.dash-hero-glow\s*\{([^}]*)\}/.exec(styles);
+const glowBody = glowMatch ? glowMatch[1] : '';
+const heroTokens = ['--md-sys-color-primary-container', '--md-sys-color-tertiary-container'];
+if (!glowMatch) {
+  failures.push('styles.css is missing the .dash-hero-glow rule for the My balance card washes.');
+} else {
+  if (/(?:#[0-9a-f]{3,8}\b|rgba?\(|hsla?\()/i.test(glowBody)) {
+    failures.push('.dash-hero-glow carries a raw colour value; use the Material 3 container tokens only.');
+  }
+  for (const token of heroTokens) {
+    if (!new RegExp(`var\\(${token.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}\\)`).test(glowBody)) {
+      failures.push(`.dash-hero-glow must use var(${token}) for its corner washes.`);
+    }
+    if (!new RegExp(`${token.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}\\s*:\\s*#[0-9a-f]{6}\\s*;`, 'i').test(styles)) {
+      failures.push(`${token} is not defined as a hex colour in styles.css.`);
+    }
+    if (!design.includes(token)) failures.push(`DESIGN.md does not document ${token}.`);
+  }
+}
+
 const spacingTotal = Object.values(counts.spacing).reduce((a, b) => a + b, 0);
 const radiusTotal = Object.values(counts.radius).reduce((a, b) => a + b, 0);
 const fontTotal = Object.values(counts.font).reduce((a, b) => a + b, 0);
@@ -227,6 +249,6 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log(`test-design-tokens: OK - 3 assertions passed (${cssFiles.length} stylesheets + ${jsFiles.length} JS files scanned; `
+console.log(`test-design-tokens: OK - 4 assertions passed (${cssFiles.length} stylesheets + ${jsFiles.length} JS files scanned; `
   + `${mapChecks.length} core tokens match styles.css; ${tokenizedLeft.length} raw tokenizable values left; `
   + `frozen baseline: ${spacingTotal} spacing, ${radiusTotal} radius, ${fontTotal} font-size raw value(s); DESIGN.md documents all core tokens)`);

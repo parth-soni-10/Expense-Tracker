@@ -28,6 +28,10 @@
   --hairline-a: rgba(21, 122, 74, 0.30);
   --bar-soft: var(--line);
 
+  /* Material 3 container roles - the My balance card corner washes */
+  --md-sys-color-primary-container: #EADDFF;
+  --md-sys-color-tertiary-container: #C2E7FF;
+
   /* Type scale */
   --text-xs: 12px;
   --text-sm: 13px;
@@ -990,9 +994,9 @@ body[data-dashboard] .dash-summary-grid {
 .dash-hero-glow {
   inset: -20%; pointer-events: none;
   background:
-    radial-gradient(46% 62% at 8% 92%, rgba(240, 124, 52, 0.70), rgba(240, 124, 52, 0) 72%),
-    radial-gradient(48% 64% at 92% 8%, rgba(43, 155, 100, 0.58), rgba(43, 155, 100, 0) 72%),
-    radial-gradient(42% 52% at 54% 54%, rgba(255, 255, 255, 0.60), rgba(255, 255, 255, 0) 70%);
+    radial-gradient(46% 62% at 8% 92%, var(--md-sys-color-primary-container), transparent 72%),
+    radial-gradient(48% 64% at 92% 8%, var(--md-sys-color-tertiary-container), transparent 72%),
+    radial-gradient(42% 52% at 54% 54%, var(--card), transparent 70%);
 }
 .dash-hero-dots {
   right: 10px; top: 44px; width: 78px; height: 78px; opacity: 0.38; pointer-events: none;

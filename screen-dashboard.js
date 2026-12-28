@@ -74,7 +74,7 @@ function dotSparkline(pts, { label = 'Balance trend', width = 190, height = 52 }
     $('path', { d: line, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-dasharray': '0.5 5', 'stroke-linecap': 'round' }),
     ...xy.map((p, i) => $('circle', {
       cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: i === n - 1 ? '3.2' : '1.7',
-      fill: 'currentColor', opacity: i === n - 1 ? '1' : (0.35 + 0.4 * (i / (n - 1))).toFixed(2),
+      fill: 'currentColor', opacity: i === n - 1 ? '1' : (0.60 + 0.20 * (i / (n - 1))).toFixed(2),
     })),
   );
 }
