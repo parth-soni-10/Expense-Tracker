@@ -13,6 +13,11 @@
  * cached copy when offline. It never serves stale content while online.
  */
 const CACHE = 'cents-v66';
+// How many missing shell entries the warm fetches at once. Sequential fills
+// spent one round trip per file; an unbounded Promise.all would crowd the
+// connection the page is still using. Six keeps the warm short without
+// starving the screen.
+const WARM_CONCURRENCY = 6;
 // The build this device was last served on a navigation, so a redeploy can be
 // told apart from a first visit. Its OWN cache, and `activate` deliberately does
 // not sweep it: the shell cache above is versioned and a bump has to delete it,
@@ -114,9 +119,22 @@ self.addEventListener('message', (event) => {
   // fail the rest of the shell.
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
+    // The runtime cache already holds everything this visit fetched. Only the
+    // missing entries (the screens and files this visit did not open) need a
+    // warm fetch; cache.add() on a present entry always fetches again.
+    const missing = [];
     for (const url of SHELL) {
-      try { await cache.add(url); } catch (err) { /* one miss must not fail the warm */ }
+      try { if (!(await cache.match(url))) missing.push(url); } catch (err) { missing.push(url); }
     }
+    let next = 0;
+    const fill = async () => {
+      while (next < missing.length) {
+        const url = missing[next++];
+        try { await cache.add(url); } catch (err) { /* one miss must not fail the warm */ }
+      }
+    };
+    const workers = Math.min(WARM_CONCURRENCY, missing.length);
+    await Promise.all(Array.from({ length: workers }, fill));
   })());
 });
 
