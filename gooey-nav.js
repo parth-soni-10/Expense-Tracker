@@ -295,11 +295,21 @@
     if (root.querySelectorAll) {
       list = list.concat(Array.prototype.slice.call(root.querySelectorAll('[data-gooey-nav]')));
     }
-    list.forEach(function (nav) { mount(nav); });
+    list.forEach(function (nav) {
+      // The header nav is hidden below 640px (bottom tabs) and from 1024px up
+      // (sidebar): mounting a gooey pill there costs layout work for nothing.
+      if (global.matchMedia && (global.matchMedia('(max-width: 639px)').matches || global.matchMedia('(min-width: 1024px)').matches)) return;
+      mount(nav);
+    });
   }
 
   function boot() {
     scan(doc.body);
+    if (global.matchMedia && global.matchMedia('(min-width: 640px) and (max-width: 1023px)').addEventListener) {
+      global.matchMedia('(min-width: 640px) and (max-width: 1023px)').addEventListener('change', function (ev) {
+        if (ev.matches) scan(doc.body);
+      });
+    }
     if (!global.MutationObserver) return;
     var queued = [];
     var raf = 0;

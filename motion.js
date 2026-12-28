@@ -172,19 +172,23 @@ export function initCountUps(root, { duration = 520 } = {}) {
 /** Fade and slide below-the-fold cards in once, then clear the classes. */
 export function initScrollReveal(root) {
   if (!root || prefersReducedMotion() || !('IntersectionObserver' in window)) return;
-  const viewport = window.innerHeight || 0;
-  const nodes = [...root.querySelectorAll('.card')].filter((el) => {
+  const cards = [...root.querySelectorAll('.card')].filter((el) => {
     if (el.closest('.motion-reveal')) return false;
     if (el.closest('.modal-bg, .modal, .menu-panel, .toast-host, .menu-backdrop')) return false;
-    const rect = el.getBoundingClientRect();
-    return rect.height > 0 && rect.top > viewport * 0.85;
+    return true;
   });
-  if (!nodes.length) return;
+  if (!cards.length) return;
   const io = new IntersectionObserver((entries) => {
     for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
       const el = entry.target;
+      if (!entry.isIntersecting) {
+        // Below the fold: hide it only once the observer has answered, so the
+        // render task never forces a layout read to classify cards.
+        if (!el.classList.contains('motion-reveal')) el.classList.add('motion-reveal');
+        continue;
+      }
       io.unobserve(el);
+      if (!el.classList.contains('motion-reveal')) continue;
       el.classList.add('is-revealed');
       let done = false;
       const cleanup = () => {
@@ -198,10 +202,7 @@ export function initScrollReveal(root) {
       setTimeout(cleanup, 900);
     }
   }, { threshold: 0.08, rootMargin: '0px 0px -6% 0px' });
-  for (const el of nodes) {
-    el.classList.add('motion-reveal');
-    io.observe(el);
-  }
+  for (const el of cards) io.observe(el);
 }
 
 /* ---------- chart growth ---------- */
@@ -230,9 +231,14 @@ export function initChartGrowth(root) {
         if (!Number.isFinite(dash) || !Number.isFinite(target)) continue;
         el.style.transition = 'none';
         el.style.strokeDashoffset = String(dash);
-        void el.getBoundingClientRect();
-        el.style.transition = '';
-        requestAnimationFrame(() => { el.style.strokeDashoffset = String(target); });
+        // Paint the start offset on one frame, then let the CSS transition run
+        // on the next, without a synchronous layout read in the render task.
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            el.style.transition = '';
+            el.style.strokeDashoffset = String(target);
+          });
+        });
         let done = false;
         const finish = () => {
           if (done) return;
