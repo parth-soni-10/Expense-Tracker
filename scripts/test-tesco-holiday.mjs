@@ -401,7 +401,7 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
     /const tescoHoliday = holidayBalance\(tescoShifts, state\.settings\.tescoHoliday, tescoRates, isoLocal\(now\)\)/.test(app));
   okTrue('and prints it only once a balance is set up',
     /tescoHoliday\.configured \? `, \$\{Number\(tescoHoliday\.outstanding\)\.toFixed\(2\)\}h holiday` : ''/.test(app));
-  okTrue('a button is not nested inside the card link', /class: 'card', style: 'display:flex;align-items:center;gap:12px;margin-bottom:24px;'/.test(app));
+  okTrue('a button is not nested inside the card link', /class: 'card', style: 'display:flex;align-items:center;gap:(?:12px|var\(--space-3\));margin-bottom:(?:24px|var\(--space-6\));'/.test(app));
   const fn = /function refreshTescoPay\(\) \{([\s\S]*?)\n\}/.exec(app);
   okTrue('refreshTescoPay exists', !!fn);
   okTrue('it writes the recorded pay to the ledger', !!fn && /recordTescoPayToLedger\(\)/.test(fn[1]));

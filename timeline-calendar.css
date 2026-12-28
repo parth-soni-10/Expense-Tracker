@@ -38,7 +38,7 @@
   gap: 10px;
   width: 100%;
   min-height: 34px;
-  padding: 9px 0 8px;
+  padding: 9px 0 var(--space-2);
   background: none;
   border: 0;
   color: inherit;
@@ -50,11 +50,11 @@
 .tlc-trigger:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 .tlc-caption {
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: .14em;
   text-transform: none;
@@ -68,7 +68,7 @@
 
 .tlc-label {
   min-width: 0;
-  font-size: 15px;
+  font-size: var(--text-base);
   font-weight: 650;
   letter-spacing: -.2px;
   font-variant-numeric: tabular-nums;
@@ -79,10 +79,10 @@
 
 .tlc-count {
   margin-left: auto;
-  padding: 1px 8px;
+  padding: 1px var(--space-2);
   border: 1px solid var(--tlc-line, color-mix(in srgb, currentColor 16%, transparent));
-  border-radius: 999px;
-  font-size: 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
   opacity: .55;
@@ -141,7 +141,7 @@
   padding: 6px;
   background: var(--tlc-menu-bg, var(--tlc-bg, Canvas));
   border: 1px solid var(--tlc-line, color-mix(in srgb, currentColor 16%, transparent));
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   box-shadow: 0 18px 40px -20px rgba(0, 0, 0, .38), 0 2px 8px rgba(0, 0, 0, .08);
 }
 
@@ -152,12 +152,12 @@
 .tlc-item {
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
-  padding: 8px 10px;
+  padding: var(--space-2) 10px;
   background: none;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-card);
   color: inherit;
   font: inherit;
   font-size: 13.5px;
@@ -187,7 +187,7 @@
 
 .tlc-item-count {
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   opacity: .55;
 }

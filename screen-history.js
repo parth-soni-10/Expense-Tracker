@@ -162,7 +162,7 @@ export function screenHistory() {
 
   const c = $('section', { class: 'page-section', 'aria-label': 'History' });
 
-  const navRight = $('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;justify-content:flex-end;' });
+  const navRight = $('div', { class: 'row', style: 'gap:var(--space-2);flex-wrap:wrap;justify-content:flex-end;' });
   if (inRange) {
     // A range is its own frame: the month's own nav steps aside rather than
     // silently applying a month on top of a range.
@@ -200,11 +200,11 @@ export function screenHistory() {
     clearTimeout(searchInput._timer);
     searchInput._timer = setTimeout(() => update({ q: e.target.value }), 250);
   } });
-  c.appendChild($('div', { class: 'no-print', style: 'margin-bottom:16px;' },
-    $('div', { style: 'display:flex;gap:8px;align-items:center;' },
+  c.appendChild($('div', { class: 'no-print', style: 'margin-bottom:var(--space-4);' },
+    $('div', { style: 'display:flex;gap:var(--space-2);align-items:center;' },
       $('span', { style: 'color:var(--muted);', 'aria-hidden': 'true' }, iconSpan('search')),
       searchInput,
-      searchQuery ? $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;', onClick: () => { searchInput.value = ''; update({ q: '' }); } }, 'Clear') : null,
+      searchQuery ? $('button', { type: 'button', class: 'btn-link', style: 'font-size:var(--text-xs);', onClick: () => { searchInput.value = ''; update({ q: '' }); } }, 'Clear') : null,
     ),
   ));
 
@@ -212,14 +212,14 @@ export function screenHistory() {
   // the other): a range is two dates, and each edit re-writes the hash, so the
   // back gesture steps through them like any other filter.
   if (inRange) {
-    const inputStyle = 'font:inherit;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 10px;';
-    c.appendChild($('div', { class: 'no-print', style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px;' },
+    const inputStyle = 'font:inherit;background:transparent;color:inherit;border:1px solid var(--line);border-radius:var(--radius-card);padding:7px 10px;';
+    c.appendChild($('div', { class: 'no-print', style: 'display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap;margin-bottom:var(--space-4);' },
       $('span', { class: 'eyebrow' }, 'Range'),
-      $('label', { style: 'font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;' }, 'From',
+      $('label', { style: 'font-size:var(--text-xs);color:var(--muted);display:inline-flex;align-items:center;gap:6px;' }, 'From',
         $('input', { type: 'date', value: rangeFrom, 'aria-label': 'Range from', style: inputStyle, onChange: (e) => update({ range: { from: e.target.value || rangeFrom, to: rangeTo } }) })),
-      $('label', { style: 'font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;' }, 'To',
+      $('label', { style: 'font-size:var(--text-xs);color:var(--muted);display:inline-flex;align-items:center;gap:6px;' }, 'To',
         $('input', { type: 'date', value: rangeTo, 'aria-label': 'Range to', style: inputStyle, onChange: (e) => update({ range: { from: rangeFrom, to: e.target.value || rangeTo } }) })),
-      $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;', onClick: () => update({ range: null }) }, 'Clear'),
+      $('button', { type: 'button', class: 'btn-link', style: 'font-size:var(--text-xs);', onClick: () => update({ range: null }) }, 'Clear'),
     ));
   }
 
@@ -227,7 +227,7 @@ export function screenHistory() {
   for (const e of frameEntries) catCounts[e.category] = (catCounts[e.category] || 0) + 1;
   catCounts.all = frameEntries.length;
 
-  const filterRow = $('div', { class: 'no-print', style: 'display:flex;flex-wrap:wrap;gap:8px;padding:0;margin-bottom:14px;' });
+  const filterRow = $('div', { class: 'no-print', style: 'display:flex;flex-wrap:wrap;gap:var(--space-2);padding:0;margin-bottom:14px;' });
   // The category row is a single-choice group: let Jelly Radio carry the
   // spring, the roving tab stop and the arrow keys; the pills keep their skin.
   filterRow.setAttribute('data-jelly-radio', '');
@@ -237,7 +237,7 @@ export function screenHistory() {
   filterRow.setAttribute('data-jelly-swell', '0.08');
   filterRow.setAttribute('data-jelly-barge', '2');
   filterRow.setAttribute('data-jelly-shrink', '0.03');
-  filterRow.appendChild($('span', { class: 'eyebrow', style: 'align-self:center;margin-right:4px;' }, 'Category'));
+  filterRow.appendChild($('span', { class: 'eyebrow', style: 'align-self:center;margin-right:var(--space-1);' }, 'Category'));
   filterRow.appendChild($('button', { type: 'button', class: 'pill pill-cat', 'data-id': 'all', 'data-active': activeCat === 'all' ? 'true' : 'false', 'aria-pressed': activeCat === 'all' ? 'true' : 'false', onClick: () => update({ resetList: true }) }, `All (${catCounts.all || 0})`));
   for (const c2 of allCategories()) {
     const count = catCounts[c2.id] || 0;
@@ -298,7 +298,7 @@ export function screenHistory() {
   // a broken filter rather than an empty one.
   const typeCounts = { all: frameEntries.length, expense: 0, credit: 0, transfer: 0, note: 0, adjustment: 0 };
   for (const e of frameEntries) typeCounts[historyTypeOf(e)] += 1;
-  const typeFilterRow = $('div', { class: 'no-print', style: 'display:flex;flex-wrap:wrap;gap:8px;padding:0;margin-bottom:14px;' });
+  const typeFilterRow = $('div', { class: 'no-print', style: 'display:flex;flex-wrap:wrap;gap:var(--space-2);padding:0;margin-bottom:14px;' });
   // The type row is the second single-choice group in History, so it takes
   // Rubber Segment: the thumb stretches across the gap before it lands on the
   // new type, instead of springing like the category row above it. The pills
@@ -315,7 +315,7 @@ export function screenHistory() {
   typeFilterRow.setAttribute('data-rs-radius', '6');
   typeFilterRow.setAttribute('data-rs-stretch', '80');
   typeFilterRow.setAttribute('data-rs-squash', '2');
-  typeFilterRow.appendChild($('span', { class: 'eyebrow', style: 'align-self:center;margin-right:4px;' }, 'Type'));
+  typeFilterRow.appendChild($('span', { class: 'eyebrow', style: 'align-self:center;margin-right:var(--space-1);' }, 'Type'));
   const TYPE_PILLS = [['all', 'All'], ['expense', 'Spending'], ['credit', 'Income'], ['transfer', 'Transfers'], ['note', 'Notes'], ['adjustment', 'Adjustments']];
   for (const [value, label] of TYPE_PILLS) {
     const count = typeCounts[value] || 0;
@@ -328,11 +328,11 @@ export function screenHistory() {
   // in the order it is on screen, ranking included  while the full-ledger
   // CSV stays in the Data menu; Print is the year-in-review pattern pointed
   // at this screen (the class is what the @media print block keys on).
-  const toolsRow = $('div', { class: 'no-print', style: 'display:flex;gap:8px;flex-wrap:wrap;padding:0 0 14px;' },
-    $('button', { type: 'button', class: 'btn btn-ghost', style: 'height:28px;padding:0 12px;font-size:12px;', onClick: () => {
+  const toolsRow = $('div', { class: 'no-print', style: 'display:flex;gap:var(--space-2);flex-wrap:wrap;padding:0 0 14px;' },
+    $('button', { type: 'button', class: 'btn btn-ghost', style: 'height:28px;padding:0 var(--space-3);font-size:var(--text-xs);', onClick: () => {
       exportEntriesCsv(state, { category: categoryLabel, method: methodLabel }, { entries: visible });
     } }, `Export view (${visible.length})`),
-    $('button', { type: 'button', class: 'btn btn-ghost', style: 'height:28px;padding:0 12px;font-size:12px;', onClick: () => {
+    $('button', { type: 'button', class: 'btn btn-ghost', style: 'height:28px;padding:0 var(--space-3);font-size:var(--text-xs);', onClick: () => {
       document.body.classList.add('printing-history');
       const done = () => { document.body.classList.remove('printing-history'); window.removeEventListener('afterprint', done); };
       window.addEventListener('afterprint', done);
@@ -346,15 +346,15 @@ export function screenHistory() {
 
   // Bulk selection - checkboxes in the header and each row, plus a toolbar.
   const selected = new Set();
-  const bulkBar = $('div', { class: 'bulk-bar no-print', style: 'display:none;margin-bottom:12px;padding:10px 16px;border:1px solid var(--accent);border-radius:var(--radius);background:var(--accent-soft);align-items:center;justify-content:space-between;gap:12px;' },
-    $('span', { class: 'bulk-count', style: 'font-size:13px;font-weight:500;' }, ''),
-    $('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' },
-      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;', onClick: () => { selected.clear(); syncBulkBar(); tableWrap.querySelectorAll('input[data-bulk]').forEach(cb => cb.checked = false); } }, 'Clear'),
-      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;', onClick: bulkChangeCategory }, 'Category'),
-      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;', onClick: bulkChangeMethod }, 'Account'),
-      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;', onClick: bulkShiftDates }, 'Shift dates'),
-      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;', onClick: bulkAdjustAmount }, 'Adjust amounts'),
-      $('button', { type: 'button', class: 'btn btn-danger', style: 'padding:6px 12px;font-size:12px;', onClick: bulkDeleteSelected }, 'Delete selected'),
+  const bulkBar = $('div', { class: 'bulk-bar no-print', style: 'display:none;margin-bottom:var(--space-3);padding:10px var(--space-4);border:1px solid var(--accent);border-radius:var(--radius);background:var(--accent-soft);align-items:center;justify-content:space-between;gap:var(--space-3);' },
+    $('span', { class: 'bulk-count', style: 'font-size:var(--text-sm);font-weight:500;' }, ''),
+    $('div', { style: 'display:flex;gap:var(--space-2);flex-wrap:wrap;' },
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px var(--space-3);font-size:var(--text-xs);', onClick: () => { selected.clear(); syncBulkBar(); tableWrap.querySelectorAll('input[data-bulk]').forEach(cb => cb.checked = false); } }, 'Clear'),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px var(--space-3);font-size:var(--text-xs);', onClick: bulkChangeCategory }, 'Category'),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px var(--space-3);font-size:var(--text-xs);', onClick: bulkChangeMethod }, 'Account'),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px var(--space-3);font-size:var(--text-xs);', onClick: bulkShiftDates }, 'Shift dates'),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px var(--space-3);font-size:var(--text-xs);', onClick: bulkAdjustAmount }, 'Adjust amounts'),
+      $('button', { type: 'button', class: 'btn btn-danger', style: 'padding:6px var(--space-3);font-size:var(--text-xs);', onClick: bulkDeleteSelected }, 'Delete selected'),
     ),
   );
   c.appendChild(bulkBar);
@@ -397,8 +397,8 @@ export function screenHistory() {
   async function bulkShiftDates() {
     const ids = [...selected];
     if (!ids.length) return;
-    const fromInput = $('input', { type: 'date', 'aria-label': 'Shift dates from', style: 'width:130px;font-size:12px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);' });
-    const toInput = $('input', { type: 'date', 'aria-label': 'To date', style: 'width:130px;font-size:12px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);' });
+    const fromInput = $('input', { type: 'date', 'aria-label': 'Shift dates from', style: 'width:130px;font-size:var(--text-xs);padding:var(--space-1) var(--space-2);border:1px solid var(--line);border-radius:var(--radius);' });
+    const toInput = $('input', { type: 'date', 'aria-label': 'To date', style: 'width:130px;font-size:var(--text-xs);padding:var(--space-1) var(--space-2);border:1px solid var(--line);border-radius:var(--radius);' });
     const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
     const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Shift dates', tabindex: '-1', style: 'max-width:420px;' });
     bg.appendChild(modal);
@@ -448,7 +448,7 @@ export function screenHistory() {
       $('h2', { class: 'page-title' }, 'Shift dates'),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ));
-    modal.appendChild($('div', { style: 'display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:24px;' },
+    modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);align-items:flex-end;flex-wrap:wrap;margin-bottom:var(--space-6);' },
       $('div', null,
         $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:6px;' }, 'From date'),
         fromInput,
@@ -458,7 +458,7 @@ export function screenHistory() {
         toInput,
       ),
     ));
-    modal.appendChild($('div', { style: 'display:flex;justify-content:flex-end;gap:8px;margin-top:24px;' },
+    modal.appendChild($('div', { style: 'display:flex;justify-content:flex-end;gap:var(--space-2);margin-top:var(--space-6);' },
       $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
       $('button', { type: 'button', class: 'btn btn-primary', onClick: apply }, 'Shift'),
     ));
@@ -467,7 +467,7 @@ export function screenHistory() {
   async function bulkAdjustAmount() {
     const ids = [...selected];
     if (!ids.length) return;
-    const pctInput = $('input', { type: 'number', placeholder: '100', 'aria-label': 'Percentage of current amount', style: 'width:90px;font-size:12px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);' });
+    const pctInput = $('input', { type: 'number', placeholder: '100', 'aria-label': 'Percentage of current amount', style: 'width:90px;font-size:var(--text-xs);padding:var(--space-1) var(--space-2);border:1px solid var(--line);border-radius:var(--radius);' });
     pctInput.value = '100';
     const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
     const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Adjust amounts', tabindex: '-1', style: 'max-width:420px;' });
@@ -514,13 +514,13 @@ export function screenHistory() {
       $('h2', { class: 'page-title' }, 'Adjust amounts'),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ));
-    modal.appendChild($('div', { style: 'display:flex;gap:8px;align-items:center;margin-bottom:24px;' },
+    modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);align-items:center;margin-bottom:var(--space-6);' },
       $('div', null,
         $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:6px;' }, 'Percentage of current amount'),
         pctInput,
       ),
     ));
-    modal.appendChild($('div', { style: 'display:flex;justify-content:flex-end;gap:8px;margin-top:24px;' },
+    modal.appendChild($('div', { style: 'display:flex;justify-content:flex-end;gap:var(--space-2);margin-top:var(--space-6);' },
       $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
       $('button', { type: 'button', class: 'btn btn-primary', onClick: apply }, 'Adjust'),
     ));
@@ -575,12 +575,12 @@ export function screenHistory() {
     bg.appendChild(modal);
     document.body.appendChild(bg);
     modal.append(
-      $('h2', { class: 'serif', style: 'font-size:20px;margin:0 0 4px;' }, title),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-bottom:16px;' }, 'Applies to every selected entry - undoable.'),
-      $('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;' },
+      $('h2', { class: 'serif', style: 'font-size:20px;margin:0 0 var(--space-1);' }, title),
+      $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-bottom:var(--space-4);' }, 'Applies to every selected entry - undoable.'),
+      $('div', { style: 'display:flex;flex-wrap:wrap;gap:var(--space-2);' },
         ...options.map(o => $('button', { type: 'button', class: 'pill pill-cat', 'data-active': 'false', onClick: () => { onPick(o.id); close(); } }, o.label)),
       ),
-      $('div', { style: 'display:flex;justify-content:flex-end;margin-top:16px;' }, $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel')),
+      $('div', { style: 'display:flex;justify-content:flex-end;margin-top:var(--space-4);' }, $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel')),
     );
     queueMicrotask(() => modal.focus());
   }
@@ -856,7 +856,7 @@ function calendarCard(activeMonth, activeDay, onDayChange) {
         $('div', { class: 'card-title' }, 'Calendar'),
         activeDay ? $('div', { class: 'muted card-sub' }, `Showing ${friendlyDate(activeDay)}.`) : null,
       ),
-      activeDay ? $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;', onClick: () => onDayChange('') }, 'Clear') : null,
+      activeDay ? $('button', { type: 'button', class: 'btn-link', style: 'font-size:var(--text-xs);', onClick: () => onDayChange('') }, 'Clear') : null,
     ),
     $('div', { class: 'cal-grid' },
       ...['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(l => $('div', { class: 'cal-dow' }, l)),

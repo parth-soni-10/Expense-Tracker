@@ -24,13 +24,13 @@ export function screenBalances() {
   if (autoLoadId) { try { history.replaceState(null, '', location.pathname + '#balances'); } catch {} }
   c.appendChild($('div', { class: 'page-title-row' },
     $('h1', { class: 'page-title' }, 'Balances'),
-    $('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;justify-content:flex-end;' },
-      $('a', { href: '#history', class: 'btn btn-ghost', style: 'padding:8px 14px;font-size:12px;' }, 'History'),
+    $('div', { class: 'row', style: 'gap:var(--space-2);flex-wrap:wrap;justify-content:flex-end;' },
+      $('a', { href: '#history', class: 'btn btn-ghost', style: 'padding:var(--space-2) 14px;font-size:var(--text-xs);' }, 'History'),
     ),
   ));
 
   c.appendChild($('div', { class: 'card' },
-    $('div', { class: 'card-title', style: 'margin-bottom:20px;' }, 'Account balances'),
+    $('div', { class: 'card-title', style: 'margin-bottom:var(--space-5);' }, 'Account balances'),
     $('div', { style: 'display:flex;flex-direction:column;gap:2px;' },
       // Each account's own forward projection: the schedule carries the method
       // it lands on, so every row can say where this card ends up if the next
@@ -53,7 +53,7 @@ export function screenBalances() {
   const visibleGiftCards = GIFT_CARD_IDS.filter(id => !methodIsHidden(id));
   if (visibleGiftCards.length) {
     c.appendChild($('div', { class: 'card' },
-      $('div', { class: 'card-title', style: 'margin-bottom:20px;' }, 'Gift cards'),
+      $('div', { class: 'card-title', style: 'margin-bottom:var(--space-5);' }, 'Gift cards'),
       $('div', { style: 'display:flex;flex-direction:column;gap:2px;' },
         ...visibleGiftCards.map(id => {
           const method = methodById(id);
@@ -77,13 +77,13 @@ export function screenBalances() {
   // it deliberately never counts towards.
   const vouchers = voucherAmount();
   c.appendChild($('div', { class: 'card' },
-    $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;' },
+    $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;' },
       $('div', { style: 'min-width:0;' },
         $('div', { class: 'card-title' }, 'Paper vouchers'),
         $('div', { class: 'muted card-sub' }, 'Not counted as money in any balance.'),
       ),
       $('div', { style: 'display:flex;align-items:center;gap:10px;flex-shrink:0;' },
-        $('span', { class: 'display-num', style: `font-size:18px;color:${vouchers > 0 ? 'var(--accent)' : 'var(--muted)'};` }, fmt(vouchers)),
+        $('span', { class: 'display-num', style: `font-size:var(--text-lg);color:${vouchers > 0 ? 'var(--accent)' : 'var(--muted)'};` }, fmt(vouchers)),
         $('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': 'Edit paper vouchers', onClick: () => openVoucherEditor() }, 'Edit'),
       ),
     ),

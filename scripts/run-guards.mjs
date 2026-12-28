@@ -60,6 +60,7 @@ const GUARDS = [
   'test-money-edges.mjs',      // a 24-hour same-time shift, the form's real cap, cents over floats
   'test-receipt.mjs',          // receipt parser: totals, day-first dates and per-card balance blocks
   'test-dashboard.mjs',        // dashboard redesign: cash flow buckets, pace ring, and the screen still keeps every feature
+  'test-design-tokens.mjs',    // new raw spacing, radius and font-size values fail; DESIGN.md documents the tokens
 ];
 
 const root = fileURLToPath(new URL('../', import.meta.url));

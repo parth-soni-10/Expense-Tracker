@@ -335,7 +335,7 @@ const sample = [
     && /segmentStep\(ev\.key, segIndex\(\), CASH_FLOW_PERIODS\.length\)/.test(screen)
     && /periodGroup\.classList\.add\('is-settled'\)/.test(screen)
     && /new ResizeObserver\(placeThumb\)\.observe\(periodGroup\)/.test(screen)
-    && /\.dash-segmented \{[^}]*border-radius: 999px; background: #EFEFEC/.test(css)
+    && /\.dash-segmented \{[^}]*border-radius: (?:999px|var\(--radius-pill\)); background: #EFEFEC/.test(css)
     && /\.dash-segmented-item \{[^}]*color: #4A4A44/.test(css)
     && /\.dash-segmented-item\[aria-checked="true"\] \{ color: #FFFFFF/.test(css)
     && /\.dash-segmented\.is-settled \.dash-segmented-thumb \{[^}]*transition: transform/.test(css));
@@ -364,7 +364,7 @@ const sample = [
     && /emptyState, emptyStateCard,/.test(app)
     && /\.es \.empty-icon \{[^}]*width: 52px; height: 52px;/.test(css)
     && /\.es\[hidden\] \{ display: none !important; \}/.test(css)
-    && /\.es-card \.es-title \{ font-size: 22px; \}/.test(css)
+    && /\.es-card \.es-title \{ font-size: (?:22px|var\(--text-xl\)); \}/.test(css)
     && /search: '<svg width="40" height="40"/.test(app));
   okTrue('the dashboard and History empty panels use the shared empty state with real copy and a recovery action',
     /chartHost\.replaceChildren\(emptyState\(\{\s*icon: 'chart', compact: true,\s*title: 'No income or spending'/.test(screen)

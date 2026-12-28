@@ -73,10 +73,10 @@ export function screenInsights() {
   const c = $('section', { class: 'page-section insights-section', 'aria-label': 'Insights' });
 
   // Date range picker
-  const fromInput = $('input', { type: 'date', value: fromDate, 'aria-label': 'From date', style: 'width:auto;font-size:13px;', onChange: (e) => {
+  const fromInput = $('input', { type: 'date', value: fromDate, 'aria-label': 'From date', style: 'width:auto;font-size:var(--text-sm);', onChange: (e) => {
     params.set('from', e.target.value); location.hash = 'insights?' + params.toString();
   } });
-  const toInput = $('input', { type: 'date', value: toDate, 'aria-label': 'To date', style: 'width:auto;font-size:13px;', onChange: (e) => {
+  const toInput = $('input', { type: 'date', value: toDate, 'aria-label': 'To date', style: 'width:auto;font-size:var(--text-sm);', onChange: (e) => {
     params.set('to', e.target.value); location.hash = 'insights?' + params.toString();
   } });
   wireFlatpickr(fromInput, { defaultDate: fromDate });
@@ -84,14 +84,14 @@ export function screenInsights() {
 
   c.appendChild($('div', { class: 'page-title-row' },
     $('h1', { class: 'page-title' }, 'Insights'),
-    $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' },
+    $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;' },
       fromInput,
       $('span', { class: 'muted range-sep' }, 'to'),
       toInput,
-      (fromParam || toParam) ? $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;', onClick: () => { location.hash = 'insights'; } }, 'Reset') : null,
+      (fromParam || toParam) ? $('button', { type: 'button', class: 'btn-link', style: 'font-size:var(--text-xs);', onClick: () => { location.hash = 'insights'; } }, 'Reset') : null,
       // The range as a file - the category table below, as CSV. Defined later
       // in this function (hoisted), because it reads figures computed below.
-      $('button', { type: 'button', class: 'btn btn-ghost', style: 'height:28px;padding:0 10px;font-size:12px;', onClick: () => exportInsightStats() }, 'Export stats'),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'height:28px;padding:0 10px;font-size:var(--text-xs);', onClick: () => exportInsightStats() }, 'Export stats'),
     ),
   ));
 
@@ -111,8 +111,8 @@ export function screenInsights() {
     // a real range instead of from = to = today (which showed nothing).
     { label: 'All time', ...allTimeRange(state.entries, today()) },
   ];
-  const presetRow = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px;' },
-    $('span', { class: 'eyebrow', style: 'align-self:center;margin-right:4px;' }, 'Range'),
+  const presetRow = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--space-5);' },
+    $('span', { class: 'eyebrow', style: 'align-self:center;margin-right:var(--space-1);' }, 'Range'),
     ...presetRanges.map(p => $('button', {
       type: 'button', class: 'pill pill-cat', 'data-active': fromDate === p.from && toDate === p.to ? 'true' : 'false',
       'aria-pressed': fromDate === p.from && toDate === p.to ? 'true' : 'false',
@@ -211,22 +211,22 @@ export function screenInsights() {
             location.hash = `history?month=${heatKey}&day=${ds}`;
           }
         },
-        style: `border-radius:5px;aspect-ratio:1;background:${color};cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;${val === 0 ? 'opacity:0.5;' : ''}${ds === today() ? 'box-shadow:0 0 0 1.5px var(--ink);' : ''}`,
+        style: `border-radius:5px;aspect-ratio:1;background:${color};cursor:pointer;font-size:var(--text-xs);display:flex;align-items:center;justify-content:center;${val === 0 ? 'opacity:0.5;' : ''}${ds === today() ? 'box-shadow:0 0 0 1.5px var(--ink);' : ''}`,
       },
-        val > 0 ? $('span', { style: `color:${heatDigitInk(intensity)};font-weight:600;font-size:12px;` }, String(d)) : null,
+        val > 0 ? $('span', { style: `color:${heatDigitInk(intensity)};font-weight:600;font-size:var(--text-xs);` }, String(d)) : null,
       ),
     ));
   }
 
-  const heatGrid = $('div', { style: 'display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;max-width:630px;margin:0 auto;' },
-    ...['M','T','W','T','F','S','S'].map(l => $('div', { style: 'text-align:center;font-size:12px;color:var(--muted);padding-bottom:4px;' }, l)),
+  const heatGrid = $('div', { style: 'display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-1);max-width:630px;margin:0 auto;' },
+    ...['M','T','W','T','F','S','S'].map(l => $('div', { style: 'text-align:center;font-size:var(--text-xs);color:var(--muted);padding-bottom:var(--space-1);' }, l)),
     ...heatCells,
   );
   wireChartTips(heatGrid, '.heat-cell[data-tip]');
   c.appendChild($('div', { class: 'card' },
     $('div', { class: 'card-title', style: 'margin-bottom:18px;' }, `Spending heatmap, ${monthLabel(heatKey)}`),
     heatGrid,
-    $('div', { style: 'margin-top:14px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;' },
+    $('div', { style: 'margin-top:14px;font-size:var(--text-xs);color:var(--muted);display:flex;align-items:center;gap:var(--space-1);' },
       $('span', null, 'Less'),
       ...[0, 0.25, 0.5, 0.75, 1].map(i => $('span', { class: 'heat-swatch', style: `display:inline-block;width:12px;height:12px;border-radius:3px;background:${i===0?'var(--line)':heatColor(i)};` })),
       $('span', null, 'More'),
@@ -259,7 +259,7 @@ export function screenInsights() {
   }
 
   c.appendChild($('div', { class: 'card' },
-    $('div', { class: 'card-title', style: 'margin-bottom:24px;' }, 'By category'),
+    $('div', { class: 'card-title', style: 'margin-bottom:var(--space-6);' }, 'By category'),
     catRows.length === 0
       ? $('div', { class: 'empty' }, emptyIcon('coin'), ' No expenses in this range.')
       : $('div', { style: 'display:flex;flex-direction:column;gap:22px;' },
@@ -272,7 +272,7 @@ export function screenInsights() {
 
   // Month-by-month grouped bars: spending vs income over the last 12 months
   c.appendChild($('div', { class: 'card' },
-    $('div', { class: 'card-title', style: 'margin-bottom:24px;' }, 'Month by month'),
+    $('div', { class: 'card-title', style: 'margin-bottom:var(--space-6);' }, 'Month by month'),
     monthOverMonthChart(),
   ));
 
@@ -281,14 +281,14 @@ export function screenInsights() {
   const stacked = stackedAreaChart();
   if (stacked) {
     c.appendChild($('div', { class: 'card' },
-      $('div', { class: 'card-title', style: 'margin-bottom:24px;' }, 'Category mix over time'),
+      $('div', { class: 'card-title', style: 'margin-bottom:var(--space-6);' }, 'Category mix over time'),
       stacked,
     ));
   }
 
   const methodRows = Object.entries(methodTotals).sort((a,b)=>b[1]-a[1]);
   const maxMethod = methodRows[0]?.[1] || 1;    c.appendChild($('div', { class: 'card' },
-    $('div', { class: 'card-title', style: 'margin-bottom:24px;' }, 'Payment mix'),
+    $('div', { class: 'card-title', style: 'margin-bottom:var(--space-6);' }, 'Payment mix'),
     methodRows.length === 0
       ? $('div', { class: 'empty' }, emptyIcon('coin'), ' No expenses in this range.')
       : $('div', { style: 'display:flex;flex-direction:column;gap:18px;' },
@@ -333,11 +333,11 @@ export function screenInsights() {
     });
     const grid = ticks.flatMap(t => [
       $('line', { x1: padL, y1: yAt(t), x2: chartW - padR, y2: yAt(t), style: `stroke:var(--line);stroke-width:1;${t === 0 ? '' : 'opacity:.65;'}` }),
-      $('text', { x: padL - 8, y: yAt(t) + 4, 'text-anchor': 'end', style: 'fill:var(--muted);font-size:12px;' }, axisEuroLabel(t)),
+      $('text', { x: padL - 8, y: yAt(t) + 4, 'text-anchor': 'end', style: 'fill:var(--muted);font-size:var(--text-xs);' }, axisEuroLabel(t)),
     ]);
     const labelEvery = Math.max(1, Math.ceil(points.length / (isPhone ? 6 : 12)));
     const xLabels = points.map((point, i) => (i % labelEvery === 0 || i === points.length - 1)
-      ? $('text', { x: xAt(i), y: chartH - 8, 'text-anchor': i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle', style: 'fill:var(--muted);font-size:12px;' }, monthLabel(point.key).split(' ')[0].slice(0, 3))
+      ? $('text', { x: xAt(i), y: chartH - 8, 'text-anchor': i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle', style: 'fill:var(--muted);font-size:var(--text-xs);' }, monthLabel(point.key).split(' ')[0].slice(0, 3))
       : null);
     // One hover/tap target per month, over the lines, naming every account.
     const hits = points.map((point, i) => {
@@ -350,7 +350,7 @@ export function screenInsights() {
     });
     const last = points[points.length - 1];
     const chartCard = $('div', { class: 'card', style: 'overflow:hidden;' },
-      $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:18px;' },
+      $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-3);flex-wrap:wrap;margin-bottom:18px;' },
         $('div', null,
           $('div', { class: 'card-title' }, 'Account balance history'),
           last.current ? $('div', { class: 'muted card-sub' }, 'This month is shown as of today.') : null,
@@ -390,10 +390,10 @@ export function screenInsights() {
   const duplicateSets = duplicateGroups();
   if (duplicateSets.length) {
     c.appendChild($('div', { class: 'card' },
-      $('div', { class: 'row between', style: 'margin-bottom:16px;gap:10px;flex-wrap:wrap;' }, $('div', { class: 'card-title-sm' }, `Possible duplicates (${duplicateSets.reduce((sum, group) => sum + group.length - 1, 0)})`), $('span', { class: 'muted', style: 'font-size:12px;' }, 'Keep the first, remove extras')),
-      $('div', { style: 'display:flex;flex-direction:column;gap:12px;' }, ...duplicateSets.flatMap(group => group.slice(1).map(entry => $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0;font-size:13px;' },
-        $('div', { style: 'min-width:0;' }, $('div', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, entry.details), $('div', { class: 'muted', style: 'font-size:12px;margin-top:4px;' }, `${friendlyDate(entry.date)}, ${methodShort(entry.method)}, ${fmt(entry.amount)}`)),
-        $('button', { type: 'button', class: 'btn btn-danger', style: 'padding:5px 10px;font-size:12px;flex-shrink:0;', onClick: () => removeDuplicateEntry(entry.id) }, 'Delete duplicate'),
+      $('div', { class: 'row between', style: 'margin-bottom:var(--space-4);gap:10px;flex-wrap:wrap;' }, $('div', { class: 'card-title-sm' }, `Possible duplicates (${duplicateSets.reduce((sum, group) => sum + group.length - 1, 0)})`), $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'Keep the first, remove extras')),
+      $('div', { style: 'display:flex;flex-direction:column;gap:var(--space-3);' }, ...duplicateSets.flatMap(group => group.slice(1).map(entry => $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:0;font-size:var(--text-sm);' },
+        $('div', { style: 'min-width:0;' }, $('div', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, entry.details), $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:var(--space-1);' }, `${friendlyDate(entry.date)}, ${methodShort(entry.method)}, ${fmt(entry.amount)}`)),
+        $('button', { type: 'button', class: 'btn btn-danger', style: 'padding:5px 10px;font-size:var(--text-xs);flex-shrink:0;', onClick: () => removeDuplicateEntry(entry.id) }, 'Delete duplicate'),
       )))),
     ));
   }
@@ -404,17 +404,17 @@ export function screenInsights() {
   c.appendChild($('div', { class: 'card' },
     $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;' },
       $('div', { class: 'card-title-sm' }, 'Data health'),
-      $('span', { class: 'display-num', style: `font-size:22px;color:${healthColor};` }, `${health.score}%`),
+      $('span', { class: 'display-num', style: `font-size:var(--text-xl);color:${healthColor};` }, `${health.score}%`),
     ),
     health.issues.length === 0
-      ? $('div', { class: 'empty', style: 'padding:8px 0;display:inline-flex;align-items:center;gap:6px;' }, 'Your data looks clean!', iconSpan('sparkle', 'sm'))
+      ? $('div', { class: 'empty', style: 'padding:var(--space-2) 0;display:inline-flex;align-items:center;gap:6px;' }, 'Your data looks clean!', iconSpan('sparkle', 'sm'))
       : $('div', { style: 'display:flex;flex-direction:column;gap:10px;' },
-          ...health.issues.map(issue => $('div', { style: 'font-size:13px;padding:0;' }, issue)),
+          ...health.issues.map(issue => $('div', { style: 'font-size:var(--text-sm);padding:0;' }, issue)),
         ),
   ));
 
   // Year-in-review button
-  c.appendChild($('div', { style: 'text-align:center;padding:16px 0;' },
+  c.appendChild($('div', { style: 'text-align:center;padding:var(--space-4) 0;' },
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: openYearInReview }, iconSpan('chart', 'md'), 'Year in review'),
   ));
 
@@ -434,7 +434,7 @@ function statValueSize(value) {
   return 18;
 }
 function statCard(label, value) {
-  const numEl = $('div', { class: 'display-num stat-value countup', 'data-countup-key': `insight-${label}`, style: `font-size:${statValueSize(value)}px;margin-top:8px;` }, value);
+  const numEl = $('div', { class: 'display-num stat-value countup', 'data-countup-key': `insight-${label}`, style: `font-size:${statValueSize(value)}px;margin-top:var(--space-2);` }, value);
   return $('div', { class: 'card stat-card' },
     $('div', { class: 'eyebrow' }, label),
     numEl,
@@ -442,9 +442,9 @@ function statCard(label, value) {
 }
 function bar(label, value, max, isMax) {
   return $('div', null,
-    $('div', { class: 'row between', style: 'font-size:13px;margin-bottom:8px;' },
+    $('div', { class: 'row between', style: 'font-size:var(--text-sm);margin-bottom:var(--space-2);' },
       $('span', null, label),
-      $('span', { class: 'display-num', style: 'font-size:14px;' }, fmt(value)),
+      $('span', { class: 'display-num', style: 'font-size:var(--text-md);' }, fmt(value)),
     ),
     $('div', { style: 'height:3px;background:var(--line);border-radius:99px;overflow:hidden;' },
       $('div', { 'data-grow': 'bar-x', 'data-grow-key': 'insights-method-bars', style: `height:100%;width:${(value/max)*100}%;background:${isMax ? 'var(--accent)' : 'var(--bar-soft)'};border-radius:99px;transition:width .5s cubic-bezier(0.2,0.8,0.2,1);` }),
@@ -483,14 +483,14 @@ function barWithSpark(cat, val, max, isMax, onPick = null) {
     onKeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onPick(cat); } },
   } : {};
   return $('div', { class: 'insight-bar-row', ...pick },
-    $('div', { class: 'row between', style: 'font-size:13px;margin-bottom:8px;' },
-      $('div', { style: 'display:flex;align-items:center;gap:8px;min-width:0;' },
+    $('div', { class: 'row between', style: 'font-size:var(--text-sm);margin-bottom:var(--space-2);' },
+      $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);min-width:0;' },
         hasSpark ? $('svg', { width: '60', height: '20', 'aria-hidden': 'true', style: 'flex-shrink:0;' },
           $('path', { d: sparklinePath(values), style: 'fill:none;stroke:var(--chart-line);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;' }),
         ) : null,
         $('span', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, categoryLabel(cat)),
       ),
-      $('span', { class: 'display-num', style: 'font-size:14px;' }, fmt(val)),
+      $('span', { class: 'display-num', style: 'font-size:var(--text-md);' }, fmt(val)),
     ),
     $('div', { style: 'height:3px;background:var(--line);border-radius:99px;overflow:hidden;' },
       $('div', { 'data-grow': 'bar-x', 'data-grow-key': 'insights-bars', style: `height:100%;width:${(val / max) * 100}%;background:${isMax ? 'var(--accent)' : 'var(--bar-soft)'};border-radius:99px;transition:width .5s cubic-bezier(0.2,0.8,0.2,1);` }),
@@ -539,7 +539,7 @@ function donutChart(rows, onPick = null) {
     // its own text when it is also a way into the ledger.
     return $('div', {
       'data-chart-tip': `${categoryLabel(cat)}, ${fmt(val)}, ${pct}%`,
-      style: 'display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;',
+      style: 'display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-xs);cursor:pointer;',
       ...(onPick ? {
         role: 'button', tabindex: '0',
         onClick: () => onPick(cat),
@@ -556,10 +556,10 @@ function donutChart(rows, onPick = null) {
       $('svg', { viewBox: `0 0 ${W} ${H}`, width: '150', height: '150', 'aria-label': 'Category share donut', style: 'transform:rotate(-90deg);' }, ...segments),
       $('div', { style: 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;' },
         $('span', { class: 'display-num', style: 'font-size:20px;' }, fmt(total)),
-        $('span', { class: 'muted', style: 'font-size:12px;' }, 'spent'),
+        $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'spent'),
       ),
     ),
-    $('div', { style: 'display:flex;flex-direction:column;gap:8px;flex:1;min-width:150px;' }, ...legend),
+    $('div', { style: 'display:flex;flex-direction:column;gap:var(--space-2);flex:1;min-width:150px;' }, ...legend),
   );
   wireChartTips(donut, '[data-chart-tip]');
   return donut;
@@ -594,7 +594,7 @@ function monthOverMonthChart() {
     const x = xAt(i);
     if (m.exp > 0) rects.push($('rect', { x, y: yAt(m.exp), width: bw, height: H - padB - yAt(m.exp), rx: 2, style: 'fill:var(--chart-bar);' }));
     if (m.inc > 0) rects.push($('rect', { x: x + bw + 4, y: yAt(m.inc), width: bw, height: H - padB - yAt(m.inc), rx: 2, style: 'fill:var(--positive);' }));
-    labels.push($('text', { x: x + bw + 2, y: H - 8, 'text-anchor': 'middle', style: 'fill:var(--muted);font-size:12px;' }, monthLabel(m.key).split(' ')[0].slice(0, 3)));
+    labels.push($('text', { x: x + bw + 2, y: H - 8, 'text-anchor': 'middle', style: 'fill:var(--muted);font-size:var(--text-xs);' }, monthLabel(m.key).split(' ')[0].slice(0, 3)));
     // A month is one target, not two: a bw-wide bar is ~10px, which is not a
     // hover target on a phone, and a month's two figures belong together anyway.
     // Appended last so it sits over the bars it covers, and painted rather than
@@ -613,8 +613,8 @@ function monthOverMonthChart() {
   });
   const chart = $('div', null,
     $('div', { style: 'display:flex;gap:14px;justify-content:flex-end;margin-bottom:10px;' },
-      $('span', { class: 'muted', style: 'font-size:12px;display:flex;align-items:center;gap:5px;' }, $('span', { style: 'width:8px;height:8px;border-radius:2px;background:var(--chart-bar);' }), 'Spending'),
-      $('span', { class: 'muted', style: 'font-size:12px;display:flex;align-items:center;gap:5px;' }, $('span', { style: 'width:8px;height:8px;border-radius:2px;background:var(--positive);' }), 'Income'),
+      $('span', { class: 'muted', style: 'font-size:var(--text-xs);display:flex;align-items:center;gap:5px;' }, $('span', { style: 'width:8px;height:8px;border-radius:2px;background:var(--chart-bar);' }), 'Spending'),
+      $('span', { class: 'muted', style: 'font-size:var(--text-xs);display:flex;align-items:center;gap:5px;' }, $('span', { style: 'width:8px;height:8px;border-radius:2px;background:var(--positive);' }), 'Income'),
     ),
     $('svg', { viewBox: `0 0 ${W} ${H}`, 'aria-label': 'Monthly spending vs income, last 12 months', style: 'width:100%;height:auto;' }, ...rects, ...labels, ...hits),
   );
@@ -652,10 +652,10 @@ function stackedAreaChart() {
     const back = stack.slice().reverse().map((s, i) => `L ${xAt(months.length - 1 - i).toFixed(1)} ${yAt(s.bottom).toFixed(1)}`).join(' ');
     return $('path', { d: `${fwd} ${back} Z`, style: `fill:${DONUT_PALETTE[ci % DONUT_PALETTE.length]};opacity:0.85;` });
   });
-  const labels = months.map((key, i) => $('text', { x: xAt(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === months.length - 1 ? 'end' : 'middle', style: 'fill:var(--muted);font-size:12px;' }, monthLabel(key).split(' ')[0].slice(0, 3)));
+  const labels = months.map((key, i) => $('text', { x: xAt(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === months.length - 1 ? 'end' : 'middle', style: 'fill:var(--muted);font-size:var(--text-xs);' }, monthLabel(key).split(' ')[0].slice(0, 3)));
   return $('div', { class: 'chart-fade' },
     $('div', { style: 'display:flex;gap:14px;flex-wrap:wrap;justify-content:flex-end;margin-bottom:10px;' },
-      ...topCats.map((cat, ci) => $('span', { class: 'muted', style: 'font-size:12px;display:flex;align-items:center;gap:5px;' }, $('span', { style: `width:8px;height:8px;border-radius:2px;background:${DONUT_PALETTE[ci % DONUT_PALETTE.length]};flex-shrink:0;` }), categoryLabel(cat))),
+      ...topCats.map((cat, ci) => $('span', { class: 'muted', style: 'font-size:var(--text-xs);display:flex;align-items:center;gap:5px;' }, $('span', { style: `width:8px;height:8px;border-radius:2px;background:${DONUT_PALETTE[ci % DONUT_PALETTE.length]};flex-shrink:0;` }), categoryLabel(cat))),
     ),
     $('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Category mix over the last 12 months', style: 'width:100%;height:auto;' }, ...layers, ...labels),
   );
@@ -685,8 +685,8 @@ function openYearInReview() {
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
 
-  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;' },
-    $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:28px;' }, `Your ${year} in review`),
+  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-5);' },
+    $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:var(--text-2xl);' }, `Your ${year} in review`),
     $('button', { type: 'button', class: 'btn-link', onClick: close }, 'Close'),
   ));
 
@@ -701,13 +701,13 @@ function openYearInReview() {
     ['Busiest day', busiestDay ? `${friendlyDate(busiestDay[0])} - ${busiestDay[1].count} entries, ${fmt(busiestDay[1].total)}` : '-', ''],
   ];
   for (const [label, value, color] of rows) {
-    modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;' },
+    modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:var(--text-md);' },
       $('span', { class: 'muted' }, label),
       $('span', { class: 'display-num', style: color ? `color:${color};font-size:16px;` : 'font-size:16px;' }, value),
     ));
   }
 
-  modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap;' },
+  modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:var(--space-4);flex-wrap:wrap;' },
     // Print / save as PDF: the review is the one thing in this app worth
     // putting on paper, and the print stylesheet shows ONLY this sheet - the
     // header, the screen behind it and the toast stack are all suppressed.

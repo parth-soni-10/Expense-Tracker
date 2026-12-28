@@ -484,7 +484,7 @@ ok('the history table exposes a table role only in the wide layout with rows',
   && /role: cellRole/.test(historySrc), true);
 ok('the Tesco row edit/delete controls meet the 24px target',
   /\.tesco-edit, \.tesco-del\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;[^}]*min-width:\s*24px;[^}]*min-height:\s*24px;/.test(cssSrc)
-  && /\.tesco-shift-actions\s*\{[^}]*gap:\s*8px;/.test(cssSrc), true);
+  && /\.tesco-shift-actions\s*\{[^}]*gap:\s*(?:8px|var\(--space-2\));/.test(cssSrc), true);
 ok('the holiday ledger pencil meets the 24px target at every width',
   /\.tesco-ledger-edit\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;[^}]*min-width:\s*24px;[^}]*min-height:\s*24px;/.test(cssSrc)
   && !/\.tesco-ledger-edit\s*\{[^}]*width:\s*20px;/.test(cssSrc), true);
@@ -506,7 +506,7 @@ ok('and saving a PIN still hashes and stores it, while Set up later writes no PI
   && /laterEl\.onclick = finish/.test(onboardSrc)
   && /state\.settings\.onboarded = true/.test(onboardSrc), true);
 ok('the nav uses a 6px radius, not a capsule',
-  /\.nav-link\s*\{[^}]*border-radius:\s*6px;/.test(cssSrc) && /--gn-radius:\s*6px;/.test(cssSrc), true);
+  /\.nav-link\s*\{[^}]*border-radius:\s*(?:6px|var\(--radius\));/.test(cssSrc) && /--gn-radius:\s*6px;/.test(cssSrc), true);
 ok('the hero balance is plain text, not a pill',
   /class: `hero-balance \$\{/.test(screenDashSrc) && !/signed-chip/.test(screenDashSrc)
   && /\.hero-balance\s*\{[^}]*font-weight:\s*600;/.test(cssSrc)
@@ -514,7 +514,7 @@ ok('the hero balance is plain text, not a pill',
 ok('the getting-started card has no NEW badge',
   !/pulse-status is-quiet/.test(appSrc) && !/\.pulse-status\.is-quiet/.test(cssSrc), true);
 ok('the notification count is a plain numeral, not a badge pill',
-  /\.notif-trigger-count\s*\{[^}]*font-size:\s*12px;[^}]*font-weight:\s*700;[^}]*color:\s*inherit;[^}]*display:\s*inline;/.test(cssSrc)
+  /\.notif-trigger-count\s*\{[^}]*font-size:\s*(?:12px|var\(--text-xs\));[^}]*font-weight:\s*700;[^}]*color:\s*inherit;[^}]*display:\s*inline;/.test(cssSrc)
   && !/\.notif-trigger-count\s*\{[^}]*border-radius/.test(cssSrc)
   && !/\.notif-trigger-count\s*\{[^}]*background/.test(cssSrc), true);
 const tinyFiles = ['styles.css', 'app.js', 'screen-dashboard.js', 'screen-history.js', 'screen-balances.js',
@@ -539,7 +539,7 @@ ok('the toast host is inline in the screen flow, not fixed over the page',
   && /keptToastHost/.test(appSrc), true);
 ok('the split slice remove control has a 24px target',
   /Remove slice \$\{i \+ 1\}`, onClick: \(\) => \{ if \(splitRows\.length > 1\)[\s\S]*?'×'\);/.test(appSrc)
-  && /style: 'font-size:14px;min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;'/.test(appSrc), true);
+  && /style: '(?:font-size:14px|font-size:var\(--text-md\));min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;'/.test(appSrc), true);
 ok('danger button text is deepened to clear its tinted background',
   /\.btn-danger\s*\{[^}]*color:\s*color-mix\(in srgb, var\(--negative\) 82%, var\(--ink\)\)/.test(cssSrc), true);
 ok('GlideSelect does not repeat its accessible name on the hidden native select or listbox',

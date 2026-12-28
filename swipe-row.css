@@ -52,7 +52,7 @@
 
 .sr-action {
   min-width: 88px;
-  padding: 0 16px;
+  padding: 0 var(--space-4);
   border: 0;
   border-left: 1px solid var(--sr-line, rgba(24, 22, 18, 0.12));
   background: var(--sr-pane-bg, #f2f0ea);

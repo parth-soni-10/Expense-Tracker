@@ -37,10 +37,10 @@
   display: grid;
   grid-template-columns: minmax(56px, auto) minmax(0, 1fr) auto 16px;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   margin: 0;
-  padding: 11px 10px 11px 8px;
+  padding: 11px 10px 11px var(--space-2);
   border: 0;
   border-radius: 9px;
   background: transparent;
@@ -62,7 +62,7 @@
 
 .tl-date {
   color: var(--tl-muted, #6e6e67);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -78,7 +78,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 500;
   letter-spacing: -0.005em;
 }
@@ -88,11 +88,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--tl-muted, #6e6e67);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .tl-amount {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
@@ -136,7 +136,7 @@
 }
 
 .tl-body {
-  padding: 2px 10px 14px 8px;
+  padding: 2px 10px 14px var(--space-2);
 }
 
 .tl-facts {
@@ -151,7 +151,7 @@
 .tl-fact-label {
   margin: 0;
   color: var(--tl-muted, #6e6e67);
-  font-size: 12px;
+  font-size: var(--text-xs);
   letter-spacing: 0.02em;
 }
 
@@ -163,8 +163,8 @@
 
 .tl-note {
   margin: 10px 0 0;
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: var(--space-2) 10px;
+  border-radius: var(--radius-card);
   background: var(--tl-hover, rgba(22, 23, 18, 0.05));
   font-size: 12.5px;
   line-height: 1.5;
@@ -175,18 +175,18 @@
 .tl-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 .tl-act {
-  padding: 5px 12px;
+  padding: 5px var(--space-3);
   border: 1px solid var(--tl-line, rgba(22, 23, 18, 0.16));
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   cursor: pointer;
 }
 

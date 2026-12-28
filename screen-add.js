@@ -24,7 +24,7 @@ export function screenAdd() {
 
   // A receipt is the one capture path outside quick entry: the photo is read
   // locally and every parsed figure is shown for checking before it is saved.
-  c.appendChild($('div', { class: 'card', style: 'max-width:540px;margin:0 auto 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;' },
+  c.appendChild($('div', { class: 'card', style: 'max-width:540px;margin:0 auto var(--space-6);display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;' },
     $('div', { style: 'min-width:0;' },
       $('div', { class: 'card-title' }, 'From a photo'),
       $('div', { class: 'muted card-sub' }, 'Read a Tesco, Lidl or Aldi receipt.'),
@@ -35,12 +35,12 @@ export function screenAdd() {
   // Natural-language and structured voice entry. The preview is a live parse:
   // a gentle on-ramp hint when empty, the parser's guidance when it can't find
   // an amount, and the fully resolved entry the moment it can.
-  const quickPreview = $('div', { class: 'muted', style: 'font-size:12px;min-height:18px;margin-bottom:10px;' });
+  const quickPreview = $('div', { class: 'muted', style: 'font-size:var(--text-xs);min-height:18px;margin-bottom:10px;' });
   // Live detection chips - each part of the grammar lights up the moment the
   // parser resolves it, so the input teaches itself as you type.
-  const detectRow = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;' });
+  const detectRow = $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:0 0 var(--space-2);' });
   const detectParts = ['Amount', 'Category', 'Account', 'Date'].map(name => {
-    const el = $('span', { class: 'quick-detect-chip', 'aria-hidden': 'true', style: 'display:inline-flex;align-items:center;gap:5px;font-size:12px;letter-spacing:0;text-transform:none;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);transition:border-color .15s,color .15s,background .15s;' }, name);
+    const el = $('span', { class: 'quick-detect-chip', 'aria-hidden': 'true', style: 'display:inline-flex;align-items:center;gap:5px;font-size:var(--text-xs);letter-spacing:0;text-transform:none;font-weight:600;padding:var(--space-1) 10px;border-radius:var(--radius-pill);border:1px solid var(--line);color:var(--muted);transition:border-color .15s,color .15s,background .15s;' }, name);
     detectRow.append(el);
     return { name, el };
   });
@@ -86,7 +86,7 @@ export function screenAdd() {
           : `${parsed.type === 'credit' ? 'Income' : 'Expense'}, ${fmt(parsed.amount)}, ${parsed.details}, ${categoryLabel(parsed.category)}, ${methodShort(parsed.method)}, ${friendlyDate(parsed.date)}${budgetNote}`))
       : '';
   };
-  const quickInput = $('textarea', { id: 'f-quick', placeholder: 'Try: Spent €18.50 at Tesco from Revolut yesterday', 'aria-label': 'Natural-language entry', rows: '2', style: 'width:100%;font-size:13px;margin-bottom:8px;', onInput: (e) => renderQuickPreview(e.target.value) });
+  const quickInput = $('textarea', { id: 'f-quick', placeholder: 'Try: Spent €18.50 at Tesco from Revolut yesterday', 'aria-label': 'Natural-language entry', rows: '2', style: 'width:100%;font-size:var(--text-sm);margin-bottom:var(--space-2);', onInput: (e) => renderQuickPreview(e.target.value) });
   const quickExamples = [
     { label: 'coffee 3.50 cash', hint: 'paid in cash' },
     { label: 'groceries 24: 10 cash, 14 revolut', hint: 'split payment' },
@@ -135,7 +135,7 @@ export function screenAdd() {
     });
   };
   const restoreVoiceLabel = () => { voiceInputBtn.textContent = ''; voiceInputBtn.append(iconSpan('mic', 'sm'), ' Voice'); };
-  const voiceInputBtn = $('button', { type: 'button', class: 'btn btn-ghost', style: 'font-size:12px;', onClick: () => {
+  const voiceInputBtn = $('button', { type: 'button', class: 'btn btn-ghost', style: 'font-size:var(--text-xs);', onClick: () => {
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition) { toast('Voice input is not supported in this browser.'); return; }
     const recognition = new Recognition();
@@ -146,13 +146,13 @@ export function screenAdd() {
     recognition.onend = () => { restoreVoiceLabel(); voiceInputBtn.disabled = false; };
     recognition.start();
   } }, iconSpan('mic', 'sm'), ' Voice');
-  const quickCard = $('div', { class: 'card', style: 'max-width:540px;margin:0 auto 24px;' },
-    $('div', { class: 'card-title', style: 'margin-bottom:16px;' }, 'Quick entry'),
+  const quickCard = $('div', { class: 'card', style: 'max-width:540px;margin:0 auto var(--space-6);' },
+    $('div', { class: 'card-title', style: 'margin-bottom:var(--space-4);' }, 'Quick entry'),
     quickChips,
     quickInput,
     detectRow,
     quickPreview,
-    $('div', { style: 'display:flex;justify-content:flex-end;gap:8px;' }, voiceInputBtn, $('button', { type: 'button', class: 'btn btn-primary', onClick: addQuick }, 'Add entry')),
+    $('div', { style: 'display:flex;justify-content:flex-end;gap:var(--space-2);' }, voiceInputBtn, $('button', { type: 'button', class: 'btn btn-primary', onClick: addQuick }, 'Add entry')),
   );
   // The screen the route focuses while the structured form is folded away.
   quickCard.dataset.routeInitialFocus = 'true';
@@ -176,7 +176,7 @@ export function screenAdd() {
   const structured = $('div', { id: 'add-structured', style: 'display:none;' }, form);
   const moreBtn = $('button', {
     type: 'button', class: 'btn btn-ghost',
-    style: 'display:flex;max-width:540px;width:100%;margin:0 auto 24px;justify-content:center;',
+    style: 'display:flex;max-width:540px;width:100%;margin:0 auto var(--space-6);justify-content:center;',
     'aria-expanded': 'false', 'aria-controls': 'add-structured',
     onClick: () => {
       const open = structured.style.display !== 'none';

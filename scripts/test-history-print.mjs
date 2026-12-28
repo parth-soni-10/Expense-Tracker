@@ -120,10 +120,10 @@ const count = (src, re) => (src.match(re) || []).length;
     && /\.history-print-sheet \.hp-category \{[^}]*color:\s*#555;/.test(print));
   okTrue('print root padding follows the shell at narrow, tablet and desktop widths',
     /@media print and \(min-width: 760px\) \{\s*body\[data-route="history"\] \.history-print-root \{ padding: 0 40px; \}/.test(cssRules)
-    && /@media print and \(min-width: 1024px\) \{\s*body\[data-route="history"\] \.history-print-root \{ padding: 0 32px; \}/.test(cssRules)
+    && /@media print and \(min-width: 1024px\) \{\s*body\[data-route="history"\] \.history-print-root \{ padding: 0 (?:32px|var\(--space-7\)); \}/.test(cssRules)
     && /@media print and \(max-width: 639px\) \{[^}]*\.history-print-root \{ padding: 0 14px; \}/.test(cssRules)
     && /@media print and \(max-width: 479px\) \{[^}]*\.history-print-root \{ padding: 0 10px; \}/.test(cssRules));
-  okTrue('narrow print gets a smaller cell padding, not a horizontal cut', /@media print and \(max-width: 639px\) \{[\s\S]*?\.history-print-sheet th,\s*body\[data-route="history"\] \.history-print-sheet td \{ padding: 4px 5px; \}/.test(cssRules));
+  okTrue('narrow print gets a smaller cell padding, not a horizontal cut', /@media print and \(max-width: 639px\) \{[\s\S]*?\.history-print-sheet th,\s*body\[data-route="history"\] \.history-print-sheet td \{ padding: (?:4px|var\(--space-1\)) 5px; \}/.test(cssRules));
   const allSheetRules = count(cssRules, /\.history-print-sheet/g);
   const scopedSheetRules = count(cssRules, /body\[data-route="history"\] \.history-print-sheet/g);
   okTrue('every History print table rule is scoped to body[data-route="history"]', allSheetRules > 15 && allSheetRules === scopedSheetRules, true);

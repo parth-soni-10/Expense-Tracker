@@ -618,7 +618,7 @@ function showPinLock() {
   // Chrome/Safari autofill never gets offered on the website - the website is
   // PIN-only, biometrics stay mobile.
   const input = $('input', { type: 'password', maxlength: '20', autocomplete: 'new-password', placeholder: 'PIN', 'aria-label': 'PIN', style: 'width:100%;text-align:center;letter-spacing:.35em;font-size:24px;' });
-  const message = $('p', { class: 'muted', style: 'font-size:13px;text-align:center;min-height:20px;margin:12px 0;' }, 'Enter your PIN.');
+  const message = $('p', { class: 'muted', style: 'font-size:var(--text-sm);text-align:center;min-height:20px;margin:var(--space-3) 0;' }, 'Enter your PIN.');
   // Verify a candidate PIN against the stored credential. Returns true on match.
   const verifyPin = async (value) => {
     const saved = getPinCredential();
@@ -689,7 +689,7 @@ function showPinLock() {
   const bioArea = $('div', null);
   const pinArea = $('div', { style: 'display:none;' },
     input,
-    $('button', { type: 'button', class: 'btn btn-primary', style: 'width:100%;margin-top:12px;', onClick: submit }, 'Unlock'),
+    $('button', { type: 'button', class: 'btn btn-primary', style: 'width:100%;margin-top:var(--space-3);', onClick: submit }, 'Unlock'),
   );
   let bioBusy = false;
   const attemptBio = (auto) => {
@@ -732,8 +732,8 @@ function showPinLock() {
   // <main> for the view, and the wordmark promoted from a div to the <h1>.
   const overlay = $('main', { class: 'modal-bg pin-lock-bg', style: 'z-index:10000;background:rgba(0,0,0,.82);' },
     $('div', { class: 'modal pin-lock', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Unlock cents', style: 'max-width:360px;text-align:center;' },
-      $('h1', { class: 'serif', style: 'font-size:32px;font-weight:400;margin:0 0 4px;' }, 'cents.'),
-      $('p', { class: 'serif', style: 'font-size:18px;margin:20px 0 4px;' }, 'Welcome back.'),
+      $('h1', { class: 'serif', style: 'font-size:var(--text-3xl);font-weight:400;margin:0 0 var(--space-1);' }, 'cents.'),
+      $('p', { class: 'serif', style: 'font-size:var(--text-lg);margin:var(--space-5) 0 var(--space-1);' }, 'Welcome back.'),
       message,
       bioArea,
       pinArea,
@@ -818,7 +818,7 @@ function showOnboarding() {
   pinUnlocked = true; // the dashboard renders behind the overlay; no lock screen on first boot
   resetIdleLock();
 
-  const inputStyle = 'width:100%;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;padding:12px 14px;font-size:15px;transition:border-color .15s;box-sizing:border-box;';
+  const inputStyle = 'width:100%;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;padding:var(--space-3) 14px;font-size:var(--text-base);transition:border-color .15s;box-sizing:border-box;';
   const focusRing = (e) => { e.target.style.borderColor = 'var(--accent)'; };
   const field = (label, input) => $('div', { style: 'margin-bottom:14px;' },
     $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:6px;' }, label),
@@ -826,7 +826,7 @@ function showOnboarding() {
   );
 
   const titleEl = $('h2', { style: 'font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0 0 6px;' }, 'Set up cents');
-  const subEl = $('p', { class: 'muted', style: 'font-size:13px;line-height:1.5;margin:0 0 20px;min-height:20px;' },
+  const subEl = $('p', { class: 'muted', style: 'font-size:var(--text-sm);line-height:1.5;margin:0 0 var(--space-5);min-height:20px;' },
     'Optional. Set a PIN or a monthly budget now, or choose "Set up later". You can change both any time.');
   const bodyEl = $('div', { style: 'margin-bottom:22px;' });
   const primaryEl = $('button', { type: 'button', class: 'btn btn-primary', style: 'width:100%;' }, 'Save setup');
@@ -841,13 +841,13 @@ function showOnboarding() {
     field('New PIN (optional)', pin),
     field('Repeat PIN', confirm),
     field('Monthly budget (optional)', $('div', { style: 'position:relative;' },
-      $('span', { style: 'position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:15px;color:var(--muted);' }, currency),
+      $('span', { style: 'position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:var(--text-base);color:var(--muted);' }, currency),
       budget,
     )),
   );
 
   const card = $('div', { class: 'modal onboarding', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Set up cents', style: 'max-width:420px;' },
-    $('div', { class: 'serif', style: 'font-size:30px;margin-bottom:20px;' }, 'cents.'),
+    $('div', { class: 'serif', style: 'font-size:30px;margin-bottom:var(--space-5);' }, 'cents.'),
     titleEl, subEl, bodyEl, primaryEl, laterEl,
   );
   const overlay = $('div', { class: 'modal-bg onboarding-bg', style: 'z-index:10001;background:rgba(0,0,0,.82);' }, card);
@@ -1233,7 +1233,7 @@ function openPinSettings() {
   const hadPin = hasPinLock();
   const pin = $('input', { type: 'password', maxlength: '20', autocomplete: 'new-password', placeholder: hadPin ? 'New PIN (leave blank to keep)' : 'Your PIN', 'aria-label': 'New PIN' });
   const confirm = $('input', { type: 'password', maxlength: '20', autocomplete: 'new-password', placeholder: 'Repeat PIN', 'aria-label': 'Repeat PIN' });
-  const status = $('p', { class: 'muted', style: 'font-size:12px;min-height:18px;' }, hadPin ? 'Your PIN is kept on this device only. It stops someone who picks up your phone from opening the app.' : 'No PIN is set, so cents. opens without a lock on this device. Set one here to lock it.');
+  const status = $('p', { class: 'muted', style: 'font-size:var(--text-xs);min-height:18px;' }, hadPin ? 'Your PIN is kept on this device only. It stops someone who picks up your phone from opening the app.' : 'No PIN is set, so cents. opens without a lock on this device. Set one here to lock it.');
   const save = async () => {
     const value = pin.value.trim();
     // Blank keeps the PIN that is already there  and with none there is nothing
@@ -1263,14 +1263,14 @@ function openPinSettings() {
     }
   };
   // Biometric row - hidden until the platform-authenticator check resolves.
-  const bioRow = $('div', { style: 'display:none;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);' });
+  const bioRow = $('div', { style: 'display:none;align-items:center;justify-content:space-between;gap:var(--space-3);margin-top:var(--space-4);padding-top:14px;border-top:1px solid var(--line);' });
   modal.append(
-    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;' }, $('h2', { class: 'serif', style: 'font-size:28px;font-weight:400;' }, 'Privacy lock'), $('button', { type: 'button', class: 'btn-link', onClick: close }, 'Close')),
+    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-4);' }, $('h2', { class: 'serif', style: 'font-size:var(--text-2xl);font-weight:400;' }, 'Privacy lock'), $('button', { type: 'button', class: 'btn-link', onClick: close }, 'Close')),
     $('p', { class: 'serif', style: 'font-size:16px;' }, hadPin ? 'Change or remove your PIN.' : 'Set a PIN to lock cents. on this device.'),
-    $('div', { style: 'display:flex;flex-direction:column;gap:12px;margin:20px 0;' }, pin, confirm),
+    $('div', { style: 'display:flex;flex-direction:column;gap:var(--space-3);margin:var(--space-5) 0;' }, pin, confirm),
     status,
     bioRow,
-    $('div', { style: 'display:flex;justify-content:flex-end;gap:8px;margin-top:18px;' },
+    $('div', { style: 'display:flex;justify-content:flex-end;gap:var(--space-2);margin-top:18px;' },
       // There is no default to reset TO. Removing the PIN is the way back to an
       // unlocked app, and it is the only thing that should ever remove a
       // credential  so a fingerprint registered behind it goes too.
@@ -1298,10 +1298,10 @@ function openPinSettings() {
       const label = biometricLabel();
       bioRow.replaceChildren();
       bioRow.append(
-        $('span', { style: 'font-size:13px;color:var(--muted);' }, cred
+        $('span', { style: 'font-size:var(--text-sm);color:var(--muted);' }, cred
           ? 'Unlock with ' + label + ' is on for this device.'
           : 'Unlock with ' + label + ' instead of the PIN.'),
-        $('button', { type: 'button', class: cred ? 'btn btn-danger' : 'btn btn-ghost', style: 'padding:6px 12px;font-size:12px;', onClick: () => {
+        $('button', { type: 'button', class: cred ? 'btn btn-danger' : 'btn btn-ghost', style: 'padding:6px var(--space-3);font-size:var(--text-xs);', onClick: () => {
           if (cred) {
             if (clearBiometricCredential()) { toast('Unlock with ' + label + ' disabled.'); fill(); }
             else { toast('Unlock with ' + label + ' could not be turned off. Reload the page and try again.'); }
@@ -1615,8 +1615,8 @@ function openCsvPicker() {
 /** Export CSV with an optional date range. Shows a small dialog so the user can
  *  restrict which rows are written before downloading. */
 function openExportCsvDialog() {
-  const fromInput = $('input', { type: 'date', 'aria-label': 'From date', style: 'width:130px;font-size:12px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);' });
-  const toInput = $('input', { type: 'date', 'aria-label': 'To date', style: 'width:130px;font-size:12px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);' });
+  const fromInput = $('input', { type: 'date', 'aria-label': 'From date', style: 'width:130px;font-size:var(--text-xs);padding:var(--space-1) var(--space-2);border:1px solid var(--line);border-radius:var(--radius);' });
+  const toInput = $('input', { type: 'date', 'aria-label': 'To date', style: 'width:130px;font-size:var(--text-xs);padding:var(--space-1) var(--space-2);border:1px solid var(--line);border-radius:var(--radius);' });
   const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Export CSV', tabindex: '-1', style: 'max-width:420px;' });
   bg.appendChild(modal);
@@ -1644,7 +1644,7 @@ function openExportCsvDialog() {
     $('h2', { class: 'page-title' }, 'Export CSV'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
-  modal.appendChild($('div', { style: 'display:flex;gap:8px;align-items:center;margin-bottom:24px;' },
+  modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);align-items:center;margin-bottom:var(--space-6);' },
     $('div', null,
       $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:6px;' }, 'From date'),
       fromInput,
@@ -1654,7 +1654,7 @@ function openExportCsvDialog() {
       toInput,
     ),
   ));
-  modal.appendChild($('div', { style: 'display:flex;justify-content:flex-end;gap:8px;margin-top:24px;' },
+  modal.appendChild($('div', { style: 'display:flex;justify-content:flex-end;gap:var(--space-2);margin-top:var(--space-6);' },
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
     $('button', { type: 'button', class: 'btn btn-primary', onClick: go }, 'Export'),
   ));
@@ -1801,10 +1801,10 @@ function noteMirrorVerdict(verdict) {
   if (now.gap && !before.gap) {
     // Longer than a plain notice: this one is a fact about where the user's data
     // is, and it is the only time it is said before the Data menu repeats it.
-    toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;color:color-mix(in srgb, var(--negative) 45%, var(--bg));text-align:left;' },
+    toast($('span', { style: 'display:inline-flex;align-items:center;gap:var(--space-2);color:color-mix(in srgb, var(--negative) 45%, var(--bg));text-align:left;' },
       iconSpan('alert'), `GitHub mirror: ${now.label} - ${now.notice}`), null, null, 8000);
   } else if (!now.gap && before.gap) {
-    toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;' },
+    toast($('span', { style: 'display:inline-flex;align-items:center;gap:var(--space-2);' },
       iconSpan('sparkle'), 'The GitHub copy of your data is up to date again.'));
   }
 }
@@ -1812,10 +1812,10 @@ function noteMirrorVerdict(verdict) {
 /** The Data menu's mirror line: a label, the verdict, and the sentence that
  *  explains it. Built once per menu level, then filled in place. */
 function mirrorRowEl() {
-  const value = $('span', { class: 'display-num', style: 'font-size:12px;' }, 'Checking\u2026');
+  const value = $('span', { class: 'display-num', style: 'font-size:var(--text-xs);' }, 'Checking\u2026');
   const note = $('span', { class: 'menu-info-note' });
   const row = $('div', { class: 'menu-info mirror-line' },
-    $('span', { class: 'muted', style: 'font-size:12px;letter-spacing:0;text-transform:none;font-weight:600;' }, 'GitHub mirror'),
+    $('span', { class: 'muted', style: 'font-size:var(--text-xs);letter-spacing:0;text-transform:none;font-weight:600;' }, 'GitHub mirror'),
     value,
     note,
   );
@@ -2284,7 +2284,7 @@ async function doPushNow(message) {
       }
       patchSyncSettings({ lastSyncAt: new Date().toISOString(), lastSha: r.sha, lastError: null, lastErrorAt: null });
       if (sessionSyncFailed) {
-        toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;' }, iconSpan('sparkle'), 'Cloud sync recovered.'));
+        toast($('span', { style: 'display:inline-flex;align-items:center;gap:var(--space-2);' }, iconSpan('sparkle'), 'Cloud sync recovered.'));
         sessionSyncFailed = false;
       }
       notifySyncChange();
@@ -2300,7 +2300,7 @@ async function doPushNow(message) {
     }
     patchSyncSettings({ lastError: syncFailureText(r), lastErrorAt: new Date().toISOString() });
     if (!sessionSyncFailed) {
-      toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;color:color-mix(in srgb, var(--negative) 45%, var(--bg));' }, iconSpan('alert'), 'Cloud sync: ' + syncFailureText(r)));
+      toast($('span', { style: 'display:inline-flex;align-items:center;gap:var(--space-2);color:color-mix(in srgb, var(--negative) 45%, var(--bg));' }, iconSpan('alert'), 'Cloud sync: ' + syncFailureText(r)));
       sessionSyncFailed = true;
     }
     // Transient failures (offline, server hiccup) retry themselves after a
@@ -2314,7 +2314,7 @@ async function doPushNow(message) {
     const message = 'The sync service could not be reached. Your change is saved on this device.';
     patchSyncSettings({ lastError: message, lastErrorAt: new Date().toISOString() });
     if (!sessionSyncFailed) {
-      toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;color:color-mix(in srgb, var(--negative) 45%, var(--bg));' }, iconSpan('alert'), message));
+      toast($('span', { style: 'display:inline-flex;align-items:center;gap:var(--space-2);color:color-mix(in srgb, var(--negative) 45%, var(--bg));' }, iconSpan('alert'), message));
       sessionSyncFailed = true;
     }
     notifySyncChange();
@@ -2347,7 +2347,7 @@ async function resolveConflictAndPush() {
     if (!r.ok) {
       patchSyncSettings({ lastError: r.message || r.reason || 'error', lastErrorAt: new Date().toISOString() });
       if (!sessionSyncFailed) {
-        toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;color:color-mix(in srgb, var(--negative) 45%, var(--bg));' }, iconSpan('alert'), 'Cloud sync failed: ' + sentence(r.message || r.reason || 'error') + ' Changes saved locally.'));
+        toast($('span', { style: 'display:inline-flex;align-items:center;gap:var(--space-2);color:color-mix(in srgb, var(--negative) 45%, var(--bg));' }, iconSpan('alert'), 'Cloud sync failed: ' + sentence(r.message || r.reason || 'error') + ' Changes saved locally.'));
         sessionSyncFailed = true;
       }
       notifySyncChange();
@@ -2746,7 +2746,7 @@ let pendingBalanceFocus = null;
 function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secondary = '', secondaryHint = '', editable = false, canLoad = false, indent = false, startInLoad = false } = {}) {
   // An editable row opens the balance editor from anywhere on the row; the
   // dashboard's read-only rows are whole-row links to Balances.
-  const rowStyle = `display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;${indent ? `padding-left:${isNarrow() ? '26px' : '32px'};` : ''}border-bottom:1px solid var(--line);font-size:13px;${editable ? '' : 'text-decoration:none;color:inherit;'}`;
+  const rowStyle = `display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:11px 14px;${indent ? `padding-left:${isNarrow() ? '26px' : '32px'};` : ''}border-bottom:1px solid var(--line);font-size:var(--text-sm);${editable ? '' : 'text-decoration:none;color:inherit;'}`;
   const row = editable
     ? $('div', {
         class: 'balance-editor-row', style: rowStyle, role: 'button', tabindex: '0',
@@ -2793,8 +2793,8 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
       // there is no checkpoint, no stored override, and the balance stays the
       // sum of the entries after a reload, a sync or a restore.
       const current = currentBalance();
-      const balanceInput = $('input', { type: 'text', inputmode: 'text', value: String(current.toFixed(2)), 'aria-label': `${label} balance`, autocomplete: 'off', style: `width:${isNarrow() ? '96px' : '116px'};padding:6px 8px;border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:12px;` });
-      const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:12px;', onClick: saveBalance }, 'Save');
+      const balanceInput = $('input', { type: 'text', inputmode: 'text', value: String(current.toFixed(2)), 'aria-label': `${label} balance`, autocomplete: 'off', style: `width:${isNarrow() ? '96px' : '116px'};padding:6px var(--space-2);border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:var(--text-xs);` });
+      const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:var(--text-xs);', onClick: saveBalance }, 'Save');
       function saveBalance() {
         // parseAmount rounds to cents, which would silently turn 12.345 into
         // 12.35 on a balance. Refuse the third decimal instead, in the same
@@ -2848,15 +2848,15 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
       }
       balanceInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); saveBalance(); } if (ev.key === 'Escape') { closeEditor(); } });
       row.append(
-        $('div', { style: 'flex:1 1 100%;display:flex;flex-direction:column;gap:8px;min-width:0;' },
-          $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;min-width:0;' },
+        $('div', { style: 'flex:1 1 100%;display:flex;flex-direction:column;gap:var(--space-2);min-width:0;' },
+          $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:6px var(--space-3);flex-wrap:wrap;min-width:0;' },
             $('span', { style: 'font-weight:500;white-space:nowrap;' }, label),
             $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;' },
               balanceInput, saveBtn,
-              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:12px;', onClick: closeEditor }, 'Cancel'),
+              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px var(--space-2);font-size:var(--text-xs);', onClick: closeEditor }, 'Cancel'),
             ),
           ),
-          $('div', { class: 'muted balance-editor-help', style: 'font-size:12px;line-height:1.35;' }, `Corrects this balance to the figure you type. The difference from ${fmt(current)} is recorded as one entry dated today.`),
+          $('div', { class: 'muted balance-editor-help', style: 'font-size:var(--text-xs);line-height:1.35;' }, `Corrects this balance to the figure you type. The difference from ${fmt(current)} is recorded as one entry dated today.`),
         ),
       );
       queueMicrotask(() => { balanceInput.focus(); balanceInput.select(); });
@@ -2865,11 +2865,11 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
     if (mode) {
       // ---- Load / withdraw money (one credit or expense entry) ----
       let loadDirection = mode === 'out' ? 'out' : 'in'; // 'in' = load/top-up, 'out' = withdraw/spend
-      const loadAmount = $('input', { type: 'text', inputmode: 'decimal', value: '', placeholder: '0.00', 'aria-label': `${label} load amount`, autocomplete: 'off', style: `width:${isNarrow() ? '86px' : '104px'};padding:6px 8px;border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:12px;transition:border-color .15s,color .15s;` });
-      const loadDate = $('input', { type: 'date', value: today(), max: today(), 'aria-label': `${label} load date`, style: `width:${isNarrow() ? '124px' : '138px'};padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius);font-size:12px;` });
-      const dirIn = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'true', 'aria-label': `Load onto ${label}`, style: 'height:24px;padding:0 10px;font-size:12px;border-radius:6px;cursor:pointer;', onClick: () => { loadDirection = 'in'; syncDirection(); } }, 'Load');
-      const dirOut = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'false', 'aria-label': `${outLabel} from ${label}`, style: 'height:24px;padding:0 10px;font-size:12px;border-radius:6px;cursor:pointer;', onClick: () => { loadDirection = 'out'; syncDirection(); } }, outLabel);
-      const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:12px;', onClick: loadSave }, iconSpan('plus', 'sm'), 'Load');
+      const loadAmount = $('input', { type: 'text', inputmode: 'decimal', value: '', placeholder: '0.00', 'aria-label': `${label} load amount`, autocomplete: 'off', style: `width:${isNarrow() ? '86px' : '104px'};padding:6px var(--space-2);border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:var(--text-xs);transition:border-color .15s,color .15s;` });
+      const loadDate = $('input', { type: 'date', value: today(), max: today(), 'aria-label': `${label} load date`, style: `width:${isNarrow() ? '124px' : '138px'};padding:6px var(--space-2);border:1px solid var(--line);border-radius:var(--radius);font-size:var(--text-xs);` });
+      const dirIn = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'true', 'aria-label': `Load onto ${label}`, style: 'height:24px;padding:0 10px;font-size:var(--text-xs);border-radius:var(--radius);cursor:pointer;', onClick: () => { loadDirection = 'in'; syncDirection(); } }, 'Load');
+      const dirOut = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'false', 'aria-label': `${outLabel} from ${label}`, style: 'height:24px;padding:0 10px;font-size:var(--text-xs);border-radius:var(--radius);cursor:pointer;', onClick: () => { loadDirection = 'out'; syncDirection(); } }, outLabel);
+      const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:var(--text-xs);', onClick: loadSave }, iconSpan('plus', 'sm'), 'Load');
       function loadSave() {
         const raw = String(loadAmount.value).trim();
         const isDebit = loadDirection === 'out';
@@ -2933,18 +2933,18 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
       loadDate.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadSave(); } if (ev.key === 'Escape') closeEditor(); });
       syncDirection();
       row.append(
-        $('div', { style: 'flex:1 1 100%;display:flex;flex-direction:column;gap:8px;min-width:0;' },
-          $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;min-width:0;' },
-            $('div', { style: 'display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;' },
+        $('div', { style: 'flex:1 1 100%;display:flex;flex-direction:column;gap:var(--space-2);min-width:0;' },
+          $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:6px var(--space-3);flex-wrap:wrap;min-width:0;' },
+            $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);min-width:0;flex-wrap:wrap;' },
               $('span', { style: 'font-weight:500;white-space:nowrap;' }, label),
-              $('div', { role: 'tablist', 'aria-label': 'Money direction', style: 'display:inline-flex;align-items:center;gap:4px;' }, dirIn, dirOut),
+              $('div', { role: 'tablist', 'aria-label': 'Money direction', style: 'display:inline-flex;align-items:center;gap:var(--space-1);' }, dirIn, dirOut),
             ),
             $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;' },
               loadAmount, loadDate, saveBtn,
-              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 8px;font-size:12px;', onClick: closeEditor }, 'Cancel'),
+              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px var(--space-2);font-size:var(--text-xs);', onClick: closeEditor }, 'Cancel'),
             ),
           ),
-          $('div', { class: 'muted balance-editor-help', style: 'font-size:12px;line-height:1.35;' }, isGiftCard ? 'Tops up this card, or records spend against it.' : 'Adds money to this account, or withdraws from it.'),
+          $('div', { class: 'muted balance-editor-help', style: 'font-size:var(--text-xs);line-height:1.35;' }, isGiftCard ? 'Tops up this card, or records spend against it.' : 'Adds money to this account, or withdraws from it.'),
         ),
       );
       queueMicrotask(() => loadAmount.focus());
@@ -2957,9 +2957,9 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
         $('span', { style: 'font-weight:500;white-space:nowrap;' }, label),
         secondary ? $('span', { class: 'muted balance-row-meta', title: secondaryHint || null }, secondary) : null,
       ),
-      $('div', { class: 'balance-editor-controls', style: 'display:flex;align-items:center;gap:8px;flex-shrink:0;min-width:0;' },
+      $('div', { class: 'balance-editor-controls', style: 'display:flex;align-items:center;gap:var(--space-2);flex-shrink:0;min-width:0;' },
         $('div', { style: 'text-align:right;' },
-          $('div', { class: 'display-num', style: `font-size:14px;color:${balance >= 0 ? 'var(--positive)' : 'var(--negative)'};` }, fmt(balance)),
+          $('div', { class: 'display-num', style: `font-size:var(--text-md);color:${balance >= 0 ? 'var(--positive)' : 'var(--negative)'};` }, fmt(balance)),
         ),
         editable && (isGiftCard || canLoad) ? $('span', { class: 'balance-row-actions' },
           $('button', { type: 'button', class: 'btn-link', onClick: () => { opener = { button: `Edit ${label} balance` }; mode = 'balance'; draw(); }, 'aria-label': `Edit ${label} balance` }, iconSpan('pencil', 'sm')),
@@ -2997,12 +2997,12 @@ function renderAccountBalanceRows({ editable = false, secondaryFor = () => '', s
     const members = group.members.filter(shown);
     if (!members.length) continue;
     const total = group.members.reduce((sum, id) => sum + balanceAt(id), 0);
-    rows.push($('div', { class: 'balance-editor-row account-group-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line);font-size:13px;background:var(--accent-soft);' },
+    rows.push($('div', { class: 'balance-editor-row account-group-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:11px 14px;border-bottom:1px solid var(--line);font-size:var(--text-sm);background:var(--accent-soft);' },
       $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
         $('span', { style: 'font-weight:600;white-space:nowrap;' }, group.label),
       ),
       $('div', { style: 'text-align:right;' },
-        $('div', { class: 'display-num', style: `font-size:14px;color:${total >= 0 ? 'var(--positive)' : 'var(--negative)'};` }, fmt(total)),
+        $('div', { class: 'display-num', style: `font-size:var(--text-md);color:${total >= 0 ? 'var(--positive)' : 'var(--negative)'};` }, fmt(total)),
       ),
     ));
     for (const id of members) {
@@ -3013,7 +3013,7 @@ function renderAccountBalanceRows({ editable = false, secondaryFor = () => '', s
   // title over nothing - and name the way back, since the control that undoes
   // it lives in the menu.
   if (!rows.length) {
-    rows.push($('div', { class: 'muted', style: 'font-size:12px;padding:12px 2px;' },
+    rows.push($('div', { class: 'muted', style: 'font-size:var(--text-xs);padding:var(--space-3) 2px;' },
       'Every bank account is hidden. Restore one in Payment methods.'));
   }
   return rows;
@@ -3284,16 +3284,16 @@ function funIncomeRow() {
   const { balance, pot } = funIncomeTotals();
   const short = funIncomeShort(pot);
   const blocked = pot <= 0 || short;
-  return $('div', { class: 'balance-editor-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 14px;border-bottom:1px solid var(--line);font-size:13px;' },
+  return $('div', { class: 'balance-editor-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;padding:11px 14px;border-bottom:1px solid var(--line);font-size:var(--text-sm);' },
     $('div', { style: 'min-width:0;' },
       $('div', { style: 'font-weight:600;' }, 'Fun income'),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' },
+      $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:2px;' },
         short ? `AIB has ${fmt(balanceAt(FUN_INCOME_FROM))}, not enough to move this yet`
           : `${fmt(pot / 100)} waiting to transfer · current rate ${funIncomeRateOn(today())}% · income counted from ${friendlyDate(FUN_INCOME_START)} ${FUN_INCOME_START.slice(0, 4)}`),
     ),
     $('div', { style: 'display:flex;align-items:center;gap:10px;' },
       $('span', { style: `font-variant-numeric:tabular-nums;font-weight:600;${balance < 0 ? 'color:var(--negative);' : ''}` }, fmt(balance / 100)),
-      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 12px;font-size:12px;', ...(blocked ? { disabled: true } : {}), 'aria-label': `Move ${fmt(pot / 100)} fun income to Revolut Savings`, onClick: transferFunIncome }, `Transfer ${fmt(pot / 100)}`),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px var(--space-3);font-size:var(--text-xs);', ...(blocked ? { disabled: true } : {}), 'aria-label': `Move ${fmt(pot / 100)} fun income to Revolut Savings`, onClick: transferFunIncome }, `Transfer ${fmt(pot / 100)}`),
     ),
   );
 }
@@ -3305,17 +3305,17 @@ function funIncomeBanner() {
   const short = funIncomeShort(totals.pot);
   const monthKey = `fun-income-snooze:${today().slice(0, 7)}`; // e.g. 2026-12
   if (alertDismissed(monthKey)) return null;
-  return $('div', { class: 'card fun-income-banner', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);background:color-mix(in srgb, var(--accent) 8%, transparent);` },
+  return $('div', { class: 'card fun-income-banner', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:var(--space-6);display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);background:color-mix(in srgb, var(--accent) 8%, transparent);` },
     iconSpan('wallet', 'md'),
     $('div', { style: 'flex:1 1 220px;min-width:0;' },
-      $('div', { style: 'font-weight:600;font-size:14px;' }, `Move ${fmt(totals.pot / 100)} to Revolut Savings`),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;' },
+      $('div', { style: 'font-weight:600;font-size:var(--text-md);' }, `Move ${fmt(totals.pot / 100)} to Revolut Savings`),
+      $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:2px;' },
         short ? `Your fun income for this month. AIB has ${fmt(balanceAt(FUN_INCOME_FROM))}, so it cannot be moved yet.`
           : 'Your fun income for this month. It stays here until you move it.'),
     ),
-    $('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex-shrink:0;' },
-      short ? null : $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:6px 14px;font-size:12px;', onClick: transferFunIncome }, 'Transfer'),
-      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:12px;', onClick: () => { setAlertDismissed(monthKey, true); render(); } }, 'Snooze until next 1st'),
+    $('div', { style: 'display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center;flex-shrink:0;' },
+      short ? null : $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:6px 14px;font-size:var(--text-xs);', onClick: transferFunIncome }, 'Transfer'),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:var(--text-xs);', onClick: () => { setAlertDismissed(monthKey, true); render(); } }, 'Snooze until next 1st'),
     ),
   );
 }
@@ -3332,12 +3332,12 @@ function openFunIncomeSettings(onDone) {
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
 
-  const input = $('input', { type: 'text', inputmode: 'decimal', value: String(current), 'aria-label': 'Fun income percentage', autocomplete: 'off', style: 'width:90px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:center;padding:8px;' });
-  modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-bottom:12px;' },
-    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'The share of each income entry set aside for Revolut Savings. A change applies from today; income already recorded keeps the rate it had.'),
-    $('div', { style: 'display:flex;align-items:center;justify-content:center;gap:8px;padding:16px 0;' }, input, $('span', { class: 'muted' }, '%')),
+  const input = $('input', { type: 'text', inputmode: 'decimal', value: String(current), 'aria-label': 'Fun income percentage', autocomplete: 'off', style: 'width:90px;border:1px solid var(--line);border-radius:var(--radius-card);background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:center;padding:var(--space-2);' });
+  modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-bottom:var(--space-3);' },
+    $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'The share of each income entry set aside for Revolut Savings. A change applies from today; income already recorded keeps the rate it had.'),
+    $('div', { style: 'display:flex;align-items:center;justify-content:center;gap:var(--space-2);padding:var(--space-4) 0;' }, input, $('span', { class: 'muted' }, '%')),
   ));
-  modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
+  modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:18px;' },
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
       const raw = input.value.trim();
@@ -3555,16 +3555,16 @@ function openGiftCardHistoryModal(methodId) {
   document.body.appendChild(bg);
 
   // Header
-  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;' },
+  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-4);' },
     $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:24px;' }, `${cardName}`),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
 
   // Summary card
-  const summaryGrid = $('div', { style: `display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding:16px;background:var(--card);border-radius:var(--radius);margin-bottom:20px;` });
+  const summaryGrid = $('div', { style: `display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--space-3);padding:var(--space-4);background:var(--card);border-radius:var(--radius);margin-bottom:var(--space-5);` });
   const summaryStat = (label, value, color) => $('div', { style: 'text-align:center;' },
     $('div', { class: 'eyebrow' }, label),
-    $('div', { class: 'display-num', style: `font-size:16px;margin-top:4px;color:${color || 'inherit'};` }, value),
+    $('div', { class: 'display-num', style: `font-size:16px;margin-top:var(--space-1);color:${color || 'inherit'};` }, value),
   );
   summaryGrid.appendChild(summaryStat('Balance', fmt(totals.balance), totals.balance >= 0 ? 'var(--positive)' : 'var(--negative)'));
   summaryGrid.appendChild(summaryStat('Loaded', fmt(totals.loaded), 'var(--positive)'));
@@ -3572,10 +3572,10 @@ function openGiftCardHistoryModal(methodId) {
   modal.appendChild(summaryGrid);
 
   // Timeline header
-  modal.appendChild($('div', { class: 'card-title-sm', style: 'margin-bottom:16px;' }, 'Transaction history'));
+  modal.appendChild($('div', { class: 'card-title-sm', style: 'margin-bottom:var(--space-4);' }, 'Transaction history'));
 
   if (timeline.length === 0) {
-    modal.appendChild($('p', { class: 'muted', style: 'font-size:13px;text-align:center;padding:24px;' }, 'No transactions yet.'));
+    modal.appendChild($('p', { class: 'muted', style: 'font-size:var(--text-sm);text-align:center;padding:var(--space-6);' }, 'No transactions yet.'));
     return;
   }
 
@@ -3586,15 +3586,15 @@ function openGiftCardHistoryModal(methodId) {
   for (const item of sortedTimeline) {
     const sign = item.isLoad ? '+' : '−';
     const color = item.isLoad ? 'var(--positive)' : 'var(--negative)';
-    list.appendChild($('div', { style: `display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px;` },
+    list.appendChild($('div', { style: `display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding:10px var(--space-3);border-bottom:1px solid var(--line);font-size:var(--text-sm);` },
       $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
-        $('span', { style: 'font-size:12px;color:var(--muted);white-space:nowrap;' }, friendlyDate(item.date)),
+        $('span', { style: 'font-size:var(--text-xs);color:var(--muted);white-space:nowrap;' }, friendlyDate(item.date)),
         $('div', { style: 'min-width:0;' },
-          $('div', { style: 'font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' }, item.details || '-'),
-          $('div', { class: 'display-num', style: `font-size:12px;color:${color};` }, `${sign}${fmt(item.entryAmount)}`),
+          $('div', { style: 'font-size:var(--text-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' }, item.details || '-'),
+          $('div', { class: 'display-num', style: `font-size:var(--text-xs);color:${color};` }, `${sign}${fmt(item.entryAmount)}`),
         ),
       ),
-      $('div', { class: 'display-num', style: `font-size:12px;text-align:right;color:${item.runningBalance >= 0 ? 'inherit' : 'var(--negative)'};` }, fmt(item.runningBalance)),
+      $('div', { class: 'display-num', style: `font-size:var(--text-xs);text-align:right;color:${item.runningBalance >= 0 ? 'inherit' : 'var(--negative)'};` }, fmt(item.runningBalance)),
     ));
   }
   modal.appendChild(list);
@@ -3982,11 +3982,11 @@ function recurringSuggestionCard() {
   };
   return $('div', { class: 'card' },
     $('div', { class: 'card-title-sm', style: 'margin-bottom:10px;' }, 'Looks like a pattern'),
-    $('div', { style: 'font-size:13px;line-height:1.5;' },
+    $('div', { style: 'font-size:var(--text-sm);line-height:1.5;' },
       $('span', { style: 'font-weight:600;' }, s.entry.details || 'That charge'),
       `, ${fmt(s.entry.amount)}, ${methodShort(s.entry.method)}. ${s.count} entries, about ${cadence}.`,
     ),
-    $('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap;' },
+    $('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:14px;flex-wrap:wrap;' },
       $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { setAlertDismissed(dismissedKey, true); render(); } }, 'Not now'),
       $('button', { type: 'button', class: 'btn btn-primary', onClick: add }, 'Add to recurring'),
     ),
@@ -4415,15 +4415,15 @@ function openTescoFillModal(prefillDate, unpaidThursdays) {
 
   const amtInput = $('input', { type: 'text', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Amount', autocomplete: 'off', onInput: (e) => data.amount = e.target.value });
 
-  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;' },
-    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:22px;' }, 'Tesco pay amount'),
+  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-4);' },
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:var(--text-xl);' }, 'Tesco pay amount'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
-  modal.appendChild($('div', { style: 'margin-bottom:20px;' },
-    $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:4px;' }, 'Amount per Thursday'),
+  modal.appendChild($('div', { style: 'margin-bottom:var(--space-5);' },
+    $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:var(--space-1);' }, 'Amount per Thursday'),
     amtInput,
   ));
-  modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;' },
+  modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;' },
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
       const amt = parseAmount(data.amount);
@@ -4758,10 +4758,10 @@ function openDuplicateConfirm(entry, dup, onConfirm) {
   const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); };
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
-  modal.appendChild($('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:24px;margin-bottom:8px;' }, 'Possible duplicate'));
-  modal.appendChild($('p', { class: 'muted', style: 'font-size:13px;line-height:1.5;margin-bottom:20px;' },
+  modal.appendChild($('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:24px;margin-bottom:var(--space-2);' }, 'Possible duplicate'));
+  modal.appendChild($('p', { class: 'muted', style: 'font-size:var(--text-sm);line-height:1.5;margin-bottom:var(--space-5);' },
     `You already have “${dup.details}” - ${fmt(dup.amount)} on ${friendlyDate(dup.date)}. Add this one anyway?`));
-  modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;' },
+  modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;' },
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => { close(); onConfirm(); } }, 'Add anyway'),
   ));
@@ -5702,7 +5702,7 @@ function renderHeader() {
         titleFor(r))),
     ),
     $('div', { class: 'header-actions', style: locked ? 'display:none;' : '' },
-      $('span', { id: 'sync-indicator', style: 'display:inline-flex;align-items:center;gap:7px;font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-size:14px;color:var(--muted);' }),
+      $('span', { id: 'sync-indicator', style: 'display:inline-flex;align-items:center;gap:7px;font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-size:var(--text-md);color:var(--muted);' }),
       $('button', { type: 'button', id: 'refresh-button', class: 'refresh-trigger', title: 'Refresh', 'aria-label': 'Refresh data and check for updates', onClick: manualRefresh }, iconSpan('refresh', 'sm')),
       $('span', { class: 'header-notif', id: 'header-notif' }, notificationTrigger()),
       $('button', { type: 'button', class: 'menu-trigger', title: 'Menu', 'aria-label': 'Open menu', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onClick: toggleAppMenu },
@@ -5803,8 +5803,8 @@ function menuRowEl({ icon, label, note = null, cls = '', onClick = null, chevron
 // A static info row (status display, not clickable).
 function menuInfoRow(label, value) {
   return $('div', { class: 'menu-info' },
-    $('span', { class: 'muted', style: 'font-size:12px;letter-spacing:0;text-transform:none;font-weight:600;' }, label),
-    $('span', { class: 'display-num', style: 'font-size:12px;' }, value),
+    $('span', { class: 'muted', style: 'font-size:var(--text-xs);letter-spacing:0;text-transform:none;font-weight:600;' }, label),
+    $('span', { class: 'display-num', style: 'font-size:var(--text-xs);' }, value),
   );
 }
 
@@ -6090,7 +6090,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
   // eye is not looking. The old inline paint (background, ink, border on every
   // tab, on every click) is gone with it: the chosen tab's ink and the bar's
   // fill are one rule each in styles.css now.
-  const tabs = $('div', { class: 'row type-tabs', role: 'tablist', 'aria-label': 'Transaction type', 'data-fluid-tabs': '', style: `gap:${isNarrow() ? '10px' : '24px'};padding-bottom:24px;border-bottom:1px solid var(--line);margin-bottom:32px;flex-wrap:wrap;` });
+  const tabs = $('div', { class: 'row type-tabs', role: 'tablist', 'aria-label': 'Transaction type', 'data-fluid-tabs': '', style: `gap:${isNarrow() ? '10px' : '24px'};padding-bottom:var(--space-6);border-bottom:1px solid var(--line);margin-bottom:var(--space-7);flex-wrap:wrap;` });
   const expenseTab = pillTab('Expense', 'expense', data.type === 'expense');
   const creditTab  = pillTab('Income', 'credit', data.type === 'credit');
   const transferTab = pillTab('Transfer', 'transfer', data.type === 'transfer');
@@ -6183,7 +6183,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
   let splitOn = false;
   const splitRows = [];
   const SLICE_METHODS = allMethods().map(m => m.id);
-  const splitToggle = $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;margin-top:8px;min-height:44px;', onClick: () => {
+  const splitToggle = $('button', { type: 'button', class: 'btn-link', style: 'font-size:var(--text-xs);margin-top:var(--space-2);min-height:44px;', onClick: () => {
     splitOn = !splitOn;
     if (splitOn && splitRows.length === 0) {
       splitRows.push({ method: data.method || 'AIB', amount: String(data.amount || '') });
@@ -6193,7 +6193,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
     syncSplit();
     if (splitOn) splitWrap.querySelector('input')?.focus();
   } }, 'Split across methods');
-  const splitWrap = $('div', { style: 'display:none;margin-top:8px;' });
+  const splitWrap = $('div', { style: 'display:none;margin-top:var(--space-2);' });
   function redrawSplit() {
     splitWrap.innerHTML = '';
     splitRows.forEach((r, i) => {
@@ -6222,10 +6222,10 @@ function formView({ initial = null, onSubmit, onCancel }) {
           }
         }
       };
-      const rm = $('button', { type: 'button', class: 'btn-link', style: 'font-size:14px;min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;', 'aria-label': `Remove slice ${i + 1}`, onClick: () => { if (splitRows.length > 1) { splitRows.splice(i, 1); redrawSplit(); } } }, '×');
-      splitWrap.appendChild($('div', { class: 'split-leg', style: 'display:flex;align-items:center;gap:6px;margin-bottom:8px;' }, sel, amt, splitRows.length > 1 ? rm : $('span', {})));
+      const rm = $('button', { type: 'button', class: 'btn-link', style: 'font-size:var(--text-md);min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;', 'aria-label': `Remove slice ${i + 1}`, onClick: () => { if (splitRows.length > 1) { splitRows.splice(i, 1); redrawSplit(); } } }, '×');
+      splitWrap.appendChild($('div', { class: 'split-leg', style: 'display:flex;align-items:center;gap:6px;margin-bottom:var(--space-2);' }, sel, amt, splitRows.length > 1 ? rm : $('span', {})));
     });
-    const add = $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;', onClick: () => { splitRows.push({ method: 'Cash', amount: '' }); redrawSplit(); } }, '+ Add slice');
+    const add = $('button', { type: 'button', class: 'btn-link', style: 'font-size:var(--text-xs);', onClick: () => { splitRows.push({ method: 'Cash', amount: '' }); redrawSplit(); } }, '+ Add slice');
     splitWrap.appendChild($('div', { style: 'text-align:right;' }, add));
   }
   function syncSplit() {
@@ -6258,7 +6258,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
   );
 
   // Category chips -- rebuilt from allCategories() so custom cats appear immediately.
-  const catChips = $('div', { role: 'radiogroup', 'aria-label': 'Category', style: 'display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;' });
+  const catChips = $('div', { role: 'radiogroup', 'aria-label': 'Category', style: 'display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-2);' });
   let _catAdding = false;
   function rebuildCatChips() {
     catChips.innerHTML = '';
@@ -6278,7 +6278,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
     if (!_catAdding) {
       catChips.appendChild($('button', { type: 'button', class: 'pill pill-cat', style: 'border-style:dashed;opacity:0.55;', title: 'Add custom category', onClick: () => { _catAdding = true; rebuildCatChips(); } }, '+ Add'));
     } else {
-      const input = $('input', { type: 'text', placeholder: 'Category name', 'aria-label': 'New category name', autocomplete: 'off', style: 'border:1px solid var(--accent);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;padding:4px 10px;font-size:12px;width:130px;', onKeydown: (ev) => {
+      const input = $('input', { type: 'text', placeholder: 'Category name', 'aria-label': 'New category name', autocomplete: 'off', style: 'border:1px solid var(--accent);border-radius:var(--radius);background:transparent;color:inherit;font-family:inherit;padding:var(--space-1) 10px;font-size:var(--text-xs);width:130px;', onKeydown: (ev) => {
         if (ev.key === 'Escape') { _catAdding = false; rebuildCatChips(); return; }
         // preventDefault: the keypress that follows would otherwise click the
         // dialog's Close button once this input has been replaced.
@@ -6307,20 +6307,20 @@ function formView({ initial = null, onSubmit, onCancel }) {
     wireChipSortable(catChips);
   }
   rebuildCatChips();
-  const catSection = $('div', { style: 'margin-bottom:24px;' },
+  const catSection = $('div', { style: 'margin-bottom:var(--space-6);' },
     $('label', { class: 'eyebrow' }, 'Category'), catChips,
   );
   catSection.style.display = isCredit() ? 'none' : '';
   const noteInput = $('input', { type: 'text', value: data.note || '', 'aria-label': 'Optional note', placeholder: 'optional', onInput: (e) => data.note = e.target.value });
   const isNote = data.type === 'note';
-  const amountSection = $('div', { style: isNote ? 'display:none;' : 'margin-bottom:24px;' },
+  const amountSection = $('div', { style: isNote ? 'display:none;' : 'margin-bottom:var(--space-6);' },
     $('label', { class: 'eyebrow', for: 'f-amount' }, 'Amount'),
-    $('div', { style: 'display:flex;align-items:baseline;gap:6px;margin-top:4px;' },
+    $('div', { style: 'display:flex;align-items:baseline;gap:6px;margin-top:var(--space-1);' },
       $('span', { class: 'serif', style: `font-size:${isNarrow() ? '36px' : '60px'};color:var(--accent);`, 'aria-hidden': 'true' }, '€'),
       Object.assign(amountInput, { id: 'f-amount' }),
     ),
   );
-  const dateMethodSection = $('div', { style: `display:grid;grid-template-columns:${isNarrow() ? '1fr' : '1fr 1fr'};gap:${isNarrow() ? '16px' : '24px'};margin-bottom:24px;` },
+  const dateMethodSection = $('div', { style: `display:grid;grid-template-columns:${isNarrow() ? '1fr' : '1fr 1fr'};gap:${isNarrow() ? '16px' : '24px'};margin-bottom:var(--space-6);` },
     $('div', null, $('label', { class: 'eyebrow', for: 'f-date' }, 'Date'), Object.assign(dateInput, { id: 'f-date' })),
     $('div', null, methodSection),
   );
@@ -6470,7 +6470,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
   // second control competing with the row's own labels (106px of button in a
   // grid whose middle track is the one that gives), and it lived nowhere else.
   const budgetRow = isEdit && data.type !== 'note'
-    ? $('label', { style: 'display:flex;align-items:center;gap:9px;font-size:13px;margin-bottom:18px;cursor:pointer;color:var(--muted);' },
+    ? $('label', { style: 'display:flex;align-items:center;gap:9px;font-size:var(--text-sm);margin-bottom:18px;cursor:pointer;color:var(--muted);' },
         $('input', { type: 'checkbox', checked: !!data.budgetExcluded, onChange: (ev) => { data.budgetExcluded = ev.target.checked; } }),
         $('span', null, 'Exclude from budget calculations'),
       )
@@ -6481,14 +6481,14 @@ function formView({ initial = null, onSubmit, onCancel }) {
     dateMethodSection,
     transferSection,
     catSection,
-    $('div', { style: 'margin-bottom:24px;' },
+    $('div', { style: 'margin-bottom:var(--space-6);' },
       detailsLabel = $('label', { class: 'eyebrow' }, isNote ? 'Note' : 'Description'), Object.assign(detailsInput, { id: 'f-details', value: data.details || '' }),
     ),
-    noteFieldSection = $('div', { style: isNote ? 'display:none;' : 'margin-bottom:32px;' },
+    noteFieldSection = $('div', { style: isNote ? 'display:none;' : 'margin-bottom:var(--space-7);' },
       $('label', { class: 'eyebrow', for: 'f-note' }, 'Note'), Object.assign(noteInput, { id: 'f-note' }),
     ),
     budgetRow,
-    $('div', { style: 'display:flex;gap:12px;justify-content:flex-end;padding-top:24px;border-top:1px solid var(--line);' },
+    $('div', { style: 'display:flex;gap:var(--space-3);justify-content:flex-end;padding-top:var(--space-6);border-top:1px solid var(--line);' },
       $('button', { type: 'button', class: 'btn btn-ghost', onClick: onCancel || (() => location.hash = '#dashboard') }, 'Cancel'),
       $('button', { type: 'button', class: 'btn btn-primary', onClick: (ev) => {
         const icon = ev.currentTarget.querySelector('.btn-save-icon');
@@ -6642,20 +6642,20 @@ function monthNumbersCard(key, now) {
 
   const cell = (label, value, sub, color, hint) => $('div', { style: 'min-width:0;' },
     stat(label, value, color, hint),
-    sub ? $('div', { class: 'muted', style: 'font-size:12px;margin-top:3px;line-height:1.35;overflow-wrap:anywhere;' }, sub) : null,
+    sub ? $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:3px;line-height:1.35;overflow-wrap:anywhere;' }, sub) : null,
   );
 
-  return $('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:24px;` },
-    $('div', { class: 'row between', style: 'margin-bottom:16px;' },
+  return $('div', { class: 'card', style: `padding:${isNarrow() ? '18px 16px' : '24px 16px'};margin-bottom:var(--space-6);` },
+    $('div', { class: 'row between', style: 'margin-bottom:var(--space-4);' },
       $('span', { class: 'eyebrow' }, 'Month in numbers'),
       // The one link this card carries goes where the rest of the numbers live.
-      $('a', { href: '#insights', class: 'btn-link', style: 'font-size:12px;display:inline-flex;align-items:center;min-height:44px;' }, 'Full picture in Insights'),
+      $('a', { href: '#insights', class: 'btn-link', style: 'font-size:var(--text-xs);display:inline-flex;align-items:center;min-height:44px;' }, 'Full picture in Insights'),
     ),
     // auto-fit, not a fixed count: the card is a half-width column when the row
     // it lands in has a partner and a full-width strip when it closes one, and
     // the cells have to fill whichever it is (132px is the narrowest track a
     // phone's 2-up still fits inside).
-    $('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:16px 18px;' },
+    $('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:var(--space-4) 18px;' },
       cell('Last 7 days', fmt(weekNow), paceText, paceColor || null,
         'Everything spent in the last seven days, today included.'),
       cell('Biggest buy', biggest ? fmt(biggest.amount) : '-',
@@ -6784,11 +6784,11 @@ function openStatInfo(label, hint, opener) {
   };
   document.addEventListener('keydown', onEsc, true);
   modal.append(
-    $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;' },
-      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:22px;line-height:1.25;margin:0;' }, label),
+    $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);margin-bottom:10px;' },
+      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:var(--text-xl);line-height:1.25;margin:0;' }, label),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ),
-    $('p', { class: 'muted', style: 'font-size:14px;line-height:1.6;margin:0;overflow-wrap:anywhere;' }, hint),
+    $('p', { class: 'muted', style: 'font-size:var(--text-md);line-height:1.6;margin:0;overflow-wrap:anywhere;' }, hint),
   );
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -6806,7 +6806,7 @@ function stat(label, value, color, hint, note) {
       label,
       infoBtn,
     ),
-    $('div', { class: 'display-num' + (typeof value === 'string' ? ' countup' : ''), 'data-countup-key': typeof value === 'string' ? `stat-${label}` : null, style: `font-size:${isNarrow() ? '18px' : '22px'};margin-top:4px;${color ? `color:${color};` : ''}` }, value),
+    $('div', { class: 'display-num' + (typeof value === 'string' ? ' countup' : ''), 'data-countup-key': typeof value === 'string' ? `stat-${label}` : null, style: `font-size:${isNarrow() ? '18px' : '22px'};margin-top:var(--space-1);${color ? `color:${color};` : ''}` }, value),
     note ? $('div', { class: 'stat-note' }, note) : null,
   );
 }
@@ -6842,7 +6842,7 @@ function cashWidget() {
     oldTip.remove();
   }
   if (hasAny) {
-    const tip = $('div', { class: 'cash-tip', role: 'tooltip', 'aria-hidden': 'true', style: 'position:fixed;padding:12px 16px;background:var(--ink);color:var(--bg);border-radius:10px;font-size:12px;line-height:1.7;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:200;box-shadow:0 4px 16px rgba(0,0,0,0.18);' },
+    const tip = $('div', { class: 'cash-tip', role: 'tooltip', 'aria-hidden': 'true', style: 'position:fixed;padding:var(--space-3) var(--space-4);background:var(--ink);color:var(--bg);border-radius:var(--radius-lg);font-size:var(--text-xs);line-height:1.7;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:200;box-shadow:0 4px 16px rgba(0,0,0,0.18);' },
       ...tipLines.map(l => $('div', null, l)),
       $('div', { style: 'margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.22);font-weight:600;' }, `Total: ${fmt(total)}`),
     );
@@ -6941,7 +6941,7 @@ function openMethodManager() {
   const isRemoved = (id) => (state.settings.methodHidden || {})[id] === true;
 
   const nameInput = $('input', { type: 'text', placeholder: 'e.g. Credit Union, Apple Pay', 'aria-label': 'New method name', autocomplete: 'off', maxlength: '40', style: 'flex:1;min-width:0;' });
-  const addError = $('div', { class: 'muted', style: 'font-size:12px;margin-top:4px;min-height:14px;' }, '');
+  const addError = $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:var(--space-1);min-height:14px;' }, '');
   function addMethod() {
     const raw = nameInput.value.trim();
     if (!raw) { addError.textContent = 'Enter a name for the method.'; nameInput.focus(); return; }
@@ -6992,13 +6992,13 @@ function openMethodManager() {
     const removed = isRemoved(method.id);
     const n = usage.get(method.id) || 0;
     const verb = removed ? 'Restore' : (isBase(method.id) ? 'Hide' : 'Delete');
-    return $('div', { style: 'display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background-color:color-mix(in srgb, var(--card) 92%, transparent);' },
+    return $('div', { style: 'display:flex;align-items:center;gap:10px;padding:10px var(--space-3);border:1px solid var(--line);border-radius:var(--radius-lg);background-color:color-mix(in srgb, var(--card) 92%, transparent);' },
       $('div', { style: `min-width:0;flex:1;${removed ? 'opacity:0.6;' : ''}` },
-        $('div', { style: 'font-size:13px;font-weight:500;line-height:1.35;overflow-wrap:anywhere;' }, method.label),
-        $('div', { class: 'muted', style: 'font-size:12px;margin-top:2px;overflow-wrap:anywhere;' },
+        $('div', { style: 'font-size:var(--text-sm);font-weight:500;line-height:1.35;overflow-wrap:anywhere;' }, method.label),
+        $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:2px;overflow-wrap:anywhere;' },
           `${isBase(method.id) ? 'Built-in' : 'Your own'}, ${usageText(method.id)}`),
       ),
-      $('button', { type: 'button', class: 'btn-link', 'aria-label': `${verb} ${method.label}`, style: `font-size:12px;min-height:44px;flex-shrink:0;${removed || isBase(method.id) ? '' : 'color:var(--negative);'}`, onClick: () => {
+      $('button', { type: 'button', class: 'btn-link', 'aria-label': `${verb} ${method.label}`, style: `font-size:var(--text-xs);min-height:44px;flex-shrink:0;${removed || isBase(method.id) ? '' : 'color:var(--negative);'}`, onClick: () => {
         const before = setRemoved(method.id, !removed);
         if (removed) {
           trackAction(() => { state.settings.methodHidden = before; persist(); }, `Restored method "${method.label}"`);
@@ -7014,19 +7014,19 @@ function openMethodManager() {
   };
 
   // Fun income lives here, beside the other ways money moves between accounts.
-  const funSlot = $('div', { style: 'margin-bottom:12px;' });
+  const funSlot = $('div', { style: 'margin-bottom:var(--space-3);' });
   const drawFunSlot = () => {
     const pct = funIncomeRateOn(today());
     funSlot.textContent = '';
-    funSlot.appendChild($('button', { type: 'button', class: 'btn btn-ghost', style: 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;', onClick: () => openFunIncomeSettings(drawFunSlot) },
+    funSlot.appendChild($('button', { type: 'button', class: 'btn btn-ghost', style: 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);text-align:left;', onClick: () => openFunIncomeSettings(drawFunSlot) },
       $('span', { style: 'display:flex;flex-direction:column;min-width:0;' },
         $('span', { style: 'font-weight:600;' }, 'Fun income'),
-        $('span', { class: 'muted', style: 'font-size:12px;margin-top:2px;' }, `${pct}% of income set aside for Revolut Savings`)),
-      $('span', { class: 'muted', style: 'font-size:12px;flex-shrink:0;' }, 'Change'),
+        $('span', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:2px;' }, `${pct}% of income set aside for Revolut Savings`)),
+      $('span', { class: 'muted', style: 'font-size:var(--text-xs);flex-shrink:0;' }, 'Change'),
     ));
   };
   drawFunSlot();
-  const listEl = $('div', { style: 'overflow-y:auto;flex:1;min-height:0;margin:0 -4px;padding:0 4px;display:flex;flex-direction:column;gap:8px;' });
+  const listEl = $('div', { style: 'overflow-y:auto;flex:1;min-height:0;margin:0 -4px;padding:0 var(--space-1);display:flex;flex-direction:column;gap:var(--space-2);' });
   const refresh = () => {
     listEl.textContent = '';
     const offered = everyMethod().filter(m => !isRemoved(m.id));
@@ -7042,15 +7042,15 @@ function openMethodManager() {
   };
 
   modal.append(
-    $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;' },
+    $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);margin-bottom:14px;' },
       $('div', null,
         $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Payment methods'),
-        $('div', { class: 'muted', style: 'font-size:12px;margin-top:4px;line-height:1.45;' },
+        $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:var(--space-1);line-height:1.45;' },
           'What the entry form offers and what the Balances screen lists. Removing a method hides it from the entry form; accounts and gift cards also leave Balances. Records you already saved keep it.'),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ),
-    $('div', { style: 'display:flex;gap:8px;align-items:center;' }, nameInput,
+    $('div', { style: 'display:flex;gap:var(--space-2);align-items:center;' }, nameInput,
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'flex-shrink:0;', onClick: addMethod }, 'Add')),
     addError,
     funSlot,
@@ -7075,8 +7075,8 @@ function openRecurringManager() {
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
 
-  const listEl = $('div', { style: 'overflow-y:auto;flex:1;min-height:0;margin:0 -4px;padding:0 4px;' });
-  const emptyState = () => $('div', { class: 'muted', style: 'font-size:13px;padding:24px 4px;text-align:center;' },
+  const listEl = $('div', { style: 'overflow-y:auto;flex:1;min-height:0;margin:0 -4px;padding:0 var(--space-1);' });
+  const emptyState = () => $('div', { class: 'muted', style: 'font-size:var(--text-sm);padding:var(--space-6) var(--space-1);text-align:center;' },
     'No recurring transactions yet. Add rent, subscriptions, or paydays.',
   );
 
@@ -7086,19 +7086,19 @@ function openRecurringManager() {
     const overdue = d < 0;
     const dueSoon = !overdue && d <= 7;
     const narrow = isNarrow();
-    return $('div', { style: `display:flex;flex-direction:${narrow ? 'column' : 'row'};align-items:${narrow ? 'stretch' : 'center'};justify-content:space-between;gap:${narrow ? '12px' : '10px'};padding:${narrow ? '14px' : '12px 14px'};border:1px solid var(--line);border-radius:10px;margin-bottom:${narrow ? '10px' : '8px'};background-color:color-mix(in srgb, var(--card) 92%, transparent);` },
+    return $('div', { style: `display:flex;flex-direction:${narrow ? 'column' : 'row'};align-items:${narrow ? 'stretch' : 'center'};justify-content:space-between;gap:${narrow ? '12px' : '10px'};padding:${narrow ? '14px' : '12px 14px'};border:1px solid var(--line);border-radius:var(--radius-lg);margin-bottom:${narrow ? '10px' : '8px'};background-color:color-mix(in srgb, var(--card) 92%, transparent);` },
       $('div', { style: `display:flex;align-items:${narrow ? 'flex-start' : 'center'};gap:${narrow ? '8px' : '4px'};min-width:0;flex:1;` },
         $('span', { style: `display:inline-block;width:7px;height:7px;border-radius:50%;background:${overdue ? 'var(--negative)' : dueSoon ? 'var(--accent)' : 'var(--muted)'};flex-shrink:0;margin-top:${narrow ? '6px' : '0'};` }),
         $('div', { style: 'min-width:0;flex:1;' },
           $('div', { style: `font-weight:500;font-size:${narrow ? '14px' : '13px'};line-height:1.35;${narrow ? '' : 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'}` }, r.details),
-          $('div', { class: 'muted', style: `font-size:12px;margin-top:${narrow ? '4px' : '2px'};line-height:1.45;${narrow ? '' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'}` },
+          $('div', { class: 'muted', style: `font-size:var(--text-xs);margin-top:${narrow ? '4px' : '2px'};line-height:1.45;${narrow ? '' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'}` },
             `${r.method}, ${freqLabel(r)}, next ${friendlyDate(r.nextDate)}${overdue ? ` (${Math.abs(d)}d overdue)` : d === 0 ? ' (today)' : dueSoon ? ` (in ${d}d)` : ''}`,
           ),
         ),
       ),
-      $('div', { style: `display:flex;align-items:center;gap:8px;flex-shrink:0;${narrow ? 'padding-left:15px;' : ''}` },
+      $('div', { style: `display:flex;align-items:center;gap:var(--space-2);flex-shrink:0;${narrow ? 'padding-left:15px;' : ''}` },
         $('span', { class: 'display-num', style: `font-size:${narrow ? '15px' : '13px'};color:${r.type === 'credit' ? 'var(--positive)' : 'var(--negative)'};${narrow ? 'flex:1 1 auto;text-align:left;' : ''}` }, (r.type === 'credit' ? '+' : '') + fmt(r.amount)),
-        $('button', { type: 'button', 'aria-label': `Edit ${r.details}`, title: 'Edit', style: `width:${narrow ? '34px' : '28px'};height:${narrow ? '34px' : '28px'};border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;`, onClick: (ev) => { ev.stopPropagation(); openNewRecurring(r, refreshManager); } }, iconSpan('pencil', 'sm')),
+        $('button', { type: 'button', 'aria-label': `Edit ${r.details}`, title: 'Edit', style: `width:${narrow ? '34px' : '28px'};height:${narrow ? '34px' : '28px'};border:1px solid var(--line);border-radius:var(--radius-card);background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;`, onClick: (ev) => { ev.stopPropagation(); openNewRecurring(r, refreshManager); } }, iconSpan('pencil', 'sm')),
         (() => {
           // The row stays on screen for the window: the action is applied at
           // once, the row's own × becomes Cancel, and only the commit removes
@@ -7143,7 +7143,7 @@ function openRecurringManager() {
     refreshCornerDock();
   };
 
-  const countEl = $('span', { class: 'pill', style: 'border-color:transparent;font-size:12px;flex-shrink:0;' });
+  const countEl = $('span', { class: 'pill', style: 'border-color:transparent;font-size:var(--text-xs);flex-shrink:0;' });
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-shrink:0;' },
     $('div', { style: 'display:flex;align-items:center;gap:10px;' },
@@ -7153,7 +7153,7 @@ function openRecurringManager() {
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   modal.appendChild(listEl);
-  modal.appendChild($('div', { style: 'display:flex;justify-content:flex-end;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);flex-shrink:0;' },
+  modal.appendChild($('div', { style: 'display:flex;justify-content:flex-end;gap:var(--space-2);margin-top:14px;padding-top:14px;border-top:1px solid var(--line);flex-shrink:0;' },
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => { openNewRecurring(null, refreshManager); } }, '+ New recurring'),
   ));
 
@@ -7181,11 +7181,11 @@ function openNewRecurring(existing = null, onClosed = null) {
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
 
-  const typeTabs = $('div', { style: 'display:flex;gap:0;margin-bottom:20px;border:1px solid var(--line);border-radius:8px;overflow:hidden;' });
+  const typeTabs = $('div', { style: 'display:flex;gap:0;margin-bottom:var(--space-5);border:1px solid var(--line);border-radius:var(--radius-card);overflow:hidden;' });
   let activeTypeBtn;
   function typeBtn(label, type) {
     const active = data.type === type;
-    const btn = $('button', { type: 'button', style: `flex:1;padding:8px 0;font-size:12px;cursor:pointer;border:none;background:${active ? 'var(--ink)' : 'transparent'};color:${active ? 'var(--bg)' : 'var(--muted)'};transition:background .15s;`, onClick: function() {
+    const btn = $('button', { type: 'button', style: `flex:1;padding:var(--space-2) 0;font-size:var(--text-xs);cursor:pointer;border:none;background:${active ? 'var(--ink)' : 'transparent'};color:${active ? 'var(--bg)' : 'var(--muted)'};transition:background .15s;`, onClick: function() {
       data.type = type;
       if (activeTypeBtn) { activeTypeBtn.style.background = 'transparent'; activeTypeBtn.style.color = 'var(--muted)'; }
       this.style.background = 'var(--ink)'; this.style.color = 'var(--bg)';
@@ -7208,7 +7208,7 @@ function openNewRecurring(existing = null, onClosed = null) {
     ...allCategories().map(c => $('option', { value: c.id }, c.label)),
   );
   const catRow = $('div', { style: 'margin-bottom:14px;' },
-    $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:4px;' }, 'Category'),
+    $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:var(--space-1);' }, 'Category'),
     catSel,
   );
   const freqSel = $('select', { 'aria-label': 'Frequency', 'data-glide': true, 'data-glide-menu-width': '180', onChange: (e) => { data.frequency = e.target.value; dayLabel.textContent = freqDayLabel(e.target.value); } },
@@ -7250,7 +7250,7 @@ function openNewRecurring(existing = null, onClosed = null) {
     catRow.style.display = data.type === 'credit' ? 'none' : '';
   }
 
-  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;' },
+  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2);' },
     $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:26px;' }, existing ? 'Edit recurring' : 'New recurring'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
@@ -7266,13 +7266,13 @@ function openNewRecurring(existing = null, onClosed = null) {
   ];
   for (const [label, el] of fields) {
     modal.appendChild($('div', { style: 'margin-bottom:14px;' },
-      $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:4px;' }, label),
+      $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:var(--space-1);' }, label),
       el,
     ));
   }
   modal.appendChild(catRow);
 
-  modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--line);' },
+  modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:var(--space-5);padding-top:var(--space-4);border-top:1px solid var(--line);' },
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
       const amt = parseAmount(data.amount);
@@ -7334,7 +7334,7 @@ function openCashEditor() {
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
 
-  const totalEl = $('span', { class: 'display-num', style: 'font-size:22px;' }, fmt(computeCashTotal(coins)));
+  const totalEl = $('span', { class: 'display-num', style: 'font-size:var(--text-xl);' }, fmt(computeCashTotal(coins)));
   // The one repaint for the whole breakdown: every row's count and subtotal, the
   // total, and whether there is anything left for Clear all to clear. Three
   // places used to be refreshed ad hoc (each row updated the total itself), so a
@@ -7350,31 +7350,31 @@ function openCashEditor() {
     const countEl = $('span', { style: 'min-width:24px;text-align:center;font-weight:500;' }, String(coins[key]));
     // Per-row subtotal must live in a node we can refresh - computing it once
     // at render froze every row at €0.00 while only the total updated.
-    const subEl = $('span', { class: 'muted', style: 'font-size:12px;width:55px;text-align:right;' }, fmt(coins[key] * c.val));
+    const subEl = $('span', { class: 'muted', style: 'font-size:var(--text-xs);width:55px;text-align:right;' }, fmt(coins[key] * c.val));
     rowRefreshers.push(() => {
       countEl.textContent = String(coins[key]);
       subEl.textContent = fmt(coins[key] * c.val);
     });
-    const decr = $('button', { type: 'button', style: 'width:28px;height:28px;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;justify-content:center;', 'aria-label': `One fewer ${c.label}`, onClick: () => {
+    const decr = $('button', { type: 'button', style: 'width:28px;height:28px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;cursor:pointer;font-size:var(--text-md);display:inline-flex;align-items:center;justify-content:center;', 'aria-label': `One fewer ${c.label}`, onClick: () => {
       if (coins[key] > 0) { coins[key]--; repaint(); }
     } }, '−');
-    const incr = $('button', { type: 'button', style: 'width:28px;height:28px;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;justify-content:center;', 'aria-label': `One more ${c.label}`, onClick: () => {
+    const incr = $('button', { type: 'button', style: 'width:28px;height:28px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;cursor:pointer;font-size:var(--text-md);display:inline-flex;align-items:center;justify-content:center;', 'aria-label': `One more ${c.label}`, onClick: () => {
       coins[key]++; repaint();
     } }, '+');
-    return $('div', { style: 'display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);' },
-      $('span', { style: 'font-size:14px;font-weight:500;width:50px;' }, c.label),
+    return $('div', { style: 'display:flex;align-items:center;justify-content:space-between;padding:var(--space-2) 0;border-bottom:1px solid var(--line);' },
+      $('span', { style: 'font-size:var(--text-md);font-weight:500;width:50px;' }, c.label),
       $('div', { style: 'display:flex;align-items:center;gap:10px;' }, decr, countEl, incr),
       subEl,
     );
   });
 
-  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
+  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-3);' },
     $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:26px;' }, 'Cash breakdown'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
-  const coinList = $('div', { style: 'display:flex;flex-direction:column;margin-bottom:12px;' }, ...rows);
+  const coinList = $('div', { style: 'display:flex;flex-direction:column;margin-bottom:var(--space-3);' }, ...rows);
   modal.appendChild(coinList);
-  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--line);' },
+  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding-top:var(--space-3);border-top:1px solid var(--line);' },
     $('span', { class: 'eyebrow' }, 'Total'),
     totalEl,
   ));
@@ -7393,7 +7393,7 @@ function openCashEditor() {
   } }, 'Clear all');
   repaint();
 
-  modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:18px;' },
+  modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;align-items:center;margin-top:18px;' },
     clearAll,
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
@@ -7463,20 +7463,20 @@ function openSettings() {
   const curInput = $('input', {
     type: 'text', value: typeof state.settings.currency === 'string' ? state.settings.currency : '€', maxlength: '8',
     'aria-label': 'Currency symbol', autocomplete: 'off',
-    style: 'width:84px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:center;padding:8px 10px;transition:border-color .15s;',
+    style: 'width:84px;border:1px solid var(--line);border-radius:var(--radius-card);background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:center;padding:var(--space-2) 10px;transition:border-color .15s;',
     onFocus: (e) => e.target.select(),
   });
   const payInput = $('input', {
     type: 'text', inputmode: 'decimal', value: Number.isFinite(savedPay) && savedPay > 0 ? savedPay.toFixed(2) : '', placeholder: '0.00',
     'aria-label': 'Base pay per hour', autocomplete: 'off',
-    style: 'width:120px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:8px 10px;transition:border-color .15s;',
+    style: 'width:120px;border:1px solid var(--line);border-radius:var(--radius-card);background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:var(--space-2) 10px;transition:border-color .15s;',
     onFocus: (e) => e.target.select(),
     onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
   });
   const limitInput = $('input', {
     type: 'number', inputmode: 'decimal', min: String(VOUCHER_LIMIT_MIN), max: String(VOUCHER_LIMIT_MAX), step: '0.01',
     value: String(savedLimit), 'aria-label': 'Tesco voucher alert threshold', autocomplete: 'off',
-    style: 'width:120px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:8px 10px;transition:border-color .15s;',
+    style: 'width:120px;border:1px solid var(--line);border-radius:var(--radius-card);background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:var(--space-2) 10px;transition:border-color .15s;',
     onFocus: (e) => e.target.select(),
     onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
   });
@@ -7484,31 +7484,31 @@ function openSettings() {
     type: 'number', inputmode: 'decimal', min: '0', max: String(MANAGER_PAY_MAX), step: '0.01',
     value: Number.isFinite(savedManagerPay) && savedManagerPay > 0 ? String(savedManagerPay) : '', placeholder: '0.00',
     'aria-label': 'Manager pay per hour', autocomplete: 'off',
-    style: 'width:120px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:8px 10px;transition:border-color .15s;',
+    style: 'width:120px;border:1px solid var(--line);border-radius:var(--radius-card);background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:var(--space-2) 10px;transition:border-color .15s;',
     onFocus: (e) => e.target.select(),
     onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
   });
   const managerDefaultInput = $('input', { type: 'checkbox', checked: !!state.settings.managerPayDefault, 'aria-label': 'Manager pay on by default' });
-  const suffixEl = $('span', { style: 'font-size:13px;color:var(--muted);' }, `${curInput.value.trim() || '€'}/hour`);
+  const suffixEl = $('span', { style: 'font-size:var(--text-sm);color:var(--muted);' }, `${curInput.value.trim() || '€'}/hour`);
   curInput.addEventListener('input', () => { suffixEl.textContent = `${curInput.value.trim() || '€'}/hour`; });
-  const errorEl = $('div', { style: 'font-size:12px;line-height:1.5;color:var(--negative);min-height:17px;margin-top:8px;', hidden: true });
+  const errorEl = $('div', { style: 'font-size:var(--text-xs);line-height:1.5;color:var(--negative);min-height:17px;margin-top:var(--space-2);', hidden: true });
   // The small "New base pay from a date" row: the next rate in the same list,
   // start date prefilled 1 January next year. Nothing else to manage.
   const nextRateIn = $('input', {
     type: 'text', inputmode: 'decimal', value: '', placeholder: '0.00',
     'aria-label': 'New base pay per hour', autocomplete: 'off',
-    style: 'width:110px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:8px 10px;transition:border-color .15s;',
+    style: 'width:110px;border:1px solid var(--line);border-radius:var(--radius-card);background:transparent;color:inherit;font-family:inherit;font-size:16px;text-align:right;padding:var(--space-2) 10px;transition:border-color .15s;',
     onFocus: (e) => e.target.select(),
     onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
   });
   const nextDateIn = $('input', {
     type: 'date', value: nextYearDate,
     'aria-label': 'New base pay start date',
-    style: 'width:150px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:14px;padding:7px 8px;transition:border-color .15s;',
+    style: 'width:150px;border:1px solid var(--line);border-radius:var(--radius-card);background:transparent;color:inherit;font-family:inherit;font-size:var(--text-md);padding:7px var(--space-2);transition:border-color .15s;',
   });
-  const statusEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' });
-  const upcomingWrap = $('div', { style: 'display:flex;flex-direction:column;gap:4px;' });
-  const warningEl = $('div', { hidden: true, style: 'font-size:12px;line-height:1.5;color:var(--negative);' });
+  const statusEl = $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' });
+  const upcomingWrap = $('div', { style: 'display:flex;flex-direction:column;gap:var(--space-1);' });
+  const warningEl = $('div', { hidden: true, style: 'font-size:var(--text-xs);line-height:1.5;color:var(--negative);' });
 
   // What Save would write, computed once for both the live plain-words status
   // and the save itself. The rate list is append-only: changing the active
@@ -7572,13 +7572,13 @@ function openSettings() {
     for (const entry of planned.filter(e => e.from > todayStr)) {
       const used = basePayEntryUsage(shiftsNow(), entry, { basePayRates: planned });
       const removeBtn = used
-        ? $('span', { class: 'muted', style: 'font-size:12px;' }, `used by ${used} shift${used === 1 ? '' : 's'}`)
-        : $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;padding:0;', 'aria-label': `Remove rate from ${plainRateDate(entry.from)}`, onClick: () => {
+        ? $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, `used by ${used} shift${used === 1 ? '' : 's'}`)
+        : $('button', { type: 'button', class: 'btn-link', style: 'font-size:var(--text-xs);padding:0;', 'aria-label': `Remove rate from ${plainRateDate(entry.from)}`, onClick: () => {
             draftRates = draftRates.filter(e => e.from !== entry.from);
             pastArmed = false;
             refreshRateUi();
           } }, 'Remove');
-      upcomingWrap.appendChild($('div', { style: 'display:flex;align-items:center;gap:8px;font-size:12px;' },
+      upcomingWrap.appendChild($('div', { style: 'display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-xs);' },
         $('span', null, `${cur}${entry.rate.toFixed(2)}/hour from ${plainRateDate(entry.from)}`), removeBtn));
     }
     // Past-dated rate warning with the before/after preview.
@@ -7598,36 +7598,36 @@ function openSettings() {
       refreshRateUi();
     });
   }
-  const field = (label, ...content) => $('label', { style: 'display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);' },
+  const field = (label, ...content) => $('label', { style: 'display:flex;flex-direction:column;gap:6px;font-size:var(--text-sm);color:var(--muted);' },
     $('span', null, label), ...content);
 
-  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
+  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-3);' },
     $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:26px;' }, 'Settings'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
-  modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:16px;' },
-    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Base pay is one dated rate list. Each shift uses the rate in force on its date, and a shift is locked two weeks after it is paid so later changes cannot rewrite it. Currency and base pay feed the holiday income figure on Tesco Pay. The voucher limit sets the alert above your paper vouchers.'),
+  modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:var(--space-4);' },
+    $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'Base pay is one dated rate list. Each shift uses the rate in force on its date, and a shift is locked two weeks after it is paid so later changes cannot rewrite it. Currency and base pay feed the holiday income figure on Tesco Pay. The voucher limit sets the alert above your paper vouchers.'),
     field('Currency symbol', curInput),
-    field('Base pay per hour', $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, payInput, suffixEl)),
-    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'This is the rate in force now. Leave it blank only if base pay is not set.'),
+    field('Base pay per hour', $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;' }, payInput, suffixEl)),
+    $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'This is the rate in force now. Leave it blank only if base pay is not set.'),
     $('div', { style: 'display:flex;flex-direction:column;gap:6px;' },
-      $('span', { style: 'font-size:13px;color:var(--muted);' }, 'New base pay from a date'),
-      $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, nextRateIn,
-        $('span', { style: 'font-size:13px;color:var(--muted);' }, 'per hour from'), nextDateIn),
-      $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Leave this blank unless you are adding a new rate. The date starts at 1 January next year; change it if the new rate starts on another day.'),
+      $('span', { style: 'font-size:var(--text-sm);color:var(--muted);' }, 'New base pay from a date'),
+      $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;' }, nextRateIn,
+        $('span', { style: 'font-size:var(--text-sm);color:var(--muted);' }, 'per hour from'), nextDateIn),
+      $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'Leave this blank unless you are adding a new rate. The date starts at 1 January next year; change it if the new rate starts on another day.'),
     ),
     statusEl,
     upcomingWrap,
     warningEl,
-    field('Tesco voucher alert threshold', $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, limitInput,
-      $('span', { style: 'font-size:13px;color:var(--muted);' }, 'euros'))),
-    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, `Warn when paper vouchers are above this amount (${fmt(VOUCHER_LIMIT_MIN)} to ${fmt(VOUCHER_LIMIT_MAX)}).`),
-    field('Manager pay per hour', $('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, managerPayInput,
-      $('span', { style: 'font-size:13px;color:var(--muted);' }, 'euros/hour'))),
-    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, `Leave manager pay blank if it is not set. When set, a Tesco shift marked as manager adds this amount per hour on top of its shift rate (0 to ${fmt(MANAGER_PAY_MAX)}).`),
-    $('label', { style: 'display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;' },
+    field('Tesco voucher alert threshold', $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;' }, limitInput,
+      $('span', { style: 'font-size:var(--text-sm);color:var(--muted);' }, 'euros'))),
+    $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, `Warn when paper vouchers are above this amount (${fmt(VOUCHER_LIMIT_MIN)} to ${fmt(VOUCHER_LIMIT_MAX)}).`),
+    field('Manager pay per hour', $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;' }, managerPayInput,
+      $('span', { style: 'font-size:var(--text-sm);color:var(--muted);' }, 'euros/hour'))),
+    $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, `Leave manager pay blank if it is not set. When set, a Tesco shift marked as manager adds this amount per hour on top of its shift rate (0 to ${fmt(MANAGER_PAY_MAX)}).`),
+    $('label', { style: 'display:flex;align-items:flex-start;gap:var(--space-2);font-size:var(--text-sm);color:var(--muted);cursor:pointer;' },
       managerDefaultInput, $('span', null, 'Manager pay on by default')),
-    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'When this is on, every new Tesco shift is marked as manager without ticking it.'),
+    $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'When this is on, every new Tesco shift is marked as manager without ticking it.'),
     errorEl,
   ));
   // Invalid input: show the reason beside the fields, then a short wobble on
@@ -7696,7 +7696,7 @@ function openSettings() {
     close();
   } }, 'Save');
   refreshRateUi();
-  modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
+  modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:18px;' },
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
     saveBtn,
   ));
@@ -7729,8 +7729,8 @@ function openVoucherEditor() {
   // The alert threshold, editable in the same box as the tally it qualifies.
   // Typed here first and read by the warning line, so the number the screen
   // quotes is the number on screen before it is saved.
-  const limitInput = $('input', { type: 'text', inputmode: 'decimal', value: String(voucherLimit()), 'aria-label': 'Alert threshold in euros', autocomplete: 'off', style: 'width:84px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:14px;text-align:center;padding:6px 8px;transition:border-color .15s;', onFocus: (e) => e.target.select(), onInput: () => refresh(), onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
-  const limitMsg = $('div', { style: 'font-size:12px;color:var(--negative);text-align:center;', hidden: true });
+  const limitInput = $('input', { type: 'text', inputmode: 'decimal', value: String(voucherLimit()), 'aria-label': 'Alert threshold in euros', autocomplete: 'off', style: 'width:84px;border:1px solid var(--line);border-radius:var(--radius-card);background:transparent;color:inherit;font-family:inherit;font-size:var(--text-md);text-align:center;padding:6px var(--space-2);transition:border-color .15s;', onFocus: (e) => e.target.select(), onInput: () => refresh(), onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
+  const limitMsg = $('div', { style: 'font-size:var(--text-xs);color:var(--negative);text-align:center;', hidden: true });
   // The threshold as TYPED, while the modal is open: a number below the minimum
   // or above the maximum is still the number on the screen, so the warning line
   // quotes what was typed rather than the saved figure it is only clamped to on
@@ -7740,9 +7740,9 @@ function openVoucherEditor() {
     const draft = Number(typed);
     return typed && Number.isFinite(draft) ? roundMoney(draft) : voucherLimit();
   };
-  const totalEl = $('span', { class: 'display-num', style: 'font-size:22px;', 'aria-live': 'polite' }, fmt(amount));
+  const totalEl = $('span', { class: 'display-num', style: 'font-size:var(--text-xl);', 'aria-live': 'polite' }, fmt(amount));
   const rowRefreshers = [];
-  const warnEl = $('div', { style: 'font-size:12px;color:var(--negative);text-align:center;', hidden: amount <= limitDraft() }, `You have ${fmt(amount)} of vouchers - that's above the ${fmt(limitDraft())} limit.`);
+  const warnEl = $('div', { style: 'font-size:var(--text-xs);color:var(--negative);text-align:center;', hidden: amount <= limitDraft() }, `You have ${fmt(amount)} of vouchers - that's above the ${fmt(limitDraft())} limit.`);
   const refresh = (before = null) => {
     amount = voucherTotalFromCounts(counts);
     totalEl.textContent = fmt(amount);
@@ -7755,7 +7755,7 @@ function openVoucherEditor() {
       toast(`Heads up: you now have ${fmt(amount)} of Tesco paper vouchers.`);
     }
   };
-  const stepBtn = (label, text, onClick) => $('button', { type: 'button', style: 'width:32px;height:32px;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer;font-size:15px;display:inline-flex;align-items:center;justify-content:center;', 'aria-label': label, onClick }, text);
+  const stepBtn = (label, text, onClick) => $('button', { type: 'button', style: 'width:32px;height:32px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;cursor:pointer;font-size:var(--text-base);display:inline-flex;align-items:center;justify-content:center;', 'aria-label': label, onClick }, text);
   const undoBar = $('div', { class: 'toast', role: 'status', style: 'margin:0 auto;display:none;' });
   const showUndo = (text, restore) => {
     if (undoTimer) clearTimeout(undoTimer);
@@ -7768,9 +7768,9 @@ function openVoucherEditor() {
     undoBar.style.display = 'flex';
     undoTimer = setTimeout(() => { undoBar.style.display = 'none'; undoTimer = null; }, 6000);
   };
-  const rowStyle = 'display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);';
-  const labelStyle = 'font-size:14px;font-weight:500;width:50px;';
-  const subStyle = 'font-size:12px;width:62px;text-align:right;';
+  const rowStyle = 'display:flex;align-items:center;justify-content:space-between;padding:var(--space-2) 0;border-bottom:1px solid var(--line);';
+  const labelStyle = 'font-size:var(--text-md);font-weight:500;width:50px;';
+  const subStyle = 'font-size:var(--text-xs);width:62px;text-align:right;';
   const swipeProps = (label) => ({ 'data-swipe-row': '', 'data-swipe-label': label });
   const deleteBtn = (label, onClick) => $('button', { type: 'button', 'data-swipe-action': '', 'data-swipe-label': 'Delete', 'data-swipe-tone': 'danger', 'aria-label': `Delete ${label} row`, style: 'display:none;', onClick }, 'Delete');
   const rows = VOUCHER_DENOMS.map(d => {
@@ -7810,7 +7810,7 @@ function openVoucherEditor() {
     return row;
   });
   // Custom row: minus/plus step by one euro; typing still edits it.
-  const customInput = $('input', { type: 'text', inputmode: 'decimal', value: counts.custom ? counts.custom.toFixed(2) : '', placeholder: '0.00', 'aria-label': 'Custom voucher amount in euros', autocomplete: 'off', style: 'width:74px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:14px;text-align:center;padding:5px 4px;transition:border-color .15s;', onFocus: (e) => e.target.select(), onInput: (e) => {
+  const customInput = $('input', { type: 'text', inputmode: 'decimal', value: counts.custom ? counts.custom.toFixed(2) : '', placeholder: '0.00', 'aria-label': 'Custom voucher amount in euros', autocomplete: 'off', style: 'width:74px;border:1px solid var(--line);border-radius:var(--radius-card);background:transparent;color:inherit;font-family:inherit;font-size:var(--text-md);text-align:center;padding:5px var(--space-1);transition:border-color .15s;', onFocus: (e) => e.target.select(), onInput: (e) => {
     const parsed = parseAmount(e.target.value);
     counts.custom = Number.isFinite(parsed) && parsed > 0 ? roundMoney(Math.min(parsed, MAX_ENTRY_AMOUNT)) : 0;
     refresh();
@@ -7849,7 +7849,7 @@ function openVoucherEditor() {
     }),
   );
   const presetRow = $('div', { style: 'display:flex;flex-direction:column;gap:6px;', role: 'group', 'aria-label': 'Quick-pick voucher combinations' },
-    $('span', { class: 'muted', style: 'font-size:12px;' }, 'Quick pick'),
+    $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'Quick pick'),
     $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;' },
       ...VOUCHER_PRESETS.map(p => {
         const combo = p.parts.join('+');
@@ -7864,34 +7864,34 @@ function openVoucherEditor() {
           refresh(before);
         } },
           $('span', null, `${p.cents}c`),
-          p.parts.length > 1 ? $('span', { style: 'font-size:12px;font-weight:500;letter-spacing:0;opacity:0.8;' }, combo) : null,
+          p.parts.length > 1 ? $('span', { style: 'font-size:var(--text-xs);font-weight:500;letter-spacing:0;opacity:0.8;' }, combo) : null,
         );
       }),
     ),
   );
 
-  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;' },
+  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-3);' },
     $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:26px;' }, 'Tesco paper vouchers'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
-  modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-bottom:12px;' },
-    $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' }, 'Total euro value of paper vouchers on hand. This is only a reminder - it never affects your balance.'),
+  modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-bottom:var(--space-3);' },
+    $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'Total euro value of paper vouchers on hand. This is only a reminder - it never affects your balance.'),
     presetRow,
     $('div', { style: 'display:flex;flex-direction:column;' }, ...rows, customRow),
-    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--line);' },
+    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding-top:var(--space-3);border-top:1px solid var(--line);' },
       $('span', { class: 'eyebrow' }, 'Total vouchers'),
       totalEl,
     ),
     undoBar,
     warnEl,
-    $('div', { style: 'display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px;' },
-      $('span', { style: 'font-size:12px;color:var(--muted);' }, 'Warn me above'),
+    $('div', { style: 'display:flex;align-items:center;justify-content:center;gap:var(--space-2);flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px;' },
+      $('span', { style: 'font-size:var(--text-xs);color:var(--muted);' }, 'Warn me above'),
       limitInput,
-      $('span', { style: 'font-size:12px;color:var(--muted);' }, 'euros'),
+      $('span', { style: 'font-size:var(--text-xs);color:var(--muted);' }, 'euros'),
     ),
     limitMsg,
   ));
-  modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
+  modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:18px;' },
     $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
       const rawCustom = customInput.value.trim();
@@ -8024,7 +8024,7 @@ async function openReceiptScan() {
 // surface). aria-label is an ADDRESSED IDENTITY in this app  restoreFocusedField
 // looks fields up by it and the harness probes by it  so each one is unique.
 function monthNav(label, onClick, disabled, ariaLabel = null) {
-  const node = $('button', { type: 'button', class: 'btn btn-ghost', disabled: disabled ? '' : null, style: 'height:28px;padding:0 12px;font-size:13px;line-height:16px;font-weight:500;border-radius:6px;', onClick }, label);
+  const node = $('button', { type: 'button', class: 'btn btn-ghost', disabled: disabled ? '' : null, style: 'height:28px;padding:0 var(--space-3);font-size:var(--text-sm);line-height:16px;font-weight:500;border-radius:var(--radius);', onClick }, label);
   if (ariaLabel) node.setAttribute('aria-label', ariaLabel);
   return node;
 }
@@ -8170,7 +8170,7 @@ function openEdit(id) {
   // Edit form (no delete button inside formView - we'll put it as a two-stage below)
   let formNode;
   const formContainer = $('div');
-  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;' },
+  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2);' },
     $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:26px;' }, 'Edit entry'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
@@ -8233,11 +8233,11 @@ function openEdit(id) {
     }
     close();
   } }, 'Confirm delete');
-  const deletePanel = $('div', { style: 'display:none;margin-top:24px;padding:20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--accent-soft);' },
-    $('p', { class: 'serif', style: 'font-size:17px;margin:0 0 12px;color:var(--negative);' }, 'Delete this entry? You can undo it with the Undo button.'),
-    $('div', { style: 'display:flex;gap:8px;justify-content:flex-end;' }, cancelDeleteBtn, confirmDeleteBtn),
+  const deletePanel = $('div', { style: 'display:none;margin-top:var(--space-6);padding:var(--space-5);border:1px solid var(--line);border-radius:var(--radius);background:var(--accent-soft);' },
+    $('p', { class: 'serif', style: 'font-size:17px;margin:0 0 var(--space-3);color:var(--negative);' }, 'Delete this entry? You can undo it with the Undo button.'),
+    $('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;' }, cancelDeleteBtn, confirmDeleteBtn),
   );
-  modal.appendChild($('div', { style: 'margin-top:24px;padding-top:24px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;' }, deleteStage1));
+  modal.appendChild($('div', { style: 'margin-top:var(--space-6);padding-top:var(--space-6);border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:var(--space-2);' }, deleteStage1));
 
   modal.appendChild(deletePanel);
 
@@ -8302,15 +8302,15 @@ function openLegEditor(leg) {
     $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;' },
       $('div', null,
         $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Edit slice'),
-        $('div', { class: 'muted', style: 'font-size:12px;' }, 'Adjust just this part of the split. Undoable.'),
+        $('div', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'Adjust just this part of the split. Undoable.'),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ),
-    $('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:12px;' },
+    $('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);' },
       $('div', null, $('label', { class: 'eyebrow', for: 'leg-method' }, 'Method'), Object.assign(sel, { id: 'leg-method' })),
       $('div', null, $('label', { class: 'eyebrow', for: 'leg-amount' }, isCredit ? 'Amount (in)' : 'Amount (out)'), Object.assign(amt, { id: 'leg-amount' })),
     ),
-    $('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:18px;' },
+    $('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:18px;' },
       $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
       $('button', { type: 'button', class: 'btn btn-primary', onClick: save }, 'Save'),
     ),
@@ -8345,11 +8345,11 @@ function openSplitEditor(legs) {
   const dateInput = $('input', { type: 'date', value: legs[0].date, 'aria-label': 'Date', style: 'width:100%;' });
   wireFlatpickr(dateInput, { defaultDate: legs[0].date });
 
-  const totalEl = $('span', { class: 'display-num', style: 'font-size:22px;' }, '');
+  const totalEl = $('span', { class: 'display-num', style: 'font-size:var(--text-xl);' }, '');
   // Same flag the single-entry edit sheet carries, applied to every leg: the
   // row used to hold the only control for it, and a group's legs move together.
   const budgetInput = $('input', { type: 'checkbox', checked: legs.every(l => l.budgetExcluded === true), 'aria-label': 'Exclude this split payment from budget calculations' });
-  const listWrap = $('div', { style: 'margin-top:10px;display:flex;flex-direction:column;gap:8px;' });
+  const listWrap = $('div', { style: 'margin-top:10px;display:flex;flex-direction:column;gap:var(--space-2);' });
   function updateTotal() {
     let t = 0;
     for (const r of rows) { const a = parseAmount(r.amount); if (Number.isFinite(a) && a > 0) t += a; }
@@ -8364,8 +8364,8 @@ function openSplitEditor(legs) {
       appendMethodOptions(sel, methodPickerIds(r.method), r.method);
       sel.value = r.method;
       const amt = $('input', { type: 'text', inputmode: 'decimal', value: r.amount, 'aria-label': `Slice amount ${i + 1}`, autocomplete: 'off', style: 'width:110px;text-align:right;', oninput: (ev) => { r.amount = ev.target.value; updateTotal(); } });
-      const rm = $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 9px;font-size:12px;', 'aria-label': `Remove slice ${i + 1}`, onClick: () => { if (rows.length <= 1) return; rows = rows.filter(x => x !== r); redraw(); updateTotal(); } }, 'Remove');
-      listWrap.appendChild($('div', { class: 'split-leg', style: 'display:flex;align-items:center;gap:8px;min-width:0;' }, sel, amt, rows.length > 1 ? rm : null));
+      const rm = $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px 9px;font-size:var(--text-xs);', 'aria-label': `Remove slice ${i + 1}`, onClick: () => { if (rows.length <= 1) return; rows = rows.filter(x => x !== r); redraw(); updateTotal(); } }, 'Remove');
+      listWrap.appendChild($('div', { class: 'split-leg', style: 'display:flex;align-items:center;gap:var(--space-2);min-width:0;' }, sel, amt, rows.length > 1 ? rm : null));
     });
   }
   redraw();
@@ -8374,20 +8374,20 @@ function openSplitEditor(legs) {
     $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;' },
       $('div', null,
         $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:24px;margin:0;' }, isCredit ? 'Split income' : 'Split payment'),
-        $('div', { class: 'muted', style: 'font-size:12px;' }, 'Pay across several methods at once. Undoable.'),
+        $('div', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'Pay across several methods at once. Undoable.'),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ),
-    $('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:12px;' },
+    $('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);' },
       $('div', null, $('label', { class: 'eyebrow', for: 'fs-details' }, 'Description'), Object.assign(detailsInput, { id: 'fs-details' })),
       $('div', null, $('label', { class: 'eyebrow', for: 'fs-date' }, 'Date'), Object.assign(dateInput, { id: 'fs-date' })),
     ),
-    $('label', { class: 'eyebrow', style: 'display:block;margin-top:16px;' }, 'Split'),
+    $('label', { class: 'eyebrow', style: 'display:block;margin-top:var(--space-4);' }, 'Split'),
     listWrap,
-    $('div', null, $('button', { type: 'button', class: 'btn btn-ghost', style: 'font-size:12px;', onClick: () => { rows.push({ method: rows.some(r => r.method === 'AIB') ? 'Cash' : 'AIB', amount: '' }); redraw(); } }, '+ Add slice')),
-    $('label', { style: 'display:flex;align-items:center;gap:9px;font-size:13px;margin-top:14px;cursor:pointer;color:var(--muted);' }, budgetInput, $('span', null, 'Exclude this payment from budget calculations')),
-    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);' }, $('span', { class: 'eyebrow' }, 'Total'), totalEl),
-    $('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:16px;' },
+    $('div', null, $('button', { type: 'button', class: 'btn btn-ghost', style: 'font-size:var(--text-xs);', onClick: () => { rows.push({ method: rows.some(r => r.method === 'AIB') ? 'Cash' : 'AIB', amount: '' }); redraw(); } }, '+ Add slice')),
+    $('label', { style: 'display:flex;align-items:center;gap:9px;font-size:var(--text-sm);margin-top:14px;cursor:pointer;color:var(--muted);' }, budgetInput, $('span', null, 'Exclude this payment from budget calculations')),
+    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:var(--space-3);border-top:1px solid var(--line);' }, $('span', { class: 'eyebrow' }, 'Total'), totalEl),
+    $('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:var(--space-4);' },
       $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
       $('button', { type: 'button', class: 'btn btn-primary', onClick: save }, 'Save changes'),
     ),
@@ -8451,11 +8451,11 @@ function openSplitEditor(legs) {
     toast('Split payment deleted.');
     close();
   } }, 'Confirm delete');
-  const delPanel = $('div', { style: 'display:none;margin-top:24px;padding:20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--accent-soft);' },
-    $('p', { class: 'serif', style: 'font-size:16px;margin:0 0 12px;color:var(--negative);' }, 'Delete this split payment? You can undo it.'),
-    $('div', { style: 'display:flex;gap:8px;justify-content:flex-end;' }, cancelDel, confirmDel),
+  const delPanel = $('div', { style: 'display:none;margin-top:var(--space-6);padding:var(--space-5);border:1px solid var(--line);border-radius:var(--radius);background:var(--accent-soft);' },
+    $('p', { class: 'serif', style: 'font-size:16px;margin:0 0 var(--space-3);color:var(--negative);' }, 'Delete this split payment? You can undo it.'),
+    $('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;' }, cancelDel, confirmDel),
   );
-  modal.appendChild($('div', { style: 'margin-top:24px;padding-top:24px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;' }, delStage1));
+  modal.appendChild($('div', { style: 'margin-top:var(--space-6);padding-top:var(--space-6);border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:var(--space-2);' }, delStage1));
   modal.appendChild(delPanel);
 
   updateTotal();
@@ -8495,21 +8495,21 @@ function openSyncSettings() {
     const s = getSyncSettings();
     const status = syncStatus();
 
-    modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;' },
-      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:28px;' }, 'Sync'),
+    modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2);' },
+      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:var(--text-2xl);' }, 'Sync'),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
     ));
 
-    modal.appendChild($('p', { class: 'serif', style: 'color:var(--ink);margin:0 0 8px;font-size:17px;' },
+    modal.appendChild($('p', { class: 'serif', style: 'color:var(--ink);margin:0 0 var(--space-2);font-size:17px;' },
       s.enabled
         ? (s.lastError ? 'Connection issue.' : status.label + '.')
         : 'Sync is off. Paste your password and save.',
     ));
     if (s.lastError) {
-      modal.appendChild($('p', { style: 'font-size:13px;color:var(--negative);margin:0 0 18px;font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;' }, 'Last error: ', s.lastError));
+      modal.appendChild($('p', { style: 'font-size:var(--text-sm);color:var(--negative);margin:0 0 18px;font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;' }, 'Last error: ', s.lastError));
     }
     // The merge rule, said where a person setting sync up will read it.
-    modal.appendChild($('p', { class: 'muted', style: 'font-size:12px;line-height:1.45;margin:0 0 18px;' },
+    modal.appendChild($('p', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.45;margin:0 0 18px;' },
       'Settings merge field by field, and the newest edit wins. Coin counts merge like any other setting.'));
 
     // Endpoint + password form
@@ -8559,7 +8559,7 @@ function openSyncSettings() {
       }
     } }, saveBtnLabel);
 
-    modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:24px;margin-top:18px;margin-bottom:20px;' },
+    modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:var(--space-6);margin-top:18px;margin-bottom:var(--space-5);' },
       $('div', null,
         $('label', { class: 'eyebrow', for: 'sync-endpoint' }, 'Endpoint'),
         Object.assign(endpointInput, { id: 'sync-endpoint' }),
@@ -8610,15 +8610,15 @@ function openSyncSettings() {
         renderBody();
       } }, pushLabel);
 
-      modal.appendChild($('div', { style: 'display:flex;gap:8px;justify-content:flex-end;padding-top:18px;border-top:1px solid var(--line);' }, pullBtn, pushBtn));
+      modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;padding-top:18px;border-top:1px solid var(--line);' }, pullBtn, pushBtn));
 
       if (s.lastSyncAt) {
-        modal.appendChild($('p', { class: 'serif', style: 'color:var(--muted);font-size:15px;margin-top:14px;' },
+        modal.appendChild($('p', { class: 'serif', style: 'color:var(--muted);font-size:var(--text-base);margin-top:14px;' },
           `Last sync ${relativeTime(s.lastSyncAt)}.`,
         ));
       }
       if (s.repoLabel) {
-        modal.appendChild($('p', { class: 'muted', style: 'font-size:12px;margin-top:4px;font-family:"IBM Plex Mono",Menlo,monospace;' }, 'Repo: ', s.repoLabel));
+        modal.appendChild($('p', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:var(--space-1);font-family:"IBM Plex Mono",Menlo,monospace;' }, 'Repo: ', s.repoLabel));
       }
 
       // One-tap onboarding for other devices: a link that configures sync
@@ -8626,8 +8626,8 @@ function openSyncSettings() {
       // setup token minted on demand by the Worker  never the raw
       // password  so nothing secret sits in the address bar or access logs.
       if (s.password) {
-        const linkInput = $('input', { type: 'text', readonly: true, value: '', placeholder: 'Tap Copy to generate a link', 'aria-label': 'Sync setup link', style: 'font-size:12px;font-family:"IBM Plex Mono",Menlo,monospace;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius);width:100%;min-width:0;color:var(--muted);background:var(--bg-deep);' });
-        const copyBtn = $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 10px;font-size:12px;flex-shrink:0;', onClick: async () => {
+        const linkInput = $('input', { type: 'text', readonly: true, value: '', placeholder: 'Tap Copy to generate a link', 'aria-label': 'Sync setup link', style: 'font-size:var(--text-xs);font-family:"IBM Plex Mono",Menlo,monospace;padding:var(--space-2) 10px;border:1px solid var(--line);border-radius:var(--radius);width:100%;min-width:0;color:var(--muted);background:var(--bg-deep);' });
+        const copyBtn = $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 10px;font-size:var(--text-xs);flex-shrink:0;', onClick: async () => {
           if (copyBtn.disabled) return;
           copyBtn.disabled = true;
           const originalLabel = copyBtn.textContent;
@@ -8666,15 +8666,15 @@ function openSyncSettings() {
             ? 'Setup link copied - open it on your other device. It works once and expires after 30 days.'
             : 'Copy the link above to use on your other device.');
         } }, 'Copy');
-        modal.appendChild($('div', { style: 'margin-top:24px;padding-top:18px;border-top:1px solid var(--line);' },
+        modal.appendChild($('div', { style: 'margin-top:var(--space-6);padding-top:18px;border-top:1px solid var(--line);' },
           $('div', { class: 'eyebrow' }, 'Add another device'),
-          $('p', { class: 'muted', style: 'font-size:12px;margin:6px 0 10px;' }, 'Open this link on your other device and sync starts automatically - no password to type. Each link works once, so generate a fresh one per device. Anyone with an unused link can read and write your synced data, so keep it private. Links expire after 30 days.'),
-          $('div', { style: 'display:flex;gap:8px;align-items:center;' }, linkInput, copyBtn),
+          $('p', { class: 'muted', style: 'font-size:var(--text-xs);margin:6px 0 10px;' }, 'Open this link on your other device and sync starts automatically - no password to type. Each link works once, so generate a fresh one per device. Anyone with an unused link can read and write your synced data, so keep it private. Links expire after 30 days.'),
+          $('div', { style: 'display:flex;gap:var(--space-2);align-items:center;' }, linkInput, copyBtn),
         ));
       }
 
-      modal.appendChild($('div', { style: 'margin-top:24px;padding-top:18px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;' },
-        $('span', { class: 'muted', style: 'font-size:12px;font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;' }, 'Disconnect to wipe sync settings from this device.'),
+      modal.appendChild($('div', { style: 'margin-top:var(--space-6);padding-top:18px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;' },
+        $('span', { class: 'muted', style: 'font-size:var(--text-xs);font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;' }, 'Disconnect to wipe sync settings from this device.'),
         $('button', { type: 'button', class: 'btn btn-danger', onClick: () => {
           // Stop queued automatic pushes before removing credentials. A pending
           // timer must not revive a disconnected sync if the user reconnects
@@ -8709,32 +8709,32 @@ function openSyncSettings() {
 function getStartedCard() {
   const hasRecurring = Array.isArray(state.settings.recurring) && state.settings.recurring.length > 0;
   const step = (index, text, hint, action) => $('div', {
-    style: 'display:flex;align-items:center;gap:12px;padding:12px 0;',
+    style: 'display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) 0;',
   },
     $('span', {
       'aria-hidden': 'true',
-      style: `width:22px;height:22px;flex-shrink:0;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border:1px solid var(--line);color:var(--muted);`,
+      style: `width:22px;height:22px;flex-shrink:0;border-radius:var(--radius-pill);display:inline-flex;align-items:center;justify-content:center;font-size:var(--text-xs);font-weight:600;border:1px solid var(--line);color:var(--muted);`,
     }, String(index)),
     $('div', { style: 'flex:1;min-width:0;' },
-      $('div', { style: 'font-size:13px;font-weight:600;' }, text),
-      $('div', { class: 'muted', style: 'font-size:12px;margin-top:4px;' }, hint),
+      $('div', { style: 'font-size:var(--text-sm);font-weight:600;' }, text),
+      $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:var(--space-1);' }, hint),
     ),
     action || null,
   );
-  return $('div', { class: 'card financial-pulse', style: 'padding:clamp(20px, 3vw, 28px) clamp(18px, 3vw, 24px);' },
+  return $('div', { class: 'card financial-pulse', style: 'padding:clamp(var(--space-5), 3vw, 28px) clamp(18px, 3vw, var(--space-6));' },
     $('div', { class: 'pulse-heading' },
       $('div', null,
-        $('div', { style: 'display:flex;align-items:baseline;gap:8px;' },
+        $('div', { style: 'display:flex;align-items:baseline;gap:var(--space-2);' },
           $('span', { class: 'serif', style: `font-size:${isNarrow() ? '24px' : '28px'};line-height:1.1;color:var(--muted);` }, 'Getting started'),
         ),
-        $('div', { class: 'muted', style: 'font-size:13px;margin-top:4px;' }, 'Three things to get started.'),
+        $('div', { class: 'muted', style: 'font-size:var(--text-sm);margin-top:var(--space-1);' }, 'Three things to get started.'),
       ),
     ),
     step(1, 'Add your first entry', 'Use the + New entry button at the top of this page.'),
     step(2, 'Set your main balance', 'What is actually in the account today.',
-      $('a', { href: '#balances', class: 'btn btn-ghost', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;' }, 'Set balance')),
+      $('a', { href: '#balances', class: 'btn btn-ghost', style: 'padding:7px 14px;font-size:var(--text-xs);flex-shrink:0;' }, 'Set balance')),
     step(3, 'Add a recurring bill', hasRecurring ? 'Rent and subscriptions are on the list.' : 'Rent, subscriptions - the charges that arrive on schedule.',
-      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:7px 14px;font-size:12px;flex-shrink:0;', onClick: () => openRecurringManager() }, hasRecurring ? 'Edit' : 'Add a bill')),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:7px 14px;font-size:var(--text-xs);flex-shrink:0;', onClick: () => openRecurringManager() }, hasRecurring ? 'Edit' : 'Add a bill')),
   );
 }
 
@@ -8811,15 +8811,15 @@ function dashboardPulse(key, expenseSum, runningBalance) {
       'Hours and gross pay from rota shifts in this Sunday-to-Saturday pay week.');
   }
 
-  return $('div', { class: 'card financial-pulse', style: 'padding:clamp(20px, 3vw, 28px) clamp(18px, 3vw, 24px);' },
+  return $('div', { class: 'card financial-pulse', style: 'padding:clamp(var(--space-5), 3vw, 28px) clamp(18px, 3vw, var(--space-6));' },
     $('div', { class: 'pulse-heading' },
       $('div', null,
         $('div', { class: 'card-title' }, 'Pulse'),
-        $('div', { style: 'display:flex;align-items:baseline;gap:8px;margin-top:6px;' },
+        $('div', { style: 'display:flex;align-items:baseline;gap:var(--space-2);margin-top:6px;' },
           $('span', { class: 'serif countup', 'data-countup-key': 'pulse-headline', style: `font-size:${isNarrow() ? '24px' : '28px'};line-height:1.1;color:${tone};` }, headline),
-          $('span', { class: 'muted', style: 'font-size:13px;' }, caption),
+          $('span', { class: 'muted', style: 'font-size:var(--text-sm);' }, caption),
         ),
-        $('div', { class: 'muted', style: 'font-size:13px;margin-top:4px;' }, message),
+        $('div', { class: 'muted', style: 'font-size:var(--text-sm);margin-top:var(--space-1);' }, message),
       ),
       $('span', { class: 'pulse-status', style: `color:${tone};border-color:${tone};` }, status),
     ),
@@ -8841,14 +8841,14 @@ function dashboardPulse(key, expenseSum, runningBalance) {
       })(), null, 'This month projected at your current pace, as a share of your budget.') : null,
       tescoWeek,
     ),
-    $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:18px;font-size:12px;color:var(--muted);' },
+    $('div', { style: 'display:flex;flex-wrap:wrap;gap:6px var(--space-5);margin-top:18px;font-size:var(--text-xs);color:var(--muted);' },
       $('span', null, 'Today ', $('span', { style: 'color:var(--ink);' }, todaySummary)),
       $('span', null, 'Next due ', $('span', { style: 'color:var(--ink);' }, next ? `${next.rec.details}${daysUntil(next.date) === 0 ? ' today' : ` in ${daysUntil(next.date)}d`}` : '-')),
     ),
     comparison.proratedPrevious > 0 ? $('div', { class: 'pulse-footnote muted' },
       `${comparison.difference <= 0 ? 'Down' : 'Up'} ${fmt(Math.abs(comparison.difference))} vs ${monthLabel(comparison.previousKey)} to date.`,
     ) : null,
-    $('a', { href: '#insights', class: 'btn-link', style: 'margin-top:14px;font-size:13px;' }, 'See details'),
+    $('a', { href: '#insights', class: 'btn-link', style: 'margin-top:14px;font-size:var(--text-sm);' }, 'See details'),
   );
 }
 
@@ -8944,7 +8944,7 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
 
   const detailStat = (label, value, tone, note) => $('div', { class: 'budget-detail-stat' },
     $('div', { class: 'eyebrow' }, label),
-    $('div', { class: 'display-num', style: `font-size:16px;margin-top:4px;${tone ? `color:${tone};` : ''}` }, value),
+    $('div', { class: 'display-num', style: `font-size:16px;margin-top:var(--space-1);${tone ? `color:${tone};` : ''}` }, value),
     note ? $('div', { class: 'stat-note' }, note) : null,
   );
 
@@ -8976,7 +8976,7 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
     $('div', { class: 'row between', style: 'align-items:flex-start;margin-bottom:2px;' },
       $('div', null,
         $('h2', { class: 'serif', style: 'font-size:26px;margin:0;' }, `${monthLabel(key)} budget`),
-        $('div', { class: 'muted', style: 'font-size:13px;margin-top:4px;' }, `${fmt(spent)} spent of ${fmt(budget)}`),
+        $('div', { class: 'muted', style: 'font-size:var(--text-sm);margin-top:var(--space-1);' }, `${fmt(spent)} spent of ${fmt(budget)}`),
       ),
       $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close budget details' }, 'Close'),
     ),
@@ -9003,7 +9003,7 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
     ),
     $('div', { class: 'budget-cat-heading' },
       $('span', { class: 'card-title-sm' }, 'By category'),
-      $('span', { class: 'muted', style: 'font-size:12px;' }, `${cats.length} categor${cats.length === 1 ? 'y' : 'ies'}`),
+      $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, `${cats.length} categor${cats.length === 1 ? 'y' : 'ies'}`),
     ),
     cats.length
       ? $('div', { class: 'budget-cat-list' }, ...catRows)
@@ -9120,7 +9120,7 @@ function openNotifications() {
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
 
-  const sub = $('div', { class: 'muted', style: 'font-size:12px;margin-top:4px;line-height:1.45;' });
+  const sub = $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:var(--space-1);line-height:1.45;' });
   const list = $('div', { class: 'notif-list' });
   // Clear all is offered only while there is something to clear - a control
   // that would do nothing is a control that has to be reasoned about.
@@ -9177,12 +9177,12 @@ function openNotifications() {
   }
 
   modal.append(
-    $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px;' },
+    $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);margin-bottom:6px;' },
       $('div', null,
         $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:24px;margin:0;' }, 'Notifications'),
         sub,
       ),
-      $('div', { style: 'display:flex;gap:12px;flex-shrink:0;' },
+      $('div', { style: 'display:flex;gap:var(--space-3);flex-shrink:0;' },
         clearAll,
         $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
       ),
@@ -9422,12 +9422,12 @@ function flushRender() {
       shadow: 'rgba(0,0,0,0.08)',
     };
     mount.innerHTML =
-      '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:32px;background:' + c.bg + ';font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;z-index:9999;">' +
-        '<div style="max-width:560px;padding:32px 36px;border:1px solid ' + c.line + ';border-radius:16px;background:' + c.card + ';line-height:1.55;font-size:14px;box-shadow:0 8px 32px ' + c.shadow + ';">' +
-          '<div style="font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;font-size:22px;color:' + c.ink + ';">cents.</div>' +
-          '<h1 style="font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;font-weight:600;font-size:28px;margin:4px 0 8px;">This screen could not be drawn.</h1>' +
-          '<p style="margin:12px 0 0;">Your entries are safe on this device. Reload the page to try again.</p>' +
-          '<ol style="padding-left:22px;margin:12px 0 0;"><li>Reload the page.</li><li>If it happens again, open the menu and choose <strong>Data</strong> &rarr; <strong>Export data</strong> to keep a copy.</li></ol>' +
+      '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:var(--space-7);background:' + c.bg + ';font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;z-index:9999;">' +
+        '<div style="max-width:560px;padding:var(--space-7) 36px;border:1px solid ' + c.line + ';border-radius:16px;background:' + c.card + ';line-height:1.55;font-size:var(--text-md);box-shadow:0 8px 32px ' + c.shadow + ';">' +
+          '<div style="font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;font-size:var(--text-xl);color:' + c.ink + ';">cents.</div>' +
+          '<h1 style="font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;font-weight:600;font-size:var(--text-2xl);margin:var(--space-1) 0 var(--space-2);">This screen could not be drawn.</h1>' +
+          '<p style="margin:var(--space-3) 0 0;">Your entries are safe on this device. Reload the page to try again.</p>' +
+          '<ol style="padding-left:22px;margin:var(--space-3) 0 0;"><li>Reload the page.</li><li>If it happens again, open the menu and choose <strong>Data</strong> &rarr; <strong>Export data</strong> to keep a copy.</li></ol>' +
         '</div>' +
       '</div>';
     console.error('Render crashed:', e);
@@ -9631,9 +9631,9 @@ function _render() {
     screen.focus({ preventScroll: true });
   }
 
-  main.appendChild($('footer', { style: 'max-width:var(--shell-max,980px);margin:0 auto;padding:40px 28px calc(96px + env(safe-area-inset-bottom, 0px));color:var(--muted);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;' },
+  main.appendChild($('footer', { style: 'max-width:var(--shell-max,980px);margin:0 auto;padding:40px 28px calc(96px + env(safe-area-inset-bottom, 0px));color:var(--muted);font-size:var(--text-xs);display:flex;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3);' },
     $('span', null, String(state.entries.length), ` entr${state.entries.length === 1 ? 'y' : 'ies'} `, getSyncSettings().enabled ? 'cloud-synced' : 'stored locally'),
-    $('span', { style: 'display:flex;justify-content:flex-end;flex-wrap:wrap;gap:0 8px;align-items:center;' },
+    $('span', { style: 'display:flex;justify-content:flex-end;flex-wrap:wrap;gap:0 var(--space-2);align-items:center;' },
       $('button', { type: 'button', class: 'footer-action', onClick: () => {
         const startY = window.scrollY;
         if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -9786,7 +9786,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const now = Date.now();
       if (now - updateToastShownAt > 15000) {
         updateToastShownAt = now;
-        toast($('span', { style: 'display:inline-flex;align-items:center;gap:8px;' }, iconSpan('cloud', 'sm'), 'Update ready - refresh to get the latest version.'));
+        toast($('span', { style: 'display:inline-flex;align-items:center;gap:var(--space-2);' }, iconSpan('cloud', 'sm'), 'Update ready - refresh to get the latest version.'));
       }
     } catch (e) {}
   }
