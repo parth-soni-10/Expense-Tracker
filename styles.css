@@ -140,6 +140,24 @@
   font-display: swap;
   src: url('fonts/ibm-plex-mono-500-latin.woff2') format('woff2');
 }
+/* A metric-matched stand-in for IBM Plex Mono, used until the woff2 arrives.
+   Without it a mono figure falls through to the generic monospace face, which
+   measures ~4px narrower on a 15px value. On a 412px phone the dashboard's
+   context row (Balance / Cash / Vouchers) then fits on one line before the
+   font lands and wraps to two lines after it, moving the hero and cards down
+   42px and measuring CLS 0.194 on the mobile Lighthouse run. These mono faces
+   share IBM Plex Mono's 0.6em advance width, and the overrides match its
+   measured vertical metrics (1.03em ascent / 0.28em descent at 100px). */
+@font-face {
+  font-family: 'IBM Plex Mono Fallback';
+  font-style: normal;
+  font-weight: 400 500;
+  src: local('DejaVu Sans Mono'), local('Liberation Mono'), local('Menlo'), local('Roboto Mono'), local('Consolas'), local('Courier New');
+  size-adjust: 100%;
+  ascent-override: 103%;
+  descent-override: 28%;
+  line-gap-override: 0%;
+}
 :root {
   /* Filter controls - 28px height, 13/16px medium, 6px radius */
   --filter-h: 28px;
@@ -278,7 +296,7 @@ button { font-family: inherit; cursor: pointer; }
 .dashboard-total { font-variant-numeric: tabular-nums; }
 /* Metrics - IBM Plex Mono 18/24 medium, -0.1px tracking (the ledger face) */
 .display-num {
-  font-family: 'IBM Plex Mono', 'Space Grotesk', monospace;
+  font-family: 'IBM Plex Mono', 'IBM Plex Mono Fallback', 'Space Grotesk', monospace;
   font-feature-settings: 'tnum';
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.1px;
@@ -286,7 +304,7 @@ button { font-family: inherit; cursor: pointer; }
   font-size: var(--text-lg);
   line-height: 24px;
 }
-.tnum { font-variant-numeric: tabular-nums; font-family: 'IBM Plex Mono', 'Space Grotesk', monospace; font-weight: 500; letter-spacing: -0.1px; }
+.tnum { font-variant-numeric: tabular-nums; font-family: 'IBM Plex Mono', 'IBM Plex Mono Fallback', 'Space Grotesk', monospace; font-weight: 500; letter-spacing: -0.1px; }
 
 /* Live counters, dates and table-like figures share the same steady digit
    width as .display-num/.tnum, so nothing beside them shifts when a value
@@ -1847,7 +1865,7 @@ body[data-dashboard] .dash-recent-table .tl-meta {
   transition: opacity var(--dur-base);
   z-index: 10;
   box-shadow: var(--shadow-md);
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: 'IBM Plex Mono', 'IBM Plex Mono Fallback', monospace;
   font-feature-settings: 'tnum';
 }
 .heat-cell-wrap:hover .heat-tip { opacity: 1; }
