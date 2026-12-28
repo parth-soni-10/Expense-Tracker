@@ -24,8 +24,15 @@ export const SETTINGS_FIELDS = Object.freeze({
   monthlyBudget: Object.freeze({ default: 1100, seed: true }),
   currency: Object.freeze({ default: '€', seed: true }),
   // Hourly base pay used for the Tesco holiday Income KPI. 0 means "not set"
-  // and shows a prompt in Settings instead of a made-up figure.
+  // and shows a prompt in Settings instead of a made-up figure. It mirrors the
+  // rate in force today for older readers; every calculation reads the dated
+  // list below through basePayOn().
   basePay: Object.freeze({ default: 0, seed: true }),
+  // The ONE base-pay model: a small append-only list of dated rates,
+  // [{ from: 'YYYY-MM-DD', rate: 14.44 }, ...]. basePayOn(date) answers the
+  // rate in force on a shift's date for every income figure. The current rate
+  // is one entry; next year's rate is simply the next entry.
+  basePayRates: Object.freeze({ default: () => [], seed: true }),
   // Extra pay per hour on top of the shift's rate when a shift is a manager
   // shift. 0 means "not set" and adds nothing.
   managerPayPerHour: Object.freeze({ default: 0, seed: true }),

@@ -19,6 +19,10 @@ import { DEVICE_KEYS } from './device-keys.js';
 // The one CSV field rule in the app. tesco.js writes and reads the workbook
 // with the same one, so a note that is guarded here is guarded there too.
 import { csvDocument, csvRows, csvDate, csvUnquote, isRealDate, CSV_BOM } from './csv.js';
+// The dated base-pay list has one normalizer (tesco-pay.js); reusing it here
+// keeps a saved list and a loaded list in the same shape. tesco-pay.js imports
+// only csv.js, so this adds no cycle and no new boot module.
+import { normalizeBasePayRates, BASE_PAY_EPOCH } from './tesco-pay.js';
 
 const PROFILE_KEYS = Object.freeze({
   state: 'expense-tracker:v1',
@@ -613,6 +617,19 @@ function normalizeVoucherLimit(raw) {
   return clamped;
 }
 
+/** The dated base pay list: real dates, usable rates, one entry per date,
+ *  oldest first. A document from before dated base pay carries one scalar
+ *  (settings.basePay, e.g. 14.44); it becomes the opening entry so every old
+ *  shift is still priced and the Settings field shows the same figure. */
+function normalizeBasePayRatesSetting(raw, basePayRaw) {
+  let list = normalizeBasePayRates(raw);
+  const scalar = Number(basePayRaw);
+  if (!list.length && Number.isFinite(scalar) && scalar > 0 && scalar <= MAX_ENTRY_AMOUNT) {
+    list = [{ from: BASE_PAY_EPOCH, rate: roundMoney(scalar) }];
+  }
+  return list;
+}
+
 /** Tesco paper vouchers: the euro amount on hand, 0..1M with 2dp. */
 function normalizeVoucherAmount(raw) {
   const n = Math.round(Number(raw) * 100) / 100;
@@ -771,6 +788,12 @@ function normalizeTesco(raw) {
       // override must keep paying what it paid (see applyShiftEdit).
       const rate = tescoStated(s.rate, 100000);
       const bankPay = tescoStated(s.bankPay, 100000);
+      // The dated base pay stamped on the shift when it was saved, and the pay
+      // snapshot written when it passed the two-week cutoff (see tesco-pay.js's
+      // lockDueShifts): both are money figures, kept so a later rate-list or
+      // rule change cannot reprice an old shift.
+      const baseRate = tescoStated(s.baseRate, 100000);
+      const lockedGross = tescoStated(s.lockedGross, 100000);
       if (out.shifts.length >= TESCO_MAX_SHIFTS) { droppedShifts += 1; continue; }
       seen.add(id);
       out.shifts.push({
@@ -784,6 +807,10 @@ function normalizeTesco(raw) {
         ...(gross === undefined ? {} : { gross }),
         ...(rate === undefined ? {} : { rate }),
         ...(bankPay === undefined ? {} : { bankPay }),
+        ...(baseRate === undefined ? {} : { baseRate }),
+        ...(lockedGross === undefined ? {} : { lockedGross }),
+        ...(isRealDate(String(s.lockedAt || '')) ? { lockedAt: s.lockedAt } : {}),
+        ...(typeof s.payNote === 'string' && s.payNote ? { payNote: s.payNote.slice(0, 120) } : {}),
         note: typeof s.note === 'string' ? s.note.slice(0, 120) : '',
         special: !!s.special,
         // A manager shift gets manager pay per hour added on top of its base.
@@ -912,6 +939,7 @@ export function validateState(s) {
     basePay: Number.isFinite(+safeSettings.basePay) && +safeSettings.basePay >= 0
       ? Math.min(Math.round(+safeSettings.basePay * 100) / 100, MAX_ENTRY_AMOUNT)
       : SEED_SETTINGS.basePay,
+    basePayRates: normalizeBasePayRatesSetting(safeSettings.basePayRates, safeSettings.basePay),
     managerPayPerHour: Number.isFinite(+safeSettings.managerPayPerHour) && +safeSettings.managerPayPerHour >= 0
       ? Math.min(Math.round(+safeSettings.managerPayPerHour * 100) / 100, MANAGER_PAY_MAX)
       : SEED_SETTINGS.managerPayPerHour,

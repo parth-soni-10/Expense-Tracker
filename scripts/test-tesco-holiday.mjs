@@ -329,8 +329,8 @@ ok('the default document has no balance to accrue from', HOLIDAY_DEFAULT, { anch
   okTrue('the Tesco screen appends the holiday card', /screen\.appendChild\(buildHolidayCard\(\)\);/.test(tesco));
   okTrue('the holiday card shows a second Income KPI beside the hours',
     /class: 'tesco-holiday-kpis'/.test(tesco) && /'Income'/.test(tesco) && /holidayIncome\(b\.outstanding, pay\)/.test(tesco));
-  okTrue('the Income KPI reads currency and base pay from settings, not constants',
-    /settings\.currency/.test(tesco) && /settings\.basePay/.test(tesco)
+  okTrue('the Income KPI reads currency and the dated base pay through the one helper, not constants',
+    /settings\.currency/.test(tesco) && /basePayOn\(incomeDate, settings\)/.test(tesco)
     && !/basePay\s*[:=]\s*\d/.test(tesco));
   okTrue('no base pay shows a clear prompt that opens Settings',
     /incomeValueEl\.textContent = 'Not set'/.test(tesco) && /ctx\.openSettings\(\)/.test(tesco)

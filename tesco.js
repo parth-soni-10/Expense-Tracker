@@ -37,7 +37,7 @@ import { csvCell, csvUnquote, csvDocument, csvRows, csvDate } from './csv.js';
 // the screen) be fetched on first visit instead of on
 // boot.
 import {
-  TESCO_RATE_DEFAULTS, PAY_LAG_DAYS, tescoRatesFor,
+  TESCO_RATE_DEFAULTS, PAY_LAG_DAYS, tescoRatesFor, basePayOn, isPayLocked, PAY_LOCK_DAYS,
   r2, pad2, isoLocal, todayIso, parseHM, fmtHM, isoToUtcMidnight, dateOk, MAX_SHIFT_HOURS,
   isOvernight, statedHours, statedRate, shiftPay, simulateTax,
   weekStartOf, payDateOf, weekNumberOf, payslipWeekNumberOf,
@@ -385,7 +385,7 @@ function workbookToCsv(sheets) {
 // drift and the rules are testable. Both keep a row's own hours and pay (see
 // shiftPay), and neither drops a row that has no clock times - the sheet books
 // a week off that way, and dropping it also lost the week's bank pay.
-export function storedShift(s, id, at) {
+export function storedShift(s, id, at, rates) {
   if (!dateOk(s.date)) return null;
   const start = parseHM(s.start), end = parseHM(s.end);
   const hours = statedHours(s.hours);
@@ -395,6 +395,10 @@ export function storedShift(s, id, at) {
   if (start != null && end != null && hours != null && hours > MAX_SHIFT_HOURS) return null;
   const money = v => (v == null || !Number.isFinite(Number(v)) ? null : r2(v));
   const gross = money(s.gross), bankPay = money(s.bankPay), rate = statedRate(s.rate);
+  // Stamp the base pay in force on the shift's date when the row is saved. The
+  // row then keeps that rate whatever later edits the rate list gets - even
+  // before the two-week lock (see tesco-pay.js basePayOn / lockDueShifts).
+  const stampedRate = rates ? basePayOn(s.date, rates) : 0;
   return {
     id, date: s.date,
     start: start == null ? '' : fmtHM(start),
@@ -403,6 +407,7 @@ export function storedShift(s, id, at) {
     ...(gross == null ? {} : { gross }),
     ...(rate == null ? {} : { rate }),
     ...(bankPay == null ? {} : { bankPay }),
+    ...(rates && stampedRate > 0 ? { baseRate: r2(stampedRate) } : {}),
     note: String(s.note || '').slice(0, 120),
     special: !!s.special,
     ...(s.manager ? { manager: true } : {}),
@@ -481,7 +486,7 @@ export function applyRepeatRule(fields, at = new Date().toISOString()) {
 //
 // The row keeps its id and createdAt. Sync unions shifts by id, so minting a new
 // id here would resurrect the old row from the other device on the next merge.
-export function applyShiftEdit(shift, fields, others = []) {
+export function applyShiftEdit(shift, fields, others = [], rates = null) {
   const base = shift && typeof shift === 'object' ? shift : {};
   const f = fields && typeof fields === 'object' ? fields : {};
   const pick = key => (key in f ? f[key] : base[key]);
@@ -559,10 +564,80 @@ export function applyShiftEdit(shift, fields, others = []) {
     next.rate = rate;
     delete next.gross;
   }
+  // The stamped base pay follows a date change: a shift moved to another day
+  // takes the rate in force on that day when the caller handed the rates in.
+  if (date !== base.date) {
+    const moved = rates ? basePayOn(date, rates) : 0;
+    if (moved > 0) next.baseRate = r2(moved);
+    else delete next.baseRate;
+  }
+  // A frozen shift keeps its pay snapshot through base-pay and rule changes.
+  // An explicit edit to one of the fields that sets its pay IS the user
+  // changing the shift, so the snapshot is re-taken from the row's own stamped
+  // rate - never from a later rate-list change.
+  if (base.lockedGross != null && Number.isFinite(Number(base.lockedGross))) {
+    const payKeys = ['date', 'start', 'end', 'hours', 'special', 'manager', 'rate', 'gross'];
+    const changed = payKeys.some(k => JSON.stringify(next[k]) !== JSON.stringify(base[k]));
+    if (changed) {
+      const temp = { ...next };
+      delete temp.lockedGross;
+      const pay = shiftPay(temp, rates || {});
+      if (pay) {
+        next.lockedGross = r2(pay.gross);
+        if (!next.lockedAt) next.lockedAt = base.lockedAt;
+      }
+    }
+  }
 
   const key = `${next.date}|${next.start}|${next.end}`;
   if (others.includes(key)) return { ok: false, field: 'date', error: 'Another shift on that day already covers the same times.' };
   return { ok: true, shift: next };
+}
+
+// ---------- correcting a frozen shift's pay on purpose ----------
+// A locked shift (past the two-week cutoff) is safe from base-pay and rule
+// changes, but the user can still fix one. This is the Edit pay action's pure
+// half: change the shift's hourly RATE or its total AMOUNT, with an optional
+// note, and write the result as the shift's own pay snapshot. The settings
+// rate list is never touched, so the base-pay history stays intact. The caller
+// confirms old -> new and commits it as one undoable step.
+export function applyShiftPayEdit(shift, fields, rates) {
+  const base = shift && typeof shift === 'object' ? shift : {};
+  const f = fields && typeof fields === 'object' ? fields : {};
+  const pay = shiftPay(base, rates || {});
+  if (!pay || !(pay.hours > 0)) return { ok: false, field: 'amount', error: 'This shift has no paid hours to price.' };
+  const oldGross = r2(pay.gross);
+  const rawRate = f.rate == null ? '' : String(f.rate).trim();
+  const rawAmount = f.amount == null ? '' : String(f.amount).trim();
+  let newGross;
+  if (rawRate !== '') {
+    const rate = statedRate(rawRate);
+    if (rate == null) return { ok: false, field: 'rate', error: 'Enter an hourly rate of €0 or more.' };
+    const temp = { ...base, rate, lockedGross: undefined };
+    delete temp.gross;
+    const repriced = shiftPay(temp, rates || {});
+    if (!repriced) return { ok: false, field: 'rate', error: 'That rate could not be priced.' };
+    newGross = r2(repriced.gross);
+  } else {
+    if (rawAmount === '') return { ok: false, field: 'amount', error: 'Enter the new pay amount.' };
+    const amount = Number(rawAmount);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 100000) {
+      return { ok: false, field: 'amount', error: 'Enter a pay amount of €0 or more.' };
+    }
+    newGross = r2(amount);
+  }
+  const next = { ...base, lockedGross: newGross, updatedAt: new Date().toISOString() };
+  if ('note' in f) {
+    const note = String(f.note == null ? '' : f.note).trim().slice(0, 120);
+    if (note) next.payNote = note; else delete next.payNote;
+  }
+  // Make sure the row carries a stamped base rate; the settings list is never
+  // changed by a correction.
+  if (statedRate(base.baseRate) == null) {
+    const stamped = basePayOn(base.date, rates || {});
+    if (stamped > 0) next.baseRate = r2(stamped);
+  }
+  return { ok: true, shift: next, oldGross, newGross };
 }
 
 // The row's own date and week number, not the snapped Sunday: the sheet's tax
@@ -1252,7 +1327,12 @@ export function screenTesco(ctx) {
       // guessed number.
       const settings = ctx.getState().settings || {};
       const cur = typeof settings.currency === 'string' && settings.currency.trim() ? settings.currency.trim() : '€';
-      const pay = Number.isFinite(+settings.basePay) && +settings.basePay > 0 ? r2(+settings.basePay) : 0;
+      // The base pay in force on the latest shift date that earned this holiday
+      // (today when no shift is on file) - the one helper, never a scalar copy
+      // of the setting.
+      const shiftDates = shifts().map(s => s.date).filter(dateOk);
+      const incomeDate = shiftDates.length ? shiftDates.reduce((a, b) => (b > a ? b : a)) : isoLocal(now);
+      const pay = basePayOn(incomeDate, settings);
       if (!b.configured) {
         incomeValueEl.textContent = '-';
         incomeValueEl.style.color = '';
@@ -1598,7 +1678,7 @@ export function screenTesco(ctx) {
       const result = weekOffShift(draft.date, draft.hours);
       if (!result.ok) { preview.textContent = result.error; return; }
       const ratesNow = tescoRatesFor(ctx.getState().settings);
-      preview.textContent = shiftPreviewLine(result.shift, shiftPay(result.shift, ratesNow), fmt);
+      preview.textContent = shiftPreviewLine(result.shift, shiftPay({ ...result.shift, baseRate: basePayOn(result.shift.date, ratesNow) }, ratesNow), fmt);
     }
     refreshPreview();
 
@@ -1774,7 +1854,7 @@ export function screenTesco(ctx) {
       for (const g of repeatShifts(result.rule, at)) {
         const key = `${g.date}|${g.start}|${g.end}`;
         if (seen.has(key) || ids.has(g.id)) continue;
-        const row = storedShift(g, g.id, at);
+        const row = storedShift(g, g.id, at, rates);
         if (!row) continue;
         seen.add(key); ids.add(g.id); fresh.push(row);
       }
@@ -1827,7 +1907,7 @@ export function screenTesco(ctx) {
     const out = [];
     const at = new Date().toISOString();
     for (const s of list) {
-      const draft = storedShift(s, uid(), at);
+      const draft = storedShift(s, uid(), at, rates);
       if (!draft) continue;
       const key = `${draft.date}|${draft.start}|${draft.end}`;
       if (seen.has(key)) continue;
@@ -2009,11 +2089,25 @@ export function screenTesco(ctx) {
     const target = before.shifts.find(s => s.id === id);
     if (!target) return { ok: false, field: null, error: 'That shift is no longer in the tab.' };
     const others = before.shifts.filter(s => s.id !== id).map(s => `${s.date}|${s.start}|${s.end}`);
-    const result = applyShiftEdit(target, fields, others);
+    const result = applyShiftEdit(target, fields, others, rates);
     if (!result.ok) return result;
     commitTesco(before,
       { ...before, shifts: before.shifts.map(s => (s.id === id ? result.shift : s)) },
       'Edit shift', 'Shift updated.');
+    return result;
+  }
+
+  // Correcting a frozen shift's pay on purpose: one snapshot, one undo step,
+  // the settings rate list untouched. The rules are applyShiftPayEdit's.
+  function updateShiftPay(id, fields) {
+    const before = snapshot();
+    const target = before.shifts.find(s => s.id === id);
+    if (!target) return { ok: false, field: null, error: 'That shift is no longer in the tab.' };
+    const result = applyShiftPayEdit(target, fields, rates);
+    if (!result.ok) return result;
+    commitTesco(before,
+      { ...before, shifts: before.shifts.map(s => (s.id === id ? result.shift : s)) },
+      'Edit shift pay', 'Shift pay updated.');
     return result;
   }
 
@@ -2027,6 +2121,12 @@ export function screenTesco(ctx) {
   function openShiftEditor(id) {
     const target = shifts().find(s => s.id === id);
     if (!target) return;
+    // Past the two-week cutoff the row's pay is frozen. The ordinary fields
+    // stay editable, and correcting the pay itself is the small Edit pay action
+    // below (rate or amount, optional note, one confirmation, undo).
+    const locked = isPayLocked(target, todayIso()) || (target.lockedGross != null && Number.isFinite(Number(target.lockedGross)));
+    const lockedPay = shiftPay(target, rates);
+    const lockedGross = lockedPay ? lockedPay.gross : 0;
     const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
     const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit shift', tabindex: '-1', style: 'max-width:460px;' });
 
@@ -2077,7 +2177,7 @@ export function screenTesco(ctx) {
     // re-validating on every keystroke cannot disturb a caret or a repaint.
     const check = () => {
       const others = shifts().filter(s => s.id !== id).map(s => `${s.date}|${s.start}|${s.end}`);
-      const res = applyShiftEdit(target, read(), others);
+      const res = applyShiftEdit(target, read(), others, rates);
       for (const [name, input] of Object.entries(inputs)) input.classList.toggle('tesco-edit-bad', !res.ok && res.field === name);
       errorEl.textContent = res.ok ? '' : res.error;
       previewEl.textContent = res.ok
@@ -2104,6 +2204,80 @@ export function screenTesco(ctx) {
       if (!applied.ok) toast(applied.error);
       close();
     });
+    // ----- Edit pay: only offered on a frozen shift -----
+    // A locked shift stays safe from base-pay changes, but the user can still
+    // fix one. Change its rate or its amount, with an optional note; one
+    // confirmation shows old -> new; the settings rate list is never touched;
+    // and updateShiftPay commits it with Undo like every other Tesco edit.
+    const payAmountIn = $('input', {
+      type: 'text', inputmode: 'decimal', class: inCls, value: r2(lockedGross).toFixed(2),
+      'aria-label': 'Edit shift pay amount', placeholder: 'pay amount',
+    });
+    const payRateIn = $('input', {
+      type: 'text', inputmode: 'decimal', class: inCls, value: '',
+      'aria-label': 'Edit shift pay rate', placeholder: 'rate €/h (optional)',
+    });
+    const payNoteIn = $('input', {
+      type: 'text', class: inCls, maxLength: 120, value: target.payNote || '',
+      'aria-label': 'Edit shift pay note', placeholder: 'Note (optional)',
+    });
+    const payErrorEl = $('div', { style: 'font-size:12px;line-height:1.5;min-height:17px;color:var(--negative);' });
+    const payPreviewEl = $('div', { class: 'muted', style: 'font-size:12px;line-height:1.5;' });
+    const paySaveBtn = $('button', { type: 'button', class: 'btn btn-primary' }, 'Change pay');
+    const payFields = () => ({ rate: payRateIn.value.trim(), amount: payRateIn.value.trim() ? '' : payAmountIn.value, note: payNoteIn.value });
+    const payCheck = () => {
+      const res = applyShiftPayEdit(target, payFields(), rates);
+      payErrorEl.textContent = res.ok ? '' : res.error;
+      payPreviewEl.textContent = res.ok
+        ? `Pay: ${fmt(res.oldGross)} → ${fmt(res.newGross)}. Base pay history stays unchanged.`
+        : '';
+      return res;
+    };
+    let payArmed = false;
+    let payArmedKey = '';
+    const payKey = () => JSON.stringify(payFields());
+    const unarmPay = () => { payArmed = false; paySaveBtn.textContent = 'Change pay'; };
+    for (const input of [payAmountIn, payRateIn, payNoteIn]) {
+      input.addEventListener('input', () => {
+        // Moving the figure after arming asks for a fresh confirmation of the
+        // amount the user will actually save.
+        if (payArmed && payKey() !== payArmedKey) unarmPay();
+        payCheck();
+      });
+    }
+    paySaveBtn.addEventListener('click', () => {
+      const res = payCheck();
+      if (!res.ok) { toast(res.error); return; }
+      if (!payArmed || payKey() !== payArmedKey) {
+        payArmed = true;
+        payArmedKey = payKey();
+        paySaveBtn.textContent = `Confirm ${fmt(res.oldGross)} → ${fmt(res.newGross)}`;
+        return;
+      }
+      const applied = updateShiftPay(id, payFields());
+      if (!applied.ok) { toast(applied.error); return; }
+      close();
+    });
+    const payEditor = $('div', { style: 'margin-top:8px;', hidden: true },
+      $('div', { class: 'tesco-edit-row' }, field('New pay amount €', payAmountIn), field('Or new rate €/h', payRateIn)),
+      field('Note for this correction (optional)', payNoteIn),
+      payPreviewEl,
+      payErrorEl,
+      $('div', { style: 'display:flex;justify-content:flex-end;margin-top:6px;' }, paySaveBtn),
+    );
+    const editPayBtn = $('button', { type: 'button', class: 'btn-link', style: 'font-size:12px;margin-top:4px;padding:0;',
+      'aria-controls': 'tesco-edit-pay', onClick: () => { payEditor.hidden = !payEditor.hidden; if (!payEditor.hidden) { payCheck(); payAmountIn.focus(); } } }, 'Edit pay');
+    const lockedPayPanel = $('div', {
+      style: 'margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;',
+      'data-locked-pay': 'true',
+    },
+      $('div', { style: 'font-size:12px;line-height:1.5;color:var(--muted);' },
+        `Pay is locked at ${fmt(lockedGross)} because the shift is older than two weeks. Editing base pay or the rates will not change it.`),
+      editPayBtn,
+      $('div', { id: 'tesco-edit-pay' }, payEditor),
+    );
+    payCheck();
+
     // Delete is confirmed inside this sheet: a second modal over the first
     // would nest two dialogs for one action.
     const deleteBtn = $('button', { type: 'button', class: 'btn btn-danger' }, 'Delete');
@@ -2131,7 +2305,7 @@ export function screenTesco(ctx) {
       $('div', { class: 'tesco-edit-sheet' },
         field('Date', dateIn, 'tesco-edit-field-wide'),
         $('div', { class: 'tesco-edit-row' }, field('Start', startIn), field('End', endIn)),
-        $('div', { class: 'tesco-edit-row' }, field('Hours', hoursIn), field('Rate override €/h', rateIn)),
+        $('div', { class: 'tesco-edit-row' }, field('Hours', hoursIn), locked ? null : field('Rate override €/h', rateIn)),
         field('Note', noteIn, 'tesco-edit-field-wide')),
       $('label', { style: 'display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;' },
         specialIn,
@@ -2139,6 +2313,7 @@ export function screenTesco(ctx) {
       $('label', { style: 'display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;' },
         managerIn,
         $('span', { class: 'muted', style: 'font-size:12px;' }, 'Manager pay - adds manager pay per hour on top of the shift rate (set it in Settings).')),
+      locked ? lockedPayPanel : null,
       errorEl,
       previewEl,
       $('div', { class: 'tesco-edit-actions' },
@@ -2316,6 +2491,7 @@ export function screenTesco(ctx) {
       // stored flag was never set by hand.
       p && p.special ? $('span', { class: 'tesco-chip' }, 'special') : null,
       s.manager ? $('span', { class: 'tesco-chip' }, 'manager') : null,
+      isPayLocked(s, todayIso()) ? $('span', { class: 'tesco-chip', title: `Locked: pay is frozen ${PAY_LOCK_DAYS} days after the shift` }, 'locked') : null,
       $('span', { class: 'muted', style: 'font-size:12px;' }, `${p ? p.hours : '?'}h`),
       // The row's tail: the shift's gross and its two buttons, as ONE group.
       // The group wraps whole to its own line when the row runs out of room,
@@ -2509,9 +2685,10 @@ export function screenTesco(ctx) {
     // Sunday is normal × multiplier, so show the figure it works out to on the
     // factor's own label line: editing either field moves it, which is the
     // point of storing a multiple rather than its own rate.
+    const activeNormal = basePayOn(todayIso(), ctx.getState().settings);
     const sundayRate = $('span', { class: 'tesco-derived' });
     const refreshSundayRate = () => {
-      sundayRate.textContent = `= ${fmt(r2(rates.normal * rates.specialMultiplier))}/h`;
+      sundayRate.textContent = `= ${fmt(r2(activeNormal * rates.specialMultiplier))}/h`;
     };
     refreshSundayRate();
     const field = (label, key, step, hint) => {
@@ -2534,7 +2711,11 @@ export function screenTesco(ctx) {
       });
       return numField(label, input, hint);
     };
-    grid.appendChild(field('Normal €/h', 'normal'));
+    // Normal €/h is read-only here: base pay is one dated list, edited in
+    // Settings, and every calculation reads the rate in force via basePayOn().
+    grid.appendChild($('div', { class: 'tesco-numfield' },
+      $('span', { class: 'tesco-numfield-label' }, 'Normal €/h'),
+      $('span', { class: 'tesco-derived' }, `${fmt(activeNormal)}/h · set in Settings`)));
     grid.appendChild(field('Sunday ×', 'specialMultiplier', undefined, sundayRate));
     grid.appendChild(field('Pension %', 'pensionPct'));
     grid.appendChild(field('PAYE credit €', 'payeCredit'));
