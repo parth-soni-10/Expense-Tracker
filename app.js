@@ -9730,7 +9730,13 @@ function _render() {
   if (routeChanged && route === 'add') {
     const form = main.querySelector('[data-route-initial-focus="true"]');
     const target = form?.querySelector(`#${form.dataset.firstFocus || 'f-amount'}`);
-    target?.focus({ preventScroll: true });
+    if (target) {
+      // Programmatic arrival focus skips the focus transition: no animation
+      // plays before the reader acts (anti-slop rule 15).
+      target.classList.add('focus-instant');
+      target.focus({ preventScroll: true });
+      requestAnimationFrame(() => requestAnimationFrame(() => target.classList.remove('focus-instant')));
+    }
   } else if (routeChanged && !firstRender) {
     screen.focus({ preventScroll: true });
   }

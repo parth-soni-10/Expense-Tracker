@@ -320,7 +320,15 @@
     this.measure();
     if (!this.owns) this.sel = this.activeIndex();
     this.restate();
+    // Initial/adoptive layout is instant: suppress the host's chip transform
+    // transition until after this first paint so no chip animates before the
+    // reader acts (anti-slop rule 15).
+    var group = this.group;
+    group.classList.add('jelly-radio--settling');
     this.apply(this.sel, true);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { group.classList.remove('jelly-radio--settling'); });
+    });
   };
 
   JellyRadio.prototype.apply = function (sel, instant) {
