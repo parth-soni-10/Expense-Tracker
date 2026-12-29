@@ -668,13 +668,10 @@ export function screenDashboard() {
     ),
   );
 
-  // Row 1: the Fenris balance hero (soft M3 lavender and blue corner washes,
-  // one big real figure, dotted real balance sparkline), then the Income and
-  // Expense cards
+  // Row 1: the Fenris balance hero (one big real figure and a real balance
+  // sparkline), then the Income and Expense cards
   // with their real month figures, mini bars, budget meter and spend line.
   const heroCard = $('div', { class: 'card dash-hero-card', id: 'dash-overview' },
-    $('div', { class: 'dash-hero-glow', 'aria-hidden': 'true' }),
-    $('span', { class: 'dash-hero-dots', 'aria-hidden': 'true' }),
     $('div', { class: 'dash-hero-top' },
       $('span', { class: 'dash-hero-label' },
         $('span', { class: 'dash-hero-mark', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><path d="M2.5 10h19"/></svg>' }),
@@ -1341,7 +1338,7 @@ export function screenDashboard() {
       : $('div', { style: 'display:flex;flex-direction:column;gap:var(--space-1);' },
           $('div', { style: 'display:flex;align-items:center;justify-content:space-between;padding:10px 0;font-size:var(--text-sm);font-weight:600;' },
             $('span', { class: 'eyebrow', style: 'margin:0;' }, 'Total'),
-            $('span', { class: 'display-num', style: 'font-size:16px;color:var(--positive);' }, `+${fmt(paidTotal)}`),
+            $('span', { class: 'display-num', style: 'font-size:var(--text-base);color:var(--positive);' }, `+${fmt(paidTotal)}`),
           ),
           ...thursdays.map(d => {
             const paid = incomeByDate[d] != null;

@@ -39,8 +39,8 @@ bring in a second palette or a second spacing/radius scale.
 | `--chart-bar` | `#157A4A` | Bar chart fill. |
 | `--hairline-a` | `rgba(21, 122, 74, 0.30)` | Accent hairline used by the focus/edge ring. |
 | `--bar-soft` | `var(--line)` | Neutral track for bars and meters. |
-| `--md-sys-color-primary-container` | `#EADDFF` | Material 3 primary container: soft lavender wash in the bottom-left corner of the My balance card. |
-| `--md-sys-color-tertiary-container` | `#C2E7FF` | Material 3 tertiary container: cool blue wash in the top-right corner of the My balance card. |
+| `--md-sys-color-primary-container` | `#EADDFF` | Material 3 primary container: solid soft lavender mark on the My balance card. |
+| `--md-sys-color-tertiary-container` | `#C2E7FF` | Material 3 tertiary container: solid cool blue chip behind the My balance month label. |
 
 The dashboard skin adds its own scoped colour tokens (lines 917-924):
 `--dash-warm: #C84214`, `--dash-warm-soft: #FBEDE4`,
@@ -228,17 +228,17 @@ a token's meaning, or there is no token:
   20, 22, 26, 99px`). `99px` is used by circular chips/avatars and is not the
   same value as `--radius-pill: 999px`; converting it would alter the corner
   curve only if a card grew, so it was left raw and recorded in the guard
-  baseline.
-- **Off-scale / responsive type** (for example `12.5, 13.5, 14.5, 16, 17, 19,
-  20, 21, 24, 26, 30, 38px` and `clamp(...)` expressions such as the pace ring
-  and fluid headings). `clamp()` expressions mix a fixed px with `vw`/`cqi`;
-  they were left whole and frozen as expressions in the guard baseline so a
-  new responsive recipe still fails the guard.
-- **Shadows**: all 68 raw `box-shadow` declarations in the app stylesheets,
-  plus the raw inline `box-shadow` strings in JS style values, were kept
-  because none equals an existing shadow token exactly; mapping them to
-  `--shadow-sm/md/lg/xl` or `--ring` would change the rendered lift or colour.
-  Existing `var(--shadow-*)` and `var(--ring)` uses are unchanged.
+  baseline. Component radius hooks that equal a scale step (`--filter-radius`,
+  `--ft-radius`, `--gn-radius`, `--gs-radius`, `--gs-inner-radius`) now read
+  the radius tokens directly.
+- **Off-scale / responsive type**: one-off raw px sizes from the anti-slop
+  pass now use the type scale; fluid `clamp(...)` expressions such as the pace
+  ring and headings stay whole and are frozen as expressions in the guard
+  baseline so a new responsive recipe still fails the guard.
+- **Shadows**: elevation shadows use `--shadow-sm/md/lg/xl`, `--tip-shadow`
+  and `--danger-shadow`; inline JS shadow strings use those tokens too. The
+  remaining raw `box-shadow` declarations are functional focus/inset rings and
+  component-local recipes, frozen in the guard baseline.
 - **Colours**: the anti-slop pass moved neutral text, inverse text, selected
   states, notice details, modal scrims and chart palettes onto tokens. The
   remaining raw values are frozen in `scripts/test-ui-quality.mjs`: shadows,

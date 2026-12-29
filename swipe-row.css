@@ -27,7 +27,7 @@
 }
 
 .sr-row.is-open .sr-surface {
-  box-shadow: -10px 0 18px -12px rgba(12, 10, 8, 0.35);
+  box-shadow: var(--shadow-lg);
 }
 
 /* The row's own controls stay in the DOM for its handlers. On a touch screen
@@ -58,7 +58,7 @@
   background: var(--sr-pane-bg, #f2f0ea);
   color: var(--sr-ink, #1c1915);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--text-xs);
   font-weight: 650;
   letter-spacing: 0.01em;
   cursor: pointer;

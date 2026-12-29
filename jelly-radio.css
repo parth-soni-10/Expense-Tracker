@@ -29,11 +29,11 @@
   --jr-active: #f5f5f5;
   --jr-text: #f5f5f5;
   --jr-active-text: #18181b;
-  --jr-gap: 8px;
+  --jr-gap: var(--space-2);
   --jr-radius: 18px;
   --jr-h: 36px;
-  --jr-font: 13px;
-  --jr-px: 16px;
+  --jr-font: var(--text-sm);
+  --jr-px: var(--space-4);
   --jr-pad-x: 0px;
   --jr-pad-y: 0px;
   padding: var(--jr-pad-y) var(--jr-pad-x);

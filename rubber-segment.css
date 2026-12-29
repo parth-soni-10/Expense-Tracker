@@ -20,7 +20,7 @@
   --rs-thumb-radius: 7px;
   --rs-inset: 3px;
   --rs-h: 36px;
-  --rs-font: 13px;
+  --rs-font: var(--text-sm);
   --rs-pad: 14px;
   --rs-min: 44px;
   --rs-x: 0px;

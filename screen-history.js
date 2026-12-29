@@ -570,7 +570,7 @@ export function screenHistory() {
     bg.appendChild(modal);
     document.body.appendChild(bg);
     modal.append(
-      $('h2', { class: 'serif', style: 'font-size:20px;margin:0 0 var(--space-1);' }, title),
+      $('h2', { class: 'serif', style: 'font-size:var(--text-lg);margin:0 0 var(--space-1);' }, title),
       $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-bottom:var(--space-4);' }, 'Applies to every selected entry - undoable.'),
       $('div', { style: 'display:flex;flex-wrap:wrap;gap:var(--space-2);' },
         ...options.map(o => $('button', { type: 'button', class: 'pill pill-cat', 'data-active': 'false', onClick: () => { onPick(o.id); close(); } }, o.label)),
@@ -752,7 +752,7 @@ export function screenHistory() {
     tableWrap,
   ));
 
-  const histSumEl = $('span', { class: 'display-num', style: 'font-size:30px;' }, fmt(expenseSum));
+  const histSumEl = $('span', { class: 'display-num', style: 'font-size:var(--text-2xl);' }, fmt(expenseSum));
   c.appendChild($('div', { class: 'summary-row' },
     $('span', { class: 'eyebrow' }, inRange ? 'Expenses in range' : 'Expenses this month'),
     histSumEl,

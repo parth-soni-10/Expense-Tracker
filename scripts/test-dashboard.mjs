@@ -169,30 +169,28 @@ const sample = [
     /id: 'budget-input'/.test(screen) && /href: '#add', class: 'btn btn-primary'/.test(screen));
   okTrue('the dashboard route carries its own shell width attribute',
     /route === 'dashboard'/.test(app) && /setAttribute\('data-dashboard'/.test(app));
-  okTrue('the Fenris styles keep no glass and only the hero glow, dot field, hatch and skeleton use gradients',
+  okTrue('the Fenris styles keep no glass and only the budget hatch, goal bar and skeleton use gradients',
     (() => {
       const fen = css.slice(css.indexOf('Fenris dashboard skin'), css.indexOf('Screen swap'));
       if (!/\.dash-goal-feature\s*\{[^}]*background:\s*var\(--dash-dark\)/.test(fen)) return false;
       if (!/--dash-dark:\s*#111210;/.test(css)) return false;
       if (/backdrop-filter|perspective\s*:/.test(fen)) return false;
-      // Remove the four approved decorative rules and their comments: nothing
+      // Remove the three approved decorative rules and their comments: nothing
       // else in the dashboard skin may carry a gradient.
       const stripped = fen
         .replace(/\/\*[\s\S]*?\*\//g, '')
-        .replace(/\.dash-hero-glow\s*\{[^}]*\}/g, '')
-        .replace(/\.dash-hero-dots\s*\{[^}]*\}/g, '')
         .replace(/\.dash-budget-track\s*\{[^}]*\}/g, '')
         .replace(/\.dash-goal-bar\s*\{[^}]*\}/g, '')
         .replace(/\.dash-skel::after\s*\{[^}]*\}/g, '');
       return !/gradient/.test(stripped);
     })(), true);
-  okTrue('the dashboard skin still keeps the sidebar, flat budget colours and M3 container hero washes',
+  okTrue('the dashboard skin still keeps the sidebar, flat budget colours and M3 container tokens without glow layers',
     /\.dash-pace-ring\s*\{/.test(css)
     && /\.dash-sidebar\s*\{\s*display:\s*none;/.test(css)
     && /\.dash-budget-fill\s*\{[^}]*background: var\(--dash-warm\)/.test(css)
-    && /\.dash-hero-glow\s*\{[^}]*radial-gradient[^}]*var\(--md-sys-color-primary-container\)/.test(css)
-    && /\.dash-hero-glow\s*\{[^}]*radial-gradient[^}]*var\(--md-sys-color-tertiary-container\)/.test(css)
-    && !/\.dash-hero-glow\s*\{[^}]*rgba?\(/.test(css));
+    && /--md-sys-color-primary-container:\s*#EADDFF;/i.test(css)
+    && /--md-sys-color-tertiary-container:\s*#C2E7FF;/i.test(css)
+    && !/\.dash-hero-glow\b/.test(css) && !/\.dash-hero-dots\b/.test(css));
   okTrue('the helpers stay pure (no DOM, no storage)', !/\bdocument\.|\blocalStorage\b|\bwindow\./.test(data));
 
   // ── Homepage cleanup and the sidebar reference ──
@@ -227,7 +225,7 @@ const sample = [
   }
   okTrue('section headings have their own spacing and type, not a card eyebrow',
     /\.dash-section\s*\{[^}]*display:\s*flex;[^}]*gap:\s*var\(--space-3\)/.test(css)
-    && /\.dash-section-title\s*\{[^}]*font-size:\s*16px/.test(css));
+    && /\.dash-section-title\s*\{[^}]*font-size:\s*(?:16px|var\(--text-base\))/.test(css));
   okTrue('the cash flow chart draws two smooth real curves and dashed average lines with a period legend',
     /cashFlowAverages\(buckets\)/.test(screen)
     && /smoothPath\(incPts, padT, padT \+ plotH\)/.test(screen)
@@ -246,7 +244,7 @@ const sample = [
     /const narrowChart = isNarrow\(\);/.test(screen)
     && /const W = narrowChart \? 340 : 720, H = narrowChart \? 214 : 230;/.test(screen)
     && /v >= 1000 \? `\$\{sym\}\$\{\(v \/ 1000\)\.toFixed\(1\)\.replace\(\/\\\.0\$\/, ''\)\}k`/.test(screen)
-    && /\.cf-axis \{ fill: var\(--muted\); font-size: 14\.5px;/.test(css));
+    && /\.cf-axis \{ fill: var\(--muted\); font-size: (?:14\.5px|var\(--text-md\));/.test(css));
   okTrue('inactive pill tabs use the darker secondary ink so they clear 4.5:1 on the deep-paper track',
     /\.dash-pill-tab \{[^}]*color: var\(--ink-secondary\);/.test(css)
     && /--ink-secondary:\s*#4A4A44;/.test(css)

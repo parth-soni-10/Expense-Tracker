@@ -381,7 +381,7 @@ export function openBankImport(ctx) {
     modal.replaceChildren(
       $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;' },
         $('div', null,
-          $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:26px;margin:0;' }, 'Import bank statement'),
+          $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:var(--text-2xl);margin:0;' }, 'Import bank statement'),
           $('div', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'An import adds rows. It never removes one.'),
           $('div', { class: 'muted', style: 'font-size:var(--text-xs);' }, parsed ? fileName : 'A CSV your bank exported. Nothing is written until you say so.'),
         ),

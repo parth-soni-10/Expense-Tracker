@@ -303,6 +303,12 @@ for (const viewport of [
       // 5. Ring text and foot text are not clipped by the card.
       assert.ok(state.docWidth <= state.viewport, `page overflows horizontally: ${state.docWidth}px > ${state.viewport}px`);
       assert.ok(state.footTextWidth > 0 && state.footTextHeight >= 14, 'foot text has a real measured box');
+      if (viewport.width === 1280) {
+        const lead = state.leadWords.filter(w => w.word === `€${LEFT.toFixed(2)}` || w.word === 'left,');
+        assert.equal(lead.length, 2, 'the lead amount and "left," both render in the foot line');
+        assert.equal(new Set(lead.map(w => w.y)).size, 1,
+          `"€${LEFT.toFixed(2)}" and "left," share one line at 1280px: ${JSON.stringify(state.leadWords)}`);
+      }
 
       // 6. Screenshots: always save a 360 px check, plus the card at each width.
       const card = page.locator('#dash-pace');

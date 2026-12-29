@@ -129,7 +129,7 @@ const count = (src, re) => (src.match(re) || []).length;
   okTrue('every History print table rule is scoped to body[data-route="history"]', allSheetRules > 15 && allSheetRules === scopedSheetRules, true);
   okTrue('no new PDF control was added to History', !/\bPDF\b/.test(hist) && !/downloadPdf/i.test(hist));
   okTrue('the generic print chrome rules for other routes stay in place',
-    /\.app-header,\s*\.bottom-tab-bar,\s*\.dash-sidebar,\s*\.tlc,\s*\.skip-link,\s*\.toast-host,\s*#splash,\s*\.menu-backdrop,\s*\.no-print,\s*\.dash-hero-glow \{ display: none !important; \}/.test(print)
+    /\.app-header,\s*\.bottom-tab-bar,\s*\.dash-sidebar,\s*\.tlc,\s*\.skip-link,\s*\.toast-host,\s*#splash,\s*\.menu-backdrop,\s*\.no-print \{ display: none !important; \}/.test(print)
     && /\.card \{ overflow: visible !important; \}/.test(print));
 }
 

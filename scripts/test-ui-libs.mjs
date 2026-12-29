@@ -506,7 +506,7 @@ ok('and saving a PIN still hashes and stores it, while Set up later writes no PI
   && /laterEl\.onclick = finish/.test(onboardSrc)
   && /state\.settings\.onboarded = true/.test(onboardSrc), true);
 ok('the nav uses a 6px radius, not a capsule',
-  /\.nav-link\s*\{[^}]*border-radius:\s*(?:6px|var\(--radius\));/.test(cssSrc) && /--gn-radius:\s*6px;/.test(cssSrc), true);
+  /\.nav-link\s*\{[^}]*border-radius:\s*(?:6px|var\(--radius\));/.test(cssSrc) && /--gn-radius:\s*(?:6px|var\(--radius\));/.test(cssSrc), true);
 ok('the hero balance is plain text, not a pill',
   /class: `hero-balance \$\{/.test(screenDashSrc) && !/signed-chip/.test(screenDashSrc)
   && /\.hero-balance\s*\{[^}]*font-weight:\s*600;/.test(cssSrc)

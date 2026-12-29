@@ -38,7 +38,7 @@
   border-radius: 50%;
   background: var(--fd-card, var(--card, #ffffff));
   color: var(--fd-ink, var(--ink, #161712));
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
@@ -48,7 +48,7 @@
 
 .fd-trigger:hover {
   border-color: color-mix(in srgb, var(--fd-ink, var(--ink, #161712)) 22%, var(--fd-line, var(--line, #e3e3dc)));
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-md);
 }
 
 .fd-trigger:active {
@@ -59,7 +59,7 @@
   background: var(--fd-ink, var(--ink, #161712));
   border-color: var(--fd-ink, var(--ink, #161712));
   color: var(--fd-card, var(--card, #ffffff));
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+  box-shadow: var(--shadow-lg);
 }
 
 .fd-trigger:focus {
@@ -145,7 +145,7 @@
   color: var(--fd-ink, var(--ink, #161712));
   border: 1px solid var(--fd-line, var(--line, #e3e3dc));
   border-radius: 16px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05), 0 14px 40px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-xl);
   transform-origin: var(--fd-origin, top left);
   animation: fd-in 170ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }

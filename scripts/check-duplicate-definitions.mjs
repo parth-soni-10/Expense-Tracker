@@ -141,8 +141,8 @@ for (const [selector, expected] of [
 }
 ok('duplicate .dash-pace-body base rule stays removed',
   count(css, '.dash-pace-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }') === 1);
-ok('duplicate .dash-hero-card child position rule stays removed',
-  count(css, '.dash-hero-card > .dash-hero-glow,\n.dash-hero-card > .dash-hero-dots { position: absolute; z-index: 0; }') === 1);
+ok('removed .dash-hero-glow and .dash-hero-dots rules stay removed',
+  !css.includes('.dash-hero-glow') && !css.includes('.dash-hero-dots'));
 ok('duplicate [data-rubber-segment] accent rule stays removed',
   (css.match(/\[data-rubber-segment\]\s*\{\s*--rs-thumb:\s*var\(--accent\);\s*\}/g) || []).length === 1);
 ok('no chartFade or menuBackdropIn duplicate keyframes return',

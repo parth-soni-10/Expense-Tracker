@@ -38,17 +38,13 @@
   border-radius: var(--comp-radius-card);
   background: var(--it-surface, Canvas);
   color: var(--it-ink, #161712);
-  box-shadow:
-    0 0 0 1px var(--it-line, rgba(22, 23, 18, 0.16)),
-    0 6px 16px -8px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--ring), var(--shadow-md);
   animation: it-open 0.16s cubic-bezier(0.22, 1, 0.36, 1);
   vertical-align: middle;
 }
 
 .it-editor:focus-within {
-  box-shadow:
-    0 0 0 1px var(--it-ink, #161712),
-    0 8px 20px -8px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--comp-focus-ring), var(--shadow-lg);
 }
 
 .it-editor[data-it-busy="true"] {
@@ -204,9 +200,7 @@
    being retyped must not move under the caret. */
 .it-editor.is-invalid {
   animation: it-shake 0.3s cubic-bezier(0.36, 0.07, 0.19, 0.97);
-  box-shadow:
-    0 0 0 1px var(--it-danger, #c0402f),
-    0 6px 16px -8px color-mix(in srgb, var(--it-danger, #c0402f) 45%, transparent);
+  box-shadow: var(--danger-shadow);
 }
 
 @keyframes it-open {

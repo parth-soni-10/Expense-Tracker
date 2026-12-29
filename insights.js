@@ -391,7 +391,7 @@ export function screenInsights() {
   const review = reviewForMonth(reviewKey);
   c.appendChild($('div', { class: 'card' },
     $('div', { class: 'card-title', style: 'margin-bottom:14px;' }, `Monthly review, ${monthLabel(reviewKey)}`),
-    $('div', { style: 'display:flex;flex-direction:column;gap:10px;' }, ...review.lines.map(line => $('div', { class: 'serif', style: 'font-size:16px;' }, line))),
+    $('div', { style: 'display:flex;flex-direction:column;gap:10px;' }, ...review.lines.map(line => $('div', { class: 'serif', style: 'font-size:var(--text-base);' }, line))),
   ));
 
   // Duplicate cleanup
@@ -563,7 +563,7 @@ function donutChart(rows, onPick = null) {
     $('div', { style: 'position:relative;flex-shrink:0;' },
       $('svg', { viewBox: `0 0 ${W} ${H}`, width: '150', height: '150', 'aria-label': 'Category share donut', style: 'transform:rotate(-90deg);' }, ...segments),
       $('div', { style: 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;' },
-        $('span', { class: 'display-num', style: 'font-size:20px;' }, fmt(total)),
+        $('span', { class: 'display-num', style: 'font-size:var(--text-lg);' }, fmt(total)),
         $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'spent'),
       ),
     ),
@@ -713,7 +713,7 @@ function openYearInReview() {
   for (const [label, value, color] of rows) {
     modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:var(--text-md);' },
       $('span', { class: 'muted' }, label),
-      $('span', { class: 'display-num', style: color ? `color:${color};font-size:16px;` : 'font-size:16px;' }, value),
+      $('span', { class: 'display-num', style: color ? `color:${color};font-size:var(--text-base);` : 'font-size:var(--text-base);' }, value),
     ));
   }
 
