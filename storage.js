@@ -6,9 +6,11 @@
    One device has one ledger. These keys are fixed: the old profile
    namespace is migrated once, below, and never read afterwards.
    ============================================================ */
-import { SEED_SETTINGS, RECURRING_FREQUENCIES, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX, MANAGER_PAY_MAX } from './seed.js';
+import { SEED_SETTINGS, RECURRING_FREQUENCIES, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX, MANAGER_PAY_MAX, CATEGORIES, METHODS, ENTRY_TYPES, FINANCIAL_ENTRY_TYPES } from './seed.js';
 // The one settings-shape description: which fields exist and their defaults.
-import { SETTINGS_FIELDS, SETTINGS_KEYS, settingDefault } from './settings-shape.js';
+import { SETTINGS_FIELDS, SETTINGS_KEYS, settingDefault, GIFT_CARD_DEFAULT, HOLIDAY_DEFAULT } from './settings-shape.js';
+import { TESCO_TIME_RE, TESCO_MAX_SHIFTS, TESCO_MAX_PAYSLIPS, TESCO_MAX_TOMBSTONES, MAX_SHIFT_HOURS, TESCO_RATE_BOUNDS } from './tesco-shape.js';
+export { TESCO_MAX_SHIFTS, TESCO_MAX_PAYSLIPS } from './tesco-shape.js';
 // The money rules live in money.js so the sync endpoint shares them; they are
 // re-exported below because the screens import the ceiling from this module.
 import { MAX_ENTRY_AMOUNT, roundMoney } from './money.js';
@@ -39,6 +41,8 @@ const PROFILE_KEYS = Object.freeze({
  *  the browser leg seed and read the REAL key instead of typing it by hand -
  *  a test that spells it itself keeps passing after a rename the app did. */
 export const STATE_KEY = PROFILE_KEYS.state;
+// The document schema version written by defaultState() and validateState().
+export const SCHEMA_VERSION = 2;
 // Where an UNREADABLE stored document is parked instead of being lost. Three
 // slots, newest first: a second bad save must not destroy the copy a person
 // would have recovered, and the recovery screen tries them in order.
@@ -165,7 +169,7 @@ function docChecksum(state) {
   return h >>> 0;
 }
 
-const BASE_CATEGORIES = ['gro', 'travel', 'misc', 'rent', 'GC'];
+const BASE_CATEGORIES = CATEGORIES.map(category => category.id);
 const CATEGORIES_OK = new Set(BASE_CATEGORIES);
 // Built-in payment methods. They are structural: the Balances screen keys a
 // row, a checkpoint series and the account math to 'AIB'/'Revolut'/'RS', the
@@ -174,13 +178,13 @@ const CATEGORIES_OK = new Set(BASE_CATEGORIES);
 // None of them can be REMOVED - but a user who does not use one can hide it from the
 // pickers (settings.methodHidden), and it keeps validating and keeps naming the
 // history that used it. See updateAllowedMethods().
-const BASE_METHODS = ['AIB','Revolut','RS','TG','LG','AG','Cash','FunIncome'];
+const BASE_METHODS = METHODS.map(method => method.id);
 const METHODS_OK   = new Set(BASE_METHODS);
-const TYPES_OK      = new Set(['expense', 'credit', 'transfer', 'note']);
+const TYPES_OK      = new Set(ENTRY_TYPES);
 // Recurring transfers need two linked legs and are not represented by the
 // recurring editor. Keeping only single-leg recurring financial entries avoids
 // creating orphaned transfer records.
-const FINANCIAL_TYPES = new Set(['expense', 'credit']);
+const FINANCIAL_TYPES = new Set(FINANCIAL_ENTRY_TYPES);
 // Keep enough immutable versions to cover long-lived reconciliation history
 // without allowing an accidental edit loop to grow local state forever.
 const MAX_MUTATION_HISTORY = 1000;
@@ -341,7 +345,7 @@ function validateEntry(e) {
   return base;
 }
 
-export const BALANCE_METHOD_IDS = ['AIB', 'Revolut', 'RS', 'TG', 'LG', 'AG'];
+export { BALANCE_METHOD_IDS } from './seed.js';
 
 function normalizeTimestamp(value) {
   if (typeof value !== 'string' || value.length > 100) return null;
@@ -662,8 +666,8 @@ function normalizeGiftCard(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const digits = typeof src.last4 === 'string' ? src.last4.trim() : '';
   return {
-    last4: /^\d{4}$/.test(digits) ? digits : '',
-    since: isRealDate(src.since) ? src.since : '',
+    last4: /^\d{4}$/.test(digits) ? digits : GIFT_CARD_DEFAULT.last4,
+    since: isRealDate(src.since) ? src.since : GIFT_CARD_DEFAULT.since,
   };
 }
 
@@ -701,7 +705,7 @@ function defaultState() {
       ...SEED_SETTINGS,
     },
     tesco: emptyTesco(),
-    schemaVersion: 2,
+    schemaVersion: SCHEMA_VERSION,
   });
 }
 
@@ -709,23 +713,15 @@ function defaultState() {
 function emptyTesco() {
   return { shifts: [], payslips: [], deletedShiftIds: [], deletedPayslipIds: [] };
 }
-const TESCO_TIME_RE = /^\d{1,2}:\d{2}$/;
-// The tab's own bounds. Exported because the WRITERS must refuse before they
-// reach them: a row dropped by the validator is a row lost with no message.
-export const TESCO_MAX_SHIFTS = 2000;
-export const TESCO_MAX_PAYSLIPS = 500;
-// One shift with clock times is at most a day (tesco-pay.js's MAX_SHIFT_HOURS).
-// Repeated here because this validator must not depend on the pay engine; the
-// guard asserts the two numbers agree.
-const TESCO_MAX_SHIFT_HOURS = 24;
+// The tab's own bounds and the clock-time shape come from tesco-shape.js,
+// shared with tesco-pay.js and the cloud validator. TESCO_MAX_SHIFTS and
+// TESCO_MAX_PAYSLIPS are re-exported above because the WRITERS must refuse
+// before they reach the validator: a row dropped by it is a row lost with no
+// message.
 // Pay dates the ledger has been told about (settings.tescoPayLedger). A decade
 // of weekly pays is ~520; anything older than the pay tables it shadows could
 // never be consulted anyway.
 const TESCO_PAY_LEDGER_MAX = 520;
-// At least as large as the biggest tab, because "Delete all weeks" tombstones
-// every row of both tables in one go - a smaller cap would trim away part of
-// that burst on the next load and let the wiped weeks return from the cloud.
-const TESCO_MAX_TOMBSTONES = TESCO_MAX_SHIFTS + TESCO_MAX_PAYSLIPS;
 
 /** A payslip's own money figure. Absent or blank is 0, which is the stored
  *  shape a payslip without that column has always had. A figure that IS
@@ -781,7 +777,7 @@ function normalizeTesco(raw) {
       if ((!start || !end) && hours === undefined) continue;
       // A shift is a day at most: 08:00 → 08:00 is 24 h, and 25 h with clock
       // times is a bad row rather than a very long shift.
-      if (start && end && hours !== undefined && hours > TESCO_MAX_SHIFT_HOURS) continue;
+      if (start && end && hours !== undefined && hours > MAX_SHIFT_HOURS) continue;
       const gross = tescoStated(s.gross, 100000);
       // The shift's own hourly rate override (see shiftPay): a RATE, kept beside
       // the stated pay the sheet's Total column carries, because an old pay
@@ -991,7 +987,7 @@ export function validateState(s) {
   // the same reason `tourSeen` is deleted one line up.
   delete out.settings.balanceCheckpoints;
   out.tesco = normalizeTesco(s.tesco);
-  out.schemaVersion = 2;
+  out.schemaVersion = SCHEMA_VERSION;
   return out;
 }
 
@@ -1042,12 +1038,7 @@ function normalizeTescoRates(raw) {
     const n = Number(v);
     return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
   };
-  const defs = {
-    normal: [1, 100], specialMultiplier: [1, 4], pensionPct: [0, 20],
-    payeCredit: [0, 500], payeCutoff: [10, 5000], payeRateLow: [0, 60],
-    payeRateHigh: [0, 90], prsiRate: [0, 20],
-  };
-  for (const [key, [min, max]] of Object.entries(defs)) {
+  for (const [key, [min, max]] of Object.entries(TESCO_RATE_BOUNDS)) {
     const v = num(src[key], min, max);
     if (v != null) out[key] = v;
   }
@@ -1094,15 +1085,15 @@ function normalizeHolidayRowHours(raw) {
 }
 function normalizeTescoHoliday(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-  const hours = (v) => {
+  const hours = (v, fallback) => {
     const n = Number(v);
-    return Number.isFinite(n) && n >= 0 && n <= 1000 ? roundMoney(n) : 0;
+    return Number.isFinite(n) && n >= 0 && n <= 1000 ? roundMoney(n) : fallback;
   };
   const rowHours = normalizeHolidayRowHours(src.rowHours);
   return {
-    anchorDate: isRealDate(String(src.anchorDate || '')) ? src.anchorDate : '',
-    anchorHours: hours(src.anchorHours),
-    taken: hours(src.taken),
+    anchorDate: isRealDate(String(src.anchorDate || '')) ? src.anchorDate : HOLIDAY_DEFAULT.anchorDate,
+    anchorHours: hours(src.anchorHours, HOLIDAY_DEFAULT.anchorHours),
+    taken: hours(src.taken, HOLIDAY_DEFAULT.taken),
     // An untouched document keeps its original three-key shape.
     ...(Object.keys(rowHours).length ? { rowHours } : {}),
   };

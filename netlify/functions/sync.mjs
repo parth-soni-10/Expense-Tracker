@@ -61,8 +61,9 @@
                     which means "not measured yet", never "in sync".
    ============================================================ */
 
-import { RECURRING_FREQUENCIES, METHODS } from '../../seed.js';
-import { SETTINGS_KEYS } from '../../settings-shape.js';
+import { RECURRING_FREQUENCIES, METHODS, CATEGORIES, ENTRY_TYPES, FINANCIAL_ENTRY_TYPES, BALANCE_METHOD_IDS } from '../../seed.js';
+import { SETTINGS_KEYS, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX, MANAGER_PAY_MAX } from '../../settings-shape.js';
+import { TESCO_MAX_SHIFTS, TESCO_MAX_PAYSLIPS, TESCO_MAX_TOMBSTONES, TESCO_TIME_RE, MAX_SHIFT_HOURS, TESCO_RATE_BOUNDS } from '../../tesco-shape.js';
 // The money rules the client validates with: one module, so the device and the
 // cloud cannot round a figure differently (see money.js).
 import { MAX_ENTRY_AMOUNT as MAX_AMOUNT, roundMoney } from '../../money.js';
@@ -97,7 +98,7 @@ const err = (msg, status = 400, cors = {}) => ok({ error: msg, code: status }, s
 // too tight for a couple of 2 MB base64 audio notes; 6 MB is the real ceiling.
 const MAX_BODY_BYTES = 6 * 1024 * 1024;
 const MAX_ENTRIES = 10000;
-const VALID_TYPES = new Set(['expense', 'credit', 'transfer', 'note']);
+const VALID_TYPES = new Set(ENTRY_TYPES);
 // The built-in payment methods, taken from the list the CLIENT ships (seed.js)
 // rather than typed out again here. Typed out, the two drifted: 'FunIncome' - a
 // method a "fun income" note creates on the phone - was missing from this list,
@@ -106,8 +107,7 @@ const VALID_TYPES = new Set(['expense', 'credit', 'transfer', 'note']);
 // (settings.customMethods) are merged per request, the same way custom
 // categories are, and they are what the entries are then checked against.
 const BASE_METHODS = METHODS.map(method => method.id);
-const BASE_CATEGORIES = new Set(['gro', 'travel', 'misc', 'rent', 'GC']);
-const BALANCE_METHODS = ['AIB', 'Revolut', 'RS', 'TG', 'LG', 'AG'];
+const BASE_CATEGORIES = new Set(CATEGORIES.map(category => category.id));
 // The €5-and-smaller rows the cash breakdown offers today, plus the €50/€20/€10
 // keys older documents still carry. The client drops those three on load (the
 // rows are gone), but the cloud must still read and accept a copy that has
@@ -115,14 +115,10 @@ const BALANCE_METHODS = ['AIB', 'Revolut', 'RS', 'TG', 'LG', 'AG'];
 // existing ledger unreadable and unsaveable.
 const VALID_COIN_KEYS = new Set(['50', '20', '10', '5', '2', '1', '0.5', '0.2', '0.1', '0.05']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-// The Tesco Pay tab's own bounds (storage.js). A payload above them would be
-// trimmed by the client on the next load, so it is refused here instead of
-// being stored as a document every device then quietly rewrites.
-const TESCO_MAX_SHIFTS = 2000;
-const TESCO_MAX_PAYSLIPS = 500;
-const TESCO_MAX_TOMBSTONES = TESCO_MAX_SHIFTS + TESCO_MAX_PAYSLIPS;
-const TESCO_TIME_RE = /^(\d{1,2}):(\d{2})$/;
-const MAX_SHIFT_HOURS = 24;
+// The Tesco Pay tab's own bounds and clock-time shape are shared with the
+// client in tesco-shape.js. A payload above them would be trimmed by the client
+// on the next load, so it is refused here instead of being stored as a document
+// every device then quietly rewrites.
 
 // In-memory sliding-window throttle: 15 failed auth attempts per IP per 5 min.
 const failureThrottle = createFailureThrottle({ windowMs: 5 * 60 * 1000, max: 15 });
@@ -132,7 +128,7 @@ function validLegacyBalanceMap(value) {
   if (typeof value !== 'object' || Array.isArray(value)) return false;
   return Object.entries(value).every(([methodId, rawBalance]) => {
     const balance = Number(rawBalance);
-    return BALANCE_METHODS.includes(methodId)
+    return BALANCE_METHOD_IDS.includes(methodId)
       && Number.isFinite(balance)
       && Math.abs(balance) <= MAX_AMOUNT
       && roundMoney(balance) === balance;
@@ -288,12 +284,6 @@ function plainSettingObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-const TESCO_RATE_BOUNDS = Object.freeze({
-  normal: [1, 100], specialMultiplier: [1, 4], pensionPct: [0, 20],
-  payeCredit: [0, 500], payeCutoff: [10, 5000], payeRateLow: [0, 60],
-  payeRateHigh: [0, 90], prsiRate: [0, 20],
-});
-
 const validGiftCardSetting = (value) => {
   if (!plainSettingObject(value)) return false;
   const { last4, since } = value;
@@ -327,7 +317,7 @@ const SETTING_CHECKS = Object.freeze({
     return true;
   },
   managerPayPerHour(value) {
-    return Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1000
+    return Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= MANAGER_PAY_MAX
       && roundMoney(Number(value)) === Number(value);
   },
   managerPayDefault(value) {
@@ -335,7 +325,7 @@ const SETTING_CHECKS = Object.freeze({
   },
   tescoVoucherLimit(value) {
     const limit = Number(value);
-    return Number.isFinite(limit) && limit >= 1 && limit <= 1000 && roundMoney(limit) === limit;
+    return Number.isFinite(limit) && limit >= VOUCHER_LIMIT_MIN && limit <= VOUCHER_LIMIT_MAX && roundMoney(limit) === limit;
   },
   tescoVouchers(value) {
     const vouchers = Number(value);
@@ -422,7 +412,7 @@ const SETTING_CHECKS = Object.freeze({
     for (const recurring of value) {
       const amount = Number(recurring?.amount);
       if (!recurring || typeof recurring !== 'object' || typeof recurring.id !== 'string' || recurring.id.length === 0 || recurring.id.length > 200 || ids.has(recurring.id)
-        || !['expense', 'credit'].includes(recurring.type) || !ctx.allowedMethodIds.has(recurring.method)
+        || !FINANCIAL_ENTRY_TYPES.includes(recurring.type) || !ctx.allowedMethodIds.has(recurring.method)
         || !ctx.allowedCategoryIds.has(recurring.category)
         || !validDate(recurring.nextDate) || !RECURRING_FREQUENCIES.includes(recurring.frequency)
         || !Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT || roundMoney(amount) !== amount
@@ -555,7 +545,7 @@ function validIncomingSettings(settings) {
   if (settings.balanceCheckpoints != null) {
     if (typeof settings.balanceCheckpoints !== 'object' || Array.isArray(settings.balanceCheckpoints)) return false;
     for (const [methodId, points] of Object.entries(settings.balanceCheckpoints)) {
-      if (!BALANCE_METHODS.includes(methodId) || !Array.isArray(points) || points.length > 1000 || !points.every(validCheckpoint)) return false;
+      if (!BALANCE_METHOD_IDS.includes(methodId) || !Array.isArray(points) || points.length > 1000 || !points.every(validCheckpoint)) return false;
       const dates = new Set(points.map(point => point.date));
       if (dates.size !== points.length) return false;
     }

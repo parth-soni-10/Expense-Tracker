@@ -26,6 +26,8 @@
 // March while the other refused it. csv.js imports nothing, so the boot path
 // this file is on does not grow a dependency chain for it.
 import { isRealDate } from './csv.js';
+import { HOLIDAY_DEFAULT } from './settings-shape.js';
+export { HOLIDAY_DEFAULT } from './settings-shape.js';
 
 // ---------- constants ----------
 // ---------- dated base pay ----------
@@ -264,8 +266,9 @@ export function fmtHM(mins) {
 }
 // A shift with clock times is at most one day long: 08:00 → 08:00 is a 24-hour
 // shift, not a zero-hour one. Rows that STATE hours and no times are a booked
-// week off, and those keep their own larger bound (statedHours).
-export const MAX_SHIFT_HOURS = 24;
+// week off, and those keep their own larger bound (statedHours). The bound is
+// shared with storage.js and the cloud validator in tesco-shape.js.
+export { MAX_SHIFT_HOURS } from './tesco-shape.js';
 
 // Raw clock hours for a shift (duration without break deduction).
 // Returns null if the shift has no clock times.
@@ -920,8 +923,8 @@ export function payslipTotal(p) { return r2((+p.paye || 0) + (+p.usc || 0) + (+p
 export const HOLIDAY_ACCRUAL_PCT = 8;
 
 /** The shape a document with no holiday balance has: nothing to accrue from
- *  yet. `anchorDate` empty is what "not set up" reads as (see holidayBalance). */
-export const HOLIDAY_DEFAULT = Object.freeze({ anchorDate: '', anchorHours: 0, taken: 0 });
+ *  yet. `anchorDate` empty is what "not set up" reads as (see holidayBalance).
+ *  It is defined once in settings-shape.js and re-exported here. */
 
 /**
  * Holiday income: the holiday hours the card shows multiplied by the user's
