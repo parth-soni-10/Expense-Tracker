@@ -1078,7 +1078,7 @@ body[data-dashboard] .dash-summary-grid {
 }
 .dash-hero-balance.is-negative { color: var(--negative); }
 .dash-hero-sub { font-size: var(--text-xs); color: var(--ink-secondary); }
-.dash-notice-detail { color: var(--ink-secondary); font-size: var(--text-xs); margin-top: 2px; }
+.dash-notice-detail { color: var(--ink-secondary); font-size: var(--text-xs); margin-top: var(--space-1); }
 .dash-hero-spark { align-self: flex-end; width: 170px; max-width: 100%; height: 46px; margin-top: -2px; color: var(--ink); }
 .dash-summary-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: var(--space-5) var(--space-5) 18px; }
 .dash-mini-head { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
