@@ -789,6 +789,22 @@ check('the honeypot answers like a success and writes nothing',
   honeypot.status === 202 && (await honeypot.json()).ok === true && feedbackPuts.length === writesBeforeSpam,
   `${honeypot.status} / writes ${feedbackPuts.length - writesBeforeSpam}`);
 
+// Two identical feedback submissions with one Idempotency-Key share one KV
+// key: a double click or retry leaves one note rather than one per attempt.
+const beforeIdem = feedbackPuts.length;
+const idemPost = () => feedback(new Request('https://cents.test/api/feedback', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'idempotency-key': 'same-note' },
+  body: JSON.stringify({ message: 'one note only' }),
+}), {});
+const [idemA, idemB] = await Promise.all([idemPost(), idemPost()]);
+const idemWrites = feedbackPuts.slice(beforeIdem);
+check('two simultaneous feedback posts with one Idempotency-Key store one key',
+  idemA.status === 201 && idemB.status === 201 && idemWrites.length === 2
+    && new Set(idemWrites.map(w => w.key)).size === 1
+    && idemWrites.every(w => w.options?.expirationTtl === FEEDBACK_TTL),
+  `${idemA.status}/${idemB.status} keys ${JSON.stringify(idemWrites.map(w => w.key))}`);
+
 check('an empty message is refused', (await fb('POST', { message: '   ' })).status === 400);
 check('a 2001-character message is refused', (await fb('POST', { message: 'x'.repeat(2001) })).status === 400);
 check('a body over 4 KB is refused', (await fb('POST', { message: 'x'.repeat(5000) })).status === 413);

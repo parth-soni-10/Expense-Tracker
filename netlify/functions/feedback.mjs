@@ -90,9 +90,20 @@ export default async (request, _context) => {
   if (!message || message.length > MAX_MESSAGE) return reply({ error: 'Invalid feedback' }, 400);
 
   throttle.record();
+  // Optional Idempotency-Key header (or idempotencyKey in the body): retries of
+  // the same submission map to the same KV key, so a double click or network
+  // retry leaves one note rather than one per attempt. Without a key the old
+  // random UUID behaviour is kept unchanged.
+  const suppliedKey = String(request.headers.get('idempotency-key') || (body && typeof body.idempotencyKey === 'string' ? body.idempotencyKey : '')).trim();
+  let feedbackId = crypto.randomUUID();
+  if (suppliedKey) {
+    if (suppliedKey.length > 200) return reply({ error: 'Invalid feedback' }, 400);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(suppliedKey));
+    feedbackId = 'idem-' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  }
   try {
     await kv.put(
-      FEEDBACK_PREFIX + crypto.randomUUID(),
+      FEEDBACK_PREFIX + feedbackId,
       JSON.stringify({ message, source: 'cents', createdAt: new Date().toISOString() }),
       { expirationTtl: FEEDBACK_TTL },
     );
