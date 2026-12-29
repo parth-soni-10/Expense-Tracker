@@ -40,7 +40,7 @@ export function screenAdd() {
   const setAddQuickButton = (preview, hasText) => {
     if (!addQuickButton) return;
     if (!hasText) { addQuickButton.disabled = true; addQuickButton.textContent = 'Add entry'; return; }
-    if (!preview || !preview.ok) {
+    if (!preview || preview.good.length === 0) {
       const failed = preview?.failed?.length || 0;
       addQuickButton.disabled = true;
       addQuickButton.textContent = failed === 1 ? 'Fix line first' : `Fix ${failed} lines first`;
@@ -160,12 +160,15 @@ export function screenAdd() {
   const addQuick = () => {
     const preview = magicEntryPreview(quickInput.value);
     if (!preview.lines.length) { toast('Describe an entry first.'); quickInput.focus(); return; }
-    if (!preview.ok) {
+    if (preview.good.length === 0) {
       const bad = preview.failed[0];
       toast(`Line ${bad.lineNo}: ${bad.error} Fix it before adding.`);
       quickInput.focus();
       return;
     }
+    const skipped = preview.failed.length
+      ? ` Skipped line${preview.failed.length === 1 ? '' : 's'} ${preview.failed.map(f => f.lineNo).join(', ')}.`
+      : '';
     if (preview.good.length === 1) {
       const parsed = preview.good[0].parsed;
       const legs = quickEntryLegs(parsed);
@@ -177,9 +180,9 @@ export function screenAdd() {
         : isSplit ? `${parsed.details} split payment`
         : (single.details || 'entry');
       commitAdded(legs, label, () => {
-        toast(isTransfer ? 'Gift card loaded - transfer created from your description.'
+        toast((isTransfer ? 'Gift card loaded - transfer created from your description.'
           : isSplit ? 'Split payment created from your description.'
-          : 'Entry created from your description.');
+          : 'Entry created from your description.') + skipped);
         location.hash = '#dashboard';
       });
       return;
@@ -187,7 +190,7 @@ export function screenAdd() {
     const legs = preview.good.flatMap(line => quickEntryLegs(line.parsed));
     if (legs.some(leg => leg.method === 'Cash')) cashAutoFollow();
     commitAdded(legs, `${preview.good.length} entries`, () => {
-      toast(`${preview.good.length} entries added from your description.`);
+      toast(`${preview.good.length} entries added from your description.${skipped}`);
       location.hash = '#dashboard';
     });
   };
