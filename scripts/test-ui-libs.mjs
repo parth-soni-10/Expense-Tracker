@@ -232,8 +232,9 @@ ok('the trap is built with focus-trap\'s own factory',
 // took tesco.js's camera modal with it, leaving the shift editor, and a screen that
 // grows another sheet should not fail this.
 ok('both modules produce the same modal element for the observer to see',
-  (appSrc.match(/class: 'modal-bg'/g) || []).length >= 15
-  && (tescoSrc.match(/class: 'modal-bg'/g) || []).length >= 1, true);
+  /function modalBackdrop\(lateClose\)[\s\S]*?class: 'modal-bg'/.test(appSrc)
+  && (appSrc.match(/modalBackdrop\(\(\) => close\)/g) || []).length >= 15
+  && (tescoSrc.match(/modalBackdrop\(\(\) => close\)/g) || []).length >= 1, true);
 ok('and tesco.js appends them through app.js\'s own stackModal',
   /stackModal\(bg\)/.test(tescoSrc), true);
 // The workbook import reaches SheetJS through the one lazy loader, with the path
@@ -471,7 +472,8 @@ ok('Tesco week and Remaining/Balance carry hints',
   }), [true, true, true]);
 ok('the info button has a visible focus ring and a 24px minimum target',
   /\.stat-info-btn\s*\{[^}]*min-width:\s*24px;[^}]*min-height:\s*24px;/.test(cssSrc)
-  && /\.stat-info-btn:focus-visible\s*\{[^}]*outline:/.test(cssSrc), true);
+  && /\.stat-info-btn:focus-visible,/.test(cssSrc)
+  && /\{[^}]*outline:\s*2px solid var\(--accent\);\s*outline-offset:\s*2px;\s*\}/.test(cssSrc), true);
 
 // Item 507 audit fixes: the four axe failures and the two small safe cleanups.
 ok('the fun-income banner carries its own contrast class',

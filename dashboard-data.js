@@ -8,6 +8,7 @@
    ============================================================ */
 
 import { roundMoney } from './money.js';
+import { pad2 } from './dates.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY_MS = 86400000;
@@ -25,7 +26,6 @@ export const CASH_FLOW_PERIODS = Object.freeze([
   Object.freeze({ id: '12m', label: '12 months', unit: 'month' }),
 ]);
 
-const pad2 = (n) => String(n).padStart(2, '0');
 const centsOf = (n) => Math.round((Number(n) || 0) * 100);
 const isoOf = (ms) => {
   const d = new Date(ms);

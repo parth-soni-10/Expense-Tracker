@@ -1019,6 +1019,17 @@ function isTopModal(bg) {
   return bgs.length > 0 && bgs[bgs.length - 1] === bg;
 }
 
+/** The click-outside backdrop every dialog shares. `lateClose` returns the
+ *  dialog's close function at click time: `close` is declared after the
+ *  backdrop in each dialog, so reading it at build time would hit the TDZ. */
+function modalBackdrop(lateClose) {
+  const bg = $('div', {
+    class: 'modal-bg',
+    onClick: ev => { if (ev.target === bg) lateClose()(); },
+  });
+  return bg;
+}
+
 // Append a modal so that it paints above the one it was opened from. Equal
 // z-indexes fall back to DOM order, which works only while every modal shares
 // the same z-index  and two do not on purpose: the lock and onboarding sit above
@@ -1230,7 +1241,7 @@ function wireModalFocusTrap() {
 }
 
 function openPinSettings() {
-  const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Privacy lock settings', tabindex: '-1', style: 'max-width:420px;' });
   const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); };
   const onKey = ev => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
@@ -1616,7 +1627,7 @@ function openCsvPicker() {
 function openExportCsvDialog() {
   const fromInput = $('input', { type: 'date', 'aria-label': 'From date', style: 'width:130px;font-size:var(--text-xs);padding:var(--space-1) var(--space-2);border:1px solid var(--line);border-radius:var(--radius);' });
   const toInput = $('input', { type: 'date', 'aria-label': 'To date', style: 'width:130px;font-size:var(--text-xs);padding:var(--space-1) var(--space-2);border:1px solid var(--line);border-radius:var(--radius);' });
-  const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Export CSV', tabindex: '-1', style: 'max-width:420px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -3327,7 +3338,7 @@ function funIncomeBanner() {
 /** Settings dialog: the percentage set aside from each income entry. */
 function openFunIncomeSettings(onDone) {
   const current = funIncomeRateOn(today());
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Fun income', tabindex: '-1', style: 'max-width:420px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -3550,7 +3561,7 @@ function openGiftCardHistoryModal(methodId) {
   }
 
   // Build modal
-  const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${cardName} history`, tabindex: '-1', style: `max-width:${isNarrowView ? '100%' : '540px'};max-height:85vh;overflow-y:auto;` });
   const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); };
   const onKey = ev => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
@@ -4442,7 +4453,7 @@ function autoFillAll(unpaidThursdays) {
 
 function openTescoFillModal(prefillDate, unpaidThursdays) {
   const data = { amount: '', date: prefillDate };
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Set Tesco pay amount', tabindex: '-1', style: 'max-width:360px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -4791,7 +4802,7 @@ function findPotentialDuplicate(entry) {
 }
 
 function openDuplicateConfirm(entry, dup, onConfirm) {
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Possible duplicate', tabindex: '-1', style: 'max-width:400px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -6889,7 +6900,7 @@ function emptyStateCard({ icon = 'receipt', title, blurb, actionLabel = null, ac
  *  it through the same pattern every other modal in the app uses. */
 function openStatInfo(label, hint, opener) {
   if (!hint) return;
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', {
     class: 'modal stat-info-modal', role: 'dialog', 'aria-modal': 'true',
     'aria-label': `About ${label}`, tabindex: '-1', style: 'max-width:400px;',
@@ -7037,7 +7048,7 @@ function voucherWidget() {
 //      balance rows on the dashboard and Balances - while the account math
 //      keeps counting it. Money is not deleted when a row stops being drawn.
 function openMethodManager() {
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Payment methods', tabindex: '-1', style: 'max-width:520px;display:flex;flex-direction:column;max-height:88vh;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -7183,7 +7194,7 @@ function openMethodManager() {
 }
 
 function openRecurringManager() {
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Manage recurring transactions', tabindex: '-1', style: 'max-width:560px;display:flex;flex-direction:column;max-height:88vh;' });
   // Re-render the list whenever any nested editor modal closes, so edits/adds
   // made through the manager are reflected immediately.
@@ -7292,7 +7303,7 @@ function openNewRecurring(existing = null, onClosed = null) {
     ? { type: existing.type, details: existing.details, amount: String(existing.amount), method: existing.method, category: existing.category, frequency: existing.frequency, dayOfMonth: existing.dayOfMonth, note: existing.note || '' }
     : { type: 'expense', details: '', amount: '', method: 'AIB', category: 'gro', frequency: 'monthly', dayOfMonth: 1, note: '' };
 
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': existing ? 'Edit recurring transaction' : 'New recurring transaction', tabindex: '-1', style: 'max-width:480px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -7445,7 +7456,7 @@ function openNewRecurring(existing = null, onClosed = null) {
 function openCashEditor() {
   const coins = { ...COINS_DEFAULT, ...(state.settings.coins || {}) };
 
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Cash breakdown', tabindex: '-1', style: 'max-width:420px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -7561,7 +7572,7 @@ function openCashEditor() {
 // pay blank saves 0, which the card reads as "not set" and prompts for.
 function openSettings() {
   const opener = document.activeElement instanceof HTMLElement && !document.activeElement.closest('.menu-panel') ? document.activeElement : document.querySelector('.menu-trigger');
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings', tabindex: '-1', style: 'max-width:420px;' });
   bg.appendChild(modal);
   stackModal(bg);
@@ -7848,7 +7859,7 @@ function openVoucherEditor() {
   let amount = voucherTotalFromCounts(counts);
   let undoTimer = null;
 
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tesco paper vouchers', tabindex: '-1', style: 'max-width:420px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -8124,7 +8135,7 @@ async function openBankImport() {
   try {
     const mod = await import('./bank-import.js');
     mod.openBankImport({
-      $, iconSpan, toast, fmt, friendlyDate, isTopModal,
+      $, iconSpan, toast, fmt, friendlyDate, isTopModal, modalBackdrop,
       methods: allMethods().map(m => ({ id: m.id, label: m.label })),
       guessCategory: categoryFromDescription,
       uid, nowIso, commitAdded, render,
@@ -8145,7 +8156,7 @@ async function openReceiptScan() {
   try {
     const mod = await import('./receipt-ocr.js');
     mod.openReceiptScan({
-      $, iconSpan, toast, fmt, friendlyDate, isTopModal, uid, nowIso,
+      $, iconSpan, toast, fmt, friendlyDate, isTopModal, modalBackdrop, uid, nowIso,
       commitAdded, render, loadVendor, today, methodShort,
       methods: allMethods().map(method => ({ id: method.id, label: method.label })),
       categories: allCategories().map(category => ({ id: category.id, label: category.label })),
@@ -8280,7 +8291,7 @@ function openEdit(id) {
     target.focus({ preventScroll: true });
   }));
 
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit entry', tabindex: '-1' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -8435,7 +8446,7 @@ function openLegEditor(leg) {
   const splitId = leg.splitId;
   const isCredit = leg.type === 'credit';
 
-  const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit split slice', tabindex: '-1', style: 'max-width:400px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -8483,7 +8494,7 @@ function openSplitEditor(legs) {
   const isCredit = type === 'credit';
   let rows = legs.map(l => ({ id: l.id, method: l.method, amount: String(l.amount) }));
 
-  const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Split payment', tabindex: '-1', style: 'max-width:480px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -8616,7 +8627,7 @@ function openSplitEditor(legs) {
 // ---------- modal: sync settings ----------
 function openSyncSettings() {
   const opener = document.activeElement;
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Sync settings', tabindex: '-1', style: 'max-width:580px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -9072,7 +9083,7 @@ function openBudgetDetails({ key, budget, spent, income, cats, daysLeft, totalDa
     counts[e.category] = (counts[e.category] || 0) + 1;
   }
 
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', {
     class: 'modal budget-details',
     role: 'dialog',
@@ -9263,7 +9274,7 @@ function openNotifications() {
   // below is still what just happened (it is timed, not "seen").
   notificationSeenAt = Date.now();
   saveNotifications();
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Notifications', tabindex: '-1', style: 'max-width:440px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
@@ -9723,7 +9734,7 @@ function _render() {
           // loadVendor is handed over too: the workbook import in the Tesco data
           // card is the one thing in tesco.js that fetches a library of its own
           // (SheetJS).
-          getState: () => state, $, iconSpan, toast, persist, render, trackAction, swalConfirm, fmt, stackModal, isTopModal, loadVendor,
+          getState: () => state, $, iconSpan, toast, persist, render, trackAction, swalConfirm, fmt, stackModal, isTopModal, modalBackdrop, loadVendor,
           // Which of its cards are folded, read and written by app.js (see
           // foldGet): tesco.js itself never touches browser storage.
           foldGet, foldSet, openSettings,
@@ -10052,7 +10063,7 @@ window.addEventListener('DOMContentLoaded', () => {
 // time and every binding  `state` especially  stays live.
 export {
   $, state, today, fmt, friendlyDate, monthKey, monthLabel, offsetDateKey,
-  toast, iconSpan, isTopModal, methodLabel, methodShort, categoryLabel,
+  toast, iconSpan, isTopModal, modalBackdrop, methodLabel, methodShort, categoryLabel,
   entriesForMonth, catTotalsForEntries, emptyIcon, emptyState, emptyStateCard,
   heatColor, heatDigitInk, accountBalanceHistory, computeDataHealth,
   duplicateGroups, removeDuplicateEntry, reviewForMonth, wireChartTips,

@@ -13,7 +13,7 @@ import {
   $, ACCOUNT_GROUPS, accountGroupForKey, allCategories, allMethods, balanceForEntry,
   categoryLabel, collapseHistoryRows, deleteEntryOrTransfer, deletionEntriesFor, emptyState, emptyStateCard,
   ensureSearchLib, entriesForMonth, everyMethod, exportEntriesCsv, fmt, friendlyDate,
-  heatColor, historyTypeOf, iconSpan, isBudgetSpendingEntry, isNarrow, isTopModal,
+  heatColor, historyTypeOf, iconSpan, isBudgetSpendingEntry, isNarrow, isTopModal, modalBackdrop,
   lastLedgerEntry, methodLabel, methodPickerIds, methodShort, monthKey, monthLabel, monthNav,
   offsetDateKey, openEdit, openLegEditor, openSplitEditor, parseAmount, persist, render, roundMoney,
   saveSplitLeg, searchEntries, state, toast, today, tombstoneIds, trackAction,
@@ -394,7 +394,7 @@ export function screenHistory() {
     if (!ids.length) return;
     const fromInput = $('input', { type: 'date', 'aria-label': 'Shift dates from', style: 'width:130px;font-size:var(--text-xs);padding:var(--space-1) var(--space-2);border:1px solid var(--line);border-radius:var(--radius);' });
     const toInput = $('input', { type: 'date', 'aria-label': 'To date', style: 'width:130px;font-size:var(--text-xs);padding:var(--space-1) var(--space-2);border:1px solid var(--line);border-radius:var(--radius);' });
-    const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+    const bg = modalBackdrop(() => close);
     const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Shift dates', tabindex: '-1', style: 'max-width:420px;' });
     bg.appendChild(modal);
     document.body.appendChild(bg);
@@ -464,7 +464,7 @@ export function screenHistory() {
     if (!ids.length) return;
     const pctInput = $('input', { type: 'number', placeholder: '100', 'aria-label': 'Percentage of current amount', style: 'width:90px;font-size:var(--text-xs);padding:var(--space-1) var(--space-2);border:1px solid var(--line);border-radius:var(--radius);' });
     pctInput.value = '100';
-    const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+    const bg = modalBackdrop(() => close);
     const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Adjust amounts', tabindex: '-1', style: 'max-width:420px;' });
     bg.appendChild(modal);
     document.body.appendChild(bg);
@@ -562,7 +562,7 @@ export function screenHistory() {
     render();
   }
   function openBulkPickerModal({ title, options, onPick }) {
-    const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+    const bg = modalBackdrop(() => close);
     const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1', style: 'max-width:400px;' });
     const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); };
     const onEsc = ev => { if (ev.key === 'Escape') { ev.preventDefault(); close(); } };

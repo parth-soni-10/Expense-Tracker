@@ -12,7 +12,7 @@
  * Network-first: every request tries the network and only falls back to a
  * cached copy when offline. It never serves stale content while online.
  */
-const CACHE = 'cents-v78';
+const CACHE = 'cents-v79';
 // How many missing shell entries the warm fetches at once. Sequential fills
 // spent one round trip per file; an unbounded Promise.all would crowd the
 // connection the page is still using. Six keeps the warm short without
@@ -44,6 +44,7 @@ const SHELL = [
   '/jelly-radio.js',
   '/rubber-segment.css',
   '/rubber-segment.js',
+  '/motion-keyframes.css',
   '/slide-commit.css',
   '/slide-commit.js',
   '/swipe-row.css',
@@ -80,6 +81,7 @@ const SHELL = [
   '/csv.js',
   '/sync.js',
   '/sync-merge.js',
+  '/dates.js',
   '/tesco-pay.js',
   '/screen-balances.js',
   '/screen-add.js',
@@ -88,6 +90,7 @@ const SHELL = [
   '/dashboard-data.js',
   '/motion.js',
   '/tesco.js',
+  '/months.js',
   // The Insights screen and its Year in review modal - the same shape as the
   // Tesco screen: fetched on the first visit to #insights, so a cold offline
   // open of that tab needs it warm.

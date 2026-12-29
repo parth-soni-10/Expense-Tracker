@@ -28,6 +28,7 @@
  */
 import { csvRows, csvDate, isRealDate } from './csv.js';
 import { roundMoney } from './money.js';
+import { monthIndex } from './months.js';
 
 /** Refusals, worded for a person the way parseBackup's and CSV_REFUSAL's are. */
 const BANK_REFUSAL = {
@@ -73,8 +74,6 @@ function bankAmount(raw) {
   return negative || explicitSign ? -n : n;
 }
 
-const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
-
 /** A statement's date cell. Anything csvDate already understands (ISO, Excel
  *  serial, day-first `12/09/2026` - Irish banks are day-first) first, then the
  *  two shapes a spreadsheet turns a date into on the way out: `12 Sep 2026`
@@ -88,15 +87,15 @@ export function bankDate(raw) {
     return isRealDate(candidate) ? candidate : null;
   };
   let m = /^(\d{1,2})\s+([A-Za-z]{3,})\.?,?\s+(\d{2,4})$/.exec(s);
-  if (m && MONTHS[m[2].slice(0, 3).toLowerCase()]) {
+  if (m && monthIndex(m[2])) {
     const year = m[3].length === 2 ? 2000 + +m[3] : +m[3];
-    const month = MONTHS[m[2].slice(0, 3).toLowerCase()];
+    const month = monthIndex(m[2]);
     return real(year, month, +m[1]);
   }
   m = /^([A-Za-z]{3,})\s+(\d{1,2}),?\s+(\d{2,4})$/.exec(s);
-  if (m && MONTHS[m[1].slice(0, 3).toLowerCase()]) {
+  if (m && monthIndex(m[1])) {
     const year = m[3].length === 2 ? 2000 + +m[3] : +m[3];
-    const month = MONTHS[m[1].slice(0, 3).toLowerCase()];
+    const month = monthIndex(m[1]);
     return real(year, month, +m[2]);
   }
   return null;
@@ -352,10 +351,10 @@ export function bankImportSummary(result) {
  */
 export function openBankImport(ctx) {
   const {
-    $, iconSpan, toast, fmt, friendlyDate, methods, isTopModal,
+    $, iconSpan, toast, fmt, friendlyDate, methods, isTopModal, modalBackdrop,
     guessCategory, uid, nowIso, commitAdded, render,
   } = ctx;
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Import bank statement', tabindex: '-1', style: 'max-width:560px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);

@@ -30,6 +30,7 @@ import { uid, downloadText, TESCO_MAX_SHIFTS, TESCO_MAX_PAYSLIPS } from './stora
 // apostrophe guard in it is what stops a note being read as a formula.
 import { csvCell, csvUnquote, csvDocument, csvRows, csvDate } from './csv.js';
 import { shakeError } from './motion.js';
+import { monthIndex } from './months.js';
 
 // ---------- the pay engine lives in tesco-pay.js ----------
 // Rates, paid hours, the Sunday premium, the tax simulation and the week/month
@@ -700,7 +701,6 @@ export function freshSlips(list, seen, at = new Date().toISOString()) {
 //      it cannot ("20-1" is 20:00 → 01:00). One unambiguous half of the day
 //      ("8am-4", "4-9pm") teaches the other half which half it means.
 const WEEKDAY_INDEX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
-const MONTH_INDEX = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 // One end of a time range: 8, 08:30, 8.30, 0800, 1630, noon, midnight, 4pm.
 // Longest numeric form first: '1630' must read as 16:30 rather than as the hour
 // 16 followed by a stray '30' left behind in the note.
@@ -789,7 +789,7 @@ function readShiftDate(text, today) {
   for (const [pattern, monthAt] of [[SPELLED_DAY_FIRST, 2], [SPELLED_MONTH_FIRST, 1]]) {
     const m = pattern.exec(text);
     if (!m) continue;
-    const month = MONTH_INDEX[m[monthAt].slice(0, 3).toLowerCase()];
+    const month = monthIndex(m[monthAt]);
     if (!month) continue;
     const day = +(monthAt === 2 ? m[1] : m[2]);
     const baseYear = year ? +year[1] : todayDate.getUTCFullYear();
@@ -1053,7 +1053,7 @@ function foldCard(card, id, defaultOpen = false, foldGet = null, foldSet = null)
 }
 
 export function screenTesco(ctx) {
-  const { $, iconSpan, toast, persist, render, trackAction, swalConfirm, fmt, stackModal, isTopModal, loadVendor } = ctx;
+  const { $, iconSpan, toast, persist, render, trackAction, swalConfirm, fmt, stackModal, isTopModal, modalBackdrop, loadVendor } = ctx;
   const state = () => ctx.getState();
   // Fold state lives in app.js's storage (see foldCard above).
   const fold = (card, id, open = false) => foldCard(card, id, open, ctx.foldGet, ctx.foldSet);
@@ -1405,7 +1405,7 @@ export function screenTesco(ctx) {
             : { key: row.key, label: 'Hours off', note: prettyDateLong(row.date), value: Math.abs(row.hours), rowHours: true };
       const targets = [target];
 
-      const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+      const bg = modalBackdrop(() => close);
       const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit holiday hours', tabindex: '-1', style: 'max-width:440px;' });
       const title = row.kind === 'opening' ? 'Opening balance'
         : row.kind === 'typed' ? 'Taken, typed in'
@@ -2125,7 +2125,7 @@ export function screenTesco(ctx) {
     const locked = isPayLocked(target, todayIso()) || (target.lockedGross != null && Number.isFinite(Number(target.lockedGross)));
     const lockedPay = shiftPay(target, rates);
     const lockedGross = lockedPay ? lockedPay.gross : 0;
-    const bg = $('div', { class: 'modal-bg', onClick: ev => { if (ev.target === bg) close(); } });
+    const bg = modalBackdrop(() => close);
     const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit shift', tabindex: '-1', style: 'max-width:460px;' });
 
     const field = (label, input, cls = '') => $('label', { class: `tesco-edit-field${cls ? ' ' + cls : ''}` }, $('span', null, label), input);
