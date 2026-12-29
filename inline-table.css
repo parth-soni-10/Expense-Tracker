@@ -58,8 +58,10 @@
   min-width: 0;
 }
 
-/* The visible label is the cell itself; the field's name is announced. */
-.it-label {
+/* The visible label is the cell itself; the field's name and live region are
+   announced, not seen. One hidden rule serves both. */
+.it-label,
+.it-live {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -184,16 +186,6 @@
   opacity: 0.45;
   cursor: default;
   transform: none;
-}
-
-.it-live {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* The refusal is a short shake of the frame, not of the text: a value that is

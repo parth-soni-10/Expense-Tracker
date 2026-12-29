@@ -1,0 +1,4 @@
+/* Shared animation keyframes.
+ * Loaded with the kit sheets so slide-commit.css and styles.css share one fade
+ * without a kit depending on styles.css. */
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }

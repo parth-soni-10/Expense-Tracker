@@ -100,7 +100,9 @@ fails.push(['no theme token is left defined but unread', unreadTokens, []]);
 /* ── 2. keyframes, both directions ─────────────────────────────────────────── */
 
 const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+const motionSheet = existsSync('motion-keyframes.css') ? read('motion-keyframes.css') : '';
 const keyframes = new Set([...rules.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]));
+for (const m of motionSheet.matchAll(/@keyframes\s+([\w-]+)/g)) keyframes.add(m[1]);
 const animated = new Set();
 for (const m of rules.matchAll(/(?:^|[;{\s])(?:animation|animation-name)\s*:\s*([^;}]+)/g)) {
   for (const part of m[1].split(',')) {
@@ -113,7 +115,7 @@ for (const m of rules.matchAll(/(?:^|[;{\s])(?:animation|animation-name)\s*:\s*(
 }
 // Names that are keyframes but only ever appear in a JS-built inline style are
 // still consumers; scan the modules too.
-const allText = SOURCES.map(read).join('\n');
+const allText = SOURCES.map(read).join('\n') + '\n' + motionSheet;
 const animatedNames = [...animated].filter((n) => keyframes.has(n) || new RegExp(`animation:\\s*${n}\\b`).test(allText));
 const orphanKeyframes = [...keyframes].filter((n) => !new RegExp(`(^|[;{\\s])animation(-name)?\\s*:[^;}]*\\b${n}\\b`, 'm').test(rules) && !new RegExp(`animation(-name)?\\s*:[^;"'\`]*\\b${n}\\b`).test(allText));
 if (orphanKeyframes.length) {

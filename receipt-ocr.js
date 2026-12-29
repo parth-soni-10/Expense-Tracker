@@ -26,6 +26,8 @@
  *  balance line belongs to; an unknown shop still parses, but its balance is
  *  shown for information until a known store is chosen. */
 import { roundMoney } from './money.js';
+import { monthIndex } from './months.js';
+import { pad2, todayIso } from './dates.js';
 
 const RECEIPT_STORES = [
   { label: 'Lidl', method: 'LG', re: /\bLIDL\b/i },
@@ -36,16 +38,6 @@ const RECEIPT_STORES = [
   { label: 'Centra', method: '', re: /\bCENTRA\b/i },
   { label: 'Spar', method: '', re: /\bSPAR\b/i },
 ];
-
-const MONTHS = {
-  JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6,
-  JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12,
-};
-const pad2 = n => String(n).padStart(2, '0');
-const todayKey = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-};
 
 /** A real calendar day, not a rolled-over one. Day-first, like an Irish till. */
 function isoDay(year, month, day) {
@@ -113,15 +105,15 @@ function dateFromLine(line) {
   const slash = line.match(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/);
   if (slash) return isoDay(+slash[3], +slash[2], +slash[1]);
   const named = line.match(/\b(\d{1,2})\s+(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s+(\d{2,4})\b/i);
-  if (named) return isoDay(+named[3], MONTHS[named[2].toUpperCase()], +named[1]);
+  if (named) return isoDay(+named[3], monthIndex(named[2]), +named[1]);
   const monthFirst = line.match(/\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s+(\d{1,2}),?\s+(\d{2,4})\b/i);
-  if (monthFirst) return isoDay(+monthFirst[3], MONTHS[monthFirst[1].toUpperCase()], +monthFirst[2]);
+  if (monthFirst) return isoDay(+monthFirst[3], monthIndex(monthFirst[1]), +monthFirst[2]);
   return '';
 }
 
 /** The receipt date. A line labelled DATE wins, then the earliest plausible
  *  date on the page; a pair of dates is usually the receipt plus an expiry. */
-export function receiptDate(text, today = todayKey()) {
+export function receiptDate(text, today = todayIso()) {
   const lines = String(text || '').split(/\r?\n/).map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const found = [];
   lines.forEach((line, index) => {
@@ -240,7 +232,7 @@ export function receiptGiftCards(text) {
  * Everything the screen needs from the text. Dates are day-first, amounts are
  * exact cents, and a missing field is an absent answer rather than a guess.
  */
-export function parseReceiptText(text, { today = todayKey() } = {}) {
+export function parseReceiptText(text, { today = todayIso() } = {}) {
   const raw = String(text || '');
   const store = RECEIPT_STORES.find(entry => entry.re.test(raw)) || null;
   const giftCards = receiptGiftCards(raw);
@@ -277,12 +269,12 @@ const isGiftMethod = id => ['TG', 'LG', 'AG'].includes(id);
  */
 export function openReceiptScan(ctx) {
   const {
-    $, iconSpan, toast, fmt, friendlyDate, isTopModal, uid, nowIso,
+    $, iconSpan, toast, fmt, friendlyDate, isTopModal, modalBackdrop, uid, nowIso,
     commitAdded, render, loadVendor, today, methodShort,
     methods = [], categories = [], balanceFor, setGiftCard,
   } = ctx;
 
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', {
     class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Scan a receipt',
     tabindex: '-1', style: 'max-width:760px;',

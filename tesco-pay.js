@@ -27,6 +27,7 @@
 // this file is on does not grow a dependency chain for it.
 import { isRealDate } from './csv.js';
 import { HOLIDAY_DEFAULT } from './settings-shape.js';
+import { pad2, isoLocal, todayIso } from './dates.js';
 export { HOLIDAY_DEFAULT } from './settings-shape.js';
 
 // ---------- constants ----------
@@ -257,10 +258,6 @@ export function r2(v) {
   const n = Number(v) || 0;
   return Math.sign(n) * Math.round(Math.abs(n) * 100 + 1e-7) / 100;
 }
-export function pad2(n) { return String(n).padStart(2, '0'); }
-export function isoLocal(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
-export function todayIso() { return isoLocal(new Date()); }
-
 export function parseHM(str) {
   const m = /^(\d{1,2})(?::(\d{1,2}))?$/.exec(String(str || '').trim());
   if (!m) return null;
@@ -277,6 +274,7 @@ export function fmtHM(mins) {
 // week off, and those keep their own larger bound (statedHours). The bound is
 // shared with storage.js and the cloud validator in tesco-shape.js.
 export { MAX_SHIFT_HOURS } from './tesco-shape.js';
+export { pad2, isoLocal, todayIso };
 
 // Raw clock hours for a shift (duration without break deduction).
 // Returns null if the shift has no clock times.

@@ -23,7 +23,7 @@ import { allTimeRange } from './dashboard-data.js';
 // reading the current document across a reload or a cloud merge.
 import {
   $, state, today, fmt, friendlyDate, monthKey, monthLabel, offsetDateKey,
-  toast, iconSpan, isTopModal, methodLabel, methodShort, categoryLabel,
+  toast, iconSpan, isTopModal, modalBackdrop, methodLabel, methodShort, categoryLabel,
   entriesForMonth, catTotalsForEntries, emptyIcon, emptyStateCard,
   heatColor, heatDigitInk, accountBalanceHistory, computeDataHealth,
   duplicateGroups, removeDuplicateEntry, reviewForMonth, wireChartTips,
@@ -687,7 +687,7 @@ function openYearInReview() {
   const bestMonth = Object.entries(months).sort((a,b) => a[1]-b[1])[0];
   const worstMonth = Object.entries(months).sort((a,b) => b[1]-a[1])[0];
 
-  const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
+  const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Year in review', tabindex: '-1', style: 'max-width:560px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);

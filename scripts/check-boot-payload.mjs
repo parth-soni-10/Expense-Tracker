@@ -44,6 +44,7 @@ const BOOT_MODULES = [
   '/settings.js',
   '/sync.js',
   '/sync-merge.js',
+  '/dates.js',
   '/tesco-pay.js',
   '/screen-balances.js',
   '/screen-add.js',
