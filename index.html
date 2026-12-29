@@ -455,7 +455,7 @@
       });
     })();
   </script>
-  <div id="boot-fail" hidden></div>
+  <div id="boot-fail" role="alert" aria-live="assertive" aria-atomic="true" hidden></div>
   <!-- No vendor script is loaded eagerly. Every library - SweetAlert2
        included - is fetched lazily on first use from app.js (swalConfirm
        waits for the 49 KB script, falling back to native confirm() only if

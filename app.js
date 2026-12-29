@@ -352,6 +352,7 @@ let pendingSetupLinkToast = null;
 // telling someone their data is fine when it could not be written.
 const deferredNotices = [];
 let saveFailureNotified = false;
+const SAVE_FAIL_NOTICE = 'Your change was not saved: this device is out of space. Export a backup (menu \u2192 Data \u2192 Export data), then remove some entries and try again.';
 const overlayVisible = () => !!pinOverlay || !!document.querySelector('.modal-bg');
 function raiseNotice(text) {
   if (overlayVisible()) deferredNotices.push(text);
@@ -1362,11 +1363,7 @@ function applyBasePayLocks() {
 
 function persist() {
   applyBasePayLocks();
-  // Track the last local edit before writing so conflict detection survives reloads.
   state.lastLocalChangeAt = new Date().toISOString();
-  // If cash entries auto-follow the balance, recompute the coin breakdown so
-  // the home cash widget reflects cash payments - runs before saveState so the
-  // fresh coins are persisted with this same revision.
   ensureCashCoins();
   stampSettingChanges();
   clearBalanceCaches();
@@ -1378,18 +1375,14 @@ function persist() {
     if (saveState(state) === false) {
       if (!saveFailureNotified) {
         saveFailureNotified = true;
-        raiseNotice('Your change was not saved: this device is out of space. Export a backup (menu \u2192 Data \u2192 Export data), then remove some entries and try again.');
+        raiseNotice(SAVE_FAIL_NOTICE);
       }
-    } else {
-      // A write that works again means the device has room once more: the next
-      // failure has to speak up, not inherit this session's earlier silence.
-      saveFailureNotified = false;
+      return false;
     }
+    saveFailureNotified = false;
+    return true;
   };
-  // The first write of a tick lands synchronously; later persist()s in the same
-  // tick coalesce into one trailing microtask write of the final document, so no
-  // reload can interleave and a crash loses at most a redundant intermediate.
-  writeNow();
+  const firstWriteOk = writeNow();
   if (persistFlushQueued) { persistDirtyAgain = true; }
   else {
     persistFlushQueued = true;
@@ -1399,6 +1392,7 @@ function persist() {
     });
   }
   scheduleSyncPush();
+  return firstWriteOk;
 }
 
 // ---------- the Tesco Pay screen is fetched on first visit ----------
@@ -2840,7 +2834,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
         const ids = entries.map(e => e.id);
         state.entries.push(...entries);
         state.entries.sort((a, b) => a.date.localeCompare(b.date));
-        persist();
+        if (persist() === false) return;
         trackAction(() => {
           state.entries = state.entries.filter(e => !ids.includes(e.id));
           tombstoneIds(ids);
@@ -7566,11 +7560,18 @@ function openCashEditor() {
 // Income KPI); base pay is the user's own hourly rate for that KPI. Leaving base
 // pay blank saves 0, which the card reads as "not set" and prompts for.
 function openSettings() {
+  const opener = document.activeElement instanceof HTMLElement && !document.activeElement.closest('.menu-panel') ? document.activeElement : document.querySelector('.menu-trigger');
   const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings', tabindex: '-1', style: 'max-width:420px;' });
   bg.appendChild(modal);
   stackModal(bg);
-  const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); render(); };
+  const close = () => {
+    document.removeEventListener('keydown', onEsc, true);
+    bg.remove();
+    render();
+    flushNotices();
+    requestAnimationFrame(() => (((opener && opener.isConnected) ? opener : document.querySelector('.menu-trigger'))?.focus({ preventScroll: true })));
+  };
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
   const todayStr = today();
@@ -7751,7 +7752,7 @@ function openSettings() {
     field('Manager pay per hour', $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;' }, managerPayInput,
       $('span', { style: 'font-size:var(--text-sm);color:var(--muted);' }, 'euros/hour'))),
     $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, `Leave manager pay blank if it is not set. When set, a Tesco shift marked as manager adds this amount per hour on top of its shift rate (0 to ${fmt(MANAGER_PAY_MAX)}).`),
-    $('label', { style: 'display:flex;align-items:flex-start;gap:var(--space-2);font-size:var(--text-sm);color:var(--muted);cursor:pointer;' },
+    $('label', { style: 'display:flex;align-items:center;gap:var(--space-2);min-height:var(--tap-min);font-size:var(--text-sm);color:var(--muted);cursor:pointer;' },
       managerDefaultInput, $('span', null, 'Manager pay on by default')),
     $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'When this is on, every new Tesco shift is marked as manager without ticking it.'),
     errorEl,
@@ -7799,14 +7800,18 @@ function openSettings() {
     }
     errorEl.hidden = true;
     const pay = res.pay;
-    const prev = { basePay: savedSettings.basePay, basePayRates: savedRates.map(e => ({ ...e })) };
+    const prev = JSON.parse(JSON.stringify(savedSettings));
     state.settings.currency = cur;
     state.settings.basePay = pay;
     state.settings.basePayRates = res.rates;
     state.settings.tescoVoucherLimit = limit;
     state.settings.managerPayPerHour = managerPay;
     state.settings.managerPayDefault = managerDefaultInput.checked;
-    persist();
+    if (persist() === false) {
+      Object.assign(state.settings, prev);
+      settingsError(SAVE_FAIL_NOTICE);
+      return;
+    }
     const ratesChanged = JSON.stringify(prev.basePayRates) !== JSON.stringify(res.rates) || prev.basePay !== pay;
     if (ratesChanged) {
       const undo = () => {
@@ -8096,7 +8101,7 @@ const commitAdded = (entries, label, onDone) => {
       state.settings.coinsManual = prevCoinsManual;
       persist();
     }, label);
-    persist();
+    if (persist() === false) return;
     if (onDone) onDone();
   };
   // ONE check for every way onto the ledger  quick entry, split legs,
@@ -8265,11 +8270,15 @@ function openEdit(id) {
     if (grp.length >= 2) { openSplitEditor(grp); return; }
   }
 
-  // Capture the row id we opened from so we can restore focus to the
-  // freshly-rendered row after `render()` rebuilds the DOM.
-  const openerRow = document.activeElement?.closest?.('[data-id]');
-  const openerId = openerRow?.dataset.id || null;
-  const openerHadFocus = openerId != null;
+  const openerRow = document.activeElement?.closest?.('.history-row[data-id]');
+  const openerId = openerRow?.dataset.id || id;
+  const focusHistoryTarget = (rowId) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const row = [...document.querySelectorAll('.history-row')].find(n => n.dataset.id === rowId);
+    const target = row || document.querySelector('.history-row') || document.querySelector('.page-title') || document.querySelector('.menu-trigger');
+    if (!target) return;
+    if (!row) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  }));
 
   const bg = $('div', { class: 'modal-bg', onClick: (ev) => { if (ev.target === bg) close(); } });
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit entry', tabindex: '-1' });
@@ -8283,14 +8292,7 @@ function openEdit(id) {
   const close = () => {
     dismissModal();
     render();
-    if (openerHadFocus) {
-      const restore = () => {
-        const fresh = [...document.querySelectorAll('[data-id]')].find(node => node.dataset.id === openerId);
-        fresh?.focus({ preventScroll: true });
-      };
-      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(restore);
-      else setTimeout(restore, 0);
-    }
+    focusHistoryTarget(openerId);
   };
 
   const onKey = (ev) => {
@@ -8362,6 +8364,9 @@ function openEdit(id) {
     const removed = e.transferId
       ? state.entries.filter(entry => entry.transferId === e.transferId).map(entry => ({ ...entry }))
       : [{ ...e }];
+    const rowsBefore = [...document.querySelectorAll('.history-row')];
+    const rowIdx = rowsBefore.findIndex(row => row.dataset.id === openerId || row.dataset.id === id);
+    const nextRowId = (rowsBefore[rowIdx + 1] || rowsBefore[rowIdx - 1])?.dataset.id || null;
     // Close the sheet without repainting first, so the History row can fade
     // and collapse in place before deleteEntryOrTransfer redraws the ledger.
     dismissModal();
@@ -8373,8 +8378,10 @@ function openEdit(id) {
         persist();
       }, e.transferId ? 'Deleted transfer pair' : `Deleted ${e.details}`, removed);
       toast(e.transferId ? 'Transfer pair deleted.' : 'Deleted. Undo it any time with the Undo button.');
+      focusHistoryTarget(nextRowId);
     } else {
       render();
+      focusHistoryTarget(openerId);
     }
   } }, 'Confirm delete');
   const deletePanel = $('div', { style: 'display:none;margin-top:var(--space-6);padding:var(--space-5);border:1px solid var(--line);border-radius:var(--radius);background:var(--accent-soft);' },

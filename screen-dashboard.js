@@ -435,10 +435,12 @@ function buildCashFlowCard() {
       const half = buckets.length > 1 ? plotW / (buckets.length - 1) / 2 : plotW / 2;
       const x0 = Math.max(0, centre - half);
       const x1 = Math.min(W, centre + half);
+      const hitW = Math.min(W, Math.max(1, x1 - x0, 60));
+      const hx0 = Math.max(0, Math.min(W - hitW, centre - hitW / 2));
       const hit = $('g', {
         class: 'cf-hit', tabindex: i === 0 ? '0' : '-1', role: 'img',
         'aria-label': `${b.label}: income ${fmt(b.income)}, spending ${fmt(b.spending)}`,
-      }, $('rect', { x: x0.toFixed(1), y: (padT - 6).toFixed(1), width: Math.max(1, x1 - x0).toFixed(1), height: (plotH + 12).toFixed(1), rx: '8' }));
+      }, $('rect', { x: hx0.toFixed(1), y: (padT - 6).toFixed(1), width: hitW.toFixed(1), height: (plotH + 12).toFixed(1), rx: '8' }));
       hit.addEventListener('pointerenter', () => showTip(i, hit));
       hit.addEventListener('pointerleave', () => { if (document.activeElement !== hit) hideTip(); });
       hit.addEventListener('focus', () => { markHitTab(i); showTip(i, hit); });
@@ -974,7 +976,7 @@ export function screenDashboard() {
               // glyphs that had to be hit between the name and the amount.
               recurringMenuButton(r),
               $('span', { style: `display:inline-block;width:7px;height:7px;border-radius:50%;background:${isOverdue ? 'var(--negative)' : isDueSoon ? 'var(--accent)' : 'var(--muted)'};flex-shrink:0;box-shadow:${isDueSoon ? '0 0 0 3px var(--accent-fade)' : 'none'};` }),
-              $('span', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, r.details),
+              $('span', { style: 'font-weight:500;white-space:normal;overflow-wrap:anywhere;' }, r.details),
               $('span', { class: 'rec-meta', style: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;min-width:0;' },
                 $('span', { class: 'pill', style: 'border-color:transparent;font-size:var(--text-xs);flex-shrink:0;' }, methodShort(r.method)),
                 $('span', { class: 'muted', style: 'font-size:var(--text-xs);flex-shrink:0;' }, friendlyDate(r.nextDate)),
@@ -1010,7 +1012,7 @@ export function screenDashboard() {
       $('div', { style: 'display:flex;flex-direction:column;gap:var(--space-1);' },
         ...upcoming.slice(0, 6).map(item => $('div', { class: 'upcoming-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;font-size:var(--text-sm);' },
           $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
-            $('span', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, item.rec.details),
+            $('span', { style: 'font-weight:500;white-space:normal;overflow-wrap:anywhere;' }, item.rec.details),
             $('span', { class: 'pill', style: 'border-color:transparent;font-size:var(--text-xs);flex-shrink:0;' }, methodShort(item.rec.method)),
             $('span', { class: 'muted', style: 'font-size:var(--text-xs);flex-shrink:0;' }, friendlyDate(item.date)),
           ),
