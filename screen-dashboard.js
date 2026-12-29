@@ -23,7 +23,7 @@ import {
   skipRecurring, state, tescoReceivedByDate, tescoThursdayIncome, thursdaysInMonth, toast,
   today, upcomingOccurrences, voucherAmount, voucherLimit, voucherWidget,
 } from './app.js';
-import { CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowMax, cashFlowTotals, hasCashFlow, paceState, segmentStep } from './dashboard-data.js';
+import { CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowMax, cashFlowTotals, dashPillTabsVisible, hasCashFlow, paceState, segmentStep } from './dashboard-data.js';
 
 let cfRo, rApi;
 export function relDash(){if(cfRo)cfRo.disconnect();if(rApi)rApi.destroy();cfRo=rApi=null;}
@@ -615,25 +615,30 @@ export function screenDashboard() {
     ['Recent', 'dash-recent'],
     ['Balances', 'dash-accounts'],
   ];
-  const pillTabs = $('nav', { class: 'dash-pill-tabs', 'aria-label': 'Dashboard sections' },
-    ...pillTargets.map(([label, id], i) => $('button', {
-      type: 'button', class: 'dash-pill-tab' + (i === 0 ? ' is-active' : ''), 'aria-current': i === 0 ? 'true' : null,
-      onClick: (ev) => {
-        for (const b of ev.currentTarget.parentElement.querySelectorAll('.dash-pill-tab')) {
-          b.classList.remove('is-active');
-          b.removeAttribute('aria-current');
-        }
-        ev.currentTarget.classList.add('is-active');
-        ev.currentTarget.setAttribute('aria-current', 'true');
-        const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (id === 'dash-overview') window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
-        else {
-          const target = document.getElementById(id);
-          if (target) target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-        }
-      },
-    }, label)),
-  );
+  // From the desktop breakpoint up the sidebar carries the same section jumps
+  // (Overview, Cash flow, Monthly pace, Recent, Accounts), so the pill row is
+  // not rendered there. Below 1024px it stays the phone/tablet section control.
+  const pillTabs = dashPillTabsVisible(window.innerWidth)
+    ? $('nav', { class: 'dash-pill-tabs', 'aria-label': 'Dashboard sections' },
+      ...pillTargets.map(([label, id], i) => $('button', {
+        type: 'button', class: 'dash-pill-tab' + (i === 0 ? ' is-active' : ''), 'aria-current': i === 0 ? 'true' : null,
+        onClick: (ev) => {
+          for (const b of ev.currentTarget.parentElement.querySelectorAll('.dash-pill-tab')) {
+            b.classList.remove('is-active');
+            b.removeAttribute('aria-current');
+          }
+          ev.currentTarget.classList.add('is-active');
+          ev.currentTarget.setAttribute('aria-current', 'true');
+          const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (id === 'dash-overview') window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+          else {
+            const target = document.getElementById(id);
+            if (target) target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+          }
+        },
+      }, label)),
+    )
+    : null;
   const topbar = $('div', { class: 'dash-topbar' },
     $('div', { class: 'dash-topbar-head' },
       $('h2', { class: 'dash-title' }, 'Overview'),

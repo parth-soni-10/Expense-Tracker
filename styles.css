@@ -991,6 +991,11 @@ body[data-dashboard] .dash-title { margin: 2px 0 0; font-size: clamp(24px, 2.4vw
 .dash-pill-tab:hover { color: var(--ink); }
 .dash-pill-tab.is-active { background: var(--ink); color: #FFFFFF; font-weight: 600; }
 .dash-pill-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Desktop has the sidebar jumps, so the pill row is hidden there. The phone
+   and tablet rules above stay exactly as they are. */
+@media (min-width: 1024px) {
+  body[data-dashboard] .dash-pill-tabs { display: none; }
+}
 body[data-dashboard] .dash-topbar-actions { grid-column: 3; justify-content: flex-end; }
 body[data-dashboard] .dash-context { grid-column: 1 / -1; flex-basis: auto; margin: 0; }
 @media (max-width: 900px) {
