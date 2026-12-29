@@ -12,7 +12,7 @@
  * Network-first: every request tries the network and only falls back to a
  * cached copy when offline. It never serves stale content while online.
  */
-const CACHE = 'cents-v72';
+const CACHE = 'cents-v73';
 // How many missing shell entries the warm fetches at once. Sequential fills
 // spent one round trip per file; an unbounded Promise.all would crowd the
 // connection the page is still using. Six keeps the warm short without

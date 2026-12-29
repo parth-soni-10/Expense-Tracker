@@ -53,6 +53,7 @@
 import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+const seed = readFileSync(new URL('../seed.js', import.meta.url), 'utf8');
 // The Insights row (statCard, statValueSize, every call site) moved into the
 // deferred insights.js in the boot split, so both files are scanned: a bare
 // figure must not become legal by changing file.
@@ -232,7 +233,9 @@ ok('and its label can ellipsize rather than push the tab off-screen',
 // Six tabs is the whole of TABS; if the dock ever has to hold more, it has to
 // be checked at a phone width again rather than assumed to still fit.
 ok('the dock is sized for the tabs the app declares',
-  (app.match(/^\s*\{ id: '(dashboard|add|history|balances|tesco|insights)', label:/gm) ?? []).length, 6);
+  /export const TABS = \['dashboard', 'add', 'history', 'balances', 'tesco', 'insights'\];/.test(seed)
+    && /const tabItems = TABS\.map\(/.test(app)
+    && /\['Home', 'Add', 'History', 'Balances', 'Tesco', 'Insights'\]\[index\]/.test(app), true);
 
 // ---- 5. the History row's columns cannot be starved by its buttons -------
 // The phone layout is `auto minmax(0, 1fr) auto`: the middle track is the one

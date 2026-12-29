@@ -582,7 +582,7 @@ export function screenDashboard() {
        the card being built before it is mounted is not a problem. */
     if (window.AnalyticsChart) {
       AnalyticsChart.render(sparkHost, last30.map(p => ({
-        label: new Date(p.date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+        label: friendlyDate(p.date),
         value: p.balance,
       })), {
         label: 'net worth',

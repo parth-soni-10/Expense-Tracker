@@ -26,7 +26,7 @@ import { csvDocument, csvRows, csvDate, csvUnquote, isRealDate, CSV_BOM } from '
 // only csv.js, so this adds no cycle and no new boot module.
 import { normalizeBasePayRates, BASE_PAY_EPOCH } from './tesco-pay.js';
 
-const PROFILE_KEYS = Object.freeze({
+export const PROFILE_KEYS = Object.freeze({
   state: 'expense-tracker:v1',
   quarantine: 'expense-tracker:unreadable',
   privacy: DEVICE_KEYS.privacy,
@@ -636,7 +636,7 @@ function normalizeBasePayRatesSetting(raw, basePayRaw) {
 
 /** Tesco paper vouchers: the euro amount on hand, 0..1M with 2dp. */
 function normalizeVoucherAmount(raw) {
-  const n = Math.round(Number(raw) * 100) / 100;
+  const n = roundMoney(Number(raw));
   return Number.isFinite(n) && n >= 0 && n <= MAX_ENTRY_AMOUNT ? n : 0;
 }
 
@@ -652,7 +652,7 @@ function normalizeVoucherCounts(raw) {
   }
   const custom = Number(src.custom);
   if (Number.isFinite(custom) && custom >= 0 && custom <= MAX_ENTRY_AMOUNT) {
-    out.custom = Math.round(custom * 100) / 100;
+    out.custom = roundMoney(custom);
   }
   return out;
 }
@@ -679,7 +679,7 @@ function normalizeCategoryBudgets(raw, validIds) {
   const allowed = new Set(validIds);
   return Object.fromEntries(Object.entries(raw)
     .filter(([key, value]) => allowed.has(key) && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= MAX_ENTRY_AMOUNT)
-    .map(([key, value]) => [key, Math.round(Number(value) * 100) / 100]));
+    .map(([key, value]) => [key, roundMoney(Number(value))]));
 }
 
 // The empty document, and the ONE shape a document has.
@@ -933,11 +933,11 @@ export function validateState(s) {
       ? safeSettings.currency.trim().slice(0, 8)
       : SEED_SETTINGS.currency,
     basePay: Number.isFinite(+safeSettings.basePay) && +safeSettings.basePay >= 0
-      ? Math.min(Math.round(+safeSettings.basePay * 100) / 100, MAX_ENTRY_AMOUNT)
+      ? Math.min(roundMoney(+safeSettings.basePay), MAX_ENTRY_AMOUNT)
       : SEED_SETTINGS.basePay,
     basePayRates: normalizeBasePayRatesSetting(safeSettings.basePayRates, safeSettings.basePay),
     managerPayPerHour: Number.isFinite(+safeSettings.managerPayPerHour) && +safeSettings.managerPayPerHour >= 0
-      ? Math.min(Math.round(+safeSettings.managerPayPerHour * 100) / 100, MANAGER_PAY_MAX)
+      ? Math.min(roundMoney(+safeSettings.managerPayPerHour), MANAGER_PAY_MAX)
       : SEED_SETTINGS.managerPayPerHour,
     managerPayDefault: typeof safeSettings.managerPayDefault === 'boolean' ? safeSettings.managerPayDefault : SEED_SETTINGS.managerPayDefault,
     tescoVoucherLimit: normalizeVoucherLimit(safeSettings.tescoVoucherLimit),

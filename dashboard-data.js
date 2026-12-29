@@ -7,6 +7,8 @@
    screen only formats their answers.
    ============================================================ */
 
+import { roundMoney } from './money.js';
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY_MS = 86400000;
 
@@ -24,7 +26,6 @@ export const CASH_FLOW_PERIODS = Object.freeze([
 ]);
 
 const pad2 = (n) => String(n).padStart(2, '0');
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const centsOf = (n) => Math.round((Number(n) || 0) * 100);
 const isoOf = (ms) => {
   const d = new Date(ms);
@@ -115,9 +116,9 @@ export function cashFlowBuckets(entries, periodId = '6m', todayIso, opts = {}) {
   for (const bucket of buckets) {
     const income = (incomeC.get(bucket.key) || 0) / 100;
     const spending = (spendingC.get(bucket.key) || 0) / 100;
-    bucket.income = round2(income);
-    bucket.spending = round2(spending);
-    bucket.net = round2(income - spending);
+    bucket.income = roundMoney(income);
+    bucket.spending = roundMoney(spending);
+    bucket.net = roundMoney(income - spending);
   }
   return buckets;
 }
@@ -132,7 +133,7 @@ export function cashFlowTotals(buckets) {
   return {
     income: incomeC / 100,
     spending: spendingC / 100,
-    net: round2((incomeC - spendingC) / 100),
+    net: roundMoney((incomeC - spendingC) / 100),
   };
 }
 
@@ -156,8 +157,8 @@ export function cashFlowAverages(buckets) {
   if (!list.length) return { income: 0, spending: 0 };
   const totals = cashFlowTotals(list);
   return {
-    income: round2(totals.income / list.length),
-    spending: round2(totals.spending / list.length),
+    income: roundMoney(totals.income / list.length),
+    spending: roundMoney(totals.spending / list.length),
   };
 }
 
@@ -210,7 +211,7 @@ export function paceState({ spent = 0, budget = 0, day = 1, totalDays = 1 } = {}
     pct,
     clampedPct: Math.min(100, Math.max(0, pct)),
     over: hasBudget && spentN > budgetN,
-    remaining: round2(remaining),
+    remaining: roundMoney(remaining),
     elapsedPct: total > 0 ? Math.min(100, Math.max(0, (dayN / total) * 100)) : 0,
     daysLeft: total > 0 ? Math.max(1, total - dayN + 1) : 0,
   };

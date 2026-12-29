@@ -2,7 +2,7 @@
    Expense Tracker - editorial-minimal SPA
    Hash routing: #dashboard (default) | #add | #history | #balances | #insights
    ============================================================ */
-import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, STATE_KEY, takeVoucherLimitNotice, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, takeTescoTrimNotice, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, unreadableBackups, MAX_BACKUP_BYTES, downloadText, cents } from './storage.js';
+import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, STATE_KEY, PROFILE_KEYS, takeVoucherLimitNotice, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, takeTescoTrimNotice, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, unreadableBackups, MAX_BACKUP_BYTES, downloadText, cents } from './storage.js';
 // The money rules - parsing, rounding, the ceiling - live in one module the
 // sync endpoint can load too (see money.js).
 import { MAX_ENTRY_AMOUNT, roundMoney, parseAmount, parseSignedAmount } from './money.js';
@@ -291,7 +291,7 @@ if (state.entries.some(e => 'settled' in e)) {
 updateAllowedCategories([...CATEGORIES, ...(state.settings.customCategories || [])].map(c => c.id));
 updateAllowedMethods(everyMethod().map(m => m.id));
 function localDateKey(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  return isoLocal(date);
 }
 function offsetDateKey(iso, days) {
   const date = new Date(`${iso}T00:00:00Z`);
@@ -301,6 +301,8 @@ function offsetDateKey(iso, days) {
 }
 const today = () => localDateKey();
 const nowIso = () => new Date().toISOString();
+const LAST_ERROR_KEY = 'cents-last-error';
+const PENDING_SETUP_KEY = 'cents-pending-setup';
 const MAX_MUTATION_HISTORY = 1000;
 
 // Error reporting: capture uncaught errors and unhandled rejections so they
@@ -314,7 +316,7 @@ window.addEventListener('error', (ev) => {
     const msg = (ev.error && (ev.error.stack || ev.error.message)) || ev.message || 'unknown';
     lastError = src + line + '  ' + msg;
     if (lastError.length > 1200) lastError = lastError.slice(0, 1200);
-    try { localStorage.setItem('cents-last-error', lastError); } catch {}
+    try { localStorage.setItem(LAST_ERROR_KEY, lastError); } catch {}
   } catch {}
 });
 window.addEventListener('unhandledrejection', (ev) => {
@@ -327,7 +329,7 @@ window.addEventListener('unhandledrejection', (ev) => {
     else detail = 'unknown rejection';
     lastError = 'unhandledrejection: ' + detail;
     if (lastError.length > 1200) lastError = lastError.slice(0, 1200);
-    try { localStorage.setItem('cents-last-error', lastError); } catch {}
+    try { localStorage.setItem(LAST_ERROR_KEY, lastError); } catch {}
   } catch {}
 });
 function mutationTimestamp(entry) {
@@ -2137,13 +2139,13 @@ function applySetupLinkIfPresent() {
   if (!raw) {
     // A link can arrive before the user is logged in on a shared device.
     // The stashed link is kept in sessionStorage and re-parsed after unlock.
-    try { raw = sessionStorage.getItem('cents-pending-setup'); } catch { raw = null; }
+    try { raw = sessionStorage.getItem(PENDING_SETUP_KEY); } catch { raw = null; }
     if (!raw) return;
-    try { sessionStorage.removeItem('cents-pending-setup'); } catch { /* ignore */ }
+    try { sessionStorage.removeItem(PENDING_SETUP_KEY); } catch { /* ignore */ }
   }
   // Never leave a credential (or a garbage link) sitting in the address bar.
   try { history.replaceState(null, '', location.pathname + location.hash); } catch {}
-  try { sessionStorage.setItem('cents-pending-setup', raw); } catch { /* session unavailable */ }
+  try { sessionStorage.setItem(PENDING_SETUP_KEY, raw); } catch { /* session unavailable */ }
   const current = getSyncSettings();
   const parsed = parseSetupLink(raw);
   if (parsed.error) {
@@ -2173,7 +2175,7 @@ async function confirmPendingSetupLink() {
   pendingSetupLink = null;
   // The link is now in flight (or consumed): drop the cross-reload stash so
   // it cannot re-apply after a later reload.
-  try { sessionStorage.removeItem('cents-pending-setup'); } catch { /* ignore */ }
+  try { sessionStorage.removeItem(PENDING_SETUP_KEY); } catch { /* ignore */ }
   const endpointLabel = isDefaultSyncEndpoint(pending.endpoint)
     ? 'this site'
     : pending.endpoint;
@@ -5781,7 +5783,7 @@ function renderHeader() {
     ),
     $('nav', { class: 'nav', 'aria-label': 'Primary', 'data-gooey-nav': '', style: locked ? 'display:none;' : '' },
       ...ROUTES.map(r => $('a', { href: `#${r}`, class: 'nav-link', 'aria-current': r === route ? 'page' : null },
-        $('span', { class: 'nav-link-icon', 'aria-hidden': 'true', innerHTML: MENU_ICONS[{ dashboard: 'home', add: 'plus', history: 'clock', balances: 'wallet', tesco: 'briefcase', insights: 'chart' }[r]] || MENU_ICONS.home }),
+        $('span', { class: 'nav-link-icon', 'aria-hidden': 'true', innerHTML: MENU_ICONS[ROUTE_ICON[r]] || MENU_ICONS.home }),
         titleFor(r))),
     ),
     $('div', { class: 'header-actions', style: locked ? 'display:none;' : '' },
@@ -5823,6 +5825,7 @@ const MENU_ICONS = {
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
   photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.6" cy="10" r="1.7"/><path d="M3.5 17l5-4.6 4.2 3.8 3.1-2.4 4.7 4"/></svg>',
 };
+const ROUTE_ICON = { dashboard: 'home', add: 'plus', history: 'clock', balances: 'wallet', tesco: 'briefcase', insights: 'chart' };
 
 // Full stroke-icon set - Lucide-style 24px grid, currentColor, 1.9 stroke.
 // Extends MENU_ICONS so menus, pills, buttons, toasts and headers share one
@@ -5910,7 +5913,7 @@ function buildMenuLevel(id) {
   if (id === 'root') {
     const route = currentRoute();
     ROUTES.forEach(r => list.append($('a', { href: `#${r}`, class: 'menu-row' + (r === route ? ' active' : ''), 'aria-current': r === route ? 'page' : null, onClick: closeAppMenu },
-      $('span', { class: 'menu-row-icon', 'aria-hidden': 'true', innerHTML: MENU_ICONS[{ dashboard: 'home', add: 'plus', history: 'clock', balances: 'wallet', tesco: 'briefcase', insights: 'chart' }[r]] || MENU_ICONS.home }),
+      $('span', { class: 'menu-row-icon', 'aria-hidden': 'true', innerHTML: MENU_ICONS[ROUTE_ICON[r]] || MENU_ICONS.home }),
       $('span', { class: 'menu-row-label' }, titleFor(r)),
     )));
     list.append($('div', { class: 'menu-sep' }));
@@ -9136,7 +9139,7 @@ const NOTIF_KEPT = 20;
 // reader with a fortnight of history.
 const NOTIF_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const NOTIF_TEXT_MAX = 400;
-const NOTIF_KEY = () => 'cents:notifs';
+const NOTIF_KEY = () => PROFILE_KEYS.notifs;
 
 /** The list as this DEVICE last saw it - like a phone's notification shade, not
  *  part of the ledger. Nothing here is ever synced: a notification describes
@@ -9417,7 +9420,7 @@ function attachSwipeDismiss(el, onDismiss) {
 // and never sync. An alert
 // stays dismissed while its condition holds and re-arms automatically once the
 // condition clears, so a genuinely new event notifies again.
-const ALERT_DISMISS_KEY = () => 'cents-dismissed-alerts';
+const ALERT_DISMISS_KEY = () => PROFILE_KEYS.alerts;
 function readAlertDismissals() {
   try { return JSON.parse(localStorage.getItem(ALERT_DISMISS_KEY())) || {}; } catch { return {}; }
 }
@@ -9645,7 +9648,7 @@ function _render() {
   // without one (Dashboard) gets this hidden heading instead, and it doubles as
   // the skip link's landing target. Adding it unconditionally put two h1
   // elements in the document on every route with a visible title.
-  if (!['add', 'history', 'balances', 'insights', 'tesco'].includes(route)) {
+  if (!TABS.filter(r => r !== 'dashboard').includes(route)) {
     screen.appendChild($('h1', { class: 'sr-only' }, titleFor(route)));
   }
   // A previous History render may have left its print-only table outside #app.
@@ -9714,14 +9717,7 @@ function _render() {
       $('span', { class: 'tab-icon-filled', innerHTML: set.filled }),
     );
   };
-  const tabItems = [
-    { id: 'dashboard', label: 'Home' },
-    { id: 'add', label: 'Add' },
-    { id: 'history', label: 'History' },
-    { id: 'balances', label: 'Balances' },
-    { id: 'tesco', label: 'Tesco' },
-    { id: 'insights', label: 'Insights' },
-  ];
+  const tabItems = TABS.map((id, index) => ({ id, label: ['Home', 'Add', 'History', 'Balances', 'Tesco', 'Insights'][index] }));
   main.appendChild($('nav', { class: 'bottom-tab-bar', 'aria-label': 'Mobile navigation' },
     ...tabItems.map(t => $('a', { href: `#${t.id}`, class: 'bottom-tab', 'aria-current': t.id === route2 ? 'page' : null },
       tabIconSVG(t.id),
