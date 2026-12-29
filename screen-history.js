@@ -390,7 +390,7 @@ export function screenHistory() {
       untombstoneIds(removedCopy.map(e => e.id));
       persist();
     }, `Deleted ${removedCopy.length} entr${removedCopy.length === 1 ? 'y' : 'ies'}`, removedCopy);
-    toast(`Deleted ${removedCopy.length} entr${removedCopy.length === 1 ? 'y' : 'ies'}.`, null, null, null, { floating: true });
+    toast(`Deleted ${removedCopy.length} entr${removedCopy.length === 1 ? 'y' : 'ies'}.`);
     selected.clear();
     render();
   }
@@ -676,7 +676,7 @@ export function screenHistory() {
           untombstoneIds(removed.map(entry => entry.id));
           persist();
         }, `Deleted ${e.details || 'entry'}`, removed);
-        toast('Deleted. Undo it any time with the Undo button.', null, null, null, { floating: true });
+        toast('Deleted. Undo it any time with the Undo button.');
       };
       // The gesture is the phone's, not the desk's: the wide table keeps its
       // visible Edit button and its sideways scroll, and only the stacked

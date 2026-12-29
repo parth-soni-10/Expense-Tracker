@@ -1394,26 +1394,40 @@ body[data-dashboard] .dash-recent-table .tl-meta {
    Toast
    ============================================================ */
 .toast-host {
-  /* Inline in the screen's own flow, above the content: a toast pushes the
-     content down instead of covering it, and on a phone it cannot sit over
-     the bottom tab bar or a card. render() carries a live host across a
-     repaint; toastHost() re-inserts it into the current screen. */
-  display: flex; flex-direction: column; gap: var(--space-2); align-items: center;
-  width: 100%; margin: 0 0 var(--space-5);
-}
-/* The History delete toast: a fixed host so the notice does not push the list
-   down while the deleted row collapses. The toast itself is the same element
-   with the same text and Undo button as the in-flow host. */
-.toast-host.is-floating {
+  /* Fixed to the bottom of the viewport so the notice never covers the page
+     title or the tabs at the top. On a phone it sits 85px up (8px clear of
+     the 65px bottom tab bar at its 12px inset) plus the safe area; on desktop
+     it is centred in the content column to the right of the sidebar. The host
+     lives in <body>, not in the screen flow, so a repaint cannot remove it and
+     it never pushes the layout. */
   position: fixed;
-  top: var(--space-3);
-  left: 0;
+  left: 50%;
+  bottom: calc(85px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
   z-index: 65;
+  display: flex; flex-direction: column; gap: var(--space-2); align-items: center;
+  width: min(100%, 520px);
   margin: 0;
   padding: 0 var(--space-4);
   pointer-events: none;
 }
-.toast-host.is-floating .toast { pointer-events: auto; }
+@media (min-width: 640px) {
+  .toast-host { bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px)); }
+}
+/* On desktop the shell column is 236px sidebar + 24px gap wider on the left
+   than the right, so its centre is 130px right of the viewport centre. The
+   width cap keeps the toast clear of the sidebar and of the footer's Top
+   control. */
+@media (min-width: 1024px) {
+  body[data-sidebar] .toast-host {
+    left: calc(50% + 130px);
+    right: auto;
+    bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+    width: min(520px, calc(100vw - 324px));
+    padding: 0;
+    transform: translateX(-50%);
+  }
+}
 .toast {
   /* Solid ink pill: no backdrop-filter and no translucency. The last blur in
      the app lived here and still forced a backdrop snapshot on every repaint
@@ -1424,6 +1438,9 @@ body[data-dashboard] .dash-recent-table .tl-meta {
   font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;  font-size: 16px;
   animation: toastIn var(--dur-slow) cubic-bezier(0.22, 1, 0.36, 1);
   display: flex; align-items: center; gap: 14px;
+  pointer-events: auto;
+  max-width: 100%;
+  box-sizing: border-box;
   box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,0.15);
   transition: transform var(--dur-slow);
 }
@@ -1445,7 +1462,7 @@ body[data-dashboard] .dash-recent-table .tl-meta {
 .corner-dock {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: calc(var(--space-4) + var(--toast-dock-lift, 0px));
   z-index: 46;
   display: flex;
   flex-direction: column;
@@ -1593,7 +1610,7 @@ body[data-dashboard] .dash-recent-table .tl-meta {
   /* Clear of the bottom tab bar, which is 65px tall at a 12px inset - measured,
      not guessed. The dock used to sit at 10px from the bottom edge, so the undo
      list covered the History/Tesco/Insights tabs while it was up. */
-  .corner-dock { right: 10px; bottom: calc(85px + env(safe-area-inset-bottom, 0px)); }
+  .corner-dock { right: 10px; bottom: calc(85px + env(safe-area-inset-bottom, 0px) + var(--toast-dock-lift, 0px)); }
   .undo-menu { padding: 6px var(--space-2); }
 }
 @keyframes toastIn {
@@ -2198,7 +2215,7 @@ body[data-dashboard] .dash-recent-table .tl-meta {
 }
 
 @media (max-width: 639px) {
-  .toast-host { margin-bottom: 18px; }
+  .toast-host { bottom: calc(85px + env(safe-area-inset-bottom, 0px)); }
   .toast { width: 100%; font-size: var(--text-md); padding: 13px var(--space-4); text-align: center; border-radius: 18px; }
 }
 

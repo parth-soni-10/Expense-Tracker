@@ -112,7 +112,7 @@ const okTrue = (name, value) => ok(name, !!value, true);
     && /const _figureValues = new Map\(\);/.test(app));
 
   // 16. Toasts stack instead of replacing each other, capped at three, in a
-  //     column that sits in the screen flow rather than covering content.
+  //     fixed bottom column clear of the phone tab bar and desktop sidebar.
   okTrue('toasts stack in a capped column', /const MAX_TOASTS = 3;/.test(app)
     && /\.toast-host \{[\s\S]{0,260}flex-direction: column;/.test(cssRules));
 
