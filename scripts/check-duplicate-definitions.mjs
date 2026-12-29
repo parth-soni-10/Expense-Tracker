@@ -147,8 +147,8 @@ ok('duplicate [data-rubber-segment] accent rule stays removed',
   (css.match(/\[data-rubber-segment\]\s*\{\s*--rs-thumb:\s*var\(--accent\);\s*\}/g) || []).length === 1);
 ok('no chartFade or menuBackdropIn duplicate keyframes return',
   !/@keyframes\s+(chartFade|menuBackdropIn)\b/.test(css));
-ok('chart-fade and menu backdrop reuse fadeIn',
-  /\.chart-fade\s*\{\s*animation:\s*fadeIn\b/.test(css)
+ok('chart-fade has no auto entrance animation and menu backdrop reuses fadeIn',
+  !/\.chart-fade\s*\{[^}]*animation/.test(css)
   && /\.menu-backdrop::before\s*\{[^}]*animation:\s*fadeIn\b/.test(css));
 ok('component shadow and focus aliases point at the one token',
   /--comp-focus-ring-dark:\s*var\(--comp-focus-ring\);/.test(css)

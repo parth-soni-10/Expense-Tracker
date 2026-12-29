@@ -651,7 +651,7 @@ export function screenDashboard() {
         if (!commitBudget(e.target.value)) { e.target.value = String(budget || ''); toast('Enter a non-negative number.'); }
       }, onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } }),
       $('a', { href: '#add', class: 'btn btn-primary' },
-        $('span', { class: 'btn-new-icon', style: 'margin-right:6px;', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line class="icon-plus-h" x1="5" y1="12" x2="19" y2="12"/><line class="icon-plus-v" x1="12" y1="5" x2="12" y2="19"/></svg>' }),
+        $('span', { class: 'btn-new-icon', style: 'margin-right:6px;', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><line class="icon-plus-h" x1="5" y1="12" x2="19" y2="12"/><line class="icon-plus-v" x1="12" y1="5" x2="12" y2="19"/></svg>' }),
         'New entry',
       ),
       resyncBtn,
@@ -675,7 +675,7 @@ export function screenDashboard() {
     $('span', { class: 'dash-hero-dots', 'aria-hidden': 'true' }),
     $('div', { class: 'dash-hero-top' },
       $('span', { class: 'dash-hero-label' },
-        $('span', { class: 'dash-hero-mark', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><path d="M2.5 10h19"/></svg>' }),
+        $('span', { class: 'dash-hero-mark', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><path d="M2.5 10h19"/></svg>' }),
         'My balance'),
       $('span', { class: 'dash-hero-chip' }, monthLabel(key)),
     ),
@@ -691,7 +691,7 @@ export function screenDashboard() {
   const incomeShare = moneyInOut > 0 ? Math.round((incomeSum / moneyInOut) * 100) : null;
   const incomeCard = $('div', { class: 'card dash-summary-card dash-income-card' },
     $('div', { class: 'dash-mini-head' },
-      $('span', { class: 'dash-card-icon is-income', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7 7 7-7"/></svg>' }),
+      $('span', { class: 'dash-card-icon is-income', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7 7 7-7"/></svg>' }),
       $('span', { class: 'dash-mini-title' }, 'Income'),
       $('span', { class: 'dash-mini-period' }, monthLabel(key)),
     ),
@@ -711,7 +711,7 @@ export function screenDashboard() {
   const elapsedPctNow = Math.min(100, Math.round((now.getDate() / monthDaysNow) * 100));
   const expenseCard = $('div', { class: 'card dash-summary-card dash-expense-card' },
     $('div', { class: 'dash-mini-head' },
-      $('span', { class: 'dash-card-icon is-expense', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7-7-7 7"/></svg>' }),
+      $('span', { class: 'dash-card-icon is-expense', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7-7-7 7"/></svg>' }),
       $('span', { class: 'dash-mini-title' }, 'Expense'),
       $('span', { class: 'dash-mini-period' }, monthLabel(key)),
     ),
@@ -987,7 +987,7 @@ export function screenDashboard() {
         const rowEl = ev.target.closest('[data-rec-id]');
         if (rowEl) { rowEl.classList.add('paid-anim'); setTimeout(() => paidRecurring(r), 500); }
         else paidRecurring(r);
-      } }, $('span', { class: 'btn-paid-icon', style: 'margin-right:5px;', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><polyline class="icon-paid-check" points="9 12 11 14 15 10"/></svg>' }), 'Paid'),
+      } }, $('span', { class: 'btn-paid-icon', style: 'margin-right:5px;', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><polyline class="icon-paid-check" points="9 12 11 14 15 10"/></svg>' }), 'Paid'),
             ),
           );
         }),
