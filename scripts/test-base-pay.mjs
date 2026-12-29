@@ -133,7 +133,8 @@ const jan = { date: '2027-01-04', start: '07:00', end: '15:00' }; // Monday
 
   const recent = { id: 'recent', date: '2026-12-19', start: '07:00', end: '15:00', baseRate: 14.44 }; // Saturday
   ok('a recent shift is not locked', lockDueShifts([recent], settings, '2026-12-28').locked, 0);
-  ok('and a rate-list change does not reprice it either (stamped on save)', shiftPay(recent, altered).gross, r2(7 * 14.44));
+  const laterRate = tescoRatesFor({ ...settings, basePayRates: [{ from: '2000-01-01', rate: 14.44 }, { from: '2027-01-01', rate: 30 }] });
+  ok('a later rate does not reprice a past week', shiftPay(recent, laterRate).gross, r2(7 * 14.44));
 }
 
 // ============================================================
@@ -163,12 +164,12 @@ const jan = { date: '2027-01-04', start: '07:00', end: '15:00' }; // Monday
   const weeks = buildPayWeeks(shifts, [], all);
   ok('the December week total is its rounded line', weeks.find(w => w.weekStart === '2026-12-20').gross, r2(decPay));
   ok('the January week total is the sum of its rounded lines', weeks.find(w => w.weekStart === '2027-01-03').gross, r2(janPay + jan2Pay));
-  ok('each shift is rounded once to cents', shiftPay({ date: '2027-01-04', hours: 7.25, baseRate: 14.44 }, all).gross, r2(7.25 * 14.44));
+  ok('each shift is rounded once to cents', shiftPay({ date: '2027-01-04', hours: 7.25, baseRate: 14.44 }, all).gross, r2(7.25 * 15));
   const two = buildPayWeeks([
     { id: 'x', date: '2027-01-04', hours: 7.25, baseRate: 14.44 },
     { id: 'y', date: '2027-01-05', hours: 7.25, baseRate: 14.44 },
   ], [], all).find(w => w.weekStart === '2027-01-03');
-  ok('a total is the sum of rounded values, so the lines add up', two.gross, r2(r2(7.25 * 14.44) * 2));
+  ok('a total is the sum of rounded values, so the lines add up', two.gross, r2(r2(7.25 * 15) * 2));
   const month = monthSummary(shifts, [], all, 2027, 0, '2027-02-01');
   ok('month hours are the January shifts on both sides of the lines', month.hours, r2(7 + 7.5));
   const decMonth = monthSummary(shifts, [], all, 2026, 11, '2027-02-01');
@@ -193,7 +194,9 @@ const jan = { date: '2027-01-04', start: '07:00', end: '15:00' }; // Monday
   const preview = previewBasePayChange(legacy, settings, pastList);
   ok('the preview counts unstamped shifts a past-dated rate would change', preview.count, 1);
   ok('and shows before and after totals', [preview.before, preview.after, preview.delta], [105, 140, 35]);
-  ok('the preview leaves stamped shifts out', previewBasePayChange(bf.shifts, settings, pastList).count, 0);
+  ok('the preview counts an unlocked stamped shift whose date rate would change', previewBasePayChange(bf.shifts, settings, pastList).count, 1);
+  const lockedLegacy = bf.shifts.map(s => s.date === '2027-01-04' ? { ...s, lockedGross: 105, lockedAt: '2027-01-18' } : s);
+  ok('the preview leaves a locked shift out', previewBasePayChange(lockedLegacy, settings, pastList).count, 0);
 
   ok('usage counts a stamped shift carrying that rate', basePayEntryUsage(bf.shifts, { from: '2027-01-01', rate: 15 }, settings), 1);
   ok('an unused entry has no usage and can be deleted', basePayEntryUsage(bf.shifts, { from: '2028-01-01', rate: 20 }, settings), 0);
@@ -265,7 +268,51 @@ const jan = { date: '2027-01-04', start: '07:00', end: '15:00' }; // Monday
 }
 
 // ============================================================
-// 11. The wiring: one helper, everywhere, desktop and phone
+// 11. A shift saved before a later rate takes effect follows its own date
+// ============================================================
+{
+  const oldOnly = tescoRatesFor({ basePayRates: [{ from: '2000-01-01', rate: 14.44 }] });
+  const withNew = tescoRatesFor({ basePayRates: [{ from: '2000-01-01', rate: 14.44 }, { from: '2027-01-01', rate: 15.5 }] });
+  const at = '2026-12-29T10:42:00.000Z';
+  // Real shift on Sunday 3 January 2027, saved on 29 December while the old
+  // rate was the only one on file. The new rate starts 1 January.
+  const jan3 = storedShift({ date: '2027-01-03', start: '07:00', end: '15:00' }, 'jan3', at, oldOnly);
+  ok('a shift saved in December carries the old stamped rate', jan3.baseRate, 14.44);
+  ok('a 3 January 2027 shift saved before the new rate uses the rate in effect on its date',
+    shiftPay(jan3, withNew).gross, r2(7 * 15.5 * 1.5)); // Sunday premium: 7h x 23.25
+  ok('a Monday 4 January shift saved before the new rate uses the new rate too',
+    shiftPay(storedShift({ date: '2027-01-04', start: '07:00', end: '15:00' }, 'jan4', at, oldOnly), withNew).gross, r2(7 * 15.5));
+
+  // Week boundary: 31 December 2026 is old, 1 January 2027 is new.
+  ok('31 December 2026 uses the old rate', shiftPay({ date: '2026-12-31', hours: 7, baseRate: 14.44 }, withNew).gross, r2(7 * 14.44));
+  ok('1 January 2027 uses the new rate', shiftPay({ date: '2027-01-01', hours: 7, baseRate: 14.44 }, withNew).gross, r2(7 * 15.5));
+
+  // One week can hold both rates: Sun 27 Dec 2026 - Sat 2 Jan 2027.
+  const dec31 = storedShift({ date: '2026-12-31', start: '07:00', end: '15:00' }, 'd31', at, oldOnly);
+  const jan1 = storedShift({ date: '2027-01-01', start: '07:00', end: '15:00' }, 'j1', at, oldOnly);
+  const mixed = buildPayWeeks([dec31, jan1], [], withNew).find(w => w.weekStart === '2026-12-27');
+  ok('a week holding both rates pays each day at its own rate', mixed.gross, r2(r2(7 * 14.44) + r2(7 * 15.5)));
+  ok('and its hours are still the sum of the rows', mixed.hours, 14);
+  ok('the old week is untouched by the 1 January rate', shiftPay(storedShift({ date: '2026-12-21', start: '07:00', end: '15:00' }, 'old', at, oldOnly), withNew).gross, r2(7 * 14.44));
+
+  // A normal week at one rate, and half-cent rounding to 2 decimals.
+  const janWeek = [4, 5, 6, 7, 8].map(d => storedShift({ date: `2027-01-0${d}`, start: '07:00', end: '15:00' }, `w${d}`, at, oldOnly));
+  ok('a normal week at the new rate is five 7h days', buildPayWeeks(janWeek, [], withNew).find(w => w.weekStart === '2027-01-03').gross, r2(5 * r2(7 * 15.5)));
+  ok('pay rounds half away from zero to 2 decimals', shiftPay({ date: '2027-01-04', hours: 7.25, baseRate: 14.44 }, withNew).gross, 112.38);
+
+  // Locked shifts keep the pay snapshot, whatever the rate list says now.
+  const lockedJan = { ...jan3, lockedGross: r2(7 * 14.44 * 1.5), lockedAt: '2027-01-20' };
+  ok('a locked shift keeps its saved pay after the rate change', shiftPay(lockedJan, withNew).gross, r2(7 * 14.44 * 1.5));
+
+  // Refreshing the stamp: unlocked rows follow their date, locked rows stay.
+  const bf = backfillBasePayRates([jan3, lockedJan], { basePayRates: withNew.basePayRates });
+  ok('backfill restamps an unlocked shift to its date\'s rate', bf.shifts[0].baseRate, 15.5);
+  ok('backfill leaves a locked shift\'s stamp alone', bf.shifts[1].baseRate, 14.44);
+  ok('backfill is idempotent after restamping', backfillBasePayRates(bf.shifts, { basePayRates: withNew.basePayRates }).stamped, 0);
+}
+
+// ============================================================
+// 12. The wiring: one helper, everywhere, desktop and phone
 // ============================================================
 {
   const paySrc = readFileSync(new URL('../tesco-pay.js', import.meta.url), 'utf8');
@@ -275,6 +322,7 @@ const jan = { date: '2027-01-04', start: '07:00', end: '15:00' }; // Monday
   const syncSrc = readFileSync(new URL('../netlify/functions/sync.mjs', import.meta.url), 'utf8');
 
   okTrue('shiftPay resolves the normal rate through basePayOn', /basePayOn\(shift\.date, R\)/.test(paySrc));
+  okTrue('shiftPay prices an unlocked shift by its date, not a stale stamp', /const baseRate = dateRate > 0 \? dateRate : \(stampedBase != null \? stampedBase : 0\);/.test(paySrc));
   okTrue('week totals price every row through shiftPay', /w\.shifts\.map\(s => shiftPay\(s, rates\)\)/.test(paySrc));
   okTrue('the lock cutoff is one exported constant', /export const PAY_LOCK_DAYS = 14;/.test(paySrc));
   okTrue('the holiday Income KPI uses basePayOn', /basePayOn\(incomeDate, settings\)/.test(tescoSrc));

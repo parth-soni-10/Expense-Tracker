@@ -7670,8 +7670,8 @@ function openSettings() {
     if (pastInput) {
       const p = res.preview;
       warningEl.textContent = p && p.count > 0
-        ? `This rate date is in the past. ${p.count} shift${p.count === 1 ? '' : 's'} would change by ${fmt(p.delta)} (before ${fmt(p.before)}, after ${fmt(p.after)}). Saved shifts keep the rate stamped on them.`
-        : 'This rate date is in the past. Saved shifts keep the rate stamped on them, so their pay does not change. New shifts dated from that day use the new rate.';
+        ? `This rate date is in the past. ${p.count} shift${p.count === 1 ? '' : 's'} would change by ${fmt(p.delta)} (before ${fmt(p.before)}, after ${fmt(p.after)}). Locked shifts keep their saved pay.`
+        : 'This rate date is in the past. Unlocked shifts dated from that day use the new rate; locked shifts keep their saved pay.';
     }
     return res;
   }

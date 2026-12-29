@@ -117,17 +117,23 @@ export function isPayLocked(shift, today = todayIso()) {
   return dateOk(date) && dateOk(today) && isoPlusDays(date, PAY_LOCK_DAYS) < today;
 }
 
-/** Give every shift without a stamped rate the base pay in force on its date.
- *  The migration path for shifts saved before dated base pay existed, and the
- *  stamp every new shift gets when it is saved (see storedShift in tesco.js). */
+/** Give every shift the base pay in force on its date. An unlocked shift
+ *  follows its date: a rate added later (e.g. a new base pay from 1 January,
+ *  added after the January shifts were already saved) reprices it to the rate
+ *  in effect on its day, and its stamp is brought into line. A locked shift
+ *  keeps its stamped rate and its lockedGross snapshot. The migration path for
+ *  shifts saved before dated base pay existed is the same pass. */
 export function backfillBasePayRates(shifts, settings) {
   const rates = tescoRatesFor(settings);
   let stamped = 0;
   const out = (Array.isArray(shifts) ? shifts : []).map(s => {
     if (!s || typeof s !== 'object' || Array.isArray(s)) return s;
-    if (statedRate(s.baseRate) != null) return s;
+    const current = statedRate(s.baseRate);
+    const locked = s.lockedGross != null && Number.isFinite(Number(s.lockedGross));
+    if (locked && current != null) return s;
     const rate = basePayOn(s.date, rates);
     if (!(rate > 0)) return s;
+    if (current != null && r2(current) === r2(rate)) return s;
     stamped++;
     return { ...s, baseRate: r2(rate) };
   });
@@ -147,7 +153,10 @@ export function lockDueShifts(shifts, settings, today = todayIso()) {
     const stamped = statedRate(s.baseRate);
     const hasSnapshot = s.lockedGross != null && Number.isFinite(Number(s.lockedGross));
     if (hasSnapshot && stamped != null) return s;
-    const baseRate = stamped != null ? stamped : basePayOn(s.date, rates);
+    // The rate frozen is the one in force on the shift's date, not a stale
+    // stamp written before a later rate was entered.
+    const dateRate = basePayOn(s.date, rates);
+    const baseRate = dateRate > 0 ? dateRate : (stamped != null ? stamped : 0);
     const pay = shiftPay({ ...s, baseRate, lockedGross: undefined }, rates);
     if (!pay) return s;
     locked++;
@@ -176,16 +185,15 @@ export function basePayEntryUsage(shifts, entry, source) {
   return used;
 }
 
-/** Before/after of a rate-list change over saved shifts. A stamped or frozen
- *  shift keeps its rate, so in normal use nothing changes (count 0); the preview
- *  exists for a document whose old shifts were never stamped. */
+/** Before/after of a rate-list change over saved shifts. A frozen (locked)
+ *  shift keeps its rate and its pay snapshot, so it never changes; an unlocked
+ *  shift follows the rate in force on its own date. */
 export function previewBasePayChange(shifts, beforeSource, afterSource) {
   const before = tescoRatesFor(beforeSource);
   const after = tescoRatesFor(afterSource);
   let count = 0, beforeTotal = 0, afterTotal = 0;
   for (const s of Array.isArray(shifts) ? shifts : []) {
     if (!s || typeof s !== 'object' || Array.isArray(s)) continue;
-    if (statedRate(s.baseRate) != null) continue;
     if (s.lockedGross != null && Number.isFinite(Number(s.lockedGross))) continue;
     const a = shiftPay(s, before);
     const b = shiftPay(s, after);
@@ -364,12 +372,13 @@ export function shiftPay(shift, rates) {
   // The edit sheet's rate override is an hourly rate the user typed, so it sits
   // on top of both: the pay is hours × rate, and neither the card rate nor a
   // stated pay applies any more.
-  // The normal rate is the one basePayOn() answers for the shift's date - the
-  // stamped rate when the shift already carries one (so a later rate-list edit
-  // never reprices it), else the rate in force on its date. An old document
-  // whose rates carry none falls back to the card's normal rate there.
+  // The normal rate is the one basePayOn() answers for the shift's date: the
+  // rate in force on the day of the shift. A stored stamp is a record of the
+  // rate at save time, not a lock - a shift saved before a new rate was entered
+  // follows its own date. Locked shifts ignore this through lockedGross below.
+  const dateRate = basePayOn(shift.date, R);
   const stampedBase = statedRate(shift.baseRate);
-  const baseRate = stampedBase != null ? stampedBase : basePayOn(shift.date, R);
+  const baseRate = dateRate > 0 ? dateRate : (stampedBase != null ? stampedBase : 0);
   const card = r2(special ? baseRate * R.specialMultiplier : baseRate);
   const ownRate = statedRate(shift.rate);
   const paid = shift.gross == null || !Number.isFinite(Number(shift.gross)) ? null : r2(shift.gross);
