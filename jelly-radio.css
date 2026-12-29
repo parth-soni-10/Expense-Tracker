@@ -59,6 +59,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.jelly-radio--settling > .jelly-radio__chip { transition: none !important; }
+
 /* Painted skin - skipped entirely with data-jelly-bare. */
 .jelly-radio:not([data-jelly-bare]) .jelly-radio__chip {
   height: var(--jr-h);

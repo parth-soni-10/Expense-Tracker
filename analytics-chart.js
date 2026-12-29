@@ -22,7 +22,8 @@
  * following it with a ResizeObserver, so a host sets a width and never a
  * height or a viewBox.
  *
- * Nothing is animated but the draw-in, and reduced motion skips that too.
+ * No entrance animation: the complete line paints on first render, before any
+ * reader action (anti-slop rule 15).
  */
 (function (global) {
   'use strict';
@@ -222,17 +223,8 @@
         });
         chart.appendChild(area);
 
-        var line = svg('path', { class: 'ac-line', d: path, pathLength: 1 });
+        var line = svg('path', { class: 'ac-line', d: path });
         chart.appendChild(line);
-        // The draw is a stroke trace: it tells you the chart is new without
-        // hiding any of it. Reduced motion paints it complete.
-        if (!reduced()) {
-          line.style.strokeDasharray = '1 1';
-          line.style.strokeDashoffset = '1';
-          line.getBoundingClientRect();                 // commit the start state
-          line.style.transition = 'stroke-dashoffset 620ms cubic-bezier(.22,.9,.3,1)';
-          line.style.strokeDashoffset = '0';
-        }
       }
 
       // The cursor: a vertical rule and one dot. Both are always in the DOM so
