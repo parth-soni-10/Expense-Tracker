@@ -5546,10 +5546,46 @@ function deletionEntriesFor(id) {
     ? state.entries.filter(entry => entry.transferId === target.transferId)
     : [target];
 }
+const HISTORY_COLLAPSE_MS = 220;
+
+/** Collapse the History rows for these entry ids before the ledger is
+ *  redrawn: the row fades out and its height closes to zero, so the rows
+ *  below slide up to close the gap instead of jumping. On a phone the swipe
+ *  wrapper (.sr-row) is the element that collapses. Resolves at once when
+ *  reduced motion is requested or when no History row is on screen. */
+function collapseHistoryRows(ids) {
+  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  if (typeof document === 'undefined' || !Array.isArray(ids) || !ids.length) return Promise.resolve();
+  const wanted = new Set(ids);
+  const rows = [...document.querySelectorAll('.history-row')].filter(el => wanted.has(el.dataset.id));
+  if (!rows.length) return Promise.resolve();
+  const targets = rows.map(row => (row.parentElement && row.parentElement.classList.contains('sr-row')) ? row.parentElement : row);
+  return Promise.all(targets.map(el => new Promise((resolve) => {
+    const height = el.getBoundingClientRect().height;
+    el.classList.add('is-collapsing');
+    el.style.height = `${height}px`;
+    void el.offsetHeight;
+    el.style.height = '0px';
+    let done = false;
+    let timer = null;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      el.removeEventListener('transitionend', onEnd);
+      clearTimeout(timer);
+      resolve();
+    };
+    const onEnd = (ev) => { if (ev.target === el && ev.propertyName === 'height') finish(); };
+    el.addEventListener('transitionend', onEnd);
+    timer = setTimeout(finish, HISTORY_COLLAPSE_MS + 40);
+  })));
+}
+
 async function deleteEntryOrTransfer(id) {
   const target = state.entries.find(e => e.id === id);
   if (!target) return false;
   const removed = deletionEntriesFor(id);
+  await collapseHistoryRows(removed.map(entry => entry.id));
   const transferId = target.transferId;
   state.entries = transferId
     ? state.entries.filter(entry => entry.transferId !== transferId)
@@ -8186,9 +8222,12 @@ function openEdit(id) {
   bg.appendChild(modal);
   document.body.appendChild(bg);
 
-  const close = () => {
+  const dismissModal = () => {
     document.removeEventListener('keydown', onKey, true);
     bg.remove();
+  };
+  const close = () => {
+    dismissModal();
     render();
     if (openerHadFocus) {
       const restore = () => {
@@ -8269,6 +8308,9 @@ function openEdit(id) {
     const removed = e.transferId
       ? state.entries.filter(entry => entry.transferId === e.transferId).map(entry => ({ ...entry }))
       : [{ ...e }];
+    // Close the sheet without repainting first, so the History row can fade
+    // and collapse in place before deleteEntryOrTransfer redraws the ledger.
+    dismissModal();
     if (await deleteEntryOrTransfer(id)) {
       trackAction(() => {
         state.entries.push(...removed);
@@ -8276,9 +8318,10 @@ function openEdit(id) {
         untombstoneIds(removed.map(e => e.id));
         persist();
       }, e.transferId ? 'Deleted transfer pair' : `Deleted ${e.details}`, removed);
-      toast(e.transferId ? 'Transfer pair deleted.' : 'Deleted. Undo it any time with the Undo button.');
+      toast(e.transferId ? 'Transfer pair deleted.' : 'Deleted. Undo it any time with the Undo button.', null, null, null, { floating: true });
+    } else {
+      render();
     }
-    close();
   } }, 'Confirm delete');
   const deletePanel = $('div', { style: 'display:none;margin-top:var(--space-6);padding:var(--space-5);border:1px solid var(--line);border-radius:var(--radius);background:var(--accent-soft);' },
     $('p', { class: 'serif', style: 'font-size:17px;margin:0 0 var(--space-3);color:var(--negative);' }, 'Delete this entry? You can undo it with the Undo button.'),
@@ -9250,7 +9293,7 @@ const MAX_TOASTS = 3;
 // glimpsed (see the mirror gap's own toast): everything else keeps the defaults,
 // which is what keeps a toast from becoming a banner nobody dismisses.
 function toastHost() {
-  let host = document.querySelector('.toast-host');
+  let host = document.querySelector('.toast-host:not(.is-floating)');
   if (!host) host = $('div', { class: 'toast-host' });
   const screen = document.getElementById('screen');
   if (screen) {
@@ -9261,25 +9304,43 @@ function toastHost() {
   return host;
 }
 
-function toast(text, undoFn, undoLabel, durationMs) {
+/** A fixed host for a toast that must not push the screen's content down
+ *  (the History delete notice, sent while the row above it is collapsing).
+ *  It stays outside .toast-host's in-flow column and removes itself once its
+ *  last toast is gone. */
+function floatingToastHost() {
+  let host = document.querySelector('.toast-host.is-floating');
+  if (!host) {
+    host = $('div', { class: 'toast-host is-floating' });
+    document.body.appendChild(host);
+  }
+  return host;
+}
+
+function toast(text, undoFn, undoLabel, durationMs, opts = {}) {
   // The same message that appears for a moment is kept for the Notifications
   // sheet (see noteNotification), so this is the one place a notice is raised.
   noteNotification(text);
-  const host = toastHost();
+  const floating = !!(opts && opts.floating);
+  const host = floating ? floatingToastHost() : toastHost();
   // Snapshot the undo at creation: an explicit undoFn wins, otherwise capture
   // the currently-tracked action so an old toast never undoes a newer one.
   const tracked = _undoStack[0];
   const runUndo = undoFn || (tracked ? () => undoAction(tracked) : null);
+  const removeToast = () => {
+    t.remove();
+    if (floating && host.isConnected && !host.children.length) host.remove();
+  };
   const children = [text];
   if (runUndo) {
-    children.push($('button', { type: 'button', class: 'toast-undo', onClick: () => { runUndo(); t.remove(); } }, undoLabel || (runUndo ? 'Undo' : '')));
+    children.push($('button', { type: 'button', class: 'toast-undo', onClick: () => { runUndo(); removeToast(); } }, undoLabel || (runUndo ? 'Undo' : '')));
   }
   const t = $('div', { class: 'toast', role: 'status', 'aria-live': 'polite' }, ...children);
   host.appendChild(t);
   while (host.children.length > MAX_TOASTS) host.firstElementChild.remove();
   // Toasts carrying an Undo button stay long enough to read and act on;
   // plain notifications dismiss quickly.
-  setTimeout(() => t.remove(), durationMs || (runUndo ? 5000 : 2200));
+  setTimeout(removeToast, durationMs || (runUndo ? 5000 : 2200));
 }
 
 // ── Swipe-to-dismiss (Android-style) ─────────────────────────────────────────
@@ -9530,6 +9591,14 @@ function _render() {
   // financial UI behind it or briefly exposes the header/navigation.
   const locked = hasPinLock() && !pinUnlocked;
   const scrollY = window.scrollY;
+  // Preserve the header's sticky state across a same-route repaint: the header
+  // is rebuilt below, and without is-sticky at a scrolled position it would
+  // jump off-screen until the next scroll event.
+  const prevHdr = window.__stickyHdr && window.__stickyHdr.isConnected ? window.__stickyHdr : null;
+  const keepHdrState = prevHdr ? {
+    sticky: prevHdr.classList.contains('is-sticky'),
+    hidden: prevHdr.classList.contains('head-hidden'),
+  } : null;
   // Keep an inline toast alive across a repaint: it lives in the screen's own
   // flow, so a re-render removes the screen host with the old screen unless it
   // is carried over here.
@@ -9542,12 +9611,25 @@ function _render() {
   main.toggleAttribute('inert', locked);
   if (locked) return;
   main.removeAttribute('inert');
-  main.appendChild(renderHeader());
+  // Whether this render is a route change or a repaint of the screen already up.
+  // It no longer decides an animation  a route change animates nothing  only
+  // where the page sits and who holds focus once it has drawn.
+  const route = currentRoute();
+  const firstRender = lastRenderedRoute === null;
+  const routeChanged = route !== lastRenderedRoute;
+  lastRenderedRoute = route;
+  if (routeChanged && !firstRender) document.title = 'cents. - ' + titleFor(route);
+  const headerEl = renderHeader();
+  // Apply the old header state before insertion, so a fresh header at a
+  // scrolled position starts hidden instead of transitioning in and out.
+  if (!routeChanged && keepHdrState) {
+    if (keepHdrState.sticky) headerEl.classList.add('is-sticky');
+    if (keepHdrState.hidden) headerEl.classList.add('head-hidden');
+  }
+  main.appendChild(headerEl);
   // The header carries the sync indicator, so repaint it once its node is in
   // the document  a route change would otherwise blank it until the next event.
   renderSyncIndicator();
-
-  const route = currentRoute();
   // The History table gets the full window width on desktop (>=1024px) so all
   // columns fit without horizontal scrolling; every other route keeps the
   // 980px reading column. The attribute drives .shell/.history-row overrides
@@ -9568,14 +9650,11 @@ function _render() {
   // The printed History sheet keys on the route, so a direct Ctrl+P gets the same
   // layout as the screen's Print button. No screen rule reads this attribute.
   document.body.setAttribute('data-route', route);
-  // Whether this render is a route change or a repaint of the screen already up.
-  // It no longer decides an animation  a route change animates nothing  only
-  // where the page sits and who holds focus once it has drawn.
-  const firstRender = lastRenderedRoute === null;
-  const routeChanged = route !== lastRenderedRoute;
-  lastRenderedRoute = route;
-  if (routeChanged && !firstRender) document.title = 'cents. - ' + titleFor(route);
   const screen = $('main', { class: 'shell screen', id: 'screen', tabindex: '-1' });
+  // A same-route repaint must not replay the below-the-fold scroll reveal on
+  // cards that are already on screen (the History table after a delete would
+  // otherwise slide and fade 12px again).
+  if (!routeChanged) screen.dataset.noReveal = '1';
   // ONE h1 per page. The routes that draw their own visible page title (New
   // entry, History, Balances, Insights, Tesco Pay) own it; a route drawn
   // without one (Dashboard) gets this hidden heading instead, and it doubles as
@@ -9944,7 +10023,7 @@ export {
   commitAdded, formView, takePendingShare,
   // screen-history.js (the #history screen moved out of this file)
   ACCOUNT_GROUPS, accountGroupForKey, allCategories, allMethods, balanceForEntry,
-  monthNav, deleteEntryOrTransfer, deletionEntriesFor, ensureSearchLib, everyMethod,
+  monthNav, deleteEntryOrTransfer, deletionEntriesFor, collapseHistoryRows, ensureSearchLib, everyMethod,
   exportEntriesCsv, historyTypeOf, lastLedgerEntry, methodPickerIds, openEdit,
   openLegEditor, openSplitEditor, parseAmount, persist, roundMoney, saveSplitLeg,
   searchEntries, tombstoneIds, trackAction, untombstoneIds,

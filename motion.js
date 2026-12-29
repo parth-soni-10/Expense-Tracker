@@ -265,9 +265,12 @@ export function initChartGrowth(root) {
   }
 }
 
-/** Run every motion initialiser after a screen has been mounted. */
+/** Run every motion initialiser after a screen has been mounted. Scroll reveal
+ *  runs once per route arrival: a same-route repaint (a delete, filter, edit)
+ *  marks the screen data-no-reveal so cards already on screen do not fade and
+ *  slide again. */
 export function initScreenMotion(root) {
-  initScrollReveal(root);
+  if (!root || root.dataset.noReveal !== '1') initScrollReveal(root);
   initCountUps(root);
   initChartGrowth(root);
 }

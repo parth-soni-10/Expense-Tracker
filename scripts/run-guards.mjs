@@ -52,6 +52,7 @@ const GUARDS = [
   'test-motion.mjs',           // a headline figure only counts when it changed
   'test-ui-details.mjs',       // the UI-details audit: tabular figures, error shake, and the points already in place
   'test-history-print.mjs',    // History's print sheet fits the page, repeats its header, and survives direct Ctrl+P
+  'test-history-collapse.mjs', // History delete: row fades and collapses, rows below slide up, reduced motion skips it
   'test-ui-libs.mjs',          // the vendored UI libraries still behave
   'test-tesco-holiday.mjs',    // holiday hours: 8% a week, posted on the Thursday, and never counted twice
   'test-tesco-rate.mjs',       // a shift's rate override: hours × rate, and an old pay override keeps its pay

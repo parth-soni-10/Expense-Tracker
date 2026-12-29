@@ -10,7 +10,7 @@
 
 import {
   $, ACCOUNT_GROUPS, accountGroupForKey, allCategories, allMethods, balanceForEntry,
-  categoryLabel, deleteEntryOrTransfer, deletionEntriesFor, emptyState, emptyStateCard,
+  categoryLabel, collapseHistoryRows, deleteEntryOrTransfer, deletionEntriesFor, emptyState, emptyStateCard,
   ensureSearchLib, entriesForMonth, everyMethod, exportEntriesCsv, fmt, friendlyDate,
   heatColor, historyTypeOf, iconSpan, isBudgetSpendingEntry, isNarrow, isTopModal,
   lastLedgerEntry, methodLabel, methodPickerIds, methodShort, monthKey, monthLabel, monthNav,
@@ -380,6 +380,7 @@ export function screenHistory() {
     }
     const removedCopy = affected.map(e => ({ ...e }));
     const removeIds = new Set(removedCopy.map(e => e.id));
+    await collapseHistoryRows([...removeIds]);
     state.entries = state.entries.filter(e => !removeIds.has(e.id));
     tombstoneIds([...removeIds]);
     persist();
@@ -389,7 +390,7 @@ export function screenHistory() {
       untombstoneIds(removedCopy.map(e => e.id));
       persist();
     }, `Deleted ${removedCopy.length} entr${removedCopy.length === 1 ? 'y' : 'ies'}`, removedCopy);
-    toast(`Deleted ${removedCopy.length} entr${removedCopy.length === 1 ? 'y' : 'ies'}.`);
+    toast(`Deleted ${removedCopy.length} entr${removedCopy.length === 1 ? 'y' : 'ies'}.`, null, null, null, { floating: true });
     selected.clear();
     render();
   }
@@ -675,7 +676,7 @@ export function screenHistory() {
           untombstoneIds(removed.map(entry => entry.id));
           persist();
         }, `Deleted ${e.details || 'entry'}`, removed);
-        toast('Deleted. Undo it any time with the Undo button.');
+        toast('Deleted. Undo it any time with the Undo button.', null, null, null, { floating: true });
       };
       // The gesture is the phone's, not the desk's: the wide table keeps its
       // visible Edit button and its sideways scroll, and only the stacked
