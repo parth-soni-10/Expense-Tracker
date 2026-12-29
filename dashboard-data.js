@@ -10,6 +10,13 @@
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY_MS = 86400000;
 
+/** The dashboard pill tab row is a phone/tablet control: below the desktop
+ *  breakpoint (1024px) it is the only section jump. From 1024px up the
+ *  desktop sidebar carries the same jumps, so the pill row is not rendered. */
+export function dashPillTabsVisible(viewportWidth) {
+  return Number(viewportWidth) < 1024;
+}
+
 export const CASH_FLOW_PERIODS = Object.freeze([
   Object.freeze({ id: '6w', label: '6 weeks', unit: 'week' }),
   Object.freeze({ id: '6m', label: '6 months', unit: 'month' }),
