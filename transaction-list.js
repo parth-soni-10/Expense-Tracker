@@ -38,7 +38,11 @@
 (function (global) {
   'use strict';
 
+  if (!global.CentsKitDOM || typeof global.CentsKitDOM.el !== 'function') {
+    throw new Error('TransactionList requires kit-dom.js');
+  }
   var doc = global.document;
+  var el = global.CentsKitDOM.el;
   var seq = 0;
   var openState = null;
 
@@ -46,13 +50,6 @@
 
   function reduced() {
     return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  }
-
-  function el(tag, cls, text) {
-    var node = doc.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== undefined) node.textContent = text;
-    return node;
   }
 
   function chevron() {

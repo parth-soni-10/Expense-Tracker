@@ -29,6 +29,7 @@ import {
   duplicateGroups, removeDuplicateEntry, reviewForMonth, wireChartTips,
   wireFlatpickr, isBudgetSpendingEntry, isBudgetIncomeEntry,
 } from './app.js';
+import { COL_10, WRAP_2, WRAP_END } from './ui-styles.js';
 
 // Account balance history chart helpers. A tidy tick step (1, 2, 2.5, 5 x 10^n)
 // keeps the euro y-axis to a few readable lines, and the label rounds to whole
@@ -84,7 +85,7 @@ export function screenInsights() {
 
   c.appendChild($('div', { class: 'page-title-row' },
     $('h1', { class: 'page-title' }, 'Insights'),
-    $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;' },
+    $('div', { style: WRAP_2 },
       fromInput,
       $('span', { class: 'muted range-sep' }, 'to'),
       toInput,
@@ -391,7 +392,7 @@ export function screenInsights() {
   const review = reviewForMonth(reviewKey);
   c.appendChild($('div', { class: 'card' },
     $('div', { class: 'card-title', style: 'margin-bottom:14px;' }, `Monthly review, ${monthLabel(reviewKey)}`),
-    $('div', { style: 'display:flex;flex-direction:column;gap:10px;' }, ...review.lines.map(line => $('div', { class: 'serif', style: 'font-size:var(--text-base);' }, line))),
+    $('div', { style: COL_10 }, ...review.lines.map(line => $('div', { class: 'serif', style: 'font-size:var(--text-base);' }, line))),
   ));
 
   // Duplicate cleanup
@@ -416,7 +417,7 @@ export function screenInsights() {
     ),
     health.issues.length === 0
       ? $('div', { class: 'empty', style: 'padding:var(--space-2) 0;display:inline-flex;align-items:center;gap:6px;' }, 'Your data looks clean!', iconSpan('sparkle', 'sm'))
-      : $('div', { style: 'display:flex;flex-direction:column;gap:10px;' },
+      : $('div', { style: COL_10 },
           ...health.issues.map(issue => $('div', { style: 'font-size:var(--text-sm);padding:0;' }, issue)),
         ),
   ));
@@ -717,7 +718,7 @@ function openYearInReview() {
     ));
   }
 
-  modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:var(--space-4);flex-wrap:wrap;' },
+  modal.appendChild($('div', { style: WRAP_END },
     // Print / save as PDF: the review is the one thing in this app worth
     // putting on paper, and the print stylesheet shows ONLY this sheet - the
     // header, the screen behind it and the toast stack are all suppressed.

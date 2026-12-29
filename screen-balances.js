@@ -13,6 +13,7 @@ import {
   methodById, computeGiftCardBalance, renderBalanceEditorRow, voucherAmount,
   openVoucherEditor,
 } from './app.js';
+import { ROW_10_FIXED, WRAP_END_TIGHT } from './ui-styles.js';
 
 export function screenBalances() {
   const c = $('section', { class: 'page-section balances-section', 'aria-label': 'Balances' });
@@ -24,7 +25,7 @@ export function screenBalances() {
   if (autoLoadId) { try { history.replaceState(null, '', location.pathname + '#balances'); } catch {} }
   c.appendChild($('div', { class: 'page-title-row' },
     $('h1', { class: 'page-title' }, 'Balances'),
-    $('div', { class: 'row', style: 'gap:var(--space-2);flex-wrap:wrap;justify-content:flex-end;' },
+    $('div', { class: 'row', style: WRAP_END_TIGHT },
       $('a', { href: '#history', class: 'btn btn-ghost', style: 'padding:var(--space-2) 14px;font-size:var(--text-xs);' }, 'History'),
     ),
   ));
@@ -82,7 +83,7 @@ export function screenBalances() {
         $('div', { class: 'card-title' }, 'Paper vouchers'),
         $('div', { class: 'muted card-sub' }, 'Not counted as money in any balance.'),
       ),
-      $('div', { style: 'display:flex;align-items:center;gap:10px;flex-shrink:0;' },
+      $('div', { style: ROW_10_FIXED },
         $('span', { class: 'display-num', style: `font-size:var(--text-lg);color:${vouchers > 0 ? 'var(--accent)' : 'var(--muted)'};` }, fmt(vouchers)),
         $('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': 'Edit paper vouchers', onClick: () => openVoucherEditor() }, 'Edit'),
       ),

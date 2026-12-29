@@ -29,6 +29,7 @@
 import { csvRows, csvDate, isRealDate } from './csv.js';
 import { roundMoney } from './money.js';
 import { monthIndex } from './months.js';
+import { WRAP_END } from './ui-styles.js';
 
 /** Refusals, worded for a person the way parseBackup's and CSV_REFUSAL's are. */
 const BANK_REFUSAL = {
@@ -475,7 +476,7 @@ export function openBankImport(ctx) {
       ));
     }
     children.push(
-      $('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:var(--space-4);flex-wrap:wrap;' },
+      $('div', { style: WRAP_END },
         $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { parsed = null; mapping = null; drawPick(); } }, 'Choose another file'),
         $('button', {
           type: 'button', class: 'btn btn-primary',

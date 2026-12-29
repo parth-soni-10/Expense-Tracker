@@ -12,7 +12,7 @@
  * Network-first: every request tries the network and only falls back to a
  * cached copy when offline. It never serves stale content while online.
  */
-const CACHE = 'cents-v79';
+const CACHE = 'cents-v80';
 // How many missing shell entries the warm fetches at once. Sequential fills
 // spent one round trip per file; an unbounded Promise.all would crowd the
 // connection the page is still using. Six keeps the warm short without
@@ -65,6 +65,7 @@ const SHELL = [
   '/inline-menu.js',
   '/filter-disclosure.css',
   '/filter-disclosure.js',
+  '/kit-dom.js',
   '/inline-table.css',
   '/inline-table.js',
   '/transaction-list.css',
@@ -82,6 +83,8 @@ const SHELL = [
   '/sync.js',
   '/sync-merge.js',
   '/dates.js',
+  '/icons.js',
+  '/ui-styles.js',
   '/tesco-pay.js',
   '/screen-balances.js',
   '/screen-add.js',

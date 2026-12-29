@@ -222,6 +222,37 @@ test('a real failed script shows the genuine failure panel', { timeout: 30000 },
     assert.match(state.text, /The page did not finish loading\. A slow connection or a blocked script can cause this\./);
     assert.match(state.text, /Your saved entries are not affected\./);
     assert.equal(state.kind, 'boot');
+    const dom = await page.evaluate(() => {
+      const panel = document.getElementById('boot-fail');
+      const card = panel.querySelector('.bf-card');
+      const heading = panel.querySelector('.bf-title');
+      return {
+        card: !!card,
+        mark: panel.querySelector('.bf-mark')?.textContent,
+        headingTag: heading?.tagName,
+        headingText: heading?.textContent,
+        paragraphs: [...panel.querySelectorAll('p')].map(el => el.textContent),
+        listItems: [...panel.querySelectorAll('ol li')].map(el => el.textContent),
+        h1Count: panel.querySelectorAll('h1').length,
+        html: panel.innerHTML,
+      };
+    });
+    assert.equal(dom.card, true, 'the card renders');
+    assert.equal(dom.mark, 'cents.');
+    assert.equal(dom.headingTag, 'H1', 'the title is the document h1');
+    assert.equal(dom.headingText, 'cents. did not start.');
+    assert.equal(dom.h1Count, 1);
+    assert.deepEqual(dom.paragraphs, ['The page did not finish loading. A slow connection or a blocked script can cause this.']);
+    assert.deepEqual(dom.listItems, [
+      'Reload the page.',
+      'If it still does not start, try again in a minute, or open it in another browser.',
+      'Your saved entries are not affected.',
+    ]);
+    assert.equal(dom.html,
+      '<div class="bf-card"><div class="bf-mark">cents.</div><h1 class="bf-title">cents. did not start.</h1>' +
+      '<p>The page did not finish loading. A slow connection or a blocked script can cause this.</p>' +
+      '<ol><li>Reload the page.</li><li>If it still does not start, try again in a minute, or open it in another browser.</li>' +
+      '<li>Your saved entries are not affected.</li></ol></div>');
   } finally {
     await context.close();
   }
@@ -247,21 +278,47 @@ test('app.js loaded but did not start shows the panel from the load signal', { t
   }
 });
 
-test('the render-error panel is not cleared by the started-app clear', { timeout: 30000 }, async () => {
+test('the render-error panel uses the shared card and survives the started-app clear', { timeout: 30000 }, async () => {
   const { context, page } = await openPage();
   try {
     await page.goto(`${base}/`, { waitUntil: 'load' });
     await page.waitForFunction(() => !!window.__cents, null, { timeout: 15000 });
     const result = await page.evaluate(() => {
+      window.__centsLastError = 'test render error';
+      window.__centsBootCheck();
       const panel = document.getElementById('boot-fail');
-      panel.dataset.kind = 'render';
-      panel.hidden = false;
-      panel.innerHTML = '<div class="bf-card"><div class="bf-title">cents. could not draw this page.</div></div>';
+      const beforeClear = {
+        hidden: panel.hidden,
+        kind: panel.dataset.kind,
+        text: panel.textContent,
+        card: !!panel.querySelector('.bf-card'),
+        mark: panel.querySelector('.bf-mark')?.textContent,
+        headingTag: panel.querySelector('.bf-title')?.tagName,
+        headingText: panel.querySelector('.bf-title')?.textContent,
+        listItems: [...panel.querySelectorAll('ol li')].map(el => el.textContent),
+        html: panel.innerHTML,
+      };
       window.__centsClearBootFail();
-      return { hidden: panel.hidden, text: panel.textContent };
+      const afterClear = { hidden: panel.hidden, kind: panel.dataset.kind, html: panel.innerHTML };
+      return { beforeClear, afterClear };
     });
-    assert.equal(result.hidden, false, 'the render-error panel stays visible');
-    assert.match(result.text, /cents\. could not draw this page\./);
+    assert.equal(result.beforeClear.hidden, false, 'the render-error panel is shown');
+    assert.equal(result.beforeClear.kind, 'render');
+    assert.equal(result.beforeClear.card, true, 'the shared card renders');
+    assert.equal(result.beforeClear.mark, 'cents.');
+    assert.equal(result.beforeClear.headingTag, 'H1', 'the title is the document h1');
+    assert.equal(result.beforeClear.headingText, 'cents. could not draw this page.');
+    assert.deepEqual(result.beforeClear.listItems, [
+      'Reload the page.',
+      'If it happens again, open the menu and choose Data → Export data to keep a safe copy.',
+    ]);
+    assert.equal(result.beforeClear.html,
+      '<div class="bf-card"><div class="bf-mark">cents.</div><h1 class="bf-title">cents. could not draw this page.</h1>' +
+      '<p>The app loaded but stopped while building the screen. Your saved entries are still on this device.</p>' +
+      '<ol><li>Reload the page.</li><li>If it happens again, open the menu and choose <strong>Data</strong> → <strong>Export data</strong> to keep a safe copy.</li></ol></div>');
+    assert.equal(result.afterClear.hidden, false, 'the render-error panel stays visible');
+    assert.equal(result.afterClear.kind, 'render');
+    assert.match(result.afterClear.html, /cents\. could not draw this page\./);
   } finally {
     await context.close();
   }

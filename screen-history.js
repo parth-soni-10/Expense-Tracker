@@ -19,6 +19,7 @@ import {
   saveSplitLeg, searchEntries, state, toast, today, tombstoneIds, trackAction,
   untombstoneIds,
 } from './app.js';
+import { WRAP_END_TIGHT, WRAP_FILTER_ROW } from './ui-styles.js';
 
 /** Whole days from one YYYY-MM-DD date key to another, in UTC. */
 function daysBetweenDateKeys(from, to) {
@@ -155,7 +156,7 @@ export function screenHistory() {
 
   const c = $('section', { class: 'page-section', 'aria-label': 'History' });
 
-  const navRight = $('div', { class: 'row', style: 'gap:var(--space-2);flex-wrap:wrap;justify-content:flex-end;' });
+  const navRight = $('div', { class: 'row', style: WRAP_END_TIGHT });
   if (inRange) {
     // A range is its own frame: the month's own nav steps aside rather than
     // silently applying a month on top of a range.
@@ -220,7 +221,7 @@ export function screenHistory() {
   for (const e of frameEntries) catCounts[e.category] = (catCounts[e.category] || 0) + 1;
   catCounts.all = frameEntries.length;
 
-  const filterRow = $('div', { class: 'no-print', style: 'display:flex;flex-wrap:wrap;gap:var(--space-2);padding:0;margin-bottom:14px;' });
+  const filterRow = $('div', { class: 'no-print', style: WRAP_FILTER_ROW });
   // The category row is a single-choice group: let Jelly Radio carry the
   // spring, the roving tab stop and the arrow keys; the pills keep their skin.
   filterRow.setAttribute('data-jelly-radio', '');
@@ -291,7 +292,7 @@ export function screenHistory() {
   // a broken filter rather than an empty one.
   const typeCounts = { all: frameEntries.length, expense: 0, credit: 0, transfer: 0, note: 0, adjustment: 0 };
   for (const e of frameEntries) typeCounts[historyTypeOf(e)] += 1;
-  const typeFilterRow = $('div', { class: 'no-print', style: 'display:flex;flex-wrap:wrap;gap:var(--space-2);padding:0;margin-bottom:14px;' });
+  const typeFilterRow = $('div', { class: 'no-print', style: WRAP_FILTER_ROW });
   // The type row is the second single-choice group in History, so it takes
   // Rubber Segment: the thumb stretches across the gap before it lands on the
   // new type, instead of springing like the category row above it. The pills

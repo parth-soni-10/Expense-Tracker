@@ -2,7 +2,7 @@
    Expense Tracker - editorial-minimal SPA
    Hash routing: #dashboard (default) | #add | #history | #balances | #insights
    ============================================================ */
-import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, STATE_KEY, PROFILE_KEYS, takeVoucherLimitNotice, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, takeTescoTrimNotice, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, unreadableBackups, MAX_BACKUP_BYTES, downloadText, cents } from './storage.js';
+import { loadState, saveState, resetToBlank, exportJSON, exportEntriesCsv, validateState, uid, updateAllowedCategories, updateAllowedMethods, STATE_KEY, PROFILE_KEYS, takeVoucherLimitNotice, BALANCE_METHOD_IDS, saveUndoJournal, loadUndoJournal, clearUndoJournal, popUndoJournal, dropUndoJournal, UNDO_STACK_MAX, takeStorageNotice, takeTescoTrimNotice, parseBackup, parseEntriesCsv, CSV_REFUSAL, foreignWriteNeeded, readStateText, unreadableBackup, unreadableBackups, MAX_BACKUP_BYTES, downloadText, cents, COINS } from './storage.js';
 // The money rules - parsing, rounding, the ceiling - live in one module the
 // sync endpoint can load too (see money.js).
 import { MAX_ENTRY_AMOUNT, roundMoney, parseAmount, parseSignedAmount } from './money.js';
@@ -25,6 +25,8 @@ import { screenDashboard, dashboardSidebar, relDash } from './screen-dashboard.j
 // tesco.js and are fetched on the first visit to #tesco (see tescoScreen()).
 import { monthSummary, holidayBalance, TESCO_RATE_DEFAULTS, TESCO_PAY_METHOD, weekStartOf, shiftPay, r2, isoLocal, receivedByPayDate, tescoPayLedgerWrites, tescoPayWriteWindow, tescoRatesFor, basePayOn, basePayList, backfillBasePayRates, lockDueShifts, previewBasePayChange, basePayEntryUsage, PAY_LOCK_DAYS } from './tesco-pay.js';
 import { withViewTransition, initScreenMotion, shakeError } from './motion.js';
+import { CENTS_MARK_SVG } from './icons.js';
+import { CARD_PADDING, ROW_10, ROW_10_GROW, COL_10_MB, WRAP_2, WRAP_ROW_BALANCE, WRAP_CONTROLS_BALANCE } from './ui-styles.js';
 
 // ---------- optional UI libraries (vendor/*) ----------
 // Every integration below degrades gracefully: if a vendor file fails to
@@ -2859,9 +2861,9 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
       balanceInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); saveBalance(); } if (ev.key === 'Escape') { closeEditor(); } });
       row.append(
         $('div', { style: 'flex:1 1 100%;display:flex;flex-direction:column;gap:var(--space-2);min-width:0;' },
-          $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:6px var(--space-3);flex-wrap:wrap;min-width:0;' },
+          $('div', { style: WRAP_ROW_BALANCE },
             $('span', { style: 'font-weight:500;white-space:nowrap;' }, label),
-            $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;' },
+            $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: WRAP_CONTROLS_BALANCE },
               balanceInput, saveBtn,
               $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px var(--space-2);font-size:var(--text-xs);', onClick: closeEditor }, 'Cancel'),
             ),
@@ -2945,12 +2947,12 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
       syncDirection();
       row.append(
         $('div', { style: 'flex:1 1 100%;display:flex;flex-direction:column;gap:var(--space-2);min-width:0;' },
-          $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:6px var(--space-3);flex-wrap:wrap;min-width:0;' },
+          $('div', { style: WRAP_ROW_BALANCE },
             $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);min-width:0;flex-wrap:wrap;' },
               $('span', { style: 'font-weight:500;white-space:nowrap;' }, label),
               $('div', { role: 'tablist', 'aria-label': 'Money direction', style: 'display:inline-flex;align-items:center;gap:var(--space-1);' }, dirIn, dirOut),
             ),
-            $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;' },
+            $('div', { class: 'balance-editor-controls balance-editor-edit-controls', style: WRAP_CONTROLS_BALANCE },
               loadAmount, loadDate, saveBtn,
               $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px var(--space-2);font-size:var(--text-xs);', onClick: closeEditor }, 'Cancel'),
             ),
@@ -2963,7 +2965,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
     }
     const balance = currentBalance();
     row.append(
-      $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
+      $('div', { style: ROW_10_GROW },
         $('span', { style: `display:inline-block;width:8px;height:8px;border-radius:50%;background:${balance >= 0 ? 'var(--positive)' : 'var(--negative)'};flex-shrink:0;` }),
         $('span', { style: 'font-weight:500;white-space:nowrap;' }, label),
         secondary ? $('span', { class: 'muted balance-row-meta', title: secondaryHint || null }, secondary) : null,
@@ -3009,7 +3011,7 @@ function renderAccountBalanceRows({ editable = false, secondaryFor = () => '', s
     if (!members.length) continue;
     const total = group.members.reduce((sum, id) => sum + balanceAt(id), 0);
     rows.push($('div', { class: 'balance-editor-row account-group-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:11px 14px;border-bottom:1px solid var(--line);font-size:var(--text-sm);background:var(--accent-soft);' },
-      $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
+      $('div', { style: ROW_10_GROW },
         $('span', { style: 'font-weight:600;white-space:nowrap;' }, group.label),
       ),
       $('div', { style: 'text-align:right;' },
@@ -3306,7 +3308,7 @@ function funIncomeRow() {
         short ? `AIB has ${fmt(balanceAt(FUN_INCOME_FROM))}, not enough to move this yet`
           : `${fmt(pot / 100)} waiting to transfer · current rate ${funIncomeRateOn(today())}% · income counted from ${friendlyDate(FUN_INCOME_START)} ${FUN_INCOME_START.slice(0, 4)}`),
     ),
-    $('div', { style: 'display:flex;align-items:center;gap:10px;' },
+    $('div', { style: ROW_10 },
       $('span', { style: `font-variant-numeric:tabular-nums;font-weight:600;${balance < 0 ? 'color:var(--negative);' : ''}` }, fmt(balance / 100)),
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px var(--space-3);font-size:var(--text-xs);', ...(blocked ? { disabled: true } : {}), 'aria-label': `Move ${fmt(pot / 100)} fun income to Revolut Savings`, onClick: transferFunIncome }, `Transfer ${fmt(pot / 100)}`),
     ),
@@ -3348,7 +3350,7 @@ function openFunIncomeSettings(onDone) {
   document.addEventListener('keydown', onEsc, true);
 
   const input = $('input', { type: 'text', inputmode: 'decimal', value: String(current), 'aria-label': 'Fun income percentage', autocomplete: 'off', style: 'width:90px;border:1px solid var(--line);border-radius:var(--radius-card);background:transparent;color:inherit;font-family:inherit;font-size:var(--text-base);text-align:center;padding:var(--space-2);' });
-  modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-bottom:var(--space-3);' },
+  modal.appendChild($('div', { style: COL_10_MB },
     $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'The share of each income entry set aside for Revolut Savings. A change applies from today; income already recorded keeps the rate it had.'),
     $('div', { style: 'display:flex;align-items:center;justify-content:center;gap:var(--space-2);padding:var(--space-4) 0;' }, input, $('span', { class: 'muted' }, '%')),
   ));
@@ -3602,7 +3604,7 @@ function openGiftCardHistoryModal(methodId) {
     const sign = item.isLoad ? '+' : '−';
     const color = item.isLoad ? 'var(--positive)' : 'var(--negative)';
     list.appendChild($('div', { style: `display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding:10px var(--space-3);border-bottom:1px solid var(--line);font-size:var(--text-sm);` },
-      $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
+      $('div', { style: ROW_10_GROW },
         $('span', { style: 'font-size:var(--text-xs);color:var(--muted);white-space:nowrap;' }, friendlyDate(item.date)),
         $('div', { style: 'min-width:0;' },
           $('div', { style: 'font-size:var(--text-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' }, item.details || '-'),
@@ -3621,15 +3623,7 @@ function openGiftCardHistoryModal(methodId) {
 // Notes are not counted here: Parth counts cash as coins and €5 notes, so the
 // €50, €20 and €10 rows are gone (and storage drops any stored counts for
 // them). Five euro down to five cent, largest first for coinsForAmount().
-const COINS = [
-  { val: 5,    label: '€5' },
-  { val: 2,    label: '€2' },
-  { val: 1,    label: '€1' },
-  { val: 0.50, label: '50c' },
-  { val: 0.20, label: '20c' },
-  { val: 0.10, label: '10c' },
-  { val: 0.05, label: '5c' },
-];
+// COINS comes from storage.js so the validator and the counter share one list.
 const COINS_DEFAULT = Object.fromEntries(COINS.map(c => [String(c.val), 0]));
 
 function computeCashTotal(coins) {
@@ -5817,7 +5811,7 @@ function renderHeader() {
   const locked = hasPinLock() && !pinUnlocked;
   return $('header', { class: 'app-header', 'aria-label': 'App header' },
     $('div', { class: 'logo' },
-      $('div', { class: 'mark' }, $('span', { class: 'mark-icon', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 6.5A7 7 0 1 0 17 17.5"/><line x1="2.5" y1="8" x2="12" y2="8"/><line x1="2.5" y1="16" x2="12" y2="16"/></svg>' })),
+      $('div', { class: 'mark' }, $('span', { class: 'mark-icon', 'aria-hidden': 'true', innerHTML: CENTS_MARK_SVG })),
       $('a', { href: '#dashboard', class: 'logo-wordmark', style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-size:var(--text-2xl);letter-spacing:-0.03em;' }, 'cents.'),
     ),
     $('nav', { class: 'nav', 'aria-label': 'Primary', 'data-gooey-nav': '', style: locked ? 'display:none;' : '' },
@@ -7277,7 +7271,7 @@ function openRecurringManager() {
   const countEl = $('span', { class: 'pill', style: 'border-color:transparent;font-size:var(--text-xs);flex-shrink:0;' });
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-shrink:0;' },
-    $('div', { style: 'display:flex;align-items:center;gap:10px;' },
+    $('div', { style: ROW_10 },
       $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:var(--text-2xl);' }, 'Recurring'),
       countEl,
     ),
@@ -7494,7 +7488,7 @@ function openCashEditor() {
     } }, '+');
     return $('div', { style: 'display:flex;align-items:center;justify-content:space-between;padding:var(--space-2) 0;border-bottom:1px solid var(--line);' },
       $('span', { style: 'font-size:var(--text-md);font-weight:500;width:50px;' }, c.label),
-      $('div', { style: 'display:flex;align-items:center;gap:10px;' }, decr, countEl, incr),
+      $('div', { style: ROW_10 }, decr, countEl, incr),
       subEl,
     );
   });
@@ -7746,21 +7740,21 @@ function openSettings() {
   modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:var(--space-4);' },
     $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'Base pay is one dated rate list. Each shift uses the rate in force on its date, and a shift is locked two weeks after it is paid so later changes cannot rewrite it. Currency and base pay feed the holiday income figure on Tesco Pay. The voucher limit sets the alert above your paper vouchers.'),
     field('Currency symbol', curInput),
-    field('Base pay per hour', $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;' }, payInput, suffixEl)),
+    field('Base pay per hour', $('div', { style: WRAP_2 }, payInput, suffixEl)),
     $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'This is the rate in force now. Leave it blank only if base pay is not set.'),
     $('div', { style: 'display:flex;flex-direction:column;gap:6px;' },
       $('span', { style: 'font-size:var(--text-sm);color:var(--muted);' }, 'New base pay from a date'),
-      $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;' }, nextRateIn,
+      $('div', { style: WRAP_2 }, nextRateIn,
         $('span', { style: 'font-size:var(--text-sm);color:var(--muted);' }, 'per hour from'), nextDateIn),
       $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'Leave this blank unless you are adding a new rate. The date starts at 1 January next year; change it if the new rate starts on another day.'),
     ),
     statusEl,
     upcomingWrap,
     warningEl,
-    field('Tesco voucher alert threshold', $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;' }, limitInput,
+    field('Tesco voucher alert threshold', $('div', { style: WRAP_2 }, limitInput,
       $('span', { style: 'font-size:var(--text-sm);color:var(--muted);' }, 'euros'))),
     $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, `Warn when paper vouchers are above this amount (${fmt(VOUCHER_LIMIT_MIN)} to ${fmt(VOUCHER_LIMIT_MAX)}).`),
-    field('Manager pay per hour', $('div', { style: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;' }, managerPayInput,
+    field('Manager pay per hour', $('div', { style: WRAP_2 }, managerPayInput,
       $('span', { style: 'font-size:var(--text-sm);color:var(--muted);' }, 'euros/hour'))),
     $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, `Leave manager pay blank if it is not set. When set, a Tesco shift marked as manager adds this amount per hour on top of its shift rate (0 to ${fmt(MANAGER_PAY_MAX)}).`),
     $('label', { style: 'display:flex;align-items:center;gap:var(--space-2);min-height:var(--tap-min);font-size:var(--text-sm);color:var(--muted);cursor:pointer;' },
@@ -7934,7 +7928,7 @@ function openVoucherEditor() {
     });
     const row = $('div', { style: rowStyle, ...swipeProps(`${d.label} row actions`) },
       $('span', { style: labelStyle }, d.label),
-      $('div', { style: 'display:flex;align-items:center;gap:10px;' }, decr, countEl, incr),
+      $('div', { style: ROW_10 }, decr, countEl, incr),
       subEl,
       deleteBtn(d.label, () => {
         const prev = counts[key];
@@ -7973,7 +7967,7 @@ function openVoucherEditor() {
   });
   const customRow = $('div', { style: rowStyle, ...swipeProps('Custom amount row actions') },
     $('span', { style: labelStyle }, 'Custom'),
-    $('div', { style: 'display:flex;align-items:center;gap:10px;' }, customDecr, customInput, customIncr),
+    $('div', { style: ROW_10 }, customDecr, customInput, customIncr),
     customSubEl,
     deleteBtn('custom amount', () => {
       const prev = counts.custom;
@@ -8016,7 +8010,7 @@ function openVoucherEditor() {
     $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:var(--text-2xl);' }, 'Tesco paper vouchers'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
-  modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-bottom:var(--space-3);' },
+  modal.appendChild($('div', { style: COL_10_MB },
     $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'Total euro value of paper vouchers on hand. This is only a reminder - it never affects your balance.'),
     presetRow,
     $('div', { style: 'display:flex;flex-direction:column;' }, ...rows, customRow),
@@ -8883,7 +8877,7 @@ function getStartedCard() {
     ),
     action || null,
   );
-  return $('div', { class: 'card financial-pulse', style: 'padding:clamp(var(--space-5), 3vw, 28px) clamp(18px, 3vw, var(--space-6));' },
+  return $('div', { class: 'card financial-pulse', style: CARD_PADDING },
     $('div', { class: 'pulse-heading' },
       $('div', null,
         $('div', { style: 'display:flex;align-items:baseline;gap:var(--space-2);' },
@@ -8973,7 +8967,7 @@ function dashboardPulse(key, expenseSum, runningBalance) {
       'Hours and gross pay from rota shifts in this Sunday-to-Saturday pay week.');
   }
 
-  return $('div', { class: 'card financial-pulse', style: 'padding:clamp(var(--space-5), 3vw, 28px) clamp(18px, 3vw, var(--space-6));' },
+  return $('div', { class: 'card financial-pulse', style: CARD_PADDING },
     $('div', { class: 'pulse-heading' },
       $('div', null,
         $('div', { class: 'card-title' }, 'Pulse'),
