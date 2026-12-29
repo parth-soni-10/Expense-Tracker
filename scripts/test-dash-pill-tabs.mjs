@@ -109,7 +109,8 @@ const data = readFileSync(new URL('../dashboard-data.js', import.meta.url), 'utf
       !!min && Number(min[1]) >= 1024 && !/max-width/.test(prelude));
   }
   okTrue('the base (phone) pill row rule keeps display: flex and its spacing',
-    /\.dash-pill-tabs \{\s*grid-column: 2; justify-self: center;\s*display: flex; align-items: center; gap: 2px; padding: var\(--space-1\);\s*max-width: 100%; overflow-x: auto; scrollbar-width: none;\s*border-radius: var\(--radius-pill\); background: #ECECE7;\s*\}/.test(withoutMedia));
+    /\.dash-pill-tabs \{\s*grid-column: 2; justify-self: center;\s*display: flex; align-items: center; gap: 2px; padding: var\(--space-1\);\s*max-width: 100%; overflow-x: auto; scrollbar-width: none;\s*border-radius: var\(--radius-pill\); background: var\(--bg-deep\);\s*\}/.test(withoutMedia)
+    && /--bg-deep:\s*#ECECE7;/.test(withoutMedia));
   okTrue('the phone pill buttons keep their size and spacing',
     /\.dash-pill-tab \{\s*flex: 0 0 auto; min-height: 36px; padding: 7px 14px;/.test(withoutMedia));
   okTrue('no rule outside a media block hides the pill row',

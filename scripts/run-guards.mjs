@@ -69,6 +69,7 @@ const GUARDS = [
   'test-balance-card-washes.mjs', // My balance card: white card token and the two M3 container washes, no arbitrary hex
   'test-dash-pill-tabs.mjs',   // dashboard pill tabs show below 1024px only; desktop uses the sidebar jumps
   'test-design-tokens.mjs',    // new raw spacing, radius and font-size values fail; DESIGN.md documents the tokens
+  'test-ui-quality.mjs',       // contrast pairs, one accent selection, 44px coarse targets, raw colour baseline, states
   'test-magic-entry.mjs',      // multi-line Magic entry: per-line parse, preview, single total, bad-line block, duplicates
   'test-recurring-due.mjs',    // recurring due today counts as due: nextDate, dashboard filters, today label, Paid
 ];

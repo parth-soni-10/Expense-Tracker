@@ -107,7 +107,7 @@
 
 .im-item.is-armed {
   background: var(--im-danger);
-  color: #ffffff;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -116,7 +116,7 @@
 }
 
 .im-item.is-armed:focus-visible {
-  outline-color: #ffffff;
+  outline-color: var(--on-accent);
 }
 
 .im-hint {

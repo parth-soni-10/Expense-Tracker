@@ -605,12 +605,12 @@ export function screenHistory() {
   } else {
     const headRole = tableMode ? 'columnheader' : null;
     tableWrap.appendChild($('div', { role: tableMode ? 'row' : null, class: 'history-head-row' },
-      $('span', { role: headRole }, $('input', { type: 'checkbox', 'data-bulk': '', 'aria-label': 'Select all visible', title: 'Select all visible', onChange: (ev) => {
+      $('span', { role: headRole }, $('label', { class: 'history-check-hit', onClick: (ev) => ev.stopPropagation() }, $('input', { type: 'checkbox', 'data-bulk': '', 'aria-label': 'Select all visible', title: 'Select all visible', onChange: (ev) => {
         selected.clear();
         if (ev.target.checked) for (const e of visible) selected.add(e.id);
         tableWrap.querySelectorAll('input[data-bulk]').forEach(cb => { if (cb !== ev.target) cb.checked = ev.target.checked; });
         syncBulkBar();
-      } })),
+      } }))),
       $('span', { role: headRole }, 'Date'),
       $('span', { role: headRole }, 'Description'),
       $('span', { role: headRole, style: 'text-align:right;' }, 'Amount'),
@@ -696,10 +696,10 @@ export function screenHistory() {
       }) : null;
       const cellRole = tableMode ? 'cell' : null;
       const row = $('div', { class: `history-row ${rowType}`, role: tableMode ? 'row' : null, tabindex: '0', ...(swipeable ? { 'data-swipe-row': '', 'data-swipe-label': 'Entry actions', 'data-swipe-full': 'off' } : null), 'data-id': isGroup ? item.id : e.id, 'data-tl-label': friendlyDate(e.date), 'aria-label': `${isGroup ? 'Edit split payment for' : 'Edit entry'} ${rowLabel}`, onClick: (ev) => { if (ev.target.closest('input[data-bulk]')) return; openRow(); }, onKeydown: (ev) => { if (ev.target.closest('input')) return; if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openRow(); } } },
-        $('span', { role: cellRole, class: 'history-cell-check' }, $('input', { type: 'checkbox', 'data-bulk': '', checked: selectAll.every(id => selected.has(id)) ? true : null, 'aria-label': `Select ${rowLabel}`, onClick: (ev) => ev.stopPropagation(), onChange: (ev) => {
+        $('span', { role: cellRole, class: 'history-cell-check' }, $('label', { class: 'history-check-hit', onClick: (ev) => ev.stopPropagation() }, $('input', { type: 'checkbox', 'data-bulk': '', checked: selectAll.every(id => selected.has(id)) ? true : null, 'aria-label': `Select ${rowLabel}`, onClick: (ev) => ev.stopPropagation(), onChange: (ev) => {
           for (const id of selectAll) { if (ev.target.checked) selected.add(id); else selected.delete(id); }
           syncBulkBar();
-        } })),
+        } }))),
         $('span', { role: cellRole, class: 'muted history-date' }, friendlyDate(e.date)),          $('div', { role: cellRole, class: 'history-details-wrap' },
             $('div', { class: 'history-details' }, e.details || '-',            e.type === 'note' && e.audioData ? $('audio', { controls: '', preload: 'none', src: e.audioData, class: 'history-audio' }) : null,
           ),

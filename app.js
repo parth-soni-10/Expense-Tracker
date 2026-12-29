@@ -740,7 +740,7 @@ function showPinLock() {
   // and no `h1` in the accessibility tree  the dialog's own aria-label is not a
   // heading, and a reader that navigates by landmark had nothing to land on.
   // <main> for the view, and the wordmark promoted from a div to the <h1>.
-  const overlay = $('main', { class: 'modal-bg pin-lock-bg', style: 'z-index:10000;background:rgba(0,0,0,.82);' },
+  const overlay = $('main', { class: 'modal-bg pin-lock-bg', style: 'z-index:10000;background:var(--scrim);' },
     $('div', { class: 'modal pin-lock', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Unlock cents', style: 'max-width:360px;text-align:center;' },
       $('h1', { class: 'serif', style: 'font-size:var(--text-3xl);font-weight:400;margin:0 0 var(--space-1);' }, 'cents.'),
       $('p', { class: 'serif', style: 'font-size:var(--text-lg);margin:var(--space-5) 0 var(--space-1);' }, 'Welcome back.'),
@@ -860,7 +860,7 @@ function showOnboarding() {
     $('div', { class: 'serif', style: 'font-size:30px;margin-bottom:var(--space-5);' }, 'cents.'),
     titleEl, subEl, bodyEl, primaryEl, laterEl,
   );
-  const overlay = $('div', { class: 'modal-bg onboarding-bg', style: 'z-index:10001;background:rgba(0,0,0,.82);' }, card);
+  const overlay = $('div', { class: 'modal-bg onboarding-bg', style: 'z-index:10001;background:var(--scrim);' }, card);
 
   const finish = () => {
     state.settings.onboarded = true;
@@ -2917,8 +2917,8 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
         loadAmount.style.borderColor = out ? 'var(--negative)' : 'var(--accent)';
         loadAmount.style.color = out ? 'var(--negative)' : 'var(--ink)';
         saveBtn.style.background = out ? 'var(--negative)' : '';
-        saveBtn.style.color = out ? '#FFFFFF' : '';
-        saveBtn.style.boxShadow = out ? '0 10px 34px -10px rgba(185,28,28,0.4)' : '';
+        saveBtn.style.color = out ? 'var(--on-accent)' : '';
+        saveBtn.style.boxShadow = out ? 'var(--danger-shadow)' : '';
         saveBtn.innerHTML = '';
         saveBtn.append(iconSpan(out ? 'minus' : 'plus', 'sm'), $('span', {}, out ? outLabel : 'Load'));
       }
@@ -6925,9 +6925,9 @@ function cashWidget() {
     oldTip.remove();
   }
   if (hasAny) {
-    const tip = $('div', { class: 'cash-tip', role: 'tooltip', 'aria-hidden': 'true', style: 'position:fixed;padding:var(--space-3) var(--space-4);background:var(--ink);color:var(--bg);border-radius:var(--radius-lg);font-size:var(--text-xs);line-height:1.7;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:200;box-shadow:0 4px 16px rgba(0,0,0,0.18);' },
+    const tip = $('div', { class: 'cash-tip', role: 'tooltip', 'aria-hidden': 'true', style: 'position:fixed;padding:var(--space-3) var(--space-4);background:var(--ink);color:var(--bg);border-radius:var(--radius-lg);font-size:var(--text-xs);line-height:1.7;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:200;box-shadow:0 4px 16px var(--tip-shadow);' },
       ...tipLines.map(l => $('div', null, l)),
-      $('div', { style: 'margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.22);font-weight:600;' }, `Total: ${fmt(total)}`),
+      $('div', { style: 'margin-top:6px;padding-top:6px;border-top:1px solid var(--on-dark-border);font-weight:600;' }, `Total: ${fmt(total)}`),
     );
     document.body.appendChild(tip);
     const positionTip = () => {
@@ -8118,7 +8118,7 @@ function monthNav(label, onClick, disabled, ariaLabel = null) {
 // bucket is a mid-tint where --ink always works.
 function heatDigitInk(pct) {
   if (pct < 0.75) return 'var(--ink)';
-  return '#FFFFFF';
+  return 'var(--on-accent)';
 }
 
 // Heatmap cells tint --accent into --bg. Browsers without color-mix() support
@@ -9515,21 +9515,10 @@ function flushRender() {
     // reader: a trace is not something a person can act on.
     var mount = document.getElementById('app');
     if (!mount) return;
-    var c = {
-      bg: '#F5F5F2',
-      card: '#FFFFFF',
-      line: '#E3E3DC',
-      ink: '#161712',
-      muted: '#6E6E67',
-      soft: '#E9F2EC',
-      softBorder: '#BFD6C9',
-      kbdBg: '#ECECE7',
-      shadow: 'rgba(0,0,0,0.08)',
-    };
     mount.innerHTML =
-      '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:var(--space-7);background:' + c.bg + ';font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;z-index:9999;">' +
-        '<div style="max-width:560px;padding:var(--space-7) 36px;border:1px solid ' + c.line + ';border-radius:16px;background:' + c.card + ';line-height:1.55;font-size:var(--text-md);box-shadow:0 8px 32px ' + c.shadow + ';">' +
-          '<div style="font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;font-size:var(--text-xl);color:' + c.ink + ';">cents.</div>' +
+      '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:var(--space-7);background:var(--bg);font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;z-index:9999;">' +
+        '<div style="max-width:560px;padding:var(--space-7) 36px;border:1px solid var(--line);border-radius:16px;background:var(--card);line-height:1.55;font-size:var(--text-md);box-shadow:var(--shadow-lg);">' +
+          '<div style="font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;font-size:var(--text-xl);color:var(--ink);">cents.</div>' +
           '<h1 style="font-family:&quot;Space Grotesk&quot;,system-ui,sans-serif;font-weight:600;font-size:var(--text-2xl);margin:var(--space-1) 0 var(--space-2);">This screen could not be drawn.</h1>' +
           '<p style="margin:var(--space-3) 0 0;">Your entries are safe on this device. Reload the page to try again.</p>' +
           '<ol style="padding-left:22px;margin:var(--space-3) 0 0;"><li>Reload the page.</li><li>If it happens again, open the menu and choose <strong>Data</strong> &rarr; <strong>Export data</strong> to keep a copy.</li></ol>' +
