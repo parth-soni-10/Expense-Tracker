@@ -27,6 +27,7 @@
  *     second answer to "what is a Tesco shop", free to drift.
  */
 import { csvRows, csvDate, isRealDate } from './csv.js';
+import { roundMoney } from './money.js';
 
 /** Refusals, worded for a person the way parseBackup's and CSV_REFUSAL's are. */
 const BANK_REFUSAL = {
@@ -39,8 +40,6 @@ const BANK_REFUSAL = {
   'no-amount': 'Pick the column that holds the amount (or a debit and a credit column).',
   'nothing-built': 'None of the rows could be read with this mapping.',
 };
-
-const round2 = (n) => Math.round(n * 100) / 100;
 
 /** A statement's amount cell: `€1,234.56`, `-12.40`, `(12.40)`, `12.40 DR`,
  *  `1 234,56`. Returns a number (sign included) or null when it is not a
@@ -288,7 +287,7 @@ function buildBankEntries({ rows, mapping, method, guessCategory = () => 'misc',
   };
   for (const e of Array.isArray(existing) ? existing : []) {
     if (!e || !e.date) continue;
-    bump(`${e.date}|${e.type}|${normDetails(e.details)}|${round2(Number(e.amount) || 0)}|${e.method}`);
+    bump(`${e.date}|${e.type}|${normDetails(e.details)}|${roundMoney(Number(e.amount) || 0)}|${e.method}`);
   }
   const stats = { kept: 0, duplicates: 0, noDate: 0, badAmount: 0, empty: 0 };
   const entries = [];
@@ -309,7 +308,7 @@ function buildBankEntries({ rows, mapping, method, guessCategory = () => 'misc',
       value = bankAmount(row[mapping.amount]);
     }
     if (value == null || value === 0) { stats.empty += 1; continue; }
-    if (round2(value) !== value) { stats.badAmount += 1; continue; }   // never round imported money
+    if (roundMoney(value) !== value) { stats.badAmount += 1; continue; }   // never round imported money
     const details = String(row[mapping.description] == null ? '' : row[mapping.description]).trim() || 'Bank transaction';
     const amount = Math.round(Math.abs(value) * 100) / 100;
     const type = value < 0 ? 'expense' : 'credit';

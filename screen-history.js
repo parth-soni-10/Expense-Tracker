@@ -15,18 +15,10 @@ import {
   ensureSearchLib, entriesForMonth, everyMethod, exportEntriesCsv, fmt, friendlyDate,
   heatColor, historyTypeOf, iconSpan, isBudgetSpendingEntry, isNarrow, isTopModal,
   lastLedgerEntry, methodLabel, methodPickerIds, methodShort, monthKey, monthLabel, monthNav,
-  openEdit, openLegEditor, openSplitEditor, parseAmount, persist, render, roundMoney,
+  offsetDateKey, openEdit, openLegEditor, openSplitEditor, parseAmount, persist, render, roundMoney,
   saveSplitLeg, searchEntries, state, toast, today, tombstoneIds, trackAction,
   untombstoneIds,
 } from './app.js';
-
-/** Move a YYYY-MM-DD date key by whole days in UTC, safe across month ends. */
-function shiftDateKey(dateKey, days) {
-  const d = new Date(`${dateKey}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return dateKey;
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
 
 /** Whole days from one YYYY-MM-DD date key to another, in UTC. */
 function daysBetweenDateKeys(from, to) {
@@ -317,7 +309,8 @@ export function screenHistory() {
   typeFilterRow.setAttribute('data-rs-stretch', '80');
   typeFilterRow.setAttribute('data-rs-squash', '2');
   typeFilterRow.appendChild($('span', { class: 'eyebrow', style: 'align-self:center;margin-right:var(--space-1);' }, 'Type'));
-  const TYPE_PILLS = [['all', 'All'], ['expense', 'Spending'], ['credit', 'Income'], ['transfer', 'Transfers'], ['note', 'Notes'], ['adjustment', 'Adjustments']];
+  const TYPE_LABELS = { all: 'All', expense: 'Spending', credit: 'Income', transfer: 'Transfers', note: 'Notes', adjustment: 'Adjustments' };
+  const TYPE_PILLS = TYPE_FILTERS.map(value => [value, TYPE_LABELS[value]]);
   for (const [value, label] of TYPE_PILLS) {
     const count = typeCounts[value] || 0;
     if (count === 0 && activeType !== value) continue;
@@ -429,7 +422,7 @@ export function screenHistory() {
       state.entries = state.entries.filter(e => !removedIds.has(e.id));
       const shifted = affected.map(e => {
         const entry = { ...e };
-        entry.date = shiftDateKey(entry.date, daysDiff);
+        entry.date = offsetDateKey(entry.date, daysDiff);
         return entry;
       });
       state.entries = [...state.entries.filter(e => !removedIds.has(e.id)), ...shifted];

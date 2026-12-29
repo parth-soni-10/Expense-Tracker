@@ -206,9 +206,9 @@
      every component re-declaring them. Components keep their own size tokens;
      these are the shared look defaults. */
   --comp-focus-ring: 0 0 0 2px var(--accent);
-  --comp-focus-ring-dark: 0 0 0 2px var(--accent);
-  --comp-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.07);
-  --comp-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.09);
+  --comp-focus-ring-dark: var(--comp-focus-ring);
+  --comp-shadow-md: var(--shadow-md);
+  --comp-shadow-lg: var(--shadow-lg);
   --comp-radius-card: var(--radius-card);
   --comp-focus-outline: 2px solid var(--accent);
 }
@@ -904,14 +904,11 @@ body[data-dashboard] .app-header { padding-bottom: var(--space-4); margin-bottom
 @media (min-width: 760px) { .dash-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .dash-summary-card { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; padding: 18px var(--space-5); }
 
-.dash-summary-budget { font-size: var(--text-md); font-weight: 500; color: var(--muted); letter-spacing: 0; }
-.dash-summary-note { font-size: var(--text-xs); line-height: 1.4; }
 
 
 .dash-card-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px var(--space-4); margin-bottom: 14px; }
 .dash-cashflow { padding: var(--space-5); min-width: 0; }
 .dash-cf-legend { display: flex; align-items: center; gap: var(--space-4); font-size: var(--text-xs); color: var(--muted); margin-bottom: var(--space-2); }
-.dash-cf-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .dash-cf-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
 .dash-cf-dot.is-income { background: var(--accent); }
 .dash-cf-dot.is-spending { background: var(--ink); opacity: .65; }
@@ -919,10 +916,6 @@ body[data-dashboard] .app-header { padding-bottom: var(--space-4); margin-bottom
 
 .cf-avg-line { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed var(--accent); pointer-events: none; z-index: 2; }
 .cf-avg-line.is-spending { border-top-color: var(--ink); opacity: .65; }
-.dash-cf-avg { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) 14px; font-size: var(--text-xs); color: var(--muted); margin: -2px 0 var(--space-2); }
-.dash-cf-avg[hidden] { display: none; }
-.dash-cf-avg-item { display: inline-flex; align-items: center; gap: 6px; }
-.dash-cf-avg-val { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .dash-cf-dash { display: inline-block; width: 16px; height: 0; border-top: 2px dashed var(--accent); }
 .dash-cf-dash.is-spending { border-top-color: var(--ink); opacity: .65; }
 
@@ -934,7 +927,6 @@ body[data-dashboard] .app-header { padding-bottom: var(--space-4); margin-bottom
 
 .dash-pace-card, .dash-recent-card { min-width: 0; }
 .dash-pace-card { padding: var(--space-5); }
-.dash-pace-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
 @media (min-width: 640px) { .dash-pace-body { grid-template-columns: 180px minmax(0, 1fr); align-items: start; } }
 
 .dash-pace-ring { position: relative; width: 136px; height: 136px; flex: 0 0 auto; }
@@ -1059,8 +1051,6 @@ body[data-dashboard] .dash-summary-grid {
   background-size: 12px 12px;
 }
 .dash-hero-card > * { position: relative; z-index: 1; }
-.dash-hero-card > .dash-hero-glow,
-.dash-hero-card > .dash-hero-dots { position: absolute; z-index: 0; }
 .dash-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .dash-hero-label { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
 .dash-hero-mark {
@@ -2770,8 +2760,7 @@ body .flatpickr-time .numInputWrapper span.arrowDown:after { border-color: var(-
 .cal-num { line-height: 1; }
 .cal-dot { border-radius: 50%; background: var(--accent); opacity: .85; }
 
-.chart-fade { animation: chartFade var(--dur-slow) ease-out both; }
-@keyframes chartFade { from { opacity: 0; } to { opacity: 1; } }
+.chart-fade { animation: fadeIn var(--dur-slow) ease-out both; }
 
 .empty-state { animation: screenIn var(--dur-slow) cubic-bezier(.2,.8,.2,1) both; }
 
@@ -2812,10 +2801,9 @@ html.modal-open { overflow: hidden; }
   position: absolute; inset: 0;
   background: rgba(16, 18, 16, 0.45);
   pointer-events: none;
-  animation: menuBackdropIn var(--dur-fast) ease-out;
+  animation: fadeIn var(--dur-fast) ease-out;
 }
 .menu-backdrop.closing::before { animation: menuBackdropOut var(--dur-fast) ease-in forwards; }
-@keyframes menuBackdropIn  { from { opacity: 0; } to { opacity: 1; } }
 @keyframes menuBackdropOut { to   { opacity: 0; } }
 
 .menu-panel {
@@ -3296,8 +3284,6 @@ p, li, .muted { text-wrap: pretty; }
 .tesco-stat-kpi::before { content: '+ '; }
 
 @media (max-width: 480px) {
-  .tesco-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .tesco-stat-value { font-size: 16px; }
   .tesco-stat-kpi { font-size: var(--text-xl); }
   .tesco-month-label { min-width: 120px; font-size: var(--text-xs); }
 }
@@ -3699,7 +3685,6 @@ p, li, .muted { text-wrap: pretty; }
   border-color: transparent;
   color: var(--on-accent);
 }
-[data-rubber-segment] { --rs-thumb: var(--accent); }
 .dash-side-link.is-active,
 .dash-side-link.is-active:hover { background: var(--accent); color: var(--on-accent); }
 .dash-side-link.is-active .dash-side-icon,

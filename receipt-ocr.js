@@ -25,6 +25,8 @@
 /** The shops worth naming. The method is the gift-card brand the receipt's
  *  balance line belongs to; an unknown shop still parses, but its balance is
  *  shown for information until a known store is chosen. */
+import { roundMoney } from './money.js';
+
 const RECEIPT_STORES = [
   { label: 'Lidl', method: 'LG', re: /\bLIDL\b/i },
   { label: 'Tesco', method: 'TG', re: /\bTESCO\b/i },
@@ -39,7 +41,6 @@ const MONTHS = {
   JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6,
   JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12,
 };
-const round2 = n => Math.round(Number(n) * 100) / 100;
 const pad2 = n => String(n).padStart(2, '0');
 const todayKey = () => {
   const d = new Date();
@@ -83,7 +84,7 @@ export function receiptMoney(raw) {
   }
   const n = Number(s);
   if (!Number.isFinite(n) || Math.abs(n) > 1_000_000) return null;
-  if (Math.round(n * 100) / 100 !== n) return null;
+  if (roundMoney(n) !== n) return null;
   return negative ? -n : n;
 }
 
@@ -575,8 +576,8 @@ export function openReceiptScan(ctx) {
         } else {
           const before = Number(balanceFor(method, view.card.last4, form.date)) || 0;
           const spentHere = form.method === method && form.paidCard === view.card.last4 ? (total || 0) : 0;
-          const after = round2(before - spentHere);
-          const correction = round2(printed - after);
+          const after = roundMoney(before - spentHere);
+          const correction = roundMoney(printed - after);
           view.summary.textContent = `App on ${friendlyDate(form.date)}: ${fmt(before)} · after this receipt: ${fmt(after)} · printed: ${fmt(printed)} · correction: ${fmt(correction)}`;
           view.updateInput.disabled = false;
         }
@@ -651,8 +652,8 @@ export function openReceiptScan(ctx) {
         if (!isGiftMethod(method) || !/^\d{4}$/.test(last4) || printed == null) continue;
         const before = Number(balanceFor(method, last4, date)) || 0;
         const spentHere = form.method === method && form.paidCard === last4 ? total : 0;
-        const after = round2(before - spentHere);
-        const correction = round2(printed - after);
+        const after = roundMoney(before - spentHere);
+        const correction = roundMoney(printed - after);
         if (Math.abs(correction) < 0.005) { updates.push({ method, last4 }); continue; }
         entries.push({
           id: uid(), createdAt: nowIso(), date,

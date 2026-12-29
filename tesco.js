@@ -39,7 +39,7 @@ import { shakeError } from './motion.js';
 // boot.
 import {
   TESCO_RATE_DEFAULTS, PAY_LAG_DAYS, tescoRatesFor, basePayOn, isPayLocked, PAY_LOCK_DAYS,
-  r2, pad2, isoLocal, todayIso, parseHM, fmtHM, isoToUtcMidnight, dateOk, MAX_SHIFT_HOURS,
+  r2, pad2, isoLocal, todayIso, isoPlusDays as isoAddDays, parseHM, fmtHM, isoToUtcMidnight, dateOk, MAX_SHIFT_HOURS,
   isOvernight, statedHours, statedRate, shiftPay, simulateTax,
   weekStartOf, payDateOf, weekNumberOf, payslipWeekNumberOf,
   nextWeekStart, buildPayWeeks, weekBankWrite, monthSummary, lifetimeTotals, payslipTotal,
@@ -726,12 +726,6 @@ function isoFromParts(year, month, day) {
   if (!(year >= 2000 && year <= 2100) || !(month >= 1 && month <= 12) || !(day >= 1 && day <= 31)) return null;
   const iso = `${year}-${pad2(month)}-${pad2(day)}`;
   return dateOk(iso) ? iso : null;
-}
-
-function isoAddDays(iso, days) {
-  const d = isoToUtcMidnight(iso);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
 }
 
 // Day-first is the sheet's own order, so it is the default; a part over 12 can
@@ -1811,7 +1805,7 @@ export function screenTesco(ctx) {
       manager: !!ctx.getState().settings.managerPayDefault,
       from: today, until: isoAddDays(today, 84),
     };
-    const dayButtons = [['Sun', 0], ['Mon', 1], ['Tue', 2], ['Wed', 3], ['Thu', 4], ['Fri', 5], ['Sat', 6]].map(([label, day]) => {
+    const dayButtons = REPEAT_DAYS.map((label, day) => {
       const btn = $('button', { type: 'button', class: 'quick-chip', 'aria-pressed': 'false', 'aria-label': `Repeat weekday ${label}`, onClick: () => {
         if (draft.weekdays.has(day)) draft.weekdays.delete(day); else draft.weekdays.add(day);
         paint();
@@ -2833,7 +2827,7 @@ function repeatDescription(r) {
 }
 
 function weekdayShort(dateStr) {
-  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][isoToUtcMidnight(dateStr).getUTCDay()];
+  return REPEAT_DAYS[isoToUtcMidnight(dateStr).getUTCDay()];
 }
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function prettyDate(iso) {

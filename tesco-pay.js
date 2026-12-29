@@ -100,7 +100,7 @@ export function basePayOn(date, source) {
   return 0;
 }
 
-function isoPlusDays(iso, days) {
+export function isoPlusDays(iso, days) {
   const d = isoToUtcMidnight(iso);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
@@ -952,11 +952,6 @@ export function holidayIncome(hours, basePay, date) {
   return r2(h * pay);
 }
 
-function isoAddDays(iso, days) {
-  const d = isoToUtcMidnight(iso);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
 // Pay dates are Thursdays (week start + 11), so the next credit is the next
 // Thursday - read off the calendar rather than off the weeks on file, because
 // the week that is about to be paid may have no shifts entered yet and the
@@ -1128,7 +1123,7 @@ export function holidayBalance(shifts, holiday, rates, today = todayIso()) {
   let next = null;
   if (anchorDate && day) {
     const payDate = nextThursdayAfter(day);
-    const weekStart = isoAddDays(payDate, -PAY_LAG_DAYS);
+    const weekStart = isoPlusDays(payDate, -PAY_LAG_DAYS);
     const week = weeks.find(w => w.weekStart === weekStart) || null;
     next = { payDate, weekStart, hours: week ? week.hours : 0, credit: week ? week.credit : 0 };
   }

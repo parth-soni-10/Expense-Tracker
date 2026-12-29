@@ -48,8 +48,6 @@ if (duStart < 0 || duEnd < 0) {
 }
 const daysUntilSrc = appSrc.slice(duStart, duEnd);
 
-const localDateKeySrc = appSrc.slice(appSrc.indexOf('function localDateKey('), appSrc.indexOf('function offsetDateKey('));
-
 const payStart = appSrc.indexOf('function paidRecurring(rec)');
 const payEnd = appSrc.indexOf('/** Remove a recurring bill');
 if (payStart < 0 || payEnd < 0) {
@@ -73,8 +71,8 @@ function fakeDate(y, m, d, h = 23, min = 30, s = 0) {
 
 function recurringHelpers(DateClass) {
   return new Function('Date', 'localDateKey',
-    `${localDateKeySrc}\n${recDateSrc}\nreturn { computeInitialNextDate, advanceRecurringDate, daysInMonthParts, FREQUENCY_STEPS, advanceBudget };`,
-  )(DateClass, (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`);
+    `${recDateSrc}\nreturn { computeInitialNextDate, advanceRecurringDate, daysInMonthParts, FREQUENCY_STEPS, advanceBudget };`,
+  )(DateClass, (date = new DateClass()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`);
 }
 
 function daysUntilWith(DateClass) {
