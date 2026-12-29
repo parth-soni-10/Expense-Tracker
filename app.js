@@ -2800,6 +2800,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
       const balanceInput = $('input', { type: 'text', inputmode: 'text', value: String(current.toFixed(2)), 'aria-label': `${label} balance`, autocomplete: 'off', style: `width:${isNarrow() ? '96px' : '116px'};padding:6px var(--space-2);border:1px solid var(--accent);border-radius:var(--radius);text-align:right;font-size:var(--text-xs);` });
       const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:var(--text-xs);', onClick: saveBalance }, 'Save');
       function saveBalance() {
+        if (mode !== 'balance') return;
         // parseAmount rounds to cents, which would silently turn 12.345 into
         // 12.35 on a balance. Refuse the third decimal instead, in the same
         // sentence the entry form uses, so nothing is changed behind the reader.
@@ -2875,6 +2876,7 @@ function renderBalanceEditorRow(methodId, { label = methodShort(methodId), secon
       const dirOut = $('button', { type: 'button', class: 'pill', role: 'tab', 'aria-selected': 'false', 'aria-label': `${outLabel} from ${label}`, style: 'height:24px;padding:0 10px;font-size:var(--text-xs);border-radius:var(--radius);cursor:pointer;', onClick: () => { loadDirection = 'out'; syncDirection(); } }, outLabel);
       const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:5px 9px;font-size:var(--text-xs);', onClick: loadSave }, iconSpan('plus', 'sm'), 'Load');
       function loadSave() {
+        if (mode === null) return;
         const raw = String(loadAmount.value).trim();
         const isDebit = loadDirection === 'out';
         const amt = parseAmount(raw);
@@ -4007,7 +4009,14 @@ function recurringSuggestionCard() {
 
 function paidRecurring(rec) {
   // The Paid button commits the pending occurrence. Same code path as the
-  // upcoming-strip "Add now" button, just without a custom date.
+  // upcoming-strip "Add now" button, just without a custom date. A rapid
+  // second tap (double click) must not pay the next occurrence: remember the
+  // last tap per item and ignore repeats inside the double-click window.
+  if (!rec) return false;
+  const last = paidRecurring._lastTap || (paidRecurring._lastTap = new Map());
+  const now = Date.now();
+  if (now - (last.get(rec.id) || 0) < 600) return false;
+  last.set(rec.id, now);
   return payRecurringOn(rec, rec.nextDate);
 }
 
@@ -4015,6 +4024,12 @@ function paidRecurring(rec) {
  *  only when that occurrence was the pending one. Undo removes the entry and
  *  restores nextDate. */
 function payRecurringOn(rec, dateStr) {
+  if (!rec || !dateStr) return false;
+  // Replay check: an occurrence at or before the pending date that has already
+  // been advanced past was paid (or skipped) and must not be logged twice.
+  if (dateStr < rec.nextDate) return false;
+  const occurrenceKey = r => [r.type, String(r.details || '').trim().toLowerCase(), Math.round(Number(r.amount) * 100), r.method, r.category || 'misc'].join('|');
+  if (state.entries.some(e => e.date === dateStr && occurrenceKey(e) === occurrenceKey(rec))) return false;
   const entry = {
     id: uid(), createdAt: nowIso(), date: dateStr, type: rec.type,
     category: rec.category || 'misc', details: rec.details,
@@ -4040,6 +4055,7 @@ function payRecurringOn(rec, dateStr) {
   }, `Paid ${rec.details}`, [entry]);
   toast(`Paid: ${rec.details} - ${fmt(rec.amount)}`);
   render();
+  return true;
 }
 
 /** Remove a recurring bill, keeping the undo step the row's × used to run. */
@@ -4079,6 +4095,12 @@ function recurringMenuButton(rec) {
 
 /** Skip the next occurrence without logging an entry; undo restores the date. */
 function skipRecurring(rec, dateStr = rec.nextDate) {
+  if (!rec || !dateStr) return false;
+  if (dateStr < rec.nextDate) return false;
+  const last = skipRecurring._lastTap || (skipRecurring._lastTap = new Map());
+  const now = Date.now();
+  if (now - (last.get(rec.id) || 0) < 600) return false;
+  last.set(rec.id, now);
   const oldDate = rec.nextDate;
   let guard = 0;
   while (rec.nextDate <= dateStr && guard++ < advanceBudget(rec.frequency)) {
@@ -4088,6 +4110,7 @@ function skipRecurring(rec, dateStr = rec.nextDate) {
   trackAction(() => { rec.nextDate = oldDate; persist(); }, `Skipped ${rec.details}`);
   toast(`Skipped: ${rec.details} - next ${friendlyDate(rec.nextDate)}`);
   render();
+  return true;
 }
 
 /** Next occurrences of a recurring item within a horizon (default 30 days),
@@ -4350,6 +4373,10 @@ function withTescoFillMark(marks, dateStr, id, amount) {
 }
 
 function fillThursday(dateStr) {
+  if (dateStr && state.settings.tescoPayLedger && state.settings.tescoPayLedger[dateStr]) {
+    toast(`Tesco pay for ${friendlyDate(dateStr)} is already filled.`);
+    return;
+  }
   // Tesco Pay's figure for the week paid on this Thursday beats repeating the
   // last one  that is the whole point of the tracker: the entry records what
   // landed, and the tab already knows it.
@@ -4380,13 +4407,17 @@ function autoFillAll(unpaidThursdays) {
   const fromTesco = tescoReceivedByDate();
   const fallbackAmt = lastTescoPayAmount();
   const amountFor = d => (fromTesco[d] ? fromTesco[d].amount : fallbackAmt);
+  const marks = state.settings.tescoPayLedger || {};
+  // Replay check: a second tap with the stale list from before the first fill
+  // must not write the Thursdays that are already marked as filled.
+  const pending = (unpaidThursdays || []).filter(d => d && !marks[d]);
   // Per Thursday, not one figure for all of them: Tesco Pay knows some of these
   // weeks and not others, and the ones it knows are filled with what that week
   // actually brought rather than with whatever the last entry happened to be.
-  const fillable = unpaidThursdays.filter(d => amountFor(d) > 0);
-  const unknown = unpaidThursdays.filter(d => !(amountFor(d) > 0));
+  const fillable = pending.filter(d => amountFor(d) > 0);
+  const unknown = pending.filter(d => !(amountFor(d) > 0));
   if (!fillable.length) {
-    if (!unpaidThursdays.length) { toast('All Thursdays are already filled.'); return; }
+    if (!pending.length) { toast('All Thursdays are already filled.'); return; }
     // Nothing to read and no previous figure to repeat: ask, as before.
     openTescoFillModal(null, unknown);
     return;
@@ -4443,6 +4474,9 @@ function openTescoFillModal(prefillDate, unpaidThursdays) {
       // The same ceiling every other writer enforces: above it validateEntry
       // drops the line on the next load, so the fill would vanish without a word.
       if (amt > MAX_ENTRY_AMOUNT) { toast(`That is above the ${entryCapText()} limit for one entry.`); return; }
+      const marksNow = state.settings.tescoPayLedger || {};
+      const pending = data.date ? (marksNow[data.date] ? [] : [data.date]) : (unpaidThursdays || []).filter(d => d && !marksNow[d]);
+      if (!pending.length) { toast('Those Thursdays are already filled.'); close(); return; }
       const created = [];
       const createdEntries = [];
       const wasMarks = { ...(state.settings.tescoPayLedger || {}) };
@@ -4464,7 +4498,7 @@ function openTescoFillModal(prefillDate, unpaidThursdays) {
         }, `Filled Tesco pay ${friendlyDate(data.date)}`, createdEntries);
         toast(`Filled Tesco pay for ${friendlyDate(data.date)} - ${fmt(amt)}`);
       } else {
-        for (const d of unpaidThursdays) {
+        for (const d of pending) {
           const entry = { id: uid(), createdAt: nowIso(), date: d, type: 'credit', category: 'misc', details: 'Tesco pay', amount: amt, method: TESCO_PAY_METHOD, note: '' };
           created.push(entry.id);
           createdEntries.push(entry);
@@ -4479,12 +4513,12 @@ function openTescoFillModal(prefillDate, unpaidThursdays) {
           tombstoneIds(created);
           state.settings.tescoPayLedger = wasMarks;
           persist();
-        }, `Auto-fill ${unpaidThursdays.length} Tesco pay Thursdays`, createdEntries);
-        toast(`Auto-filled ${unpaidThursdays.length} Tesco pay Thursdays - ${fmt(amt)} each`);
+        }, `Auto-fill ${pending.length} Tesco pay Thursdays`, createdEntries);
+        toast(`Auto-filled ${pending.length} Tesco pay Thursdays - ${fmt(amt)} each`);
       }
       close();
       render();
-    } }, data.date ? 'Fill' : `Fill ${unpaidThursdays.length} Thursdays`),
+    } }, data.date ? 'Fill' : `Fill ${(unpaidThursdays || []).length} Thursdays`),
   ));
   queueMicrotask(() => amtInput.focus());
 }
@@ -6416,7 +6450,13 @@ function formView({ initial = null, onSubmit, onCancel }) {
     noteInput.value = '';
   }
 
+  let lastSubmitAt = 0;
   const submit = () => {
+    // One save per tap: a double click on Save must not create a second note,
+    // transfer or split with fresh ids before the first commit closes the form.
+    const now = Date.now();
+    if (now - lastSubmitAt < 500) return;
+    lastSubmitAt = now;
     if (data.type === 'note') {      if (!isRealDate(data.date)) {
         toast('Pick a valid date.');
         dateInput.focus();
@@ -8032,12 +8072,23 @@ const commitAdded = (entries, label, onDone) => {
     return;
   }
   const commit = () => {
+    // Unique constraint on entry ids: replaying the same commit (double click,
+    // retry, second caller with the same batch) adds nothing the ledger already
+    // holds. The same rule also drops duplicate ids inside one batch.
+    const existingIds = new Set(state.entries.map(e => e.id));
+    const seenIds = new Set();
+    const fresh = entries.filter(e => {
+      if (!e || !e.id || existingIds.has(e.id) || seenIds.has(e.id)) return false;
+      seenIds.add(e.id);
+      return true;
+    });
+    if (!fresh.length) return;
     const prevCashBase = state.settings.cashBase;
     const prevCoinsManual = state.settings.coinsManual;
-    state.entries.push(...entries);
+    state.entries.push(...fresh);
     state.entries.sort((a, b) => a.date.localeCompare(b.date));
-    if (entries.some(e => e.method === 'Cash')) cashAutoFollow(entries.reduce((sum, e) => sum + cashDeltaOf(e), 0));
-    const ids = entries.map(e => e.id);
+    if (fresh.some(e => e.method === 'Cash')) cashAutoFollow(fresh.reduce((sum, e) => sum + cashDeltaOf(e), 0));
+    const ids = fresh.map(e => e.id);
     trackAction(() => {
       state.entries = state.entries.filter(e => !ids.includes(e.id));
       tombstoneIds(ids);
