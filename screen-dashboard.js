@@ -666,8 +666,9 @@ export function screenDashboard() {
     ),
   );
 
-  // Row 1: the Fenris balance hero (soft orange-to-green glow, one big real
-  // figure, dotted real balance sparkline), then the Income and Expense cards
+  // Row 1: the Fenris balance hero (soft M3 lavender and blue corner washes,
+  // one big real figure, dotted real balance sparkline), then the Income and
+  // Expense cards
   // with their real month figures, mini bars, budget meter and spend line.
   const heroCard = $('div', { class: 'card dash-hero-card', id: 'dash-overview' },
     $('div', { class: 'dash-hero-glow', 'aria-hidden': 'true' }),
