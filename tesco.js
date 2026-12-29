@@ -1460,7 +1460,7 @@ export function screenTesco(ctx) {
 
       modal.append(
         $('div', { style: 'display:flex;justify-content:space-between;align-items:center;' },
-          $('h2', { class: 'serif', style: 'font-size:26px;font-weight:400;margin:0;' }, title),
+          $('h2', { class: 'serif', style: 'font-size:var(--text-2xl);font-weight:400;margin:0;' }, title),
           $('button', { type: 'button', class: 'btn-link', onClick: close }, 'Close')),
         $('p', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' },
           'This changes the holiday figure only; no shift or clock time is touched.'),

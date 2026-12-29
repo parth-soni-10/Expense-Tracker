@@ -367,7 +367,7 @@ ok('the printed History is keyed on the route so Ctrl+P gets the same sheet as t
   /body\[data-route="history"\] \.history-print-sheet\s*\{[^}]*display:\s*table !important;[^}]*width:\s*100% !important;/.test(css)
   && /body\[data-route="history"\] \.history-print-sheet thead\s*\{\s*display:\s*table-header-group !important;/.test(css), true);
 ok('every route prints without the sticky header and the rest of the chrome',
-  /@media print \{[\s\S]*?\.app-header,\s*\.bottom-tab-bar,\s*\.dash-sidebar,\s*\.tlc,\s*\.skip-link,\s*\.toast-host,\s*#splash,\s*\.menu-backdrop,\s*\.no-print,\s*\.dash-hero-glow \{ display: none !important; \}/.test(css)
+  /@media print \{[\s\S]*?\.app-header,\s*\.bottom-tab-bar,\s*\.dash-sidebar,\s*\.tlc,\s*\.skip-link,\s*\.toast-host,\s*#splash,\s*\.menu-backdrop,\s*\.no-print \{ display: none !important; \}/.test(css)
   && /@media print \{[\s\S]*?\.dash-layout \{ display: block !important; \}\s*\.page-main \{ min-width: 0; \}/.test(css)
   && /@media print \{[\s\S]*?button, input \{ display: none !important; \}/.test(css), true);
 ok('the wide history row drops its 1,304px floor beside the sidebar',

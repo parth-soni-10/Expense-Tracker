@@ -17,8 +17,8 @@
  */
 
 .stp {
-  --stp-btn: 32px;
-  --stp-font: 18px;
+  --stp-btn: var(--space-7);
+  --stp-font: var(--text-lg);
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -38,7 +38,7 @@
 
 .stp[data-stp-size="sm"] {
   --stp-btn: 27px;
-  --stp-font: 14px;
+  --stp-font: var(--text-md);
   gap: 3px;
   padding: 2px;
 }

@@ -106,7 +106,7 @@
   background: var(--ac-tip-bg, Canvas);
   color: var(--ac-tip-ink, inherit);
   border: 1px solid var(--ac-grid, color-mix(in srgb, currentColor 14%, transparent));
-  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .08);
+  box-shadow: var(--shadow-xl);
   transform: translate(-50%, -100%);
   pointer-events: none;
   opacity: 0;
@@ -126,7 +126,7 @@
 }
 
 .ac-tip-value {
-  font-size: 13.5px;
+  font-size: var(--text-md);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.01em;
@@ -158,7 +158,7 @@
 .ac-empty {
   margin: 0;
   padding: 18px 0;
-  font-size: 12.5px;
+  font-size: var(--text-xs);
   color: var(--ac-ink, currentColor);
   opacity: .55;
 }

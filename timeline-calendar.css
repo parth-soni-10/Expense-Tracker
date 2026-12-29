@@ -142,7 +142,7 @@
   background: var(--tlc-menu-bg, var(--tlc-bg, Canvas));
   border: 1px solid var(--tlc-line, color-mix(in srgb, currentColor 16%, transparent));
   border-radius: var(--radius-xl);
-  box-shadow: 0 18px 40px -20px rgba(0, 0, 0, .38), 0 2px 8px rgba(0, 0, 0, .08);
+  box-shadow: var(--shadow-xl);
 }
 
 .tlc-menu[hidden] {
@@ -160,7 +160,7 @@
   border-radius: var(--radius-card);
   color: inherit;
   font: inherit;
-  font-size: 13.5px;
+  font-size: var(--text-md);
   text-align: left;
   cursor: pointer;
 }

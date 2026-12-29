@@ -317,7 +317,7 @@ export function openReceiptScan(ctx) {
 
   const header = $('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);margin-bottom:var(--space-2);' },
     $('div', null,
-      $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:26px;margin:0;' }, 'Scan a receipt'),
+      $('h2', { style: 'font-family:"Space Grotesk",sans-serif;font-weight:400;font-size:var(--text-2xl);margin:0;' }, 'Scan a receipt'),
       $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:2px;' }, 'Tesco, Lidl or Aldi · the photo stays on this device'),
     ),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),

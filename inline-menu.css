@@ -164,7 +164,7 @@
   background: transparent;
   color: var(--muted, #6e6e67);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--text-base);
   line-height: 1;
   cursor: pointer;
   -webkit-appearance: none;
