@@ -218,7 +218,7 @@ export function screenInsights() {
     ));
   }
 
-  const heatGrid = $('div', { style: 'display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-1);max-width:630px;margin:0 auto;' },
+  const heatGrid = $('div', { class: 'heat-grid', style: 'display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-1);max-width:630px;margin:0 auto;' },
     ...['M','T','W','T','F','S','S'].map(l => $('div', { style: 'text-align:center;font-size:var(--text-xs);color:var(--muted);padding-bottom:var(--space-1);' }, l)),
     ...heatCells,
   );
@@ -320,7 +320,7 @@ export function screenInsights() {
     const xAt = i => padL + (points.length === 1 ? plotW / 2 : i * (plotW / (points.length - 1)));
     const yAt = value => padT + plotH - ((value - axisMin) / (axisMax - axisMin)) * plotH;
     // Distinct hues per account, shared with the legend dots below.
-    const palette = ['#157A4A', '#2E6FAD', '#C98A1B'];
+    const palette = ['var(--chart-line)', 'var(--ink-secondary)', 'var(--muted)'];
     const series = methods.map((method, index) => {
       const color = palette[index % palette.length];
       const coords = points.map((point, i) => ({ x: xAt(i), y: yAt(point.balances[method.id]) }));
@@ -341,8 +341,16 @@ export function screenInsights() {
       : null);
     // One hover/tap target per month, over the lines, naming every account.
     const hits = points.map((point, i) => {
-      const left = i === 0 ? padL : (xAt(i - 1) + xAt(i)) / 2;
-      const right = i === points.length - 1 ? chartW - padR : (xAt(i) + xAt(i + 1)) / 2;
+      let left = i === 0 ? 0 : (xAt(i - 1) + xAt(i)) / 2;
+      let right = i === points.length - 1 ? chartW : (xAt(i) + xAt(i + 1)) / 2;
+      // A month at the end of the chart is narrow; widen its tap target to 46
+      // viewBox units so it stays at least 44 CSS px on a phone.
+      const minHit = 46;
+      if (right - left < minHit) {
+        const mid = (left + right) / 2;
+        left = Math.max(0, Math.min(chartW - minHit, mid - minHit / 2));
+        right = left + minHit;
+      }
       return $('rect', {
         class: 'abh-hit', x: left.toFixed(1), y: padT, width: Math.max(1, right - left).toFixed(1), height: plotH, fill: 'transparent',
         'data-chart-tip': `${monthLabel(point.key)}${point.current ? ' (as of today)' : ''}: ` + methods.map(m => `${methodShort(m.id)} ${fmt(point.balances[m.id])}`).join(', '),
@@ -616,7 +624,9 @@ function monthOverMonthChart() {
       $('span', { class: 'muted', style: 'font-size:var(--text-xs);display:flex;align-items:center;gap:5px;' }, $('span', { style: 'width:8px;height:8px;border-radius:2px;background:var(--chart-bar);' }), 'Spending'),
       $('span', { class: 'muted', style: 'font-size:var(--text-xs);display:flex;align-items:center;gap:5px;' }, $('span', { style: 'width:8px;height:8px;border-radius:2px;background:var(--positive);' }), 'Income'),
     ),
-    $('svg', { viewBox: `0 0 ${W} ${H}`, 'aria-label': 'Monthly spending vs income, last 12 months', style: 'width:100%;height:auto;' }, ...rects, ...labels, ...hits),
+    $('div', { class: 'mom-scroll' },
+      $('svg', { viewBox: `0 0 ${W} ${H}`, 'aria-label': 'Monthly spending vs income, last 12 months', style: 'width:100%;height:auto;' }, ...rects, ...labels, ...hits),
+    ),
   );
   wireChartTips(chart, '[data-chart-tip]');
   return chart;

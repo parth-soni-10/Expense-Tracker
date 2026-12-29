@@ -252,7 +252,7 @@
   height: 20px;
   border: 2px solid var(--fd-line, var(--line, #e3e3dc));
   border-radius: 50%;
-  color: #ffffff;
+  color: var(--on-accent);
   transition: background-color 140ms linear, border-color 140ms linear;
 }
 

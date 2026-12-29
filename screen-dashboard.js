@@ -119,7 +119,7 @@ function expenseArea(vals, width = 118, height = 44) {
   const line = smoothPath(pts, pad, height - pad);
   const area = `${line} L${pts[pts.length - 1].x.toFixed(1)} ${height} L${pts[0].x.toFixed(1)} ${height} Z`;
   return $('svg', { class: 'dash-expense-area', viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-    $('path', { d: area, fill: 'rgba(200, 66, 20, 0.12)' }),
+    $('path', { d: area, fill: 'var(--dash-warm-fade)' }),
     $('path', { d: line, fill: 'none', stroke: 'var(--dash-warm)', 'stroke-width': '2', 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round' }),
   );
 }
@@ -773,7 +773,7 @@ export function screenDashboard() {
           lowGiftVisible.some(c => c.balance > 0) || !lowGiftVisible.some(c => c.balance <= 0)
             ? 'Gift card running low'
             : 'Gift card over its balance'),
-        $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:2px;' },
+        $('div', { class: 'dash-notice-detail' },
           lowGiftVisible.map(card => card.balance > 0
             ? `${card.label} has ${fmt(card.balance)} left`
             : `${card.label} is ${fmt(Math.abs(card.balance))} over its balance`).join('. '),
@@ -843,7 +843,7 @@ export function screenDashboard() {
       iconSpan('alert', 'md'),
       $('div', { style: 'flex:1;min-width:0;' },
         $('div', { style: 'font-weight:600;font-size:var(--text-sm);' }, 'Tesco paper vouchers piling up'),
-        $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:2px;' }, `You have ${fmt(voucherTally)} of vouchers - that's above the ${fmt(voucherLimit())} limit.`),
+        $('div', { class: 'dash-notice-detail' }, `You have ${fmt(voucherTally)} of vouchers - that's above the ${fmt(voucherLimit())} limit.`),
       ),
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:var(--text-xs);flex-shrink:0;', onClick: () => openVoucherEditor() }, 'Update'),
     );

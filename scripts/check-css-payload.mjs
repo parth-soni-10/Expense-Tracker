@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const STYLE_FONT_BUDGET = 306764; // measured 2026-12-29: 254880 CSS + 51884 fonts (Magic preview comment: good lines save while bad lines are skipped)
+const STYLE_FONT_BUDGET = 310538; // measured 2026-12-29: 258654 CSS + 51884 fonts (UI quality pass: text/inverse tokens, notice detail shade, coarse-pointer target rules, monthly chart scroll, disabled states)
 
 const fails = [];
 const fail = (msg) => fails.push(msg);

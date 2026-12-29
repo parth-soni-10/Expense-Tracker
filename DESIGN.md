@@ -22,7 +22,14 @@ bring in a second palette or a second spacing/radius scale.
 | `--card` | `#FFFFFF` | Cards, sheets, inputs and raised surfaces. |
 | `--ink` | `#161712` | Primary text and icons. |
 | `--muted` | `#6E6E67` | Secondary text, captions and quiet labels. |
+| `--ink-secondary` | `#4A4A44` | Secondary body text and notice details (second shade of the one neutral scale). |
 | `--line` | `#E3E3DC` | Hairline borders, dividers and chart grid lines. |
+| `--on-accent` | `#FFFFFF` | Text and icons on the emerald accent (primary buttons, selected controls). |
+| `--on-dark` | `#F7F7F4` | Primary inverse text on the dark goal card. |
+| `--on-dark-secondary` | `rgba(255, 255, 255, 0.80)` | Secondary inverse text and captions on the dark card. |
+| `--on-dark-muted` | `rgba(255, 255, 255, 0.74)` | Muted inverse labels on the dark card. |
+| `--on-dark-border` | `rgba(255, 255, 255, 0.22)` | Hairline rule inside the dark chart tooltip. |
+| `--scrim` | `rgba(0, 0, 0, 0.82)` | Modal, PIN and onboarding backdrop. |
 | `--accent` | `#157A4A` | The single emerald accent: active state, focus, primary action, accent fills. |
 | `--accent-soft` | `#E9F2EC` | Tinted accent surface behind pills and selected rows. |
 | `--accent-fade` | `rgba(21, 122, 74, 0.12)` | Low-alpha accent wash for glows and chart context. |
@@ -37,7 +44,9 @@ bring in a second palette or a second spacing/radius scale.
 
 The dashboard skin adds its own scoped colour tokens (lines 917-924):
 `--dash-warm: #C84214`, `--dash-warm-soft: #FBEDE4`,
-`--dash-green-soft: #E9F4EE`. They are for warm highlights and summary
+`--dash-green-soft: #E9F4EE`, `--dash-track: #EFEFEC`, `--dash-dark: #111210`, `--dash-over-bright: #F08A6B`,
+`--dash-positive-bright: #5FD398`, `--dash-warm-bright: #FF9C72`,
+`--dash-warm-fade: rgba(200, 66, 20, 0.12)`. They are for warm highlights and summary
 accents only; they are not a second global accent. The My balance hero
 washes use the two Material 3 container roles above, not these warm tokens.
 
@@ -98,6 +107,8 @@ tabular figures. Font sizes below 12px are not allowed by the UI guard.
 | `--comp-shadow-md` | `0 4px 12px rgba(0, 0, 0, 0.07)` | Shared component copy of `--shadow-md`. |
 | `--comp-shadow-lg` | `0 8px 24px rgba(0, 0, 0, 0.09)` | Shared component copy of `--shadow-lg`. |
 | `--dash-shadow` | `0 1px 2px rgba(16, 16, 12, 0.04), 0 12px 32px rgba(16, 16, 12, 0.06)` | Dashboard card/sidebar lift. |
+| `--danger-shadow` | `0 10px 34px -10px rgba(185, 28, 28, 0.4)` | Destructive confirm button lift. |
+| `--tip-shadow` | `0 4px 16px rgba(0, 0, 0, 0.18)` | Floating chart/cash tooltip lift. |
 
 ### Motion
 
@@ -119,6 +130,7 @@ tabular figures. Font sizes below 12px are not allowed by the UI guard.
 | --- | --- | --- |
 | `--shell-max` | `980px` (`1780px` wide history, `1560px` desktop dashboard/sidebar) | Maximum content width; overridden at lines 714, 732, 740 and 1778. |
 | `--filter-h` | `28px` | Height of filter controls. |
+| `--tap-min` | `44px` | Minimum coarse-pointer hit target used by the touch-target rule. |
 | `--filter-radius` | `6px` | Radius of filter controls. |
 | `--ac-height` | `132px` | Analytics chart height (net-worth sparkline). |
 | `--sr-radius` | `0px` | Swipe-row surface radius for history rows (square). |
@@ -227,9 +239,12 @@ a token's meaning, or there is no token:
   because none equals an existing shadow token exactly; mapping them to
   `--shadow-sm/md/lg/xl` or `--ring` would change the rendered lift or colour.
   Existing `var(--shadow-*)` and `var(--ring)` uses are unchanged.
-- **Colours**: raw component colours and `rgba()` values were not part of this
-  pass and were not forced into the nearest base colour; existing token uses
-  stay token-based.
+- **Colours**: the anti-slop pass moved neutral text, inverse text, selected
+  states, notice details, modal scrims and chart palettes onto tokens. The
+  remaining raw values are frozen in `scripts/test-ui-quality.mjs`: shadows,
+  translucent overlays/glass washes, keyframe flashes, the print-only
+  `#ddd`/`#bbb`/`#333`/`#555` sheet hairlines, one receipt-scan canvas white and
+  component `var()` fallbacks. New raw colours fail the guard.
 - **Sizes**: `styles.css` has component-scoped size tokens (`--filter-h`,
   `--ac-height`, `--gs-menu-w`, `--shell-max`, etc.) already used by their
   components, but no general width/height scale. Raw `width`/`height` values
@@ -263,3 +278,32 @@ The guard is a pure-Node check wired into `scripts/run-guards.mjs`. It covers:
   `var()` fallbacks, dynamic JavaScript template values containing `${...}`
   (they cannot be measured statically), `404.css`, vendor CSS or dev-only
   HTML fixtures.
+
+
+## Guard: `scripts/test-ui-quality.mjs`
+
+The UI-quality guard (49 assertions) is wired into `scripts/run-guards.mjs`. It pins:
+
+- **Contrast**: token pairs for primary/secondary/muted text on page and card
+  surfaces, inverse text on the dark card, on-accent text on the emerald accent,
+  negative and warm text on cards, all at 4.5:1 or better.
+- **One accent for selection**: selected pill tabs, category pills, rubber
+  segment thumbs, segmented thumbs and sidebar links use `var(--accent)`; a rule
+  that paints a selection with `var(--ink)` fails. Notice details use
+  `.dash-notice-detail` with `var(--ink-secondary)`.
+- **Touch and focus**: `--tap-min: 44px`, the coarse-pointer rules for header
+  controls, menu trigger, history checkbox labels, jelly-radio pills and the
+  heatmap, plus the monthly bar chart's coarse-pointer horizontal scroll (560 px
+  minimum SVG so each of its 12 month buttons is at least 44 px wide) and the
+  account-balance chart's 46-unit minimum month hit rect.
+- **States**: shared `:disabled` dimming, disabled form fields, the
+  `.dash-skeleton` loading skeleton, empty-state components and the error
+  boundary copy.
+- **Raw colours**: root CSS (except `404.css`) and inline JS style values are
+  scanned outside custom-property definitions and `var()` fallbacks. New raw
+  colour values or counts over the frozen baseline fail; `styles.css` may not
+  repeat a raw hex that equals a root colour token.
+
+Not covered: browser-rendered contrast on gradients, `404.css`, vendor CSS,
+canvas pixels (the receipt scan's white background is frozen), `var()`
+fallbacks, and screenshots (those are reviewed by hand in the UI audit).

@@ -172,7 +172,8 @@ const sample = [
   okTrue('the Fenris styles keep no glass and only the hero glow, dot field, hatch and skeleton use gradients',
     (() => {
       const fen = css.slice(css.indexOf('Fenris dashboard skin'), css.indexOf('Screen swap'));
-      if (!/\.dash-goal-feature\s*\{[^}]*background:\s*#111210/.test(fen)) return false;
+      if (!/\.dash-goal-feature\s*\{[^}]*background:\s*var\(--dash-dark\)/.test(fen)) return false;
+      if (!/--dash-dark:\s*#111210;/.test(css)) return false;
       if (/backdrop-filter|perspective\s*:/.test(fen)) return false;
       // Remove the four approved decorative rules and their comments: nothing
       // else in the dashboard skin may carry a gradient.
@@ -246,10 +247,12 @@ const sample = [
     && /const W = narrowChart \? 340 : 720, H = narrowChart \? 214 : 230;/.test(screen)
     && /v >= 1000 \? `\$\{sym\}\$\{\(v \/ 1000\)\.toFixed\(1\)\.replace\(\/\\\.0\$\/, ''\)\}k`/.test(screen)
     && /\.cf-axis \{ fill: var\(--muted\); font-size: 14\.5px;/.test(css));
-  okTrue('inactive pill tabs use the darker #4A4A44 ink so they clear 4.5:1 on the #ECECE7 track',
-    /\.dash-pill-tab \{[^}]*color: #4A4A44;/.test(css)
+  okTrue('inactive pill tabs use the darker secondary ink so they clear 4.5:1 on the deep-paper track',
+    /\.dash-pill-tab \{[^}]*color: var\(--ink-secondary\);/.test(css)
+    && /--ink-secondary:\s*#4A4A44;/.test(css)
     && !/\.dash-pill-tab \{[^}]*color: var\(--muted\)/.test(css)
-    && /\.dash-pill-tabs \{[^}]*background: #ECECE7;/.test(css));
+    && /\.dash-pill-tabs \{[^}]*background: var\(--bg-deep\);/.test(css)
+    && /--bg-deep:\s*#ECECE7;/.test(css));
   okTrue('the goal bar is a labelled progressbar showing the share left',
     /role: pace\.hasBudget \? 'progressbar' : 'img'/.test(screen)
     && /'aria-valuenow': pace\.hasBudget \? String\(leftPctRounded\) : null/.test(screen)
@@ -338,9 +341,10 @@ const sample = [
     && /periodGroup\.classList\.add\('is-settled'\)/.test(screen)
     && /cfRo = new ResizeObserver\(placeThumb\);\s*cfRo\.observe\(periodGroup\)/.test(screen)
     && !/new ResizeObserver\(placeThumb\)\.observe\(/.test(screen)
-    && /\.dash-segmented \{[^}]*border-radius: (?:999px|var\(--radius-pill\)); background: #EFEFEC/.test(css)
-    && /\.dash-segmented-item \{[^}]*color: #4A4A44/.test(css)
-    && /\.dash-segmented-item\[aria-checked="true"\] \{ color: #FFFFFF/.test(css)
+    && /\.dash-segmented \{[^}]*border-radius: (?:999px|var\(--radius-pill\)); background: var\(--dash-track\)/.test(css)
+    && /--dash-track:\s*#EFEFEC;/.test(css)
+    && /\.dash-segmented-item \{[^}]*color: var\(--ink-secondary\)/.test(css)
+    && /\.dash-segmented-item\[aria-checked="true"\] \{ color: var\(--on-accent\)/.test(css)
     && /\.dash-segmented\.is-settled \.dash-segmented-thumb \{[^}]*transition: transform/.test(css));
   okTrue('the old aria-pressed period buttons are gone from the dashboard skin',
     !/dash-period-btn/.test(screen) && !/\.dash-period-btn/.test(css) && !/\.dash-periods\b/.test(css));
