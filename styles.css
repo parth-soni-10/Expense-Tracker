@@ -1401,6 +1401,19 @@ body[data-dashboard] .dash-recent-table .tl-meta {
   display: flex; flex-direction: column; gap: var(--space-2); align-items: center;
   width: 100%; margin: 0 0 var(--space-5);
 }
+/* The History delete toast: a fixed host so the notice does not push the list
+   down while the deleted row collapses. The toast itself is the same element
+   with the same text and Undo button as the in-flow host. */
+.toast-host.is-floating {
+  position: fixed;
+  top: var(--space-3);
+  left: 0;
+  z-index: 65;
+  margin: 0;
+  padding: 0 var(--space-4);
+  pointer-events: none;
+}
+.toast-host.is-floating .toast { pointer-events: auto; }
 .toast {
   /* Solid ink pill: no backdrop-filter and no translucency. The last blur in
      the app lived here and still forced a backdrop snapshot on every repaint
@@ -1702,6 +1715,28 @@ body[data-dashboard] .dash-recent-table .tl-meta {
 .history-row:hover {
   background: var(--accent-soft) !important;
   box-shadow: inset 0 0 0 1px var(--hairline-a), var(--shadow-sm);
+}
+/* Deleting a History row: collapseHistoryRows() in app.js measures the row,
+   adds .is-collapsing and sets its height to 0. The fade and height
+   transition make the rows below slide up to close the gap instead of
+   jumping. On a phone the swipe wrapper (.sr-row) is the element that
+   collapses, so the pane behind the row goes with it. */
+.history-row.is-collapsing,
+.sr-row.is-collapsing {
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  will-change: height, opacity;
+  transition: height var(--dur-page) var(--ease-out), opacity var(--dur-fast) ease, padding-top var(--dur-page) var(--ease-out), padding-bottom var(--dur-page) var(--ease-out), border-bottom-color var(--dur-fast) ease;
+}
+.history-row.is-collapsing {
+  padding-top: 0;
+  padding-bottom: 0;
+  border-bottom-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .history-row.is-collapsing,
+  .sr-row.is-collapsing { transition: none !important; }
 }
 /* History rows on a phone are a swipe row: the pane behind one reads these
    hooks (swipe-row.css). The gesture is only adopted in the stacked layout -

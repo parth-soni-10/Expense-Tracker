@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const STYLE_FONT_BUDGET = 304637; // measured 2026-12-29: 252753 CSS + 51884 fonts (desktop hides .dash-pill-tabs)
+const STYLE_FONT_BUDGET = 306021; // measured 2026-12-29: 254137 CSS + 51884 fonts (History delete collapse + fixed delete toast)
 
 const fails = [];
 const fail = (msg) => fails.push(msg);
