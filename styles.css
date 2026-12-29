@@ -1446,7 +1446,6 @@ body[data-dashboard] .dash-recent-table .tl-meta {
   color: var(--bg);
   padding: 13px 22px; border-radius: var(--radius-pill);
   font-family: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback Roboto', 'Space Grotesk Fallback DejaVu', system-ui, sans-serif;  font-size: 16px;
-  animation: toastIn var(--dur-slow) cubic-bezier(0.22, 1, 0.36, 1);
   display: flex; align-items: center; gap: 14px;
   pointer-events: auto;
   max-width: 100%;
@@ -1623,11 +1622,6 @@ body[data-dashboard] .dash-recent-table .tl-meta {
   .corner-dock { right: 10px; bottom: calc(85px + env(safe-area-inset-bottom, 0px) + var(--toast-dock-lift, 0px)); }
   .undo-menu { padding: 6px var(--space-2); }
 }
-@keyframes toastIn {
-  from { transform: translateY(16px) scale(0.97); opacity: 0; }
-  to   { transform: none; opacity: 1; }
-}
-
 /* ── Monthly budget card ───────────────────────────────────────
    The card answers one question (what is left of the budget) and the bar
    carries two readings: the spend fill, and a tick where the month is. */
@@ -2760,10 +2754,6 @@ body .flatpickr-time .numInputWrapper span.arrowDown:after { border-color: var(-
 .cal-num { line-height: 1; }
 .cal-dot { border-radius: 50%; background: var(--accent); opacity: .85; }
 
-.chart-fade { animation: fadeIn var(--dur-slow) ease-out both; }
-
-.empty-state { animation: screenIn var(--dur-slow) cubic-bezier(.2,.8,.2,1) both; }
-
 @media (max-width: 639px) { .cal-day { font-size: var(--text-xs); } }
 
 /* ============================================================
@@ -3174,6 +3164,17 @@ p, li, .muted { text-wrap: pretty; }
     background: var(--accent-soft) !important;
   }
 }
+
+/* Anti-slop rule 15: the boot splash holds a static finished mark; no draw-on,
+   glow or handoff transition plays before the reader acts. The inline splash
+   rules in index.html stay intact so its CSP hash does not change. */
+#splash { transition: none !important; }
+#splash .splash-mark,
+#splash .splash-mark svg,
+#splash .splash-mark path,
+#splash .splash-name { animation: none !important; transition: none !important; }
+#splash .splash-mark path { stroke-dashoffset: 0 !important; }
+#splash .splash-name { opacity: 1 !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .motion-reveal { opacity: 1; transform: none; }

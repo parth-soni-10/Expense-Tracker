@@ -19,6 +19,16 @@ export function prefersReducedMotion() {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+// Anti-slop rule 15: screen arrival motion stays off until the reader acts.
+let _userActed = false;
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  const armed = () => {
+    _userActed = true;
+    for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.removeEventListener(ev, armed, true);
+  };
+  for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, armed, { capture: true, passive: true });
+}
+
 /** One short horizontal wobble on an error line after a refused submit.
  *  Restarts the CSS animation even on a repeat refusal; no-op under reduced
  *  motion. Transform-only, so nothing around the message shifts. */
@@ -125,7 +135,9 @@ function runCountUp(el, key, duration) {
   const parts = countUpParts(original);
   _countedKeys.add(key);
   el.dataset.counted = 'true';
-  if (!parts) return;
+  // Anti-slop rule 15: first sight arrives at its exact figure; counting only
+  // follows a reader action that changed it.
+  if (!_userActed || !parts) return;
   const live = el.closest('[aria-live], [role="status"], [role="alert"], [role="log"]');
   if (live) live.setAttribute('aria-busy', 'true');
   const finish = () => {
@@ -270,7 +282,9 @@ export function initChartGrowth(root) {
  *  marks the screen data-no-reveal so cards already on screen do not fade and
  *  slide again. */
 export function initScreenMotion(root) {
-  if (!root || root.dataset.noReveal !== '1') initScrollReveal(root);
+  if (!root) return;
   initCountUps(root);
+  if (!_userActed) return;
+  if (!root || root.dataset.noReveal !== '1') initScrollReveal(root);
   initChartGrowth(root);
 }
