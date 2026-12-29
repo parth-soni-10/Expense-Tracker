@@ -956,7 +956,7 @@ export function screenDashboard() {
       ? $('div', { class: 'muted', style: 'font-size:var(--text-sm);' }, allRecurring.length ? 'No items due this month. See all in Manage all.' : 'No recurring items yet. Add your rent, subscriptions, or paydays.')
       : $('div', { style: 'display:flex;flex-direction:column;gap:var(--space-1);' },
         ...recurring.map(r => {
-          const isOverdue = r.nextDate <= today();
+          const isOverdue = r.nextDate < today();
           const daysAway = daysUntil(r.nextDate);
           const isDueSoon = !isOverdue && daysAway >= 0 && daysAway <= 7;
           return $('div', { 'data-rec-id': r.id, class: 'rec-row', role: 'button', tabindex: '0', 'aria-label': `Edit recurring ${r.details}`,

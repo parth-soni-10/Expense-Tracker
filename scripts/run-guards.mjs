@@ -65,6 +65,7 @@ const GUARDS = [
   'test-dashboard.mjs',        // dashboard redesign: cash flow buckets, pace ring, and the screen still keeps every feature
   'test-design-tokens.mjs',    // new raw spacing, radius and font-size values fail; DESIGN.md documents the tokens
   'test-magic-entry.mjs',      // multi-line Magic entry: per-line parse, preview, single total, bad-line block, duplicates
+  'test-recurring-due.mjs',    // recurring due today counts as due: nextDate, dashboard filters, today label, Paid
 ];
 
 const root = fileURLToPath(new URL('../', import.meta.url));

@@ -3870,22 +3870,26 @@ const advanceBudget = (freq) => (freq === 'daily' ? 400 : 48);
 
 function computeInitialNextDate(freq, dayOfMonth) {
   const now = new Date();
+  // Due today counts as due: compare dates with the start of today in local
+  // time, not with the current clock time. The old `<= now` pushed a schedule
+  // set on its own due day to the next period, so it never showed as due.
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const requestedDay = Math.min(31, Math.max(1, Number(dayOfMonth) || 1));
   const step = FREQUENCY_STEPS[freq];
   if (step) {
     // Day-anchored: walk the cadence forward from this month's requested day
-    // until it stands in the future.
+    // until it stands on or after today.
     let candidate = new Date(now.getFullYear(), now.getMonth(), Math.min(requestedDay, daysInMonthParts(now.getFullYear(), now.getMonth())));
     candidate.setHours(0, 0, 0, 0);
-    while (candidate <= now) candidate.setDate(candidate.getDate() + step);
+    while (candidate < startOfToday) candidate.setDate(candidate.getDate() + step);
     return localDateKey(candidate);
   }
   // Month-anchored: this month's day (monthly), or the same date next year
-  // (yearly)  either way the next one on or after now.
+  // (yearly)  either way the next one on or after today.
   const spanMonths = freq === 'yearly' ? 12 : 1;
   let year = now.getFullYear(), month = now.getMonth();
   let day = Math.min(requestedDay, daysInMonthParts(year, month));
-  if (new Date(year, month, day) <= now) {
+  if (new Date(year, month, day) < startOfToday) {
     month += spanMonths;
     year += Math.floor(month / 12);
     month %= 12;
