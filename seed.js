@@ -14,15 +14,27 @@ export const CATEGORIES = [
 ];
 
 export const METHODS = [
-  { id: 'AIB',     label: 'AIB bank' },
-  { id: 'Revolut', label: 'Revolut Main' },
-  { id: 'RS',      label: 'Revolut Savings' },
-  { id: 'TG',      label: 'TG · Tesco' },
-  { id: 'LG',      label: 'LG · Lidl' },
-  { id: 'AG',      label: 'AG · Aldi' },
-  { id: 'Cash',    label: 'Cash on hand' },
-  { id: 'FunIncome', label: 'Fun income' },
+  { id: 'AIB',     label: 'AIB bank',      kind: 'account' },
+  { id: 'Revolut', label: 'Revolut Main',  kind: 'account' },
+  { id: 'RS',      label: 'Revolut Savings', kind: 'account', budgetExcluded: true },
+  { id: 'TG',      label: 'TG · Tesco',    kind: 'gift' },
+  { id: 'LG',      label: 'LG · Lidl',     kind: 'gift' },
+  { id: 'AG',      label: 'AG · Aldi',     kind: 'gift' },
+  { id: 'Cash',    label: 'Cash on hand',  kind: 'cash' },
+  { id: 'FunIncome', label: 'Fun income',  kind: 'fun' },
 ];
+
+// The method groups every screen, storage and the cloud sync endpoint use are
+// derived from the one METHODS table above. They are never typed out again.
+export const ACCOUNT_METHOD_IDS = METHODS.filter(method => method.kind === 'account').map(method => method.id);
+export const GIFT_CARD_IDS = METHODS.filter(method => method.kind === 'gift').map(method => method.id);
+export const BALANCE_METHOD_IDS = METHODS.filter(method => method.kind === 'account' || method.kind === 'gift').map(method => method.id);
+export const BUDGET_EXCLUDED_METHOD_IDS = METHODS.filter(method => method.budgetExcluded).map(method => method.id);
+
+// The ledger entry types. Storage, the sync endpoint and History all read this
+// one list; FINANCIAL_ENTRY_TYPES is the subset a recurring rule may use.
+export const ENTRY_TYPES = ['expense', 'credit', 'transfer', 'note'];
+export const FINANCIAL_ENTRY_TYPES = ENTRY_TYPES.filter(type => type === 'expense' || type === 'credit');
 
 /* The app's tabs, in canonical order. One source of truth: app.js routes the
    screen with it. */

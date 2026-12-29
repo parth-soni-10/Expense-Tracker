@@ -8,6 +8,7 @@
    export block app.js keeps for it; `state` is a live binding.
    ============================================================ */
 
+import { ENTRY_TYPES } from './seed.js';
 import {
   $, ACCOUNT_GROUPS, accountGroupForKey, allCategories, allMethods, balanceForEntry,
   categoryLabel, collapseHistoryRows, deleteEntryOrTransfer, deletionEntriesFor, emptyState, emptyStateCard,
@@ -53,7 +54,7 @@ export function screenHistory() {
   // and the range is only a range when BOTH ends are real dates  normalised
   // here (from <= to) rather than in the filter, where a reversed pair would
   // silently mean "nothing matches".
-  const TYPE_FILTERS = ['all', 'expense', 'credit', 'transfer', 'note', 'adjustment'];
+  const TYPE_FILTERS = ['all', ...ENTRY_TYPES, 'adjustment'];
   const activeType = TYPE_FILTERS.includes(params.get('type')) ? params.get('type') : 'all';
   const orderAsc = params.get('order') === 'asc';
   const dateKeyOk = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');

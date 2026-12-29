@@ -20,6 +20,11 @@ export const VOUCHER_LIMIT_MAX = 1000;
 // marked as manager. 0 means "not set", and the Settings box shows it blank.
 export const MANAGER_PAY_MAX = 1000;
 
+// One default object for the active gift-card setting and one for the holiday
+// balance. storage.js, app.js and tesco-pay.js read these same objects.
+export const GIFT_CARD_DEFAULT = Object.freeze({ last4: '', since: '' });
+export const HOLIDAY_DEFAULT = Object.freeze({ anchorDate: '', anchorHours: 0, taken: 0 });
+
 export const SETTINGS_FIELDS = Object.freeze({
   monthlyBudget: Object.freeze({ default: 1100, seed: true }),
   currency: Object.freeze({ default: '€', seed: true }),
@@ -68,11 +73,11 @@ export const SETTINGS_FIELDS = Object.freeze({
   methodHidden: Object.freeze({ default: () => ({}) }),
   recurring: Object.freeze({ default: () => [] }),
   coins: Object.freeze({ default: () => ({}) }),
-  tescoGiftCard: Object.freeze({ default: () => ({ last4: '', since: '' }) }),
-  lidlGiftCard: Object.freeze({ default: () => ({ last4: '', since: '' }) }),
+  tescoGiftCard: Object.freeze({ default: () => ({ ...GIFT_CARD_DEFAULT }) }),
+  lidlGiftCard: Object.freeze({ default: () => ({ ...GIFT_CARD_DEFAULT }) }),
   tescoRates: Object.freeze({ default: () => ({}) }),
   tescoWeekNos: Object.freeze({ default: () => ({}) }),
-  tescoHoliday: Object.freeze({ default: () => ({ anchorDate: '', anchorHours: 0, taken: 0 }) }),
+  tescoHoliday: Object.freeze({ default: () => ({ ...HOLIDAY_DEFAULT }) }),
   tescoPayLedger: Object.freeze({ default: () => ({}) }),
   settingUpdatedAt: Object.freeze({ default: () => ({}) }),
   deletedEntryIds: Object.freeze({ default: () => [], optional: true }),

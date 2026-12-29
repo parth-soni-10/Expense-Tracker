@@ -9,7 +9,8 @@ import { MAX_ENTRY_AMOUNT, roundMoney, parseAmount, parseSignedAmount } from './
 // The one date rule: csv.js owns it, because the entry validator asks the same
 // question of a cell that arrived in a file (see isRealDate).
 import { isRealDate } from './csv.js';
-import { CATEGORIES, METHODS, TABS, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX, MANAGER_PAY_MAX } from './seed.js';
+import { CATEGORIES, METHODS, TABS, ACCOUNT_METHOD_IDS, GIFT_CARD_IDS, BUDGET_EXCLUDED_METHOD_IDS, VOUCHER_LIMIT_DEFAULT, VOUCHER_LIMIT_MIN, VOUCHER_LIMIT_MAX, MANAGER_PAY_MAX } from './seed.js';
+import { GIFT_CARD_DEFAULT } from './settings-shape.js';
 import { getSyncSettings, patchSyncSettings, clearSyncSettings, getPrivacyPin, setPrivacyPin, clearPrivacyPin, getBiometricCredential, setBiometricCredential, clearBiometricCredential, DEFAULT_SYNC_ENDPOINT, isDefaultSyncEndpoint } from './settings.js';
 import { syncPull, syncPush, syncTestConnection, syncStatus, syncCheckMirror, mirrorStatus, relativeTime, notifySyncChange, subscribeSync, syncIssueSetupToken, syncExchangeSetupToken } from './sync.js';
 import { mergeStates } from './sync-merge.js';
@@ -2628,12 +2629,11 @@ function categoryLabel(id) {
   return allCategories().find(category => category.id === id)?.label || id;
 }
 
-const ACCOUNT_METHOD_IDS = ['AIB', 'Revolut', 'RS'];
-const GIFT_CARD_IDS = ['TG', 'LG', 'AG'];
-// Revolut Savings is excluded from the monthly budget: moving money into (or
-// spending out of) savings is not "spending", so no transaction on this
-// account counts toward the month's spent/income/net figures.
-const BUDGET_EXCLUDED_METHOD_IDS = ['RS'];
+// ACCOUNT_METHOD_IDS, GIFT_CARD_IDS and BUDGET_EXCLUDED_METHOD_IDS are derived
+// from the one METHODS table in seed.js. Revolut Savings is excluded from the
+// monthly budget: moving money into (or spending out of) savings is not
+// "spending", so no transaction on this account counts toward the month's
+// spent/income/net figures.
 // Account groups: a parent "account" that aggregates several sub-accounts.
 // Revolut and Revolut Savings are deliberately NOT grouped: each is its own
 // balance row and its own pickable account, with no combined "Revolut (Main +
@@ -3510,7 +3510,7 @@ function computeGiftCardCardBalance(entries, methodId, last4, asOfDate = today()
  *  zero; an old card's leftover stays exactly where it was. */
 function setGiftCard(methodId, last4) {
   const key = methodId === 'LG' ? 'lidlGiftCard' : 'tescoGiftCard';
-  const prev = state.settings[key] || { last4: '', since: '' };
+  const prev = state.settings[key] || { ...GIFT_CARD_DEFAULT };
   if (prev.last4 && prev.last4 !== last4) {
     for (const entry of state.entries) {
       if (entry.method !== methodId || entry.giftCard || giftCardDigits(entry)) continue;
@@ -6236,7 +6236,7 @@ function formView({ initial = null, onSubmit, onCancel }) {
   const dateInput = $('input', { type: 'date', value: data.date, 'aria-label': 'Date', required: true, onInput: (e) => data.date = e.target.value });
   wireFlatpickr(dateInput, { defaultDate: data.date, onChange: (dateStr) => { data.date = dateStr; } });
 
-  const creditMethods = METHODS.filter(m => m.id === 'AIB' || m.id === 'Revolut' || m.id === 'RS');
+  const creditMethods = METHODS.filter(m => ACCOUNT_METHOD_IDS.includes(m.id));
   const isCredit = () => data.type === 'credit';
   const isTransfer = () => data.type === 'transfer';
   // Ensure transfer defaults exist
