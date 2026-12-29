@@ -186,20 +186,15 @@ function harness({ reduce = false, rows = [] } = {}) {
   okTrue('Confirm delete dismisses the sheet, awaits deleteEntryOrTransfer, then tracks undo and toasts as before',
     /onClick: async \(\) => \{[\s\S]*?dismissModal\(\);[\s\S]*?if \(await deleteEntryOrTransfer\(id\)\) \{[\s\S]*?trackAction\([\s\S]*?untombstoneIds\(removed\.map\(e => e\.id\)\);[\s\S]*?persist\(\);[\s\S]*?toast\(/.test(confirmBody));
   okTrue('the swipe Delete keeps its undo action and toast after deleteEntryOrTransfer',
-    /if \(!\(await deleteEntryOrTransfer\(e\.id\)\)\) return;[\s\S]*?trackAction\(\(\) => \{[\s\S]*?state\.entries\.push\(\.\.\.removed\);[\s\S]*?untombstoneIds\(removed\.map\(entry => entry\.id\)\);\s*persist\(\);[\s\S]*?toast\('Deleted\. Undo it any time with the Undo button\.', null, null, null, \{ floating: true \}\);/.test(historySrc));
-  okTrue('the History delete toasts use the fixed host so the notice does not shift the list',
-    /toast\('Deleted\. Undo it any time with the Undo button\.', null, null, null, \{ floating: true \}\);/.test(historySrc)
-    && /toast\(e\.transferId \? 'Transfer pair deleted\.' : 'Deleted\. Undo it any time with the Undo button\.', null, null, null, \{ floating: true \}\);/.test(appSrc)
-    && /toast\(`Deleted \$\{removedCopy\.length\} entr[\s\S]{0,80}\{ floating: true \}\);/.test(historySrc));
-  okTrue('toast() supports a floating host that removes itself when empty, leaving the normal host as it was',
-    /function floatingToastHost\(\) \{[\s\S]*?class: 'toast-host is-floating'[\s\S]*?document\.body\.appendChild\(host\);\s*\}\s*return host;\s*\}/.test(appSrc)
-    && /const floating = !!\(opts && opts\.floating\);\s*const host = floating \? floatingToastHost\(\) : toastHost\(\);/.test(appSrc)
-    && /if \(floating && host\.isConnected && !host\.children\.length\) host\.remove\(\);/.test(appSrc)
-    && /toastHost\(\) \{[\s\S]*?querySelector\('\.toast-host:not\(\.is-floating\)'\)[\s\S]*?screen\.insertBefore\(host, screen\.firstChild\)/.test(appSrc));
-  okTrue('the floating host CSS is fixed and non-blocking, while the base toast host stays in flow',
-    /\.toast-host\.is-floating \{[\s\S]*?position: fixed;[\s\S]*?pointer-events: none;/.test(css)
-    && /\.toast-host \{[^}]*display: flex;[^}]*margin: 0 0 var\(--space-5\);/.test(css)
-    && !/\.toast-host \{[^}]*position: fixed/.test(css));
+    /if \(!\(await deleteEntryOrTransfer\(e\.id\)\)\) return;[\s\S]*?trackAction\(\(\) => \{[\s\S]*?state\.entries\.push\(\.\.\.removed\);[\s\S]*?untombstoneIds\(removed\.map\(entry => entry\.id\)\);\s*persist\(\);[\s\S]*?toast\('Deleted\. Undo it any time with the Undo button\.'\);/.test(historySrc));
+  okTrue('the History delete toasts use the same fixed bottom toast host so the notice does not shift the list',
+    /toast\('Deleted\. Undo it any time with the Undo button\.'\);/.test(historySrc)
+    && /toast\(e\.transferId \? 'Transfer pair deleted\.' : 'Deleted\. Undo it any time with the Undo button\.'\);/.test(appSrc)
+    && /toast\(`Deleted \$\{removedCopy\.length\} entr\$\{removedCopy\.length === 1 \? 'y' : 'ies'\}\.`\);/.test(historySrc));
+  okTrue('there is one bottom toast host in <body>, not a separate floating top host',
+    /function toastHost\(\) \{[\s\S]*?querySelector\('\.toast-host'\)[\s\S]*?document\.body\.appendChild\(host\)/.test(appSrc)
+    && !/floatingToastHost/.test(appSrc) && !/is-floating/.test(css)
+    && !/floating:\s*true/.test(appSrc) && !/floating:\s*true/.test(historySrc));
   okTrue('a same-route repaint keeps the header sticky state and skips the scroll reveal so nothing moves after the delete',
     /const prevHdr = window\.__stickyHdr[\s\S]*?keepHdrState = prevHdr \? \{[\s\S]*?sticky: prevHdr\.classList\.contains\('is-sticky'\),[\s\S]*?hidden: prevHdr\.classList\.contains\('head-hidden'\)/.test(appSrc)
     && /if \(!routeChanged && keepHdrState\) \{[\s\S]*?if \(keepHdrState\.sticky\) headerEl\.classList\.add\('is-sticky'\);[\s\S]*?if \(keepHdrState\.hidden\) headerEl\.classList\.add\('head-hidden'\);[\s\S]*?main\.appendChild\(headerEl\);/.test(appSrc)

@@ -531,12 +531,11 @@ for (const file of tinyFiles) {
 ok('no shipped stylesheet or module declares visible text under 12px', tinyDecls, []);
 ok('the eyebrow label is sentence case at 13px',
   /\.eyebrow\s*\{[^}]*font-size:\s*(?:13px|var\(--text-sm\));[^}]*letter-spacing:\s*0;[^}]*text-transform:\s*none;/.test(cssSrc), true);
-ok('the toast host is inline in the screen flow, not fixed over the page',
-  /\.toast-host\s*\{[^}]*display:\s*flex;[^}]*width:\s*100%;/.test(cssSrc)
-  && !/\.toast-host\s*\{[^}]*position:\s*fixed/.test(cssSrc)
+ok('the toast host is fixed to the bottom of the viewport, outside the screen flow',
+  /\.toast-host\s*\{[^}]*position:\s*fixed;[^}]*bottom:\s*calc\(85px/.test(cssSrc)
   && /function toastHost\(\)/.test(appSrc)
-  && /screen\.insertBefore\(host, screen\.firstChild\)/.test(appSrc)
-  && /keptToastHost/.test(appSrc), true);
+  && /document\.body\.appendChild\(host\)/.test(appSrc)
+  && !/screen\.insertBefore\(host/.test(appSrc), true);
 ok('the split slice remove control has a 24px target',
   /Remove slice \$\{i \+ 1\}`, onClick: \(\) => \{ if \(splitRows\.length > 1\)[\s\S]*?'×'\);/.test(appSrc)
   && /style: '(?:font-size:14px|font-size:var\(--text-md\));min-width:24px;min-height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;'/.test(appSrc), true);

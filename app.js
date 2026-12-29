@@ -8318,7 +8318,7 @@ function openEdit(id) {
         untombstoneIds(removed.map(e => e.id));
         persist();
       }, e.transferId ? 'Deleted transfer pair' : `Deleted ${e.details}`, removed);
-      toast(e.transferId ? 'Transfer pair deleted.' : 'Deleted. Undo it any time with the Undo button.', null, null, null, { floating: true });
+      toast(e.transferId ? 'Transfer pair deleted.' : 'Deleted. Undo it any time with the Undo button.');
     } else {
       render();
     }
@@ -9293,43 +9293,39 @@ const MAX_TOASTS = 3;
 // glimpsed (see the mirror gap's own toast): everything else keeps the defaults,
 // which is what keeps a toast from becoming a banner nobody dismisses.
 function toastHost() {
-  let host = document.querySelector('.toast-host:not(.is-floating)');
+  let host = document.querySelector('.toast-host');
   if (!host) host = $('div', { class: 'toast-host' });
-  const screen = document.getElementById('screen');
-  if (screen) {
-    if (host.parentNode !== screen) screen.insertBefore(host, screen.firstChild);
-  } else if (!host.isConnected) {
-    document.body.appendChild(host);
-  }
+  // The host is fixed to the bottom of the viewport, outside the screen flow,
+  // so a repaint does not remove it and it never pushes the page content.
+  if (host.parentNode !== document.body) document.body.appendChild(host);
   return host;
 }
 
-/** A fixed host for a toast that must not push the screen's content down
- *  (the History delete notice, sent while the row above it is collapsing).
- *  It stays outside .toast-host's in-flow column and removes itself once its
- *  last toast is gone. */
-function floatingToastHost() {
-  let host = document.querySelector('.toast-host.is-floating');
-  if (!host) {
-    host = $('div', { class: 'toast-host is-floating' });
-    document.body.appendChild(host);
-  }
-  return host;
+/** Lift the corner undo dock above a visible toast so the two fixed bottom
+ *  stacks do not overlap. The 8px gap matches the toast stack's own gap. */
+function setToastDockLift(height) {
+  if (!document.body) return;
+  if (height > 0) document.body.style.setProperty('--toast-dock-lift', `${Math.round(height + 8)}px`);
+  else document.body.style.removeProperty('--toast-dock-lift');
 }
 
-function toast(text, undoFn, undoLabel, durationMs, opts = {}) {
+function toast(text, undoFn, undoLabel, durationMs) {
   // The same message that appears for a moment is kept for the Notifications
   // sheet (see noteNotification), so this is the one place a notice is raised.
   noteNotification(text);
-  const floating = !!(opts && opts.floating);
-  const host = floating ? floatingToastHost() : toastHost();
+  const host = toastHost();
   // Snapshot the undo at creation: an explicit undoFn wins, otherwise capture
   // the currently-tracked action so an old toast never undoes a newer one.
   const tracked = _undoStack[0];
   const runUndo = undoFn || (tracked ? () => undoAction(tracked) : null);
   const removeToast = () => {
     t.remove();
-    if (floating && host.isConnected && !host.children.length) host.remove();
+    if (host.isConnected && !host.children.length) {
+      host.remove();
+      setToastDockLift(0);
+    } else if (host.isConnected) {
+      setToastDockLift(host.getBoundingClientRect().height);
+    }
   };
   const children = [text];
   if (runUndo) {
@@ -9338,6 +9334,7 @@ function toast(text, undoFn, undoLabel, durationMs, opts = {}) {
   const t = $('div', { class: 'toast', role: 'status', 'aria-live': 'polite' }, ...children);
   host.appendChild(t);
   while (host.children.length > MAX_TOASTS) host.firstElementChild.remove();
+  setToastDockLift(host.getBoundingClientRect().height);
   // Toasts carrying an Undo button stay long enough to read and act on;
   // plain notifications dismiss quickly.
   setTimeout(removeToast, durationMs || (runUndo ? 5000 : 2200));
@@ -9599,17 +9596,16 @@ function _render() {
     sticky: prevHdr.classList.contains('is-sticky'),
     hidden: prevHdr.classList.contains('head-hidden'),
   } : null;
-  // Keep an inline toast alive across a repaint: it lives in the screen's own
-  // flow, so a re-render removes the screen host with the old screen unless it
-  // is carried over here.
-  const keptToastHost = main.querySelector('.toast-host');
-  if (keptToastHost) keptToastHost.remove();
   main.innerHTML = '';
   // inert (not aria-hidden): if focus ever lands inside the locked mount the
   // browser would otherwise warn about hiding a focused element, and inert
   // additionally blocks programmatic focus from re-entering it.
   main.toggleAttribute('inert', locked);
-  if (locked) return;
+  if (locked) {
+    document.querySelector('.toast-host')?.remove();
+    document.body.style.removeProperty('--toast-dock-lift');
+    return;
+  }
   main.removeAttribute('inert');
   // Whether this render is a route change or a repaint of the screen already up.
   // It no longer decides an animation  a route change animates nothing  only
@@ -9709,7 +9705,6 @@ function _render() {
     ));
   }
   main.appendChild(screen);
-  if (keptToastHost) screen.insertBefore(keptToastHost, screen.firstChild);
   // Motion polish: scroll reveals, one-time count-ups and chart growth.
   initScreenMotion(screen);
 
