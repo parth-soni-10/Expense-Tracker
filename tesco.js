@@ -2118,6 +2118,7 @@ export function screenTesco(ctx) {
   function openShiftEditor(id) {
     const target = shifts().find(s => s.id === id);
     if (!target) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     // Past the two-week cutoff the row's pay is frozen. The ordinary fields
     // stay editable, and correcting the pay itself is the small Edit pay action
     // below (rate or amount, optional note, one confirmation, undo).
@@ -2321,7 +2322,13 @@ export function screenTesco(ctx) {
           saveBtn)),
     );
 
-    const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); };
+    const close = () => {
+      document.removeEventListener('keydown', onKey, true);
+      bg.remove();
+      const focusTarget = (opener && opener.isConnected) ? opener
+        : (document.querySelector('.tesco-edit') || document.querySelector('.tesco-shiftrow') || document.querySelector('.menu-trigger'));
+      if (focusTarget) focusTarget.focus({ preventScroll: true });
+    };
     const onKey = ev => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
     document.addEventListener('keydown', onKey, true);
     bg.appendChild(modal);
