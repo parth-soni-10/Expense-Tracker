@@ -24,6 +24,8 @@ import {
   today, upcomingOccurrences, voucherAmount, voucherLimit, voucherWidget,
 } from './app.js';
 import { CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowMax, cashFlowTotals, dashPillTabsVisible, hasCashFlow, paceState, segmentStep } from './dashboard-data.js';
+import { CENTS_MARK_SVG } from './icons.js';
+import { CARD_PADDING, ROW_10, ROW_10_GROW, ROW_10_FIXED, ROW_10_BETWEEN, alertCardStyle } from './ui-styles.js';
 
 let cfRo, rApi;
 export function relDash(){if(cfRo)cfRo.disconnect();if(rApi)rApi.destroy();cfRo=rApi=null;}
@@ -246,7 +248,7 @@ export function dashboardSidebar({ budget = 0, spent = 0, route = 'dashboard' } 
     $('div', { class: 'dash-side-inner' },
       $('div', { class: 'dash-side-brand' },
         $('a', { href: '#dashboard', class: 'dash-side-logo', 'aria-label': 'cents. Dashboard' },
-          $('span', { class: 'dash-side-mark', 'aria-hidden': 'true', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 6.5A7 7 0 1 0 17 17.5"/><line x1="2.5" y1="8" x2="12" y2="8"/><line x1="2.5" y1="16" x2="12" y2="16"/></svg>' }),
+          $('span', { class: 'dash-side-mark', 'aria-hidden': 'true', innerHTML: CENTS_MARK_SVG }),
           $('span', { class: 'dash-side-wordmark' }, 'cents.'),
         ),
         toggle,
@@ -765,7 +767,7 @@ export function screenDashboard() {
   }
   const lowGiftVisible = lowGiftCards.filter(card => card.balance < 5 && !alertDismissed(`gift-low:${card.id}`));
   if (lowGiftVisible.length) {
-    const giftCard = $('div', { class: 'card', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:var(--space-6);display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--negative) 35%, transparent);background:color-mix(in srgb, var(--negative) 8%, transparent);` },
+    const giftCard = $('div', { class: 'card', role: 'alert', style: alertCardStyle(isNarrow(), 'negative') },
       iconSpan('alert', 'md'),
       $('div', { style: 'flex:1;min-width:0;' },
         $('div', { style: 'font-weight:600;font-size:var(--text-sm);' },
@@ -808,7 +810,7 @@ export function screenDashboard() {
     return upcoming;
   })();
   if (upcomingRecurring.length && !alertDismissed('upcoming-recurring')) {
-    const recurringCard = $('div', { class: 'card', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:var(--space-6);display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--negative) 35%, transparent);background:color-mix(in srgb, var(--negative) 8%, transparent);` },
+    const recurringCard = $('div', { class: 'card', role: 'alert', style: alertCardStyle(isNarrow(), 'negative') },
       iconSpan('alert', 'md'),
       $('div', { style: 'flex:1;min-width:0;' },
         $('div', { style: 'font-weight:600;font-size:var(--text-sm);' }, 'Recurring bills due soon'),
@@ -838,7 +840,7 @@ export function screenDashboard() {
   const voucherTally = voucherAmount();
   if (voucherTally <= voucherLimit()) setAlertDismissed('voucher-notice', false);
   if (voucherTally > voucherLimit() && !alertDismissed('voucher-notice')) {
-    const voucherCard = $('div', { class: 'card', role: 'alert', style: `padding:${isNarrow() ? '14px 16px' : '16px'};margin-bottom:var(--space-6);display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);background:color-mix(in srgb, var(--accent) 8%, transparent);` },
+    const voucherCard = $('div', { class: 'card', role: 'alert', style: alertCardStyle(isNarrow(), 'accent', 40) },
       iconSpan('alert', 'md'),
       $('div', { style: 'flex:1;min-width:0;' },
         $('div', { style: 'font-weight:600;font-size:var(--text-sm);' }, 'Tesco paper vouchers piling up'),
@@ -931,9 +933,9 @@ export function screenDashboard() {
   // Compact "due this week" strip: everything due within 7 days (including
   // overdue) as one-tap mark-paid chips, each undoable.
   const dueThisWeek = allRecurring.filter(r => daysUntil(r.nextDate) <= 7);
-  const recCard = $('div', { class: 'card', id: 'dash-recurring', style: 'padding:clamp(var(--space-5), 3vw, 28px) clamp(18px, 3vw, var(--space-6));' },
+  const recCard = $('div', { class: 'card', id: 'dash-recurring', style: CARD_PADDING },
     $('div', { class: 'row between', style: 'margin-bottom:18px;' },
-      $('div', { style: 'display:flex;align-items:center;gap:10px;' },
+      $('div', { style: ROW_10 },
         $('span', { class: 'card-title' }, `Recurring (${allRecurring.length})`),
         dueSoonCount > 0 ? $('span', { class: 'pill', style: 'border-color:var(--accent);color:var(--accent);font-size:var(--text-xs);' }, `${dueSoonCount} due soon`) : null,
       ),
@@ -980,7 +982,7 @@ export function screenDashboard() {
                 isDueSoon ? $('span', { class: 'pill', style: 'border-color:var(--accent);color:var(--accent);font-size:var(--text-xs);flex-shrink:0;' }, daysAway === 0 ? 'today' : `in ${daysAway}d`) : null,
               ),
             ),
-            $('div', { style: 'display:flex;align-items:center;gap:10px;flex-shrink:0;' },
+            $('div', { style: ROW_10_FIXED },
               $('span', { class: 'display-num', style: `font-size:var(--text-sm);color:${r.type === 'credit' ? 'var(--positive)' : 'var(--negative)'};` }, (r.type === 'credit' ? '+' : '') + fmt(r.amount)),
               $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:var(--space-1) var(--space-3);font-size:var(--text-xs);', onClick: (ev) => {
         const rowEl = ev.target.closest('[data-rec-id]');
@@ -1001,19 +1003,19 @@ export function screenDashboard() {
   upcoming.sort((a, b) => a.date.localeCompare(b.date));
   let upcomingCard = null;
   if (upcoming.length) {
-    upcomingCard = $('div', { class: 'card', style: 'padding:clamp(var(--space-5), 3vw, 28px) clamp(18px, 3vw, var(--space-6));' },
+    upcomingCard = $('div', { class: 'card', style: CARD_PADDING },
       $('div', { class: 'row between', style: 'margin-bottom:14px;gap:10px;flex-wrap:wrap;' },
         $('span', { class: 'card-title' }, 'Upcoming'),
         $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, 'Next 30 days'),
       ),
       $('div', { style: 'display:flex;flex-direction:column;gap:var(--space-1);' },
-        ...upcoming.slice(0, 6).map(item => $('div', { class: 'upcoming-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;font-size:var(--text-sm);' },
-          $('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;' },
+        ...upcoming.slice(0, 6).map(item => $('div', { class: 'upcoming-row', style: ROW_10_BETWEEN },
+          $('div', { style: ROW_10_GROW },
             $('span', { style: 'font-weight:500;white-space:normal;overflow-wrap:anywhere;' }, item.rec.details),
             $('span', { class: 'pill', style: 'border-color:transparent;font-size:var(--text-xs);flex-shrink:0;' }, methodShort(item.rec.method)),
             $('span', { class: 'muted', style: 'font-size:var(--text-xs);flex-shrink:0;' }, friendlyDate(item.date)),
           ),
-          $('div', { style: 'display:flex;align-items:center;gap:10px;flex-shrink:0;' },
+          $('div', { style: ROW_10_FIXED },
             $('span', { class: 'display-num', style: `font-size:var(--text-sm);color:${item.rec.type === 'credit' ? 'var(--positive)' : 'var(--negative)'};` }, (item.rec.type === 'credit' ? '+' : '') + fmt(item.rec.amount)),
             $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:var(--space-1) var(--space-3);font-size:var(--text-xs);', onClick: () => skipRecurring(item.rec, item.date) }, 'Skip'),
             $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:var(--space-1) var(--space-3);font-size:var(--text-xs);', onClick: () => payRecurringOn(item.rec, item.date) }, 'Add now'),
@@ -1246,7 +1248,7 @@ export function screenDashboard() {
       mountRecent(list);
     },
   });
-  const recentCard = $('div', { class: 'card dash-recent-card', id: 'dash-recent', style: 'padding:clamp(var(--space-5), 3vw, 28px) clamp(18px, 3vw, var(--space-6));' },
+  const recentCard = $('div', { class: 'card dash-recent-card', id: 'dash-recent', style: CARD_PADDING },
     $('div', { class: 'dash-recent-head' },
       $('div', { class: 'card-title' }, 'Recent entries'),
       $('a', { href: '#history', class: 'btn-link dash-recent-all' }, 'See all'),
@@ -1267,7 +1269,7 @@ export function screenDashboard() {
   // All tracked balances share one inline editor: money in, money out, and a
   // correction that writes the difference as an entry dated today.
   const secondaryFor = (id) => accountStatus(id).label;
-  const accountsCard = $('div', { class: 'card', id: 'dash-accounts', style: 'padding:clamp(var(--space-5), 3vw, 28px) clamp(18px, 3vw, var(--space-6));' },
+  const accountsCard = $('div', { class: 'card', id: 'dash-accounts', style: CARD_PADDING },
     $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-3);margin-bottom:18px;' },
       $('div', { class: 'card-title' }, 'Bank accounts'),
       $('a', { href: '#balances', class: 'btn-link', style: 'font-size:var(--text-xs);' }, 'Manage'),
@@ -1283,7 +1285,7 @@ export function screenDashboard() {
   const activeGiftCards = GIFT_CARD_IDS.filter(id => giftCardUsed(id) && !methodIsHidden(id));
   let gcCard = null;
   if (activeGiftCards.length) {
-    gcCard = $('div', { class: 'card', style: 'padding:clamp(var(--space-5), 3vw, 28px) clamp(18px, 3vw, var(--space-6));' },
+    gcCard = $('div', { class: 'card', style: CARD_PADDING },
       $('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-3);margin-bottom:18px;' },
         $('div', { class: 'card-title' }, 'Gift cards'),
         $('a', { href: '#balances', class: 'btn-link', style: 'font-size:var(--text-xs);' }, 'Manage'),
@@ -1325,10 +1327,10 @@ export function screenDashboard() {
   const unpaidThursdays = thursdays.filter(d => !incomeByDate[d] && d <= todayStr);
   const paidTotal = thursdays.reduce((sum, d) => sum + (incomeByDate[d] || 0), 0);
 
-  const payCard = $('div', { class: 'card', style: 'padding:clamp(var(--space-5), 3vw, 28px) clamp(18px, 3vw, var(--space-6));' },
+  const payCard = $('div', { class: 'card', style: CARD_PADDING },
     $('div', { class: 'row between', style: 'margin-bottom:18px;gap:10px;flex-wrap:wrap;' },
       $('span', { class: 'card-title' }, 'Tesco pay'),
-      $('div', { style: 'display:flex;align-items:center;gap:10px;' },
+      $('div', { style: ROW_10 },
         $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, `${thursdays.filter(d => !!incomeByDate[d]).length}/${thursdays.length} paid`),
         unpaidThursdays.length > 0 ? $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:var(--space-1) var(--space-3);font-size:var(--text-xs);', title: 'Fill each unpaid Thursday with what Tesco Pay recorded for the week that was paid on it, and with the last amount where it has nothing', onClick: () => autoFillAll(unpaidThursdays) }, `Auto-fill (${unpaidThursdays.length})`) : null,
       ),
@@ -1360,7 +1362,7 @@ export function screenDashboard() {
             const payLine = paid
               ? state.entries.find(e => e.date === d && e.type === 'credit' && e.details === 'Tesco pay')
               : null;
-            return $('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;font-size:var(--text-sm);' },
+            return $('div', { style: ROW_10_BETWEEN },
               $('div', { style: 'display:flex;align-items:center;gap:var(--space-3);' },
                 $('span', { style: `display:inline-block;width:8px;height:8px;border-radius:50%;background:${statusColor};flex-shrink:0;` }),
                 $('span', { style: 'font-weight:500;' }, `${dayName} ${dayNum}`),

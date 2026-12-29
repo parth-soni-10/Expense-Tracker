@@ -221,12 +221,70 @@ ok('History derives its type pills from the ENTRY_TYPES filter list',
   /const TYPE_PILLS = TYPE_FILTERS\.map\(value => \[value, TYPE_LABELS\[value\]\]\);/.test(files['screen-history.js'])
   && !/\[\['all', 'All'\]/.test(files['screen-history.js']));
 
-/* Queued duplicates: frozen so a third copy cannot arrive unnoticed. */
-const markPaths = count(files['app.js'], 'M17 6.5A7 7 0 1 0 17 17.5') + count(files['screen-dashboard.js'], 'M17 6.5A7 7 0 1 0 17 17.5');
-ok('the cents mark SVG still has only its two frozen copies', markPaths === 2);
+/* Leftover type-audit items stay merged. */
+const markPath = 'M17 6.5A7 7 0 1 0 17 17.5';
+ok('the cents mark SVG lives once in icons.js and is imported by both callers',
+  count(files['icons.js'], markPath) === 1
+  && count(files['app.js'], markPath) === 0
+  && count(files['screen-dashboard.js'], markPath) === 0
+  && /import \{ CENTS_MARK_SVG \} from '\.\/icons\.js';/.test(files['app.js'])
+  && /import \{ CENTS_MARK_SVG \} from '\.\/icons\.js';/.test(files['screen-dashboard.js'])
+  && !/^import .*from '\.\/(app|screen-dashboard)\.js';/m.test(files['icons.js']));
+
 const cardPad = 'padding:clamp(var(--space-5), 3vw, 28px) clamp(18px, 3vw, var(--space-6))';
-const cardPadCopies = count(files['app.js'], cardPad) + count(files['screen-dashboard.js'], cardPad);
-ok('the card padding inline style still has only its eight frozen copies', cardPadCopies === 8);
+ok('the card padding inline style lives once in ui-styles.js and all eight call sites use CARD_PADDING',
+  count(files['ui-styles.js'], cardPad) === 1
+  && count(files['app.js'], cardPad) === 0
+  && count(files['screen-dashboard.js'], cardPad) === 0
+  && count(files['app.js'], 'style: CARD_PADDING') === 2
+  && count(files['screen-dashboard.js'], 'style: CARD_PADDING') === 6);
+
+const sharedStyles = {
+  ROW_10: 'display:flex;align-items:center;gap:10px;',
+  ROW_10_GROW: 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;',
+  ROW_10_FIXED: 'display:flex;align-items:center;gap:10px;flex-shrink:0;',
+  COL_10: 'display:flex;flex-direction:column;gap:10px;',
+  COL_10_MB: 'display:flex;flex-direction:column;gap:10px;margin-bottom:var(--space-3);',
+  ROW_10_BETWEEN: 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;font-size:var(--text-sm);',
+  WRAP_2: 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;',
+  WRAP_ROW_BALANCE: 'display:flex;align-items:center;justify-content:space-between;gap:6px var(--space-3);flex-wrap:wrap;min-width:0;',
+  WRAP_CONTROLS_BALANCE: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;',
+  WRAP_END: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:var(--space-4);flex-wrap:wrap;',
+  WRAP_END_TIGHT: 'gap:var(--space-2);flex-wrap:wrap;justify-content:flex-end;',
+  WRAP_FILTER_ROW: 'display:flex;flex-wrap:wrap;gap:var(--space-2);padding:0;margin-bottom:14px;',
+};
+const otherJs = Object.keys(files).filter(name => name.endsWith('.js') && name !== 'ui-styles.js');
+ok('the shared 10px and flex-wrap style strings live once in ui-styles.js',
+  Object.entries(sharedStyles).every(([name, literal]) =>
+    count(files['ui-styles.js'], `export const ${name} = '${literal}';`) === 1
+    && otherJs.every(file => count(files[file], `'${literal}'`) === 0))
+  && /export function alertCardStyle\(/.test(files['ui-styles.js'])
+  && count(files['screen-dashboard.js'], 'alertCardStyle(isNarrow()') === 3
+  && !files['screen-dashboard.js'].includes('padding:${isNarrow() ? \'14px 16px\' : \'16px\'};margin-bottom:var(--space-6);display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;'));
+
+ok('client coin keys come from storage COINS and the legacy server keys are unchanged',
+  /export const COINS = Object\.freeze\(\[/.test(files['storage.js'])
+  && /const CLIENT_COIN_KEYS = new Set\(COINS\.map\(c => String\(c\.val\)\)\);/.test(files['storage.js'])
+  && /downloadText, cents, COINS \} from '\.\/storage\.js';/.test(files['app.js'])
+  && !/^const COINS = \[/m.test(files['app.js'])
+  && !/new Set\(\['5', '2', '1', '0\.5', '0\.2', '0\.1', '0\.05'\]\)/.test(files['storage.js'])
+  && /const VALID_COIN_KEYS = new Set\(\['50', '20', '10', '5', '2', '1', '0\.5', '0\.2', '0\.1', '0\.05'\]\);/.test(read('netlify/functions/sync.mjs')));
+
+ok('inline-table and transaction-list share one kit DOM helper',
+  count(files['kit-dom.js'], 'function el(tag, cls, text)') === 1
+  && /global\.CentsKitDOM = \{ el: el \};/.test(files['kit-dom.js'])
+  && count(files['inline-table.js'], 'function el(tag, cls, text)') === 0
+  && count(files['transaction-list.js'], 'function el(tag, cls, text)') === 0
+  && /var el = global\.CentsKitDOM\.el;/.test(files['inline-table.js'])
+  && /var el = global\.CentsKitDOM\.el;/.test(files['transaction-list.js'])
+  && files['index.html'].indexOf("'kit-dom.js'") > 0
+  && files['index.html'].indexOf("'kit-dom.js'") < files['index.html'].indexOf("'inline-table.js'")
+  && files['index.html'].indexOf("'kit-dom.js'") < files['index.html'].indexOf("'transaction-list.js'"));
+
+ok('the boot-failure card has one markup builder in index.html',
+  count(files['index.html'], "'<div class=\"bf-card\">'") === 1
+  && /function paintBootCard\(panel, headline, blurb, steps\)/.test(files['index.html'])
+  && count(files['index.html'], 'paintBootCard(') === 3);
 
 if (fails.length) {
   console.error(`\ncheck-duplicate-definitions: ${fails.length} failed, ${pass} passed\n`);

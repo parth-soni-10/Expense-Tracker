@@ -156,6 +156,17 @@
       // 2.5s for the dual-signal check to elapse.
       var isFileProtocol = location.protocol === 'file:';
       var waitMs = isFileProtocol ? 250 : 2500;
+      // One card builder for both the render-error and the did-not-start paths.
+      function paintBootCard(panel, headline, blurb, steps) {
+        panel.innerHTML =
+          '<div class="bf-card">' +
+            '<div class="bf-mark">cents.</div>' +
+            '<div class="bf-title">' + headline + '</div>' +
+            '<p>' + blurb + '</p>' +
+            steps +
+          '</div>';
+        titleAsHeading(panel);
+      }
       function bootCheck() {
         // Runtime error during render: app.js loaded, partial render happened, but a screen or
         // a later step threw. In this case the header is visible (`mount.children.length > 0`)
@@ -167,16 +178,13 @@
           if (errPanel && errPanel.hidden) {
             errPanel.dataset.kind = 'render';
             errPanel.removeAttribute('hidden');
-            errPanel.innerHTML = '<div class="bf-card">' +
-              '<div class="bf-mark">cents.</div>' +
-              '<div class="bf-title">cents. could not draw this page.</div>' +
-              '<p>The app loaded but stopped while building the screen. Your saved entries are still on this device.</p>' +
+            paintBootCard(errPanel,
+              'cents. could not draw this page.',
+              'The app loaded but stopped while building the screen. Your saved entries are still on this device.',
               '<ol>' +
                 '<li>Reload the page.</li>' +
                 '<li>If it happens again, open the menu and choose <strong>Data</strong> &rarr; <strong>Export data</strong> to keep a safe copy.</li>' +
-              '</ol>' +
-              '</div>';
-            titleAsHeading(errPanel);
+              '</ol>');
           }
           console.error('cents: render error', window.__centsLastError);
           return;
@@ -214,14 +222,7 @@
               '<li>Your saved entries are not affected.</li>' +
             '</ol>';
         }
-        panel.innerHTML =
-          '<div class="bf-card">' +
-            '<div class="bf-mark">cents.</div>' +
-            '<div class="bf-title">' + headline + '</div>' +
-            '<p>' + blurb + '</p>' +
-            steps +
-          '</div>';
-        titleAsHeading(panel);
+        paintBootCard(panel, headline, blurb, steps);
       }
       // Hide the "did not start" alarm only: a render error is still shown.
       function clearBootFail() {
@@ -477,7 +478,7 @@
         'glide-select.js', 'jelly-radio.js', 'rubber-segment.js', 'slide-commit.js',
         'swipe-row.js', 'gooey-nav.js', 'number-input.js', 'timeline-calendar.js',
         'analytics-chart.js', 'time-undo.js', 'stepper.js', 'inline-menu.js',
-        'filter-disclosure.js', 'inline-table.js', 'transaction-list.js', 'fluid-tabs.js'
+        'filter-disclosure.js', 'kit-dom.js', 'inline-table.js', 'transaction-list.js', 'fluid-tabs.js'
       ];
       var started = false;
       var pending = files.length;

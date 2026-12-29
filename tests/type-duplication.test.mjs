@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -293,4 +294,128 @@ test('7. date helpers share dates.js and the SW shell lists it', async () => {
   assert.ok(!/const pad2\s*=/.test(read('receipt-ocr.js')), 'receipt-ocr imports pad2');
   assert.ok(!/todayKey/.test(read('receipt-ocr.js')), 'receipt-ocr uses todayIso');
   assert.ok(read('sw.js').includes("'/dates.js'"), 'SW shell warms the date module');
+});
+
+test('8. coin keys come from one client list while the legacy server keys stay', async () => {
+  const storage = await import('../storage.js');
+  assert.equal(Object.isFrozen(storage.COINS), true);
+  assert.deepEqual(storage.COINS.map(c => [c.val, c.label]), [
+    [5, '€5'], [2, '€2'], [1, '€1'], [0.5, '50c'], [0.2, '20c'], [0.1, '10c'], [0.05, '5c'],
+  ]);
+  assert.equal(storage.validateState({ schemaVersion: 2, entries: [], settings: { coins: { '50': 2, '20': 3, '10': 1, '5': 4, '2': 1, '0.5': 2 } }, tesco: {} }).settings.coins['50'], undefined);
+  const doc = storage.validateState({ schemaVersion: 2, entries: [], settings: { coins: { '50': 2, '20': 3, '10': 1, '5': 4, '2': 1, '0.5': 2 } }, tesco: {} });
+  assert.deepEqual(doc.settings.coins, { '5': 4, '2': 1, '0.5': 2 });
+  const app = read('app.js');
+  assert.match(app, /COINS \} from '\.\/storage\.js';/);
+  assert.ok(!/^const COINS = \[/m.test(app), 'app has no second coin list');
+  assert.match(read('netlify/functions/sync.mjs'), /const VALID_COIN_KEYS = new Set\(\['50', '20', '10', '5', '2', '1', '0\.5', '0\.2', '0\.1', '0\.05'\]\);/);
+});
+
+test('9. inline-table and transaction-list share kit-dom.js and render the same DOM', async () => {
+  const kit = read('kit-dom.js');
+  const inlineTable = read('inline-table.js');
+  const transactionList = read('transaction-list.js');
+  const index = read('index.html');
+  assert.equal((kit.match(/function el\(tag, cls, text\)/g) || []).length, 1);
+  assert.ok(!/function el\(tag, cls, text\)/.test(inlineTable), 'inline-table dropped its local el');
+  assert.ok(!/function el\(tag, cls, text\)/.test(transactionList), 'transaction-list dropped its local el');
+  assert.match(inlineTable, /var el = global\.CentsKitDOM\.el;/);
+  assert.match(transactionList, /var el = global\.CentsKitDOM\.el;/);
+  assert.ok(index.indexOf("'kit-dom.js'") > 0
+    && index.indexOf("'kit-dom.js'") < index.indexOf("'inline-table.js'")
+    && index.indexOf("'kit-dom.js'") < index.indexOf("'transaction-list.js'"), 'kit-dom loads before both kits');
+  assert.ok(read('sw.js').includes("'/kit-dom.js'"), 'SW shell warms kit-dom.js');
+
+  const { context, page } = await openSeeded(390);
+  const snap = await page.evaluate(() => {
+    if (typeof window.CentsKitDOM?.el !== 'function') throw new Error('CentsKitDOM.el is missing');
+    const host = document.createElement('div'); host.id = 'kit-tl'; document.body.appendChild(host);
+    const tl = window.TransactionList.mount(host, { label: 'Sample', items: [{ id: 'e1', date: '12 Oct', title: 'Tesco', meta: 'Groceries · AIB', amount: '-€24.30', tone: 'out', detail: [{ label: 'Category', value: 'Groceries' }], note: 'Weekly shop', actions: [{ label: 'Edit', value: 'edit' }] }], onAction: () => {} });
+    const first = host.querySelector('.tl-sum'); if (first) first.click();
+    const host2 = document.createElement('div'); host2.id = 'kit-it'; document.body.appendChild(host2);
+    const trigger = document.createElement('button'); trigger.type = 'button'; trigger.textContent = 'Edit'; host2.appendChild(trigger);
+    const it = window.InlineTable.attach(host2, { trigger, label: 'Edit value', fields: [{ key: 'amount', kind: 'money', label: 'Amount', value: '12.50' }], onSave: () => true });
+    trigger.click();
+    const res = { tl: host.innerHTML, it: host2.innerHTML, tlLabel: host.getAttribute('aria-label'), itLabel: host2.querySelector('.it-editor')?.getAttribute('aria-label') };
+    tl.destroy(); it.destroy(); host.remove(); host2.remove();
+    return res;
+  });
+  // Generated ids (tl1, it1) depend on how many earlier components mounted on
+  // the route; normalise only the counter, keep every other byte.
+  const normal = { ...snap, tl: snap.tl.replace(/tl\d+/g, 'tlN').replace(/it\d+/g, 'itN'), it: snap.it.replace(/tl\d+/g, 'tlN').replace(/it\d+/g, 'itN') };
+  const hash = createHash('sha256').update(JSON.stringify(normal)).digest('hex');
+  assert.equal(hash, '4c0b1e0135d2a411d1a9217b91cace7e35e383edd702dd5b032c645e953700e1', 'kit DOM matches the pre-change snapshot exactly');
+  await context.close();
+});
+
+test('10. the cents mark SVG lives once in icons.js and paints in both places', async () => {
+  const icons = read('icons.js');
+  const app = read('app.js');
+  const dashboard = read('screen-dashboard.js');
+  const path = 'M17 6.5A7 7 0 1 0 17 17.5';
+  assert.equal((icons.match(new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length, 1);
+  assert.ok(!app.includes(path) && !dashboard.includes(path), 'neither caller keeps a copy of the path');
+  assert.ok(!/from '\.\/(app|screen-dashboard)\.js'/.test(icons), 'icons.js imports neither caller, so there is no cycle');
+  const { CENTS_MARK_SVG } = await import('../icons.js');
+  assert.match(CENTS_MARK_SVG, /<svg viewBox="0 0 24 24"/);
+  assert.ok(read('sw.js').includes("'/icons.js'"), 'SW shell warms icons.js');
+
+  const { context, page } = await openSeeded(1280);
+  const painted = await page.evaluate(svg => {
+    const header = document.querySelector('.mark-icon');
+    const side = document.querySelector('.dash-side-mark');
+    const shape = el => el ? {
+      viewBox: el.querySelector('svg')?.getAttribute('viewBox'),
+      path: el.querySelector('svg path')?.getAttribute('d'),
+      lines: [...el.querySelectorAll('svg line')].map(l => [l.getAttribute('x1'), l.getAttribute('y1'), l.getAttribute('x2'), l.getAttribute('y2')]),
+    } : null;
+    return { headerHtml: header?.innerHTML, sideHtml: side?.innerHTML, header: shape(header), side: shape(side), svg };
+  }, CENTS_MARK_SVG);
+  assert.ok(painted.header, 'header mark is rendered');
+  assert.ok(painted.side, 'dashboard sidebar mark is rendered');
+  assert.equal(painted.headerHtml, painted.sideHtml, 'both marks render identical markup');
+  const expected = CENTS_MARK_SVG.replace(/<(path|line)([^>]*)\/>/g, '<$1$2></$1>');
+  assert.equal(painted.headerHtml, expected, 'header mark uses the shared SVG');
+  assert.equal(painted.header.path, path);
+  assert.deepEqual(painted.header.lines, [['2.5', '8', '12', '8'], ['2.5', '16', '12', '16']]);
+  await context.close();
+});
+
+test('11. the boot-failure card has one builder and matching CSP hash', () => {
+  const index = read('index.html');
+  assert.equal((index.match(/'<div class="bf-card">'/g) || []).length, 1, 'one bf-card markup string');
+  assert.match(index, /function paintBootCard\(panel, headline, blurb, steps\)/);
+  assert.equal((index.match(/paintBootCard\(/g) || []).length, 3, 'definition plus two call sites');
+  assert.ok(!/titleAsHeading\(panel\);\s*\}\s*\/\/ Hide/.test(index), 'boot branch uses the shared builder');
+  const headers = read('_headers');
+  assert.equal((headers.match(/'sha256-[A-Za-z0-9+/=]+'/g) || []).length, 6, 'six inline script hashes remain');
+});
+
+test('12. repeated inline styles use shared ui-styles.js constants with identical values', async () => {
+  const styles = await import('../ui-styles.js');
+  assert.equal(styles.CARD_PADDING, 'padding:clamp(var(--space-5), 3vw, 28px) clamp(18px, 3vw, var(--space-6));');
+  assert.equal(styles.ROW_10, 'display:flex;align-items:center;gap:10px;');
+  assert.equal(styles.ROW_10_GROW, 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;');
+  assert.equal(styles.ROW_10_FIXED, 'display:flex;align-items:center;gap:10px;flex-shrink:0;');
+  assert.equal(styles.COL_10, 'display:flex;flex-direction:column;gap:10px;');
+  assert.equal(styles.COL_10_MB, 'display:flex;flex-direction:column;gap:10px;margin-bottom:var(--space-3);');
+  assert.equal(styles.ROW_10_BETWEEN, 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;font-size:var(--text-sm);');
+  assert.equal(styles.WRAP_2, 'display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;');
+  assert.equal(styles.WRAP_ROW_BALANCE, 'display:flex;align-items:center;justify-content:space-between;gap:6px var(--space-3);flex-wrap:wrap;min-width:0;');
+  assert.equal(styles.WRAP_CONTROLS_BALANCE, 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;');
+  assert.equal(styles.WRAP_END, 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:var(--space-4);flex-wrap:wrap;');
+  assert.equal(styles.WRAP_END_TIGHT, 'gap:var(--space-2);flex-wrap:wrap;justify-content:flex-end;');
+  assert.equal(styles.WRAP_FILTER_ROW, 'display:flex;flex-wrap:wrap;gap:var(--space-2);padding:0;margin-bottom:14px;');
+  assert.equal(styles.alertCardStyle(false, 'negative'), 'padding:16px;margin-bottom:var(--space-6);display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--negative) 35%, transparent);background:color-mix(in srgb, var(--negative) 8%, transparent);');
+  assert.equal(styles.alertCardStyle(true, 'accent', 40), 'padding:14px 16px;margin-bottom:var(--space-6);display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);background:color-mix(in srgb, var(--accent) 8%, transparent);');
+  const app = read('app.js');
+  const dashboard = read('screen-dashboard.js');
+  assert.equal((app.match(/style: CARD_PADDING/g) || []).length, 2);
+  assert.equal((dashboard.match(/style: CARD_PADDING/g) || []).length, 6);
+  assert.ok(!app.includes('padding:clamp(var(--space-5), 3vw, 28px)') && !dashboard.includes('padding:clamp(var(--space-5), 3vw, 28px)'));
+  assert.ok(!app.includes("style: 'display:flex;align-items:center;gap:10px;'") && !dashboard.includes("style: 'display:flex;align-items:center;gap:10px;'"));
+  for (const file of ['app.js', 'screen-dashboard.js', 'screen-balances.js', 'screen-history.js', 'insights.js', 'bank-import.js']) {
+    assert.ok(read(file).includes('ui-styles.js'), `${file} imports the shared styles`);
+  }
+  assert.ok(read('sw.js').includes("'/ui-styles.js'"), 'SW shell warms ui-styles.js');
 });

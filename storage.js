@@ -558,11 +558,21 @@ function normalizeSettingTimes(raw) {
   return out;
 }
 
+export const COINS = Object.freeze([
+  Object.freeze({ val: 5,    label: '€5' }),
+  Object.freeze({ val: 2,    label: '€2' }),
+  Object.freeze({ val: 1,    label: '€1' }),
+  Object.freeze({ val: 0.50, label: '50c' }),
+  Object.freeze({ val: 0.20, label: '20c' }),
+  Object.freeze({ val: 0.10, label: '10c' }),
+  Object.freeze({ val: 0.05, label: '5c' }),
+]);
+const CLIENT_COIN_KEYS = new Set(COINS.map(c => String(c.val)));
+
 function normalizeCoins(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const allowed = new Set(['5', '2', '1', '0.5', '0.2', '0.1', '0.05']);
   return Object.fromEntries(Object.entries(raw)
-    .filter(([key, value]) => allowed.has(key) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= MAX_ENTRY_AMOUNT)
+    .filter(([key, value]) => CLIENT_COIN_KEYS.has(key) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= MAX_ENTRY_AMOUNT)
     .map(([key, value]) => [key, Number(value)]));
 }
 
