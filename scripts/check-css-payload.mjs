@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const STYLE_FONT_BUDGET = 306755; // measured 2026-12-29: 254871 CSS + 51884 fonts (My balance card uses the white --card token)
+const STYLE_FONT_BUDGET = 306764; // measured 2026-12-29: 254880 CSS + 51884 fonts (Magic preview comment: good lines save while bad lines are skipped)
 
 const fails = [];
 const fail = (msg) => fails.push(msg);

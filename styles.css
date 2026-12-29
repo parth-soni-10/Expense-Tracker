@@ -471,7 +471,7 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-f
 .quick-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Multi-line Quick entry preview: one row per line, a single total, and a
-   clearly marked failed line that blocks saving until it is fixed. */
+   clearly marked failed line that is skipped when the good lines are saved. */
 .magic-preview-summary {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
   gap: var(--space-2); margin-bottom: var(--space-2);

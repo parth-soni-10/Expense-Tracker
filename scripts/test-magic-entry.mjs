@@ -6,8 +6,8 @@
  *   - the preview has one row per line (amount, description, category) plus
  *     one total for the whole entry;
  *   - a bad line names its line number and parser error, keeps the good lines
- *     visible, and blocks saving (the screen's Add button is disabled and
- *     addQuick refuses the whole entry);
+ *     visible and saveable, and only the failed line is skipped; an entry
+ *     with no good line left keeps Add disabled and saves nothing;
  *   - categories match the single-entry parser because each line goes through
  *     that same categoriser, with no new category rules;
  *   - duplicate lines are both kept and counted twice.
@@ -97,8 +97,8 @@ const { parseNaturalLanguage, magicEntryPreview, quickEntryLegs } = helpers;
 
 // ============================================================
 // 3. Mixed good and bad lines: the failed line names its line number and
-//    parser error, good lines stay visible, total is only the valid lines,
-//    and the whole entry is not saveable.
+//    parser error, good lines stay visible and saveable, total is only the
+//    valid lines, and the entry is not fully valid.
 // ============================================================
 {
   const preview = magicEntryPreview('5 coffee\nbanana\n12 lunch');
@@ -117,6 +117,9 @@ const { parseNaturalLanguage, magicEntryPreview, quickEntryLegs } = helpers;
     { amount: 12, description: 'Lunch', category: 'misc' },
   ]);
   ok('total covers the valid lines only', preview.total, 17);
+  ok('good lines still produce saveable legs when a bad line exists',
+    preview.good.flatMap(line => quickEntryLegs(line.parsed)).map(leg => [leg.amount, leg.details, leg.category]),
+    [[5, 'Coffee', 'misc'], [12, 'Lunch', 'misc']]);
 
   const over = magicEntryPreview('5 coffee\nlidl 4.477\n12 lunch');
   ok('over-precise line also blocks the entry', over.ok, false);
@@ -126,6 +129,8 @@ const { parseNaturalLanguage, magicEntryPreview, quickEntryLegs } = helpers;
 
   const singleBad = magicEntryPreview('banana');
   ok('single bad line blocks too', singleBad.ok, false);
+  ok('single bad line leaves no good line to save', singleBad.good.length, 0);
+  ok('single bad line total is zero', singleBad.total, 0);
   ok('single bad line row is marked failed', singleBad.rows[0].ok, false);
   ok('single bad line keeps the parser error', singleBad.rows[0].error, parseNaturalLanguage('banana').error);
 }
@@ -185,9 +190,14 @@ const { parseNaturalLanguage, magicEntryPreview, quickEntryLegs } = helpers;
   okTrue('preview shows one total for the entry', /magic-preview-total/.test(addSrc) && /Total \$\{fmt\(preview\.total\)\}/.test(addSrc));
   okTrue('failed line shows line number and error',
     /magic-preview-line is-bad/.test(addSrc) && /Line \$\{row\.lineNo\}/.test(addSrc) && /row\.error/.test(addSrc));
-  okTrue('the Add button is disabled on a failed line', /addQuickButton\.disabled = true/.test(addSrc));
-  okTrue('addQuick refuses the whole entry if any line failed',
-    /if \(!preview\.ok\)/.test(addSrc) && /preview\.good\.flatMap/.test(addSrc) && /commitAdded\(legs/.test(addSrc));
+  okTrue('the Add button is disabled only when no good line remains',
+    /if \(!preview \|\| preview\.good\.length === 0\)/.test(addSrc) && /addQuickButton\.disabled = true/.test(addSrc));
+  okTrue('a failed line no longer blocks saving the good lines',
+    !/if \(!preview \|\| !preview\.ok\)/.test(addSrc) && !/if \(!preview\.ok\)/.test(addSrc));
+  okTrue('addQuick saves only the good lines and reports skipped line numbers',
+    /if \(preview\.good\.length === 0\)/.test(addSrc) && /preview\.good\.flatMap/.test(addSrc)
+    && /commitAdded\(legs/.test(addSrc) && /Skipped line/.test(addSrc)
+    && /preview\.failed\.map\(f => f\.lineNo\)/.test(addSrc));
   okTrue('the preview exposes an amount, description and category for every good line',
     /amount: line\.parsed\.amount/.test(appSrc) && /description: line\.parsed\.details/.test(appSrc) && /category: line\.parsed\.category/.test(appSrc));
 }
