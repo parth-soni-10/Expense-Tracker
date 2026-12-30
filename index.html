@@ -9,6 +9,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="color-scheme" content="light" />
   <meta name="description" content="cents. is a private expense tracker for budgets, balances, and recurring bills. Your ledger stays on your device unless you choose optional cloud sync." />
+  <!-- Deliberate: cents. is a private expense tracker, not a public site, so it
+       stays out of search indexes. There is also deliberately no sitemap.xml:
+       a sitemap would advertise a single-page app that asks not to be indexed.
+       robots.txt allows crawling so a crawler can read this tag. See CLAUDE.md
+       and scripts/check-noindex.mjs. -->
   <meta name="robots" content="noindex,follow" />
   <link rel="canonical" href="https://cents-app.pages.dev/" />
   <!-- Sharing: a link pasted into a chat or a post shows the app itself, not a

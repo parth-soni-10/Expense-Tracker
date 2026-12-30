@@ -1,5 +1,7 @@
+# Deliberate: cents. is a private expense tracker, not a public site.
 # Let crawlers fetch the app shell so they can read its noindex directive.
 # robots.txt is not access control; private data is protected by the app itself.
-# There is no sitemap because this is a single-page, noindex app.
+# There is deliberately no sitemap: this is a single-page, noindex app, and a
+# sitemap would list a page that asks not to be indexed.
 User-agent: *
 Allow: /
