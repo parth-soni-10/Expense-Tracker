@@ -99,9 +99,17 @@ before(async () => {
     id: 'audit-second-recent', createdAt: '2026-12-29T00:00:00.000Z', date: iso(-1),
     type: 'expense', category: 'fixcat', details: 'Second recent row', amount: 4.5, method: 'FXM', note: '',
   });
+  // Keep both next dates inside the current month so the dashboard's
+  // Recurring card lists them on the last days of a month as well.
+  const inMonth = (offset) => {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset);
+    return x.getMonth() === d.getMonth() ? iso(offset) : iso(0);
+  };
+  const billDate = inMonth(1);
+  const incomeDate = inMonth(2);
   heavy.settings.recurring = [
-    { id: 'audit-rec-bill', details: 'Monthly apartment rent and utilities payment with a very long description', amount: 1200, category: 'misc', method: 'AIB', type: 'expense', frequency: 'monthly', dayOfMonth: Number(iso(1).slice(8)), nextDate: iso(1), note: '' },
-    { id: 'audit-rec-income', details: 'Freelance design invoice payment from a very long client company name', amount: 800, category: 'misc', method: 'AIB', type: 'credit', frequency: 'monthly', dayOfMonth: Number(iso(2).slice(8)), nextDate: iso(2), note: '' },
+    { id: 'audit-rec-bill', details: 'Monthly apartment rent and utilities payment with a very long description', amount: 1200, category: 'misc', method: 'AIB', type: 'expense', frequency: 'monthly', dayOfMonth: Number(billDate.slice(8)), nextDate: billDate, note: '' },
+    { id: 'audit-rec-income', details: 'Freelance design invoice payment from a very long client company name', amount: 800, category: 'misc', method: 'AIB', type: 'credit', frequency: 'monthly', dayOfMonth: Number(incomeDate.slice(8)), nextDate: incomeDate, note: '' },
   ];
 });
 

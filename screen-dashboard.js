@@ -9,12 +9,12 @@
    ============================================================ */
 
 import {
-  $, GIFT_CARD_IDS, MAX_ENTRY_AMOUNT, TESCO_RATE_DEFAULTS, tescoRatesFor, WEEKDAY_FORMATTER, accountStatus, alertDismissed,
+  $, GIFT_CARD_IDS, MAX_ENTRY_AMOUNT, tescoRatesFor, WEEKDAY_FORMATTER, accountStatus, alertDismissed,
   attachSwipeDismiss, autoFillAll, cashWidget, catBarGradient, categoryLabel, cents,
   closeAppMenu, closeOddDashboardRows, computeBalance, computeGiftCardBalance,
-  computeMilestones, dashboardBudgetCard, dashboardPulse, daysUntil, emptyState,
+  computeMilestones, dashboardPulse, daysUntil, emptyState,
   entriesForMonth, fillThursday, fmt, friendlyDate, funIncomeBanner, getSyncSettings,
-  holidayBalance, iconSpan, isBudgetIncomeEntry, isBudgetSpendingEntry, isNarrow, isTiny,
+  holidayBalance, iconSpan, isBudgetIncomeEntry, isBudgetSpendingEntry, isNarrow,
   isoLocal, localDateKey, methodById, methodIsHidden, methodLabel, methodShort, monthKey,
   monthLabel, monthNumbersCard, monthSummary, offsetDateKey, openAppMenu, openBudgetDetails, openEdit, openNewRecurring,
   openRecurringManager, openSettings, openSplitEditor, openVoucherEditor, paidRecurring, paintFigure, withViewTransition,
@@ -984,7 +984,7 @@ export function screenDashboard() {
             ),
             $('div', { style: ROW_10_FIXED },
               $('span', { class: 'display-num', style: `font-size:var(--text-sm);color:${r.type === 'credit' ? 'var(--positive)' : 'var(--negative)'};` }, (r.type === 'credit' ? '+' : '') + fmt(r.amount)),
-              $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:var(--space-1) var(--space-3);font-size:var(--text-xs);', onClick: (ev) => {
+              $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:var(--space-1) var(--space-3);font-size:var(--text-xs);', onClick: (ev) => {
         const rowEl = ev.target.closest('[data-rec-id]');
         if (rowEl) { rowEl.classList.add('paid-anim'); setTimeout(() => paidRecurring(r), 500); }
         else paidRecurring(r);
@@ -1018,7 +1018,7 @@ export function screenDashboard() {
           $('div', { style: ROW_10_FIXED },
             $('span', { class: 'display-num', style: `font-size:var(--text-sm);color:${item.rec.type === 'credit' ? 'var(--positive)' : 'var(--negative)'};` }, (item.rec.type === 'credit' ? '+' : '') + fmt(item.rec.amount)),
             $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:var(--space-1) var(--space-3);font-size:var(--text-xs);', onClick: () => skipRecurring(item.rec, item.date) }, 'Skip'),
-            $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:var(--space-1) var(--space-3);font-size:var(--text-xs);', onClick: () => payRecurringOn(item.rec, item.date) }, 'Add now'),
+            $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:var(--space-1) var(--space-3);font-size:var(--text-xs);', onClick: () => payRecurringOn(item.rec, item.date) }, 'Add now'),
           ),
         )),
       ),
@@ -1305,9 +1305,9 @@ export function screenDashboard() {
     );
   }
 
-  // Tesco pay - Thursdays tracker.
+  // Tesco Pay - Thursdays tracker.
   //
-  // This card is titled "Tesco pay", so only Tesco pay may fill it. It used to
+  // This card is titled "Tesco Pay", so only Tesco pay may fill it. It used to
   // sum EVERY income entry by date, which made a €2,400 salary on the 1st read
   // as "1/5 paid" and sent Auto-fill copying it into the remaining Thursdays.
   // The rules live in tescoThursdayIncome() so the card is one call: a line
@@ -1329,10 +1329,10 @@ export function screenDashboard() {
 
   const payCard = $('div', { class: 'card', style: CARD_PADDING },
     $('div', { class: 'row between', style: 'margin-bottom:18px;gap:10px;flex-wrap:wrap;' },
-      $('span', { class: 'card-title' }, 'Tesco pay'),
+      $('span', { class: 'card-title' }, 'Tesco Pay'),
       $('div', { style: ROW_10 },
         $('span', { class: 'muted', style: 'font-size:var(--text-xs);' }, `${thursdays.filter(d => !!incomeByDate[d]).length}/${thursdays.length} paid`),
-        unpaidThursdays.length > 0 ? $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:var(--space-1) var(--space-3);font-size:var(--text-xs);', title: 'Fill each unpaid Thursday with what Tesco Pay recorded for the week that was paid on it, and with the last amount where it has nothing', onClick: () => autoFillAll(unpaidThursdays) }, `Auto-fill (${unpaidThursdays.length})`) : null,
+        unpaidThursdays.length > 0 ? $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:var(--space-1) var(--space-3);font-size:var(--text-xs);', title: 'Fill each unpaid Thursday with what Tesco Pay recorded for the week that was paid on it, and with the last amount where it has nothing', onClick: () => autoFillAll(unpaidThursdays) }, `Auto-fill (${unpaidThursdays.length})`) : null,
       ),
     ),
     thursdays.length === 0
@@ -1380,7 +1380,7 @@ export function screenDashboard() {
                     ? 'Tesco Pay: the final bank pay recorded for the week that was paid on this Thursday'
                     : "Tesco Pay: that week's gross minus the tax its payslips withheld",
                 }, fmt(payDateAmounts[d].amount)) : null,
-                canFill ? $('button', { type: 'button', class: 'btn btn-primary', style: 'padding:3px 10px;font-size:var(--text-xs);min-height:24px;', onClick: () => fillThursday(d) }, 'Fill') : null,
+                canFill ? $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:3px 10px;font-size:var(--text-xs);min-height:24px;', onClick: () => fillThursday(d) }, 'Fill') : null,
                 // Editing goes through the ledger's own editor, so the line is
                 // changed where every other entry is changed (one undo step, the
                 // duplicate gate, the tombstones and a sync revision included).

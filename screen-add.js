@@ -9,9 +9,9 @@
    ============================================================ */
 
 import {
-  $, state, openReceiptScan, iconSpan, parseNaturalLanguage, methodShort,
+  $, state, openReceiptScan, iconSpan, methodShort,
   fmt, friendlyDate, categoryLabel, toast, quickEntryLegs, magicEntryPreview, cashAutoFollow,
-  commitAdded, isNarrow, formView, takePendingShare,
+  commitAdded, formView, takePendingShare,
 } from './app.js';
 
 export function screenAdd() {

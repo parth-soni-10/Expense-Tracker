@@ -407,20 +407,20 @@ export function screenInsights() {
     ));
   }
 
-  // Data health card
+  // Data health card - only when there is a real issue to act on.
   const health = computeDataHealth(state.entries);
-  const healthColor = health.score >= 80 ? 'var(--positive)' : health.score >= 50 ? 'var(--accent)' : 'var(--negative)';
-  c.appendChild($('div', { class: 'card' },
-    $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;' },
-      $('div', { class: 'card-title-sm' }, 'Data health'),
-      $('span', { class: 'display-num', style: `font-size:var(--text-xl);color:${healthColor};` }, `${health.score}%`),
-    ),
-    health.issues.length === 0
-      ? $('div', { class: 'empty', style: 'padding:var(--space-2) 0;display:inline-flex;align-items:center;gap:6px;' }, 'Your data looks clean!', iconSpan('sparkle', 'sm'))
-      : $('div', { style: COL_10 },
-          ...health.issues.map(issue => $('div', { style: 'font-size:var(--text-sm);padding:0;' }, issue)),
-        ),
-  ));
+  if (health.issues.length > 0) {
+    const healthColor = health.score >= 80 ? 'var(--positive)' : health.score >= 50 ? 'var(--accent)' : 'var(--negative)';
+    c.appendChild($('div', { class: 'card' },
+      $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;' },
+        $('div', { class: 'card-title-sm' }, 'Data health'),
+        $('span', { class: 'display-num', style: `font-size:var(--text-xl);color:${healthColor};` }, `${health.score}%`),
+      ),
+      $('div', { style: COL_10 },
+        ...health.issues.map(issue => $('div', { style: 'font-size:var(--text-sm);padding:0;' }, issue)),
+      ),
+    ));
+  }
 
   // Year-in-review button
   c.appendChild($('div', { style: 'text-align:center;padding:var(--space-4) 0;' },

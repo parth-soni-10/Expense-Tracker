@@ -89,7 +89,9 @@ const okTrue = (name, value) => ok(name, !!value, true);
     okTrue(`.${cls} uses tabular digits`, new RegExp('\\.' + cls + '\\b').test(text));
   }
   okTrue('the money face still uses tabular digits', /\.display-num \{[\s\S]{0,180}font-variant-numeric:\s*tabular-nums/.test(cssRules));
-  okTrue('the headline total is tabular', /\.dashboard-total \{ font-variant-numeric: tabular-nums; \}/.test(cssRules));
+  okTrue('the dashboard hero balance uses the tabular display face',
+    /class: 'display-num dash-hero-balance'/.test(dash)
+    && /\.display-num \{[\s\S]{0,180}font-variant-numeric:\s*tabular-nums/.test(cssRules));
 }
 
 // ── Existing points the fixes sit beside (kept working) ─────────────────────
