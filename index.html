@@ -247,11 +247,6 @@
         h.textContent = title.textContent;
         title.parentNode.replaceChild(h, title);
       }
-      function escapeHtml(s) {
-        return String(s).replace(/[&<>"']/g, function (c) {
-          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
-        });
-      }
     })();
   </script>
 

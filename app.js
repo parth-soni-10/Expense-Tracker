@@ -1816,8 +1816,7 @@ function noteMirrorVerdict(verdict) {
     toast($('span', { style: 'display:inline-flex;align-items:center;gap:var(--space-2);color:color-mix(in srgb, var(--negative) 45%, var(--bg));text-align:left;' },
       iconSpan('alert'), `GitHub mirror: ${now.label} - ${now.notice}`), null, null, 8000);
   } else if (!now.gap && before.gap) {
-    toast($('span', { style: 'display:inline-flex;align-items:center;gap:var(--space-2);' },
-      iconSpan('sparkle'), 'The GitHub copy of your data is up to date again.'));
+    toast('The GitHub copy of your data is up to date again.');
   }
 }
 
@@ -2296,7 +2295,7 @@ async function doPushNow(message) {
       }
       patchSyncSettings({ lastSyncAt: new Date().toISOString(), lastSha: r.sha, lastError: null, lastErrorAt: null });
       if (sessionSyncFailed) {
-        toast($('span', { style: 'display:inline-flex;align-items:center;gap:var(--space-2);' }, iconSpan('sparkle'), 'Cloud sync recovered.'));
+        toast('Cloud sync recovered.');
         sessionSyncFailed = false;
       }
       notifySyncChange();
@@ -4448,7 +4447,7 @@ function autoFillAll(unpaidThursdays) {
 function openTescoFillModal(prefillDate, unpaidThursdays) {
   const data = { amount: '', date: prefillDate };
   const bg = modalBackdrop(() => close);
-  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Set Tesco pay amount', tabindex: '-1', style: 'max-width:360px;' });
+  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Set Tesco Pay amount', tabindex: '-1', style: 'max-width:360px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
   const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); };
@@ -4458,7 +4457,7 @@ function openTescoFillModal(prefillDate, unpaidThursdays) {
   const amtInput = $('input', { type: 'text', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Amount', autocomplete: 'off', onInput: (e) => data.amount = e.target.value });
 
   modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-4);' },
-    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:var(--text-xl);' }, 'Tesco pay amount'),
+    $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:var(--text-xl);' }, 'Tesco Pay amount'),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   modal.appendChild($('div', { style: 'margin-bottom:var(--space-5);' },
@@ -5886,7 +5885,6 @@ const ICONS = {
   'chevron-left': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>',
   'chevron-right': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>',
   'check-circle': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>',
-  sparkle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z"/></svg>',
   activity: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 12 7 12 10 4 14 20 17 12 21 12"/></svg>',
   target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg>',
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><line x1="4" y1="6" x2="4.01" y2="6"/><line x1="4" y1="12" x2="4.01" y2="12"/><line x1="4" y1="18" x2="4.01" y2="18"/></svg>',
@@ -7738,7 +7736,7 @@ function openSettings() {
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
   ));
   modal.appendChild($('div', { style: 'display:flex;flex-direction:column;gap:var(--space-4);' },
-    $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'Base pay is one dated rate list. Each shift uses the rate in force on its date, and a shift is locked two weeks after it is paid so later changes cannot rewrite it. Currency and base pay feed the holiday income figure on Tesco Pay. The voucher limit sets the alert above your paper vouchers.'),
+    $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'Base pay uses dated rates, and a shift locks two weeks after its payday.'),
     field('Currency symbol', curInput),
     field('Base pay per hour', $('div', { style: WRAP_2 }, payInput, suffixEl)),
     $('div', { class: 'muted', style: 'font-size:var(--text-xs);line-height:1.5;' }, 'This is the rate in force now. Leave it blank only if base pay is not set.'),

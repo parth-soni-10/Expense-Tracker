@@ -5,6 +5,10 @@
  *   B. Raw elevation shadows follow the --shadow-* / --tip-shadow tokens.
  *   C. Off-scale type uses the type scale and mobile inputs stay 16 px.
  *   D. History empty-state copy and confirmation copy are left-aligned.
+ *   E. The route container draws no focus ring at 768 and 1280 px.
+ *   F. The dashboard has one filled primary action; tracker rows are secondary.
+ *   G. Insights shows Data health only when it has an issue to report.
+ *   H. Dead CSS, unused imports, sparkle icon and split naming stay gone.
  *
  * Each measurable check fails on the code before its fix.
  */
@@ -230,4 +234,119 @@ test('D. History empty state and confirmation copy are left-aligned at 390px', a
   assert.equal(state.docW <= state.innerW, true, 'the empty state has no horizontal overflow at 390px');
   assert.equal(state.confirmAlign, 'left', 'confirmation copy is left-aligned');
   await context.close();
+});
+
+test('E. the route container draws no focus ring at 768 and 1280px', async () => {
+  for (const width of [768, 1280]) {
+    const { context, page } = await openSeeded(width, '#history');
+    const state = await page.evaluate(() => {
+      const screen = document.getElementById('screen');
+      screen.focus({ focusVisible: true });
+      const cs = getComputedStyle(screen);
+      return {
+        active: document.activeElement === screen,
+        focusVisible: screen.matches(':focus-visible'),
+        outlineStyle: cs.outlineStyle,
+      };
+    });
+    assert.equal(state.active, true, `#screen takes focus at ${width}px`);
+    assert.equal(state.focusVisible, true, `the probe matches :focus-visible at ${width}px`);
+    assert.equal(state.outlineStyle, 'none', `no outline on the route container at ${width}px`);
+    await context.close();
+  }
+});
+
+test('F. the dashboard has one filled primary action; tracker rows are secondary', async () => {
+  const { context, page } = await openSeeded(1280, '#dashboard');
+  const state = await page.evaluate(() => {
+    const main = document.querySelector('main');
+    const visible = el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    const primaries = [...main.querySelectorAll('.btn-primary')].filter(visible)
+      .map(el => el.textContent.trim().replace(/\s+/g, ' '));
+    const tracker = [...main.querySelectorAll('button')]
+      .filter(el => visible(el) && /^(Auto-fill \(\d+\)|Fill|Paid|Add now)$/.test(el.textContent.trim()))
+      .map(el => ({ label: el.textContent.trim(), cls: el.className }));
+    return { primaries, tracker };
+  });
+  assert.deepEqual(state.primaries, ['New entry'], 'only New entry is a filled primary on the dashboard');
+  assert.ok(state.tracker.some(b => b.label.startsWith('Auto-fill')), 'the Auto-fill control renders');
+  assert.ok(state.tracker.some(b => b.label === 'Fill'), 'the per-Thursday Fill control renders');
+  for (const b of state.tracker) {
+    assert.ok(!/\bbtn-primary\b/.test(b.cls), `${b.label} is not a filled primary`);
+  }
+  await context.close();
+});
+
+test('G. Insights shows Data health only when it has an issue to report', async () => {
+  const clean = await openSeeded(1280, '#insights');
+  const cleanState = await clean.page.evaluate(() => ({
+    title: [...document.querySelectorAll('.card-title-sm')]
+      .map(el => el.textContent.trim()).includes('Data health'),
+    copy: document.body.textContent.includes('Your data looks clean'),
+  }));
+  assert.equal(cleanState.title, false, 'the clean Data health card is not rendered');
+  assert.equal(cleanState.copy, false, 'the default-state praise copy is gone');
+  await clean.context.close();
+
+  const messy = JSON.parse(JSON.stringify(fixture));
+  const baseEntry = JSON.parse(JSON.stringify(fixture.entries[0]));
+  messy.entries = [0, 1, 2, 3].map(i => ({
+    ...baseEntry,
+    id: `misc-${i}`,
+    date: `2026-12-0${i + 1}`,
+    type: 'expense',
+    category: 'misc',
+    details: `Misc item ${i}`,
+    amount: 10 + i,
+  }));
+  const issue = await openSeeded(1280, '#insights', messy);
+  const issueState = await issue.page.evaluate(() => {
+    const card = [...document.querySelectorAll('.card')]
+      .find(el => el.querySelector('.card-title-sm')?.textContent.trim() === 'Data health');
+    return { card: !!card, text: card ? card.textContent : '' };
+  });
+  assert.equal(issueState.card, true, 'the Data health card renders when an issue exists');
+  assert.match(issueState.text, /Misc/, 'the issue is listed inside the card');
+  await issue.context.close();
+});
+
+test('H. dead CSS, unused imports, sparkle icon and split naming stay gone', () => {
+  const read = file => readFileSync(join(root, file), 'utf8');
+  const app = read('app.js');
+  const styles = read('styles.css');
+  const insights = read('insights.js');
+  const dashboard = read('screen-dashboard.js');
+  const tesco = read('tesco.js');
+  const add = read('screen-add.js');
+  const html = read('index.html');
+
+  assert.ok(!/\bsparkle\b/.test(app), 'app.js has no sparkle icon or toast');
+  assert.ok(!/\bsparkle\b/.test(insights), 'insights.js has no sparkle icon');
+  assert.ok(!/Your data looks clean/.test(insights), 'the clean-data praise copy is gone');
+  assert.ok(!/\.dashboard-total\b/.test(styles), 'dead .dashboard-total rule is removed');
+  assert.ok(!/\.dash-mini-list\b/.test(styles), 'dead .dash-mini-list rule is removed');
+  assert.ok(/#screen:focus, #screen:focus-visible \{ outline: none; \}/.test(styles), 'the route container focus rule beats the generic ring');
+  assert.ok(!/function escapeHtml/.test(html), 'unused escapeHtml in index.html is removed');
+  assert.ok(!/TESCO_RATE_DEFAULTS/.test(dashboard), 'unused TESCO_RATE_DEFAULTS import is gone from screen-dashboard.js');
+  assert.ok(!/dashboardBudgetCard/.test(dashboard), 'unused dashboardBudgetCard import is gone');
+  assert.ok(!/\bisTiny\b/.test(dashboard), 'unused isTiny import is gone');
+  assert.ok(!/parseNaturalLanguage/.test(add), 'unused parseNaturalLanguage import is gone from screen-add.js');
+  assert.ok(!/\bisNarrow\b/.test(add), 'unused isNarrow import is gone from screen-add.js');
+  assert.ok(!/TESCO_RATE_DEFAULTS/.test(tesco), 'unused TESCO_RATE_DEFAULTS import is gone from tesco.js');
+  assert.ok(app.includes('Base pay uses dated rates, and a shift locks two weeks after its payday.'), 'Settings intro is the short copy');
+  assert.ok(!app.includes('Currency and base pay feed the holiday income figure'), 'the long Settings intro is removed');
+  assert.ok(app.includes("'Tesco Pay amount'"), 'the Tesco Pay amount heading uses one name');
+  assert.ok(!app.includes("'Tesco pay amount'"), 'the old Tesco pay amount heading is gone');
+  assert.ok(dashboard.includes("$('span', { class: 'card-title' }, 'Tesco Pay')"), 'the dashboard tracker card is titled Tesco Pay');
+  assert.ok(!dashboard.includes("$('span', { class: 'card-title' }, 'Tesco pay')"), 'the old Tesco pay card title is gone');
+  assert.ok(tesco.includes("const saveBtn = $('button', { type: 'button', class: 'btn btn-ghost'"), 'Save repeat is a secondary button');
+  for (const line of dashboard.split('\n')) {
+    if (!/btn-primary/.test(line)) continue;
+    assert.ok(!/Auto-fill|'Fill'|'Add now'|'Paid'/.test(line), `no tracker action is a filled primary: ${line.trim().slice(0, 80)}`);
+  }
+  const csp = /^\s+Content-Security-Policy:\s*(.+)$/m.exec(headersSrc)?.[1] || '';
+  assert.equal((csp.match(/'sha256-/g) || []).length, 6, 'the CSP still pins six inline script hashes');
 });

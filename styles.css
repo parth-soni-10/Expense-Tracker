@@ -266,8 +266,10 @@ button, a, [role='button'], select, input[type='checkbox'], input[type='radio'],
 body:has(#screen) .skip-link { display: block; }
 .skip-link:focus-visible { transform: translateY(0); outline: 2px solid var(--ink); outline-offset: 2px; }
 /* The programmatic focus target for that skip link. Not tab-reachable, so a
-   ring on it would only ever be noise - every operable control keeps one. */
-.screen:focus { outline: none; }
+   ring on it would only ever be noise - every operable control keeps one.
+   The :focus-visible case needs the id so it beats the generic
+   [tabindex]:focus-visible ring further down. */
+#screen:focus, #screen:focus-visible { outline: none; }
 .btn, .pill, .nav-link, .bottom-tab, .menu-row, .menu-back, .menu-close, .cal-day, .history-action-btn,
 .footer-action, .menu-trigger, .heat-cell, .history-row, .btn-link {
   -webkit-user-select: none; user-select: none;
@@ -306,10 +308,6 @@ button { font-family: inherit; cursor: pointer; }
   font-style: normal;
   letter-spacing: -0.01em;
 }
-/* The hero total counts when it changes (see paintFigure). Tabular figures stop
-   the number's own width shifting as the digits roll, which is what makes a
-   counting figure read as one figure moving rather than text being retyped. */
-.dashboard-total { font-variant-numeric: tabular-nums; }
 
 /* Metrics - IBM Plex Mono 18/24 medium, -0.1px tracking (the ledger face) */
 .display-num {
@@ -3698,8 +3696,7 @@ p, li, .muted { text-wrap: pretty; }
 .budget-card { padding: var(--space-6); }
 @media (max-width: 639px) { .budget-card { padding: var(--space-5) 18px; margin-bottom: var(--space-6); } }
 
-.rec-row:last-child,
-.dash-mini-list > :last-child { border-bottom: none; }
+.rec-row:last-child { border-bottom: none; }
 
 /* Plain word separator in the range row. */
 .range-sep { font-size: var(--text-xs); color: var(--muted); }

@@ -39,7 +39,7 @@ import { monthIndex } from './months.js';
 // the screen) be fetched on first visit instead of on
 // boot.
 import {
-  TESCO_RATE_DEFAULTS, PAY_LAG_DAYS, tescoRatesFor, basePayOn, isPayLocked, PAY_LOCK_DAYS,
+  PAY_LAG_DAYS, tescoRatesFor, basePayOn, isPayLocked, PAY_LOCK_DAYS,
   r2, pad2, isoLocal, todayIso, isoPlusDays as isoAddDays, parseHM, fmtHM, isoToUtcMidnight, dateOk, MAX_SHIFT_HOURS,
   isOvernight, statedHours, statedRate, shiftPay, simulateTax,
   weekStartOf, payDateOf, weekNumberOf, payslipWeekNumberOf,
@@ -1837,7 +1837,7 @@ export function screenTesco(ctx) {
     }
     paint();
 
-    const saveBtn = $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
+    const saveBtn = $('button', { type: 'button', class: 'btn btn-ghost', onClick: () => {
       const at = new Date().toISOString();
       const result = applyRepeatRule({
         id: `rr_${uid()}`, weekdays: [...draft.weekdays], start: draft.start, end: draft.end,
