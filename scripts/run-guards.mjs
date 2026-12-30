@@ -37,6 +37,7 @@ const GUARDS = [
   'check-csp-hashes.mjs',      // every inline boot script is hashed in the CSP
   'check-freshness.mjs',       // a deploy always reaches the device
   'check-pages-routing.mjs',   // static assets skip the Worker, API routes never do
+  'check-noindex.mjs',         // search indexing stays deliberate: noindex shell, no sitemap
   'check-icon-refs.mjs',       // every icon name app.js looks up exists
   'check-boot-payload.mjs',    // the boot path stays the shell and the arithmetic
   'check-css-payload.mjs',     // CSS + font bytes stay pinned and no stylesheet blocks the first paint
