@@ -50,7 +50,7 @@
 import { createServer } from 'node:http';
 import { pbkdf2Sync, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -460,7 +460,68 @@ try {
       pace.text <= pace.innerR + 0.05 && pace.smallFont >= 12 && pace.pctFont >= 16, JSON.stringify(pace));
   }
 
-  /* 11. Balances first paint at a 390px phone: the screen's own content must
+  /* 11. Toast bottom placement on phone (390x844) and desktop (1280x900): the
+     stack sits at the bottom, clears the phone bottom tab bar, stays inside the
+     content column on desktop, stacks two toasts without overlap, keeps Undo
+     reachable, and saves a screenshot of each rendered state. */
+  mkdirSync(join(root, 'ui-check-shots'), { recursive: true });
+  for (const [width, height, phone] of [[390, 844, true], [1280, 900, false]]) {
+    const toastContext = await browser.newContext({
+      viewport: { width, height },
+      ...(phone ? { isMobile: true, hasTouch: true } : {}),
+    });
+    const toastPage = await toastContext.newPage();
+    const toastErrors = [];
+    toastPage.on('pageerror', error => toastErrors.push(error.message));
+    await toastPage.goto(`${base}/404.html`, { waitUntil: 'load' });
+    await toastPage.evaluate(async raw => {
+      const { saveState, validateState } = await import('/storage.js');
+      saveState(validateState(JSON.parse(raw)));
+    }, JSON.stringify(fixture));
+    await toastPage.goto(`${base}/#dashboard`, { waitUntil: 'load' });
+    await toastPage.waitForFunction(() => !!window.__cents && !document.getElementById('splash'), null, { timeout: 25000 });
+    await toastPage.waitForTimeout(350);
+    await toastPage.evaluate(() => {
+      document.querySelector('.toast-host')?.remove();
+      window.__cents.toast('Gift card loaded - transfer created from your description.', () => {}, 'Undo');
+      window.__cents.toast('Second notice while the first is still up.', () => {}, 'Undo');
+    });
+    await toastPage.waitForFunction(() => document.querySelectorAll('.toast').length === 2, null, { timeout: 5000 });
+    await toastPage.waitForTimeout(150);
+    const box = await toastPage.evaluate(() => {
+      const rect = el => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height };
+      };
+      return {
+        innerWidth, innerHeight,
+        host: rect(document.querySelector('.toast-host')),
+        toasts: [...document.querySelectorAll('.toast')].map(rect),
+        undo: rect(document.querySelector('.toast-undo')),
+        tabbar: rect(document.querySelector('.bottom-tab-bar')),
+      };
+    });
+    const [first, second] = box.toasts;
+    const bottomOk = box.host.top > box.innerHeight / 2 && box.host.bottom <= box.innerHeight + 0.5
+      && (phone
+        ? box.tabbar.width > 0 && box.host.bottom <= box.tabbar.top
+        : Math.abs((box.host.left + box.host.width / 2) - (box.innerWidth / 2 + 130)) <= 1);
+    check(`toast stack is at the bottom, clear of the ${phone ? 'phone tab bar' : 'desktop sidebar'} at ${width}px`,
+      bottomOk, JSON.stringify(box));
+    check(`two toasts stack without overlap at ${width}px`,
+      box.toasts.length === 2 && second.top >= first.bottom && first.top >= 0
+      && second.bottom <= box.host.bottom + 0.5, JSON.stringify(box.toasts));
+    check(`Undo stays inside the toast and the viewport at ${width}px`,
+      !!box.undo && box.undo.width > 0 && box.undo.height > 0
+      && box.undo.top >= first.top && box.undo.bottom <= first.bottom + 0.5
+      && box.undo.left >= 0 && box.undo.right <= box.innerWidth, JSON.stringify(box.undo));
+    await toastPage.screenshot({ path: join(root, 'ui-check-shots', `toast-${width}.png`) });
+    equal(`no page error while showing the toast stack at ${width}px`, toastErrors.length, 0);
+    await toastContext.close();
+  }
+
+  /* 12. Balances first paint at a 390px phone: the screen's own content must
      not shift after paint. Measured before the fix: CLS 0.04227, of which
      0.03280 was the Gift cards card moving down 108px because `.balance-
      editor-row` used `content-visibility: auto` with a 54px intrinsic size
