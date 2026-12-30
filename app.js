@@ -16,9 +16,6 @@ import { syncPull, syncPush, syncTestConnection, syncStatus, syncCheckMirror, mi
 import { mergeStates } from './sync-merge.js';
 // The #balances and #add screens live in their own modules (split out of the
 // god screens in app.js).
-import { screenBalances } from './screen-balances.js';
-import { screenAdd } from './screen-add.js';
-import { screenHistory } from './screen-history.js';
 import { screenDashboard, dashboardSidebar, relDash } from './screen-dashboard.js';
 // The Tesco Pay ENGINE only: what the dashboard's Tesco line needs. The screen,
 // the roster reader, the photo pipeline and the workbook importer live in
@@ -587,6 +584,10 @@ function completeUnlock() {
   pinFailures.length = 0;   // a correct PIN is the end of a guessing run
   closePinOverlay();
   render();
+  // The component scripts (custom elements used by the screens) wait for this
+  // signal: nothing on the lock screen or the first-run setup sheet needs
+  // them, so they are fetched only once the app is usable.
+  try { window.__centsAppReady = true; window.dispatchEvent(new Event('cents:ready')); } catch (e) {}
   warmModalVendorsSoon();
   startInitSync();
   offerPersistedUndo();
@@ -873,6 +874,7 @@ function showOnboarding() {
     overlay.remove();
     pinOverlay = null;
     render();
+    try { window.__centsAppReady = true; window.dispatchEvent(new Event('cents:ready')); } catch (e) {}
     const focusScreen = () => {
       const screen = document.getElementById('screen');
       if (screen) screen.focus({ preventScroll: true });
@@ -1470,6 +1472,48 @@ function tescoLoadingCard() {
   // h2: while this skeleton is up, the route's hidden h1 is the page heading.
   return loadingSkeleton('Tesco Pay', { heading: 'h2' });
 }
+
+// ---------- the Add, History and Balances screens are fetched on first visit ----------
+// None of them is needed for the first screen (Dashboard, the PIN lock or the
+// onboarding sheet), so they are imported on the first visit to their tab  the
+// same shape as tescoScreen() and insightsScreen(). The module's own render()
+// replaces the skeleton when it lands; a warm-up from pointing at or tabbing to
+// a nav link starts the fetch before the click.
+const SCREEN_MODULES = {
+  add: { title: 'New entry', load: () => import('./screen-add.js') },
+  history: { title: 'History', load: () => import('./screen-history.js') },
+  balances: { title: 'Balances', load: () => import('./screen-balances.js') },
+};
+const _screenModules = {};
+const _screenPromises = {};
+function screenModule(name) {
+  if (_screenModules[name]) return _screenModules[name];
+  if (!_screenPromises[name]) {
+    const def = SCREEN_MODULES[name];
+    _screenPromises[name] = def.load()
+      .then(mod => {
+        _screenModules[name] = mod;
+        // Only rebuild a screen the reader is actually on; a warm-up from the
+        // nav runs on every screen and must not throw focus away.
+        if (currentRoute() === name) render();
+        return mod;
+      })
+      .catch(err => {
+        _screenPromises[name] = null;
+        console.warn(`cents: the ${def.title} screen could not be loaded`, err);
+        toast(`The ${def.title} screen could not be loaded. Check your connection, then tap ${def.title} again.`);
+      });
+  }
+  return null;
+}
+function warmLazyScreen(ev) {
+  const el = ev.target && ev.target.closest ? ev.target.closest('a[href="#add"], a[href="#history"], a[href="#balances"]') : null;
+  if (!el) return;
+  const name = el.getAttribute('href').slice(2);
+  if (SCREEN_MODULES[name]) screenModule(name);
+}
+document.addEventListener('pointerover', warmLazyScreen);
+document.addEventListener('focusin', warmLazyScreen);
 
 // ---------- restoring a backup ----------
 // Export has always existed; reading a file back did not, which made "Export
@@ -9716,9 +9760,21 @@ function _render() {
   document.getElementById('history-print-root')?.remove();
   let view;
   switch (route) {
-    case 'add':      view = screenAdd(); break;
-    case 'history':  view = screenHistory(); break;
-    case 'balances': view = screenBalances(); break;
+    case 'add': {
+      const mod = screenModule('add');
+      view = mod ? mod.screenAdd() : loadingSkeleton('New entry');
+      break;
+    }
+    case 'history': {
+      const mod = screenModule('history');
+      view = mod ? mod.screenHistory() : loadingSkeleton('History');
+      break;
+    }
+    case 'balances': {
+      const mod = screenModule('balances');
+      view = mod ? mod.screenBalances() : loadingSkeleton('Balances');
+      break;
+    }
     case 'tesco': {
       const tesco = tescoScreen();
       if (tesco) {
@@ -9917,9 +9973,10 @@ window.addEventListener('DOMContentLoaded', () => {
   // start must never leave that panel over the working app.
   if (typeof window.__centsClearBootFail === 'function') window.__centsClearBootFail();
   window.__centsBooted = true;
-  // The component scripts are fetched from this moment, not before app.js: see
-  // index.html. The event is the signal; the flag above covers a listener that
-  // attaches after it.
+  // Booted means the shell is in control, not that the screens are usable:
+  // the component scripts still wait for cents:ready (after unlock or after
+  // the first-run setup sheet closes), so the lock and onboarding screens do
+  // not fetch them. See index.html.
   try { window.dispatchEvent(new Event('cents:booted')); } catch (e) {}
   // Focus follows every modal, from the moment the first one opens (see
   // syncModalFocusTrap)  installed at boot rather than by each modal, so a modal
@@ -10032,8 +10089,17 @@ window.addEventListener('DOMContentLoaded', () => {
       target.scrollIntoView({ block: 'start' });
     });
   }
+  // Boot renders once, and only when there is something to render: the PIN
+  // lock waits for completeUnlock() to call render(), and first-run setup
+  // mounts before any dashboard exists. Building the dashboard behind either
+  // overlay blocked their first paint for ~400 ms of work the user could not
+  // see yet (measured on a 4x-throttled phone profile). The ready path renders
+  // inside completeUnlock(); setup renders the full dashboard in finish().
   showEntry();
-  render();
+  if (document.querySelector('.onboarding-bg')) {
+    const bootMount = document.getElementById('app');
+    if (bootMount && !bootMount.children.length) bootMount.appendChild(renderHeader());
+  }
   // Anything the storage layer could not do (an unreadable document) is
   // reported once the UI is up; raiseNotice defers it behind any overlay.
   const storageNotice = takeStorageNotice();

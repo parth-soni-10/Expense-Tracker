@@ -24,6 +24,7 @@
  * Also a step in scripts/run-guards.mjs.
  */
 import { readFileSync, existsSync, statSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
@@ -48,15 +49,15 @@ const BOOT_MODULES = [
   '/icons.js',
   '/ui-styles.js',
   '/tesco-pay.js',
-  '/screen-balances.js',
-  '/screen-add.js',
-  '/screen-history.js',
   '/screen-dashboard.js',
   '/dashboard-data.js',
   '/motion.js',
 ];
 // Modules that must NOT be in the boot closure: the ones the lazy paths own.
-const DEFERRED_MODULES = ['/tesco.js', '/insights.js'];
+// Add, History and Balances are route screens the first paint does not need
+// (the first screen is Dashboard, the lock or the onboarding sheet), so they
+// moved behind import() like Tesco and Insights.
+const DEFERRED_MODULES = ['/tesco.js', '/insights.js', '/screen-add.js', '/screen-history.js', '/screen-balances.js'];
 
 // Decoded JS parsed before the first paint. The per-file arithmetic that used to
 // be written out here is what this guard prints on every run, so the figure to
@@ -97,7 +98,19 @@ const DEFERRED_MODULES = ['/tesco.js', '/insights.js'];
 // measured), with no new module and the same deferred set. The shared-shape
 // pass added tesco-shape.js (Tesco bounds shared by storage, the pay engine
 // and the cloud endpoint): 18 boot modules, 908 KB measured, ceiling unchanged.
-const BOOT_JS_BUDGET = 912 * 1024;
+// Moved down to 856 KB for the mobile first-load pass: Add, History and
+// Balances moved off the boot path (screen-add.js 14 KB, screen-history.js
+// 52 KB, screen-balances.js 5 KB), so the static closure measured 843.3 KB
+// (863,544 bytes) with no new module and the same deferred set. The budget
+// keeps ~12 KB of room for a shell-sized change and still fails on one eager
+// screen.
+const BOOT_JS_BUDGET = 856 * 1024;
+// The figure that actually crosses the network is gzip: the 18 boot modules
+// measure 262,726 bytes (256.6 KiB) at gzip level 9. This budget keeps ~15 KB
+// of room and fails if the boot closure starts carrying real weight even when
+// it stays under the raw ceiling. It is a deterministic local gzip sum, not a
+// field measurement or a CDN-specific Brotli size.
+const BOOT_GZIP_BUDGET = 272 * 1024;
 
 /** Every static dependency of a module's own text: `import … from 'x'`,
  *  `import 'x'` and `export … from 'x'` (a re-export loads the module just as
@@ -196,8 +209,12 @@ for (const mod of DEFERRED_MODULES) {
 // ---- the byte ceiling
 const bootBytes = [...boot.values()].reduce((a, b) => a + b, 0);
 const deferredBytes = [...deferred.values()].reduce((a, b) => a + b, 0);
+const bootGzipBytes = [...boot.keys()].reduce((sum, p) => sum + gzipSync(readFileSync(join(root, p.replace(/^\//, ''))), { level: 9 }).length, 0);
 if (bootBytes > BOOT_JS_BUDGET) {
   fail(`the boot path is ${Math.round(bootBytes / 1024)} KB, over the ${Math.round(BOOT_JS_BUDGET / 1024)} KB budget`);
+}
+if (bootGzipBytes > BOOT_GZIP_BUDGET) {
+  fail(`the gzipped boot path is ${(bootGzipBytes / 1024).toFixed(1)} KB, over the ${Math.round(BOOT_GZIP_BUDGET / 1024)} KB budget`);
 }
 
 // ---- a lazy path must resolve: a 404 here is a screen that never loads
@@ -214,6 +231,11 @@ if (![...dynamicSpecs].some(s => s.endsWith('./tesco.js'))) {
 // chart drawing parsed on every boot for a tab most sessions never open.
 if (![...dynamicSpecs].some(s => s.endsWith('./insights.js'))) {
   fail("nothing imports './insights.js' dynamically; the screen would never load");
+}
+for (const lazyScreen of ['./screen-add.js', './screen-history.js', './screen-balances.js']) {
+  if (![...dynamicSpecs].some(s => s.endsWith(lazyScreen))) {
+    fail(`nothing imports '${lazyScreen}' dynamically; that route screen would sit on the boot path again or never load`);
+  }
 }
 if (!boot.has('/tesco-pay.js')) fail('/tesco-pay.js is not on the boot path; the dashboard figure would lose its engine');
 
@@ -236,4 +258,5 @@ if (fails.length) {
 }
 
 console.log(`check-boot-payload: OK - ${bootList.length} boot module(s), ${Math.round(bootBytes / 1024)} KB parsed before first paint`
-  + ` (budget ${Math.round(BOOT_JS_BUDGET / 1024)} KB); ${deferred.size} deferred module(s), ${Math.round(deferredBytes / 1024)} KB reached only through import()`);
+  + ` (budget ${Math.round(BOOT_JS_BUDGET / 1024)} KB), ${(bootGzipBytes / 1024).toFixed(1)} KB gzipped (budget ${Math.round(BOOT_GZIP_BUDGET / 1024)} KB);`
+  + ` ${deferred.size} deferred module(s), ${Math.round(deferredBytes / 1024)} KB reached only through import()`);
