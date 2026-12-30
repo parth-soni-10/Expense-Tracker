@@ -3153,6 +3153,13 @@ p, li, .muted { text-wrap: pretty; }
   }
 }
 
+/* First-run setup is the first screen on a fresh install: open it without the
+   modal entrance animation. The card was invisible at its first frame and
+   became visible only partway through the 0.2 s modalIn, which held the phone
+   LCP on the setup paragraph until the animation ran. */
+.onboarding-bg,
+.onboarding-bg .modal { animation: none; }
+
 /* Anti-slop rule 15: the boot splash holds a static finished mark; no draw-on,
    glow or handoff transition plays before the reader acts. The inline splash
    rules in index.html stay intact so its CSP hash does not change. */

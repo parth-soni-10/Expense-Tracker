@@ -501,12 +501,14 @@
           document.body.appendChild(s);
         }
       }
-      // app.js dispatches this at the top of its DOMContentLoaded handler, right
-      // after window.__centsBooted - the same moment the splash is allowed to
-      // step aside. The flag is checked too, for a restore where it is already
-      // true before this listener is attached.
-      if (window.__centsBooted) load();
-      else window.addEventListener('cents:booted', load, { once: true });
+      // app.js dispatches `cents:ready` once the app is usable: after the
+      // first render on an unlocked dashboard, or when the lock screen or
+      // first-run setup sheet is finished. The lock screen and onboarding need
+      // none of these custom elements, so a first visit does not fetch or
+      // parse 17 extra scripts before its first screen paints. A returning
+      // unlock is still covered by the flag check below.
+      if (window.__centsAppReady) load();
+      else window.addEventListener('cents:ready', load, { once: true });
     })();
   </script>
   <script type="module" src="app.js"></script>

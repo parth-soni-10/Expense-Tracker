@@ -208,6 +208,11 @@ const appSrc = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
     /let componentsLoadedRendered = false;/.test(appSrc)
     && /function renderAfterComponents\(\) \{[\s\S]{0,300}?if \(componentsLoadedRendered\) return;[\s\S]{0,300}?render\(\);/.test(appSrc)
     && /window\.addEventListener\('cents:components', renderAfterComponents, \{ once: true \}\);/.test(appSrc));
+  okTrue('the component loader waits until the app is usable, not app.js load',
+    /addEventListener\('cents:ready', load, \{ once: true \}\)/.test(indexSrc)
+    && !/addEventListener\('cents:booted', load/.test(indexSrc));
+  okTrue('app.js signals cents:ready after unlock and after onboarding finishes',
+    (appSrc.match(/__centsAppReady = true; window\.dispatchEvent\(new Event\('cents:ready'\)\)/g) || []).length >= 2);
 }
 
 // ============================================================
