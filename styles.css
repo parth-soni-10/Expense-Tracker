@@ -2569,16 +2569,29 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
    ============================================================ */
 
 /* ── SweetAlert2 ── */
-/* Above the fixed bottom navigation and the menu backdrop. On a phone the confirm
-   sheet sits at the bottom of the screen too, and the vendored build leaves its
-   container statically positioned, where a z-index does nothing: measured on a
-   387x939 viewport, the nav swallowed the tap on the confirm button, so a confirm
-   opened from the bottom nav could not be answered. `relative` keeps the sheet's
-   own layout and only lifts it in the paint order. */
-.swal2-container { position: relative; z-index: 70; }
+/* The vendored SweetAlert2 build ships without its stylesheet, so the app owns
+   the whole overlay: a fixed full-screen scrim above the bottom navigation and
+   the menu backdrop (z-index 70), with the confirm card centred in the viewport
+   like every .modal-bg. A relatively positioned container put the dialog at the
+   end of the document - below the fold on any populated screen - so the first
+   confirm after unlock was not visible or tappable. */
+.swal2-container {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+  background: color-mix(in srgb, var(--ink) 50%, transparent);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .swal-popup {
   /* Solid: a translucent confirm re-samples its backdrop on every button
      hover/repaint. Near-opaque reads identically. */
+  width: 100%;
+  max-width: 420px;
+  margin: 0;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
