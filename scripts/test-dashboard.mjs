@@ -12,7 +12,7 @@
  */
 import { readFileSync } from 'node:fs';
 import {
-  CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowTotals, hasCashFlow, cashFlowMax, paceState, segmentStep, allTimeRange,
+  CASH_FLOW_PERIODS, DEFAULT_CASH_FLOW_PERIOD, cashFlowAverages, cashFlowBuckets, cashFlowChange, cashFlowPreviousBuckets, cashFlowScrubIndex, cashFlowTotals, hasCashFlow, cashFlowMax, paceState, segmentStep, allTimeRange,
 } from '../dashboard-data.js';
 
 let pass = 0;
@@ -31,10 +31,11 @@ const entry = (date, type, amount, extra = {}) => ({ date, type, amount, ...extr
 // 1. Period switches and their real buckets
 // ============================================================
 {
-  ok('the switch offers 6 weeks, 6 months and 12 months',
-    CASH_FLOW_PERIODS.map((p) => p.id), ['6w', '6m', '12m']);
-  ok('each option has a readable label',
-    CASH_FLOW_PERIODS.every((p) => typeof p.label === 'string' && p.label.length > 0), true);
+  ok('the switch offers 30 days, 6 weeks, 6 months and 12 months',
+    CASH_FLOW_PERIODS.map((p) => p.id), ['30d', '6w', '6m', '12m']);
+  ok('each option has a readable label and a unit',
+    CASH_FLOW_PERIODS.every((p) => typeof p.label === 'string' && p.label.length > 0 && ['day', 'week', 'month'].includes(p.unit)), true);
+  ok('the daily view is the default', DEFAULT_CASH_FLOW_PERIOD, '30d');
 }
 
 const sample = [
@@ -76,6 +77,31 @@ const sample = [
   ok('a spending-only week reports zero income', buckets.find((b) => b.key === 'w:2026-11-30').income, 0);
   ok('the week containing 10 Dec carries its income', buckets.find((b) => b.key === 'w:2026-12-07').income, 100);
   ok('the 6-week totals match the same ledger', cashFlowTotals(buckets), { income: 100, spending: 14.75, net: 85.25 });
+}
+
+{
+  const days = cashFlowBuckets(sample, '30d', '2026-12-20');
+  ok('30 days is one bucket per day ending today', [days.length, days[0].start, days[29].start, days[29].end], [30, '2026-11-21', '2026-12-20', '2026-12-20']);
+  ok('a daily bucket carries its own label and date', [days.find((b) => b.key === 'd:2026-12-10').label, days.find((b) => b.key === 'd:2026-12-10').income], ['10 Dec', 100]);
+  ok('30 days totals match the same ledger', cashFlowTotals(days), { income: 100, spending: 14.75, net: 85.25 });
+  const prevDays = cashFlowPreviousBuckets(sample, '30d', '2026-12-20');
+  ok('the previous 30 days ends the day before the window starts', [prevDays.length, prevDays[0].start, prevDays[29].end], [30, '2026-10-22', '2026-11-20']);
+  ok('the previous 30 days leaves current rows out', cashFlowTotals(prevDays), { income: 0, spending: 0, net: 0 });
+  const prevMonths = cashFlowPreviousBuckets(sample, '6m', '2026-12-20');
+  ok('the previous 6 months is the six months before the current six', prevMonths.map((b) => b.label), ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']);
+  ok('the previous 6 months keeps June spending in its own bucket', [prevMonths.length, prevMonths[5].spending, cashFlowTotals(prevMonths).income], [6, 99, 0]);
+  const prevWeeks = cashFlowPreviousBuckets(sample, '6w', '2026-12-20');
+  ok('the previous 6 weeks is six 7-day windows before the current six', [prevWeeks.length, prevWeeks[0].start, prevWeeks[5].end], [6, '2026-09-28', '2026-11-08']);
+  ok('previous buckets are aligned one-to-one with current buckets',
+    ['30d', '6w', '6m', '12m'].every((id) => cashFlowPreviousBuckets([], id, '2026-12-20').length === cashFlowBuckets([], id, '2026-12-20').length), true);
+}
+
+{
+  ok('a change reports the real delta and percentage', cashFlowChange(120, 100), { current: 120, previous: 100, delta: 20, pct: 20 });
+  ok('a fall is a negative delta and percentage', cashFlowChange(50, 100), { current: 50, previous: 100, delta: -50, pct: -50 });
+  ok('a previous zero gives a delta and no fake percentage', cashFlowChange(10, 0), { current: 10, previous: 0, delta: 10, pct: null });
+  ok('a change rounds to cents', cashFlowChange(10.555, 2.1), { current: 10.56, previous: 2.1, delta: 8.46, pct: 402.9 });
+  ok('the scrubber clamps to a real bucket index', [cashFlowScrubIndex(-5, 6), cashFlowScrubIndex(99, 6), cashFlowScrubIndex('3.6', 6), cashFlowScrubIndex('x', 6), cashFlowScrubIndex(2, 0)], [0, 5, 4, 0, -1]);
 }
 
 {
@@ -149,7 +175,7 @@ const sample = [
     && /role: 'radiogroup', 'aria-label': 'Cash flow period'/.test(screen)
     && /role: 'radio'/.test(screen)
     && /'aria-checked': p\.id === period \? 'true' : 'false'/.test(screen)
-    && !/aria-pressed/.test(screen));
+    && !/dash-period-btn/.test(screen));
   okTrue('the rate ring and category bars sit in one pace card',
     /paceState\(\{ spent: expenseSum, budget, day: now\.getDate\(\), totalDays \}\)/.test(screen)
     && /class: 'card dash-pace-card'/.test(screen)
@@ -227,20 +253,52 @@ const sample = [
   okTrue('section headings have their own spacing and type, not a card eyebrow',
     /\.dash-section\s*\{[^}]*display:\s*flex;[^}]*gap:\s*var\(--space-3\)/.test(css)
     && /\.dash-section-title\s*\{[^}]*font-size:\s*(?:16px|var\(--text-base\))/.test(css));
-  okTrue('the cash flow chart draws two smooth real curves and dashed average lines with a period legend',
+  okTrue('the cash flow chart draws this period against the previous one in one accent colour',
     /cashFlowAverages\(buckets\)/.test(screen)
-    && /smoothPath\(incPts, padT, padT \+ plotH\)/.test(screen)
-    && /smoothPath\(spdPts, padT, padT \+ plotH\)/.test(screen)
+    && /cashFlowPreviousBuckets\(state\.entries, period, today\(\), opts\)/.test(screen)
+    && /cashFlowChange\(b\[series\], p\[series\]\)/.test(screen)
+    && /const currentPath = smoothPath\(curPts, padT, padT \+ plotH\)/.test(screen)
+    && /const prevPath = smoothPath\(prevPts, padT, padT \+ plotH\)/.test(screen)
+    && /class: 'cf-prev-line', d: prevPath/.test(screen)
+    && /pathLength: '1'/.test(screen)
     && /class: `cf-avg-line \$\{cls\}`/.test(screen)
     && /Dashed = average per \$\{unit\}/.test(screen)
-    && /\.cf-avg-line\s*\{[^}]*stroke-dasharray:\s*5 5/.test(css)
-    && /\.cf-line\.is-income\s*\{[^}]*stroke: var\(--positive\)/.test(css)
-    && /\.cf-line\.is-spending\s*\{[^}]*stroke: var\(--dash-warm\)/.test(css)
+    && /\.cf-avg-line\s*\{[^}]*stroke: var\(--accent\)[^}]*stroke-dasharray:\s*5 5/.test(css)
+    && /\.cf-line\s*\{[^}]*stroke: var\(--accent\)/.test(css)
+    && /\.cf-line\.is-income, \.cf-line\.is-spending\s*\{[^}]*stroke: var\(--accent\)/.test(css)
+    && /\.cf-prev-line\s*\{[^}]*stroke: var\(--muted\)/.test(css)
     && /class: 'cf-hit', tabindex: i === 0 \? '0' : '-1', role: 'img'/.test(screen)
     && /const markHitTab = \(idx\) => \{/.test(screen)
     && /hit\.addEventListener\('focus', \(\) => \{ markHitTab\(i\); showTip\(i, hit\); \}\)/.test(screen)
-    && screen.includes("'aria-label': `${b.label}: income ${fmt(b.income)}, spending ${fmt(b.spending)}`")
+    && screen.includes("income ${fmt(b.income)}, spending ${fmt(b.spending)}")
     && !/\$\('title', null, `\$\{b\.label\}: \$\{tone\}/.test(screen));
+  okTrue('the cash flow line draws in on first paint and respects reduced motion',
+    /let animateNext = true;/.test(screen)
+    && /const shouldDraw = animateNext && !reduceMotion\(\);/.test(screen)
+    && /\.cf-line\.is-draw\s*\{[^}]*stroke-dasharray:\s*1;[^}]*animation: cfDraw/.test(css)
+    && /@keyframes cfDraw \{ from \{ stroke-dashoffset: 1; \} to \{ stroke-dashoffset: 0; \} \}/.test(css)
+    && /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.cf-line\.is-draw \{ animation: none !important; stroke-dasharray: none; stroke-dashoffset: 0; \}/.test(css));
+  okTrue('small toggle chips switch the plotted series',
+    /\{ id: 'income', label: 'Income' \},\s*\{ id: 'spending', label: 'Spending' \},/.test(screen)
+    && /'data-cashflow-series': s\.id/.test(screen)
+    && /'aria-pressed': s\.id === series \? 'true' : 'false'/.test(screen)
+    && /function selectSeries\(next\)/.test(screen)
+    && /class: `dash-cf-legend-item cf-chip is-\$\{s\.id\}`/.test(screen)
+    && /\.cf-chip\.is-active\s*\{[^}]*border-color: var\(--accent\)/.test(css));
+  okTrue('a day scrubber walks the buckets with a real date and amount readout',
+    /type: 'range', class: 'cf-scrub'/.test(screen)
+    && /cashFlowScrubIndex\(ev\.target\.value, buckets\.length\)/.test(screen)
+    && /const readout = \$\('div', \{ class: 'cf-scrub-readout', 'aria-live': 'polite' \}\)/.test(screen)
+    && /return `\$\{rangeText\(b\)\}: \$\{activeLabel\} \$\{fmt\(change\.current\)\} vs \$\{fmt\(change\.previous\)\} previous/.test(screen)
+    && /onInput: \(ev\) => \{/.test(screen)
+    && /showTip\(idx, hits\[idx\]\)/.test(screen)
+    && /\.cf-scrub\s*\{[^}]*min-height: var\(--tap-min\)/.test(css));
+  okTrue('the income mini bar chart adds a real comparison line',
+    /class: `dash-mini-bars \$\{cls\}`/.test(screen)
+    && /class: 'dash-mini-avg'/.test(screen)
+    && /Average \$\{fmt\(avg\)\} per month\./.test(screen)
+    && /\.dash-mini-avg\s*\{[^}]*stroke-dasharray:\s*3 3/.test(css)
+    && /\.dash-mini-bar\.is-now\s*\{[^}]*fill: var\(--accent\)/.test(css));
   okTrue('the cash flow chart switches to a narrow viewBox and compact axis money on phones',
     /const narrowChart = isNarrow\(\);/.test(screen)
     && /const W = narrowChart \? 340 : 720, H = narrowChart \? 214 : 230;/.test(screen)
@@ -345,11 +403,14 @@ const sample = [
     && /\.dash-segmented-item \{[^}]*color: var\(--ink-secondary\)/.test(css)
     && /\.dash-segmented-item\[aria-checked="true"\] \{ color: var\(--on-accent\)/.test(css)
     && /\.dash-segmented\.is-settled \.dash-segmented-thumb \{[^}]*transition: transform/.test(css));
-  okTrue('the old aria-pressed period buttons are gone from the dashboard skin',
-    !/dash-period-btn/.test(screen) && !/\.dash-period-btn/.test(css) && !/\.dash-periods\b/.test(css));
+  okTrue('the old period buttons are gone; the period stays a radio group and the chips carry aria-pressed',
+    !/dash-period-btn/.test(screen) && !/\.dash-period-btn/.test(css) && !/\.dash-periods\b/.test(css)
+    && /role: 'radiogroup', 'aria-label': 'Cash flow period'/.test(screen)
+    && /'aria-pressed': s\.id === series \? 'true' : 'false'/.test(screen));
 
   okTrue('the cash flow chart shows a real-value tooltip on hover and focus, with no native title tooltips',
     /class: 'cf-tip', role: 'tooltip', 'aria-hidden': 'true'/.test(screen)
+    && /svg\.addEventListener\('pointermove', \(ev\) => \{ const i = pick\(ev\.clientX\); if \(i >= 0\) showTip\(i, hits\[i\]\); \}\)/.test(screen)
     && /hit\.addEventListener\('pointerenter', \(\) => showTip\(i, hit\)\)/.test(screen)
     && /hit\.addEventListener\('blur', \(\) => hideTip\(\)\)/.test(screen)
     && /if \(ev\.key === 'Escape'\) \{ hideTip\(\); ev\.stopPropagation\(\); return; \}/.test(screen)
@@ -357,6 +418,9 @@ const sample = [
     && /cfTip\.style\.left = `clamp\(85px, \$\{\(\(xAt\(idx\) \/ W\) \* 100\)\.toFixed\(2\)\}%, calc\(100% - 85px\)\)`/.test(screen)
     && /class: 'cf-tip-row is-income'/.test(screen)
     && /class: 'cf-tip-row is-spending'/.test(screen)
+    && /class: 'cf-tip-row is-prev'/.test(screen)
+    && /class: 'cf-tip-date'/.test(screen)
+    && /class: 'cf-cursor'/.test(screen)
     && /\.cf-hit rect \{ fill: transparent; \}/.test(css)
     && /\.cf-hit:focus-visible rect \{ stroke: var\(--ink\)/.test(css)
     && /\.cf-tip \{[\s\S]*?pointer-events: none;/.test(css)

@@ -21,10 +21,13 @@ export function dashPillTabsVisible(viewportWidth) {
 }
 
 export const CASH_FLOW_PERIODS = Object.freeze([
-  Object.freeze({ id: '6w', label: '6 weeks', unit: 'week' }),
-  Object.freeze({ id: '6m', label: '6 months', unit: 'month' }),
-  Object.freeze({ id: '12m', label: '12 months', unit: 'month' }),
+  Object.freeze({ id: '30d', label: '30d', unit: 'day', title: '30 days' }),
+  Object.freeze({ id: '6w', label: '6w', unit: 'week', title: '6 weeks' }),
+  Object.freeze({ id: '6m', label: '6m', unit: 'month', title: '6 months' }),
+  Object.freeze({ id: '12m', label: '12m', unit: 'month', title: '12 months' }),
 ]);
+
+export const DEFAULT_CASH_FLOW_PERIOD = '30d';
 
 const centsOf = (n) => Math.round((Number(n) || 0) * 100);
 const isoOf = (ms) => {
@@ -37,30 +40,28 @@ function isoMs(iso) {
   return Number.isFinite(ms) && isoOf(ms) === iso ? ms : null;
 }
 
-/**
- * Income and spending for each period of the chosen switch, oldest first.
- *
- * `6w` is six rolling 7-day windows ending on `todayIso`; `6m` and `12m` are
- * calendar months ending with today's month. Rows dated after today are not
- * cash flow yet and are left out. Transfers, notes and balance adjustments
- * follow the same predicates the rest of the ledger uses: the caller may pass
- * `isIncome` / `isSpending`, and the fallback leaves out transfers and notes.
- */
-export function cashFlowBuckets(entries, periodId = '6m', todayIso, opts = {}) {
-  const todayMs = isoMs(todayIso);
-  if (todayMs == null) return [];
-  const today = isoOf(todayMs);
-  const list = Array.isArray(entries) ? entries : [];
-  const isIncome = typeof opts.isIncome === 'function'
-    ? opts.isIncome
-    : (entry) => entry && entry.type === 'credit' && !entry.transferId;
-  const isSpending = typeof opts.isSpending === 'function'
-    ? opts.isSpending
-    : (entry) => entry && entry.type === 'expense' && !entry.transferId;
-
+// The bucket windows for one period, with `back` 0 = this period and 1 = the
+// period of the same length right before it. Pure dates: no entries yet.
+function bucketWindows(periodId, todayMs, back) {
   const buckets = [];
-  if (periodId === '6w') {
-    const first = todayMs - 41 * DAY_MS;
+  if (periodId === '30d') {
+    const endMs = todayMs - back * 30 * DAY_MS;
+    for (let i = 29; i >= 0; i--) {
+      const ms = endMs - i * DAY_MS;
+      const iso = isoOf(ms);
+      const d = new Date(ms);
+      buckets.push({
+        key: `d:${iso}`,
+        label: `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`,
+        start: iso,
+        end: iso,
+        income: 0,
+        spending: 0,
+        net: 0,
+      });
+    }
+  } else if (periodId === '6w') {
+    const first = todayMs - back * 42 * DAY_MS - 41 * DAY_MS;
     for (let i = 0; i < 6; i++) {
       const startMs = first + i * 7 * DAY_MS;
       const endMs = startMs + 6 * DAY_MS;
@@ -80,7 +81,7 @@ export function cashFlowBuckets(entries, periodId = '6m', todayIso, opts = {}) {
   } else {
     const months = periodId === '12m' ? 12 : 6;
     const td = new Date(todayMs);
-    const endTotal = td.getUTCFullYear() * 12 + td.getUTCMonth();
+    const endTotal = td.getUTCFullYear() * 12 + td.getUTCMonth() - back * months;
     for (let i = months - 1; i >= 0; i--) {
       const total = endTotal - i;
       const year = Math.floor(total / 12);
@@ -99,7 +100,20 @@ export function cashFlowBuckets(entries, periodId = '6m', todayIso, opts = {}) {
       });
     }
   }
+  return buckets;
+}
 
+function fillBuckets(buckets, entries, todayIso, opts = {}) {
+  const todayMs = isoMs(todayIso);
+  if (todayMs == null) return [];
+  const today = isoOf(todayMs);
+  const list = Array.isArray(entries) ? entries : [];
+  const isIncome = typeof opts.isIncome === 'function'
+    ? opts.isIncome
+    : (entry) => entry && entry.type === 'credit' && !entry.transferId;
+  const isSpending = typeof opts.isSpending === 'function'
+    ? opts.isSpending
+    : (entry) => entry && entry.type === 'expense' && !entry.transferId;
   const incomeC = new Map(buckets.map((b) => [b.key, 0]));
   const spendingC = new Map(buckets.map((b) => [b.key, 0]));
   for (const entry of list) {
@@ -121,6 +135,34 @@ export function cashFlowBuckets(entries, periodId = '6m', todayIso, opts = {}) {
     bucket.net = roundMoney(income - spending);
   }
   return buckets;
+}
+
+/**
+ * Income and spending for each period of the chosen switch, oldest first.
+ *
+ * `30d` is 30 single days ending on `todayIso`; `6w` is six rolling 7-day
+ * windows ending on `todayIso`; `6m` and `12m` are calendar months ending with
+ * today's month. Rows dated after today are not cash flow yet and are left out.
+ * Transfers, notes and balance adjustments follow the same predicates the rest
+ * of the ledger uses: the caller may pass `isIncome` / `isSpending`, and the
+ * fallback leaves out transfers and notes.
+ */
+export function cashFlowBuckets(entries, periodId = '6m', todayIso, opts = {}) {
+  const todayMs = isoMs(todayIso);
+  if (todayMs == null) return [];
+  return fillBuckets(bucketWindows(periodId, todayMs, 0), entries, todayIso, opts);
+}
+
+/**
+ * The same buckets for the period right before the current one: the 30 days
+ * before the last 30, the 6 weeks before the last 6, the 6 or 12 months before
+ * the last 6 or 12. Same length and same order, so index i compares with index
+ * i of `cashFlowBuckets` for the same period and day. Real entries only.
+ */
+export function cashFlowPreviousBuckets(entries, periodId = '6m', todayIso, opts = {}) {
+  const todayMs = isoMs(todayIso);
+  if (todayMs == null) return [];
+  return fillBuckets(bucketWindows(periodId, todayMs, 1), entries, todayIso, opts);
 }
 
 export function cashFlowTotals(buckets) {
@@ -160,6 +202,25 @@ export function cashFlowAverages(buckets) {
     income: roundMoney(totals.income / list.length),
     spending: roundMoney(totals.spending / list.length),
   };
+}
+
+/** How one bucket changed against its previous-period bucket. `pct` is null
+ *  when the previous figure is zero (no percentage from nothing). */
+export function cashFlowChange(current, previous) {
+  const cur = roundMoney(Number(current) || 0);
+  const prev = roundMoney(Number(previous) || 0);
+  const delta = roundMoney(cur - prev);
+  const pct = prev === 0 ? null : Math.round((delta / Math.abs(prev)) * 1000) / 10;
+  return { current: cur, previous: prev, delta, pct };
+}
+
+/** Clamp a scrubber value to a real bucket index; -1 when there are no buckets. */
+export function cashFlowScrubIndex(value, count) {
+  const n = Number.isInteger(count) && count > 0 ? count : 0;
+  if (!n) return -1;
+  const i = Math.round(Number(value));
+  if (!Number.isFinite(i)) return 0;
+  return Math.min(n - 1, Math.max(0, i));
 }
 
 /**
