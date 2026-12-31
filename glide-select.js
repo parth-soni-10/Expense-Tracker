@@ -148,6 +148,10 @@
     this.menu = document.createElement('div');
     this.menu.className = 'glide-select__menu';
     this.menu.dataset.state = 'closed';
+    // Hidden until opened: a closed menu that still sits in layout below the
+    // trigger adds phantom scroll height to its dialog and makes the scroll
+    // position jump when the real menu opens.
+    this.menu.style.display = 'none';
     this.menu.dataset.side = opts.placement || el.getAttribute('data-glide-side') || 'bottom';
     this.menu.dataset.align = 'left';
     this.list = document.createElement('div');
@@ -467,19 +471,60 @@
     this.pill.style.opacity = '1';
   };
 
+  // The rectangle a menu can really show in: the window, cut down by every
+  // ancestor that clips its children (a modal with overflow:auto, a scrolling
+  // form). A menu that only checks window.innerHeight can open downward past
+  // the bottom edge of its dialog and lose its last options.
+  GlideSelect.prototype.bounds = function () {
+    var box = { top: 0, left: 0, bottom: window.innerHeight, right: window.innerWidth };
+    var node = this.root.parentElement;
+    while (node && node.nodeType === 1 && node !== document.documentElement && node !== document.body) {
+      var cs = window.getComputedStyle(node);
+      var clipY = cs.overflowY !== 'visible';
+      var clipX = cs.overflowX !== 'visible';
+      if (clipY || clipX) {
+        var b = node.getBoundingClientRect();
+        if (clipY) {
+          box.top = Math.max(box.top, b.top);
+          box.bottom = Math.min(box.bottom, b.bottom);
+        }
+        if (clipX) {
+          box.left = Math.max(box.left, b.left);
+          box.right = Math.min(box.right, b.right);
+        }
+      }
+      node = node.parentElement;
+    }
+    return box;
+  };
+
   GlideSelect.prototype.place = function () {
     var r = this.root.getBoundingClientRect();
-    var need = this.menu.offsetHeight + 6;
+    var box = this.bounds();
+    var gap = 6;
+    var st = this.menu.style;
     var preferred = this.root.dataset.side === 'top' ? 'top' : 'bottom';
+    st.maxHeight = '';
+    st.maxWidth = '';
+    var naturalH = this.menu.offsetHeight;
+    var below = box.bottom - r.bottom - gap;
+    var above = r.top - box.top - gap;
     var side = preferred;
-    if (preferred === 'bottom' && r.bottom + need > window.innerHeight && r.top - need > 0) side = 'top';
-    if (preferred === 'top' && r.top - need < 0) side = 'bottom';
+    if (preferred === 'bottom') {
+      if (below < naturalH && above >= naturalH) side = 'top';
+      else if (below < naturalH && above > below) side = 'top';
+    } else if (above < naturalH && below > above) side = 'bottom';
     this.menu.dataset.side = side;
+    // Keep the menu inside the dialog (its scroll ancestor). If the chosen side
+    // has less room than the list, cap the height and let the menu's own
+    // overflow-y scroll the remaining options instead of spilling past the edge.
+    var space = Math.max(0, Math.floor(side === 'top' ? above : below));
+    if (naturalH > space) st.maxHeight = Math.min(320, space) + 'px';
     var align = this.opts && this.opts.align ? this.opts.align : 'left';
-    if (align === 'auto') {
-      align = r.left + this.menu.offsetWidth > window.innerWidth - 8 ? 'right' : 'left';
-    }
+    if (align === 'auto') align = r.left + this.menu.offsetWidth > box.right - 8 ? 'right' : 'left';
     this.menu.dataset.align = align;
+    var room = align === 'left' ? box.right - r.left : r.right - box.left;
+    if (room > 0 && this.menu.offsetWidth > room - 4) st.maxWidth = Math.max(120, room - 4) + 'px';
   };
 
   GlideSelect.prototype.open = function (viaKey) {

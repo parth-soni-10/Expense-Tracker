@@ -1,20 +1,19 @@
 #!/usr/bin/env node
 /**
- * Real-browser checks for the upgraded dashboard cash-flow chart.
+ * Real-browser checks for the reverted dashboard cash-flow chart.
  *
- * Seeds the fixture with real entries around today, so the daily view, the
- * previous-period comparison and the scrubber all carry real cents data:
- *   - today:            income €120 and spending €30
- *   - 30 days ago:      income €100 and spending €20 (the previous period's last day)
+ * Seeds the fixture with real entries around today:
+ *   - today:       income €120 and spending €30
+ *   - 30 days ago: income €100 and spending €20 (inside 6m, outside 30d)
  *
  * Checks:
- *   1. First paint draws the current line with the cfDraw animation (no
- *      reduced motion), and the previous-period line is drawn too.
- *   2. Hover/focus readout shows real amounts and dates; the day scrubber
- *      moves through the buckets and updates its readout.
- *   3. Toggle chips switch the plotted series (Income / Spending).
- *   4. prefers-reduced-motion shows the final chart with no draw animation.
- *   5. 390 px and 1280 px stay inside the card with no clipping.
+ *   1. The chart is the old two-curve chart again: both real lines, two dashed
+ *      averages, no previous-period line, no draw animation, and round y-axis
+ *      ticks (not thirds of an odd maximum).
+ *   2. Hover/focus and the scrubber show real dates and both real amounts.
+ *   3. The Income / Spending chips show and hide each curve, never both off.
+ *   4. 30d / 6w / 6m / 12m stay working on real data, including round ticks on 6m.
+ *   5. 390 px and 1440 px fit inside the card, with 44 px touch targets.
  *
  * Run from the repository root:
  *   node --test tests/dashboard-chart.test.mjs
@@ -105,7 +104,7 @@ after(async () => {
   await new Promise(done => server?.close(done));
 });
 
-async function openSeeded(width = 1280, height = 900, { phone = false, reducedMotion = 'no-preference' } = {}) {
+async function openSeeded(width = 1440, height = 900, { phone = false, reducedMotion = 'no-preference' } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
     ...(phone ? { isMobile: true, hasTouch: true } : {}),
@@ -123,8 +122,8 @@ async function openSeeded(width = 1280, height = 900, { phone = false, reducedMo
     state.entries = [
       { id: 'cf-today-in', date: daysAgo(0), type: 'credit', category: 'misc', details: 'Pay today', amount: 120, method: 'AIB', note: '', createdAt: at },
       { id: 'cf-recent-out', date: daysAgo(0), type: 'expense', category: 'gro', details: 'Shop', amount: 30, method: 'AIB', note: '', createdAt: at },
-      { id: 'cf-prev-in', date: daysAgo(30), type: 'credit', category: 'misc', details: 'Pay previous', amount: 100, method: 'AIB', note: '', createdAt: at },
-      { id: 'cf-prev-out', date: daysAgo(30), type: 'expense', category: 'gro', details: 'Shop previous', amount: 20, method: 'AIB', note: '', createdAt: at },
+      { id: 'cf-older-in', date: daysAgo(30), type: 'credit', category: 'misc', details: 'Pay earlier', amount: 100, method: 'AIB', note: '', createdAt: at },
+      { id: 'cf-older-out', date: daysAgo(30), type: 'expense', category: 'gro', details: 'Shop earlier', amount: 20, method: 'AIB', note: '', createdAt: at },
     ];
     const { saveState, validateState } = await import('/storage.js');
     saveState(validateState(state));
@@ -135,42 +134,48 @@ async function openSeeded(width = 1280, height = 900, { phone = false, reducedMo
   return { context, page };
 }
 
-test('first paint draws the current and previous lines with the draw animation', async () => {
+test('the chart is the old two-curve chart with round y-axis ticks and no draw animation', async () => {
   const { context, page } = await openSeeded();
   try {
     const state = await page.evaluate(() => {
-      const line = document.querySelector('#dash-cashflow .cf-line');
-      const prev = document.querySelector('#dash-cashflow .cf-prev-line');
-      const cs = line ? getComputedStyle(line) : null;
-      const scrub = document.querySelector('#dash-cashflow .cf-scrub');
+      const card = document.querySelector('#dash-cashflow');
+      const income = card.querySelector('.cf-line.is-income');
+      const spending = card.querySelector('.cf-line.is-spending');
       return {
-        lineClass: line?.getAttribute('class'),
-        linePath: line?.getAttribute('d')?.length || 0,
-        pathLength: line?.getAttribute('pathLength'),
-        animation: cs?.animationName,
-        prevClass: prev?.getAttribute('class'),
-        prevPath: prev?.getAttribute('d')?.length || 0,
-        scrubMax: scrub?.getAttribute('max'),
-        scrubValue: scrub?.value,
-        readout: document.querySelector('#dash-cashflow .cf-scrub-readout')?.textContent,
+        period: card.querySelector('[data-cashflow-period][aria-checked="true"]')?.textContent,
+        incomePath: income?.getAttribute('d')?.length || 0,
+        spendingPath: spending?.getAttribute('d')?.length || 0,
+        incomeAnimation: income ? getComputedStyle(income).animationName : '',
+        prevLines: card.querySelectorAll('.cf-prev-line').length,
+        drawLines: card.querySelectorAll('.cf-line.is-draw').length,
+        pathLength: card.querySelector('.cf-line')?.getAttribute('pathLength'),
+        ticks: [...card.querySelectorAll('.cf-axis')].filter(el => !el.classList.contains('cf-x-label')).map(el => el.textContent),
+        avgLines: [...card.querySelectorAll('.cf-avg-line')].map(el => el.getAttribute('class')),
+        avgLegend: card.querySelector('.dash-cf-avg')?.textContent,
+        summary: card.querySelector('.dash-cf-summary')?.textContent,
       };
     });
-    assert.match(state.lineClass, /cf-line is-income is-draw/);
-    assert.ok(state.linePath > 20, 'the current line has a real smooth path');
-    assert.equal(state.pathLength, '1', 'the path is normalised for the draw animation');
-    assert.match(state.animation, /cfDraw/, 'first paint runs the cfDraw animation');
-    assert.equal(state.prevClass, 'cf-prev-line');
-    assert.ok(state.prevPath > 20, 'the previous-period line has a real path');
-    assert.equal(state.scrubMax, '29', '30 days gives 30 scrubber steps');
-    assert.equal(state.scrubValue, '29', 'the scrubber starts on the latest day');
-    assert.match(state.readout, /Income €120\.00 vs €100\.00 previous/, 'the readout shows today against the previous period');
-    assert.match(state.readout, /\+€20\.00 \(\+20%\)/, 'the readout shows the real change');
+    assert.equal(state.period, '30d', 'the chart still opens on the 30d daily view');
+    assert.ok(state.incomePath > 20, 'the income line has a real smooth path');
+    assert.ok(state.spendingPath > 20, 'the spending line has a real smooth path');
+    assert.equal(state.incomeAnimation, 'none', 'the line no longer animates in');
+    assert.equal(state.prevLines, 0, 'the previous-period line is gone');
+    assert.equal(state.drawLines, 0, 'no draw class is applied');
+    assert.equal(state.pathLength, null, 'no pathLength is added for an animation');
+    assert.deepEqual(state.ticks, ['€150', '€100', '€50', '€0'], 'the y-axis uses round steps for a €120 maximum');
+    assert.equal(state.avgLines.length, 2, 'both series have a dashed average line');
+    assert.match(state.avgLines[0], /is-income/);
+    assert.match(state.avgLines[1], /is-spending/);
+    assert.match(state.avgLegend, /Dashed = average per day/, 'the average legend states the unit');
+    assert.match(state.avgLegend, /Income €4\.00/);
+    assert.match(state.avgLegend, /Spending €1\.00/);
+    assert.equal(state.summary, 'Income €120.00, spending €30.00', 'the summary sentence uses the real totals');
   } finally {
     await context.close();
   }
 });
 
-test('hover, focus and the scrubber show real dates and amounts', async () => {
+test('hover, focus and the scrubber show real dates and both amounts', async () => {
   const { context, page } = await openSeeded();
   try {
     await page.locator('#dash-cashflow .cf-hit').last().focus();
@@ -182,17 +187,12 @@ test('hover, focus and the scrubber show real dates and amounts', async () => {
     assert.equal(tip.hidden, 'false');
     assert.match(tip.text, /Income€120\.00/, 'the tooltip shows the real income');
     assert.match(tip.text, /Spending€30\.00/, 'the tooltip shows the real spending');
-    assert.match(tip.text, /Income previous€100\.00/, 'the tooltip shows the previous-period figure');
+    assert.doesNotMatch(tip.text, /previous/i, 'the tooltip no longer shows a previous-period row');
     assert.match(tip.text, /\d+ [A-Z][a-z]{2}/, 'the tooltip carries a real date');
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => document.querySelector('#dash-cashflow .cf-tip').classList.contains('is-visible')), false, 'Escape hides the readout');
 
-    await page.evaluate(() => {
-      const range = document.querySelector('#dash-cashflow .cf-scrub');
-      range.value = '29';
-      range.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    const nowState = await page.evaluate(() => {
+    const scrubState = await page.evaluate(() => {
       const range = document.querySelector('#dash-cashflow .cf-scrub');
       range.value = '0';
       range.dispatchEvent(new Event('input', { bubbles: true }));
@@ -203,61 +203,70 @@ test('hover, focus and the scrubber show real dates and amounts', async () => {
         cursor: document.querySelector('#dash-cashflow .cf-cursor')?.getAttribute('visibility'),
       };
     });
-    assert.match(nowState.readout, /\d+ [A-Z][a-z]{2}: (Income|Spending) €/, 'the scrubber readout has a real date and amount');
-    assert.match(nowState.readout, /vs €\d/, 'the scrubber readout has the previous-period amount');
-    assert.match(nowState.valueText, /previous/, 'the range input exposes the same readout');
-    assert.match(nowState.tip, /\d+ [A-Z][a-z]{2}/, 'scrubbing opens the tooltip on that day');
-    assert.equal(nowState.cursor, 'visible', 'scrubbing shows the cursor line');
+    assert.match(scrubState.readout, /^\d+ [A-Z][a-z]{2}: income €0\.00, spending €0\.00$/, 'the scrubber readout has a real date and both real amounts');
+    assert.equal(scrubState.valueText, scrubState.readout, 'the range input exposes the same readout');
+    assert.match(scrubState.tip, /\d+ [A-Z][a-z]{2}/, 'scrubbing opens the tooltip on that day');
+    assert.equal(scrubState.cursor, 'visible', 'scrubbing shows the cursor line');
   } finally {
     await context.close();
   }
 });
 
-test('toggle chips switch the plotted series', async () => {
+test('the Income and Spending chips show and hide each curve and never hide both', async () => {
   const { context, page } = await openSeeded();
   try {
-    const before = await page.evaluate(() => ({
-      income: document.querySelector('[data-cashflow-series="income"]').getAttribute('aria-pressed'),
-      line: document.querySelector('#dash-cashflow .cf-line').getAttribute('class'),
+    const state = () => page.evaluate(() => ({
+      incomeOn: document.querySelector('[data-cashflow-series="income"]').getAttribute('aria-pressed'),
+      spendingOn: document.querySelector('[data-cashflow-series="spending"]').getAttribute('aria-pressed'),
+      incomeLine: !!document.querySelector('#dash-cashflow .cf-line.is-income'),
+      spendingLine: !!document.querySelector('#dash-cashflow .cf-line.is-spending'),
     }));
-    assert.equal(before.income, 'true');
-    assert.match(before.line, /is-income/);
+    assert.deepEqual(await state(), { incomeOn: 'true', spendingOn: 'true', incomeLine: true, spendingLine: true }, 'both curves start visible');
     await page.locator('[data-cashflow-series="spending"]').click();
-    const after = await page.evaluate(() => ({
-      income: document.querySelector('[data-cashflow-series="income"]').getAttribute('aria-pressed'),
-      spending: document.querySelector('[data-cashflow-series="spending"]').getAttribute('aria-pressed'),
-      line: document.querySelector('#dash-cashflow .cf-line').getAttribute('class'),
-      readout: document.querySelector('#dash-cashflow .cf-scrub-readout').textContent,
-    }));
-    assert.equal(after.income, 'false');
-    assert.equal(after.spending, 'true');
-    assert.match(after.line, /is-spending/);
-    assert.match(after.readout, /Spending €30\.00 vs €20\.00 previous/, 'the readout switches to real spending');
+    assert.deepEqual(await state(), { incomeOn: 'true', spendingOn: 'false', incomeLine: true, spendingLine: false }, 'the Spending chip hides only the spending curve');
+    await page.locator('[data-cashflow-series="spending"]').click();
+    assert.deepEqual(await state(), { incomeOn: 'true', spendingOn: 'true', incomeLine: true, spendingLine: true }, 'the Spending chip brings it back');
+    await page.locator('[data-cashflow-series="income"]').click();
+    assert.deepEqual(await state(), { incomeOn: 'false', spendingOn: 'true', incomeLine: false, spendingLine: true }, 'the Income chip hides only the income curve');
+    await page.locator('[data-cashflow-series="spending"]').click();
+    assert.deepEqual(await state(), { incomeOn: 'false', spendingOn: 'true', incomeLine: false, spendingLine: true }, 'the last visible curve cannot be hidden');
   } finally {
     await context.close();
   }
 });
 
-test('prefers-reduced-motion shows the final chart with no draw animation', async () => {
-  const { context, page } = await openSeeded(1280, 900, { reducedMotion: 'reduce' });
+test('the 30d / 6w / 6m / 12m periods stay working on real data with round ticks', async () => {
+  const { context, page } = await openSeeded();
   try {
-    const state = await page.evaluate(() => {
-      const line = document.querySelector('#dash-cashflow .cf-line');
-      return {
-        cls: line.getAttribute('class'),
-        animation: getComputedStyle(line).animationName,
-        d: line.getAttribute('d')?.length || 0,
-      };
-    });
-    assert.doesNotMatch(state.cls, /is-draw/, 'no draw class is added with reduced motion');
-    assert.equal(state.animation, 'none', 'no animation runs with reduced motion');
-    assert.ok(state.d > 20, 'the final line is still drawn');
+    for (const id of ['6w', '6m', '12m', '30d']) {
+      await page.locator(`[data-cashflow-period="${id}"]`).click();
+      await page.waitForTimeout(150);
+      const state = await page.evaluate(() => {
+        const card = document.querySelector('#dash-cashflow');
+        return {
+          checked: [...card.querySelectorAll('[data-cashflow-period]')].filter(b => b.getAttribute('aria-checked') === 'true').map(b => b.dataset.cashflowPeriod),
+          lines: card.querySelectorAll('.cf-line').length,
+          ticks: [...card.querySelectorAll('.cf-axis')].filter(el => !el.classList.contains('cf-x-label')).map(el => el.textContent),
+          summary: card.querySelector('.dash-cf-summary')?.textContent,
+          hash: location.hash,
+        };
+      });
+      assert.deepEqual(state.checked, [id], `${id} is the one checked period`);
+      assert.equal(state.lines, 2, `${id} draws both real curves`);
+      assert.match(state.summary, /^Income €\d/, `${id} keeps a real summary sentence`);
+      if (id === '6m') {
+        assert.deepEqual(state.ticks, ['€300', '€200', '€100', '€0'], '6m ticks are round for the real €220 maximum');
+        assert.match(state.summary, /Income €220\.00, spending €50\.00/);
+        assert.equal(state.hash, '#dashboard?period=6m');
+      }
+      if (id === '30d') assert.equal(state.hash, '#dashboard');
+    }
   } finally {
     await context.close();
   }
 });
 
-for (const [width, height, phone] of [[390, 844, true], [1280, 900, false]]) {
+for (const [width, height, phone] of [[390, 844, true], [1440, 900, false]]) {
   test(`the cash flow card stays inside the viewport at ${width}px`, async () => {
     const { context, page } = await openSeeded(width, height, { phone });
     try {
@@ -272,6 +281,7 @@ for (const [width, height, phone] of [[390, 844, true], [1280, 900, false]]) {
         const chips = [...document.querySelectorAll('#dash-cashflow [data-cashflow-series]')];
         return {
           cardFits: card.scrollWidth <= card.clientWidth + 1,
+          pageFits: document.documentElement.scrollWidth <= innerWidth,
           viewport: r.left >= 0 && r.right <= innerWidth + 0.5,
           scrubInside: inside(scrub),
           scrubHeight: scrub.getBoundingClientRect().height,
@@ -279,13 +289,16 @@ for (const [width, height, phone] of [[390, 844, true], [1280, 900, false]]) {
         };
       });
       assert.equal(fit.cardFits, true, 'the card does not overflow horizontally');
+      assert.equal(fit.pageFits, true, 'the page does not overflow horizontally');
       assert.equal(fit.viewport, true, 'the card stays in the viewport');
       assert.equal(fit.scrubInside, true, 'the scrubber stays inside the card');
       assert.ok(fit.scrubHeight >= 44, `the scrubber is a 44px touch target (${fit.scrubHeight}px)`);
       assert.equal(fit.chipsInside, true, 'both toggle chips stay inside the card');
       if (phone) {
         await page.locator('[data-cashflow-series="spending"]').tap();
-        assert.equal(await page.evaluate(() => document.querySelector('[data-cashflow-series="spending"]').getAttribute('aria-pressed')), 'true', 'tapping a chip switches the series on the phone');
+        assert.equal(await page.evaluate(() => document.querySelector('[data-cashflow-series="spending"]').getAttribute('aria-pressed')), 'false', 'tapping the Spending chip hides the curve on the phone');
+        await page.locator('[data-cashflow-series="spending"]').tap();
+        assert.equal(await page.evaluate(() => document.querySelector('[data-cashflow-series="spending"]').getAttribute('aria-pressed')), 'true', 'tapping it again brings the curve back');
       }
     } finally {
       await context.close();
