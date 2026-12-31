@@ -115,7 +115,7 @@ export function takeVoucherLimitNotice() {
 /** Park an unreadable document's exact bytes, keeping the two previous copies.
  *  Slot 1 is the newest; older copies move down. Returns false when storage
  *  refused the write (the caller still starts blank, but says so differently). */
-export function parkUnreadable(raw) {
+function parkUnreadable(raw) {
   try {
     for (let i = QUARANTINE_KEYS.length - 1; i > 0; i -= 1) {
       const older = localStorage.getItem(QUARANTINE_KEYS[i - 1]);
@@ -1545,7 +1545,6 @@ export function parseEntriesCsv(text, resolve = {}, existing = []) {
 // app.js offers the newest one that still has something to restore. The journal
 // is intentionally kept out of the synced state: it is a per-device safety net,
 // never part of the cloud payload.
-const UNDO_KEY = () => PROFILE_KEYS.undo;
 // The undo journal is a STACK of up to UNDO_STACK_MAX records, newest first:
 // the FAB offering "the last action" only ever read the newest one, so an older
 // record was being overwritten rather than outgrown. A single object - the

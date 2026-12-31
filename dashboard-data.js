@@ -280,7 +280,7 @@ export function paceState({ spent = 0, budget = 0, day = 1, totalDays = 1 } = {}
 // moved. These rules live here so the card, its history panel and the tests
 // all read one ledger.
 export const FUN_INCOME_START = '2026-11-25';
-export const FUN_INCOME_DEFAULT_PCT = 1;
+const FUN_INCOME_DEFAULT_PCT = 1;
 export const FUN_INCOME_METHOD = 'FunIncome';
 
 /** The percentage in force on a date: the latest rate step on or before it. */

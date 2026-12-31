@@ -43,7 +43,7 @@ export { HOLIDAY_DEFAULT } from './settings-shape.js';
 // later edits to the rate list or the rules cannot reprice it.
 export const BASE_PAY_EPOCH = '2000-01-01';
 export const PAY_LOCK_DAYS = 14;
-export const BASE_PAY_MAX = 100000;
+const BASE_PAY_MAX = 100000;
 
 /** A stored rate list in one shape: real dates, usable rates, one entry per
  *  date (the last duplicate wins), oldest first. Never throws. */
