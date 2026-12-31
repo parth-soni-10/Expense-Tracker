@@ -125,6 +125,13 @@ if (!/function warmModalVendors\(\)/.test(app)
   || !/loadVendor\('flatpickr', \{ js: 'vendor\/flatpickr\.min\.js', css: 'vendor\/flatpickr\.min\.css' \}\)/.test(app)) {
   fail('app.js: modal vendors (flatpickr, and tabbable before focus-trap) must warm on idle after unlock, not inside the first modal open');
 }
+const styles = readFileSync(join(root, 'styles.css'), 'utf8');
+if (!/\.swal2-container\s*\{[^}]*position:\s*fixed/.test(styles)) {
+  fail('styles.css: the SweetAlert confirm container must be a fixed full-screen overlay; a static/relative container puts the first confirm after unlock below the fold');
+}
+if (!/pendingSetupLink = \{[^}]*\};[\s\S]{0,240}loadVendor\('swal2'/.test(app)) {
+  fail("app.js: a sync setup link must warm the SweetAlert2 vendor while the lock screen is up, so the post-unlock confirm does not wait on the download");
+}
 
 
 if (fails.length) {

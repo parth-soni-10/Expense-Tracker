@@ -2214,6 +2214,9 @@ function applySetupLinkIfPresent() {
     return;
   }
   pendingSetupLink = { endpoint, secret: parsed.secret, isToken: parsed.isToken };
+  // Warm the confirm dialog while the lock screen is still up, so the dialog
+  // that opens straight after unlock does not wait on the 49 KB vendor load.
+  loadVendor('swal2', { js: 'vendor/sweetalert2.min.js' }).catch(() => {});
 }
 
 // Ask the user before applying a stashed setup link. Runs after unlock (or
