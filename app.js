@@ -24,6 +24,7 @@ import { monthSummary, holidayBalance, TESCO_RATE_DEFAULTS, TESCO_PAY_METHOD, we
 import { withViewTransition, initScreenMotion, shakeError } from './motion.js';
 import { CENTS_MARK_SVG } from './icons.js';
 import { CARD_PADDING, ROW_10, ROW_10_GROW, COL_10_MB, WRAP_2, WRAP_ROW_BALANCE, WRAP_CONTROLS_BALANCE } from './ui-styles.js';
+import { FUN_INCOME_START, FUN_INCOME_METHOD, funIncomeLedger, funIncomeRateAt } from './dashboard-data.js';
 
 // ---------- optional UI libraries (vendor/*) ----------
 // Every integration below degrades gracefully: if a vendor file fails to
@@ -3261,19 +3262,14 @@ function isBudgetIncomeEntry(entry) {
 // between devices, so the pot does too. A move is one two-leg transfer from AIB
 // to Revolut Savings, tagged `funIncome`, for exactly the pot. The reminder is a
 // banner that shows from the 1st of each month until the pot has been moved.
-const FUN_INCOME_START = '2026-11-25'; // income dated before this never accrues
-const FUN_INCOME_DEFAULT_PCT = 1;
+// FUN_INCOME_START ('2026-11-25') and FUN_INCOME_METHOD live in dashboard-data.js
+// beside the ledger so the card, the history panel and the tests share one rule.
 const FUN_INCOME_FROM = 'AIB';
 const FUN_INCOME_TO = 'RS';
-const FUN_INCOME_METHOD = 'FunIncome';
 
 /** The percentage in force on a date: the latest rate step on or before it. */
 function funIncomeRateOn(date) {
-  let pct = FUN_INCOME_DEFAULT_PCT;
-  for (const step of state.settings.funIncomeRates || []) {
-    if (step.from <= date) pct = step.pct;
-  }
-  return pct;
+  return funIncomeRateAt(state.settings.funIncomeRates, date);
 }
 
 /** Fun income is an actual running balance: the share set aside, less every
@@ -3285,20 +3281,18 @@ function funIncomeRateOn(date) {
  *  from an empty or overdrawn envelope). Each row's share is rounded to the
  *  cent once, on that row. Income and spending dated after today do not count
  *  yet. */
+function funIncomeHistory() {
+  return funIncomeLedger(state.entries, {
+    todayIso: today(),
+    rates: state.settings.funIncomeRates,
+    isIncome: isIncomeEntry,
+    isSpending: isSpendingEntry,
+  });
+}
+
 function funIncomeTotals() {
-  const now = today();
-  let accrued = 0, moved = 0, spent = 0;
-  for (const e of state.entries) {
-    if (e.funIncome && e.type === 'expense') { moved += Math.round(e.amount * 100); continue; }
-    if (e.method === FUN_INCOME_METHOD && isSpendingEntry(e) && e.date <= now) {
-      spent += Math.round(e.amount * 100);
-      continue;
-    }
-    if (!isIncomeEntry(e) || e.method === FUN_INCOME_METHOD || e.date < FUN_INCOME_START || e.date > now) continue;
-    accrued += Math.round(Math.round(e.amount * 100) * funIncomeRateOn(e.date) / 100);
-  }
-  const balance = accrued - moved - spent;
-  return { accrued, moved, spent, balance, pot: balance };
+  const { accrued, moved, spent, balance, pot } = funIncomeHistory();
+  return { accrued, moved, spent, balance, pot };
 }
 
 /** Whether the reminder shows: a 1st has come since the last move, and the pot is not empty.
@@ -3348,23 +3342,104 @@ function setFunIncomePct(pct) {
   persist();
 }
 
-/** The Balances row beside Revolut Savings: the pot, and the move to Revolut Savings. */
+/** The Balances row beside Revolut Savings: the pot, its history, and the move
+ *  to Revolut Savings. The row itself is a real button that opens the history
+ *  panel; Transfer stays a separate sibling button.
+ */
 function funIncomeRow() {
   const { balance, pot } = funIncomeTotals();
   const short = funIncomeShort(pot);
   const blocked = pot <= 0 || short;
-  return $('div', { class: 'balance-editor-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;padding:11px 14px;border-bottom:1px solid var(--line);font-size:var(--text-sm);' },
+  const opener = $('button', {
+    type: 'button', class: 'fun-income-open', 'aria-haspopup': 'dialog',
+    'aria-label': `Fun income history, ${fmt(balance / 100)} waiting to transfer`,
+    onClick: () => openFunIncomeHistory(opener),
+  },
     $('div', { style: 'min-width:0;' },
       $('div', { style: 'font-weight:600;' }, 'Fun income'),
       $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:2px;' },
         short ? `AIB has ${fmt(balanceAt(FUN_INCOME_FROM))}, not enough to move this yet`
           : `${fmt(pot / 100)} waiting to transfer · current rate ${funIncomeRateOn(today())}% · income counted from ${friendlyDate(FUN_INCOME_START)} ${FUN_INCOME_START.slice(0, 4)}`),
     ),
-    $('div', { style: ROW_10 },
-      $('span', { style: `font-variant-numeric:tabular-nums;font-weight:600;${balance < 0 ? 'color:var(--negative);' : ''}` }, fmt(balance / 100)),
-      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px var(--space-3);font-size:var(--text-xs);', ...(blocked ? { disabled: true } : {}), 'aria-label': `Move ${fmt(pot / 100)} fun income to Revolut Savings`, onClick: transferFunIncome }, `Transfer ${fmt(pot / 100)}`),
-    ),
+    $('span', { style: `font-variant-numeric:tabular-nums;font-weight:600;${balance < 0 ? 'color:var(--negative);' : ''}` }, fmt(balance / 100)),
   );
+  return $('div', { class: 'balance-editor-row fun-income-row', style: 'display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;padding:11px 14px;border-bottom:1px solid var(--line);font-size:var(--text-sm);' },
+    opener,
+    $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:5px var(--space-3);font-size:var(--text-xs);', ...(blocked ? { disabled: true } : {}), 'aria-label': `Move ${fmt(pot / 100)} fun income to Revolut Savings`, onClick: transferFunIncome }, `Transfer ${fmt(pot / 100)}`),
+  );
+}
+
+/** Fun income history: the same summary figures as the card, every real entry
+ *  behind the amount (newest first), and the sum that lands on the waiting
+ *  figure. Escape, Close and a backdrop click all close it and return focus to
+ *  the card. */
+function openFunIncomeHistory(opener) {
+  const history = funIncomeHistory();
+  const currentPct = funIncomeRateOn(today());
+  const summaryText = `${fmt(history.balance / 100)} waiting to transfer · current rate ${currentPct}% · income counted from ${friendlyDate(FUN_INCOME_START)} ${FUN_INCOME_START.slice(0, 4)}`;
+  const bg = modalBackdrop(() => close);
+  const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Fun income history', tabindex: '-1', style: 'max-width:520px;max-height:85vh;overflow-y:auto;' });
+  const close = () => { document.removeEventListener('keydown', onKey, true); bg.remove(); if (opener && opener.isConnected) opener.focus(); };
+  const onKey = ev => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  bg.appendChild(modal);
+  document.body.appendChild(bg);
+
+  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);margin-bottom:var(--space-4);' },
+    $('div', { style: 'min-width:0;' },
+      $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:var(--text-xl);margin:0;' }, 'Fun income'),
+      $('div', { class: 'muted fun-income-history-summary' }, summaryText),
+    ),
+    $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
+  ));
+
+  const historyStat = (label, value, color) => $('div', { class: 'fun-income-stat' },
+    $('div', { class: 'eyebrow' }, label),
+    $('div', { class: 'display-num fun-income-stat-value', style: color ? `color:${color};` : '' }, value),
+  );
+  modal.appendChild($('div', { class: 'fun-income-history-stats' },
+    historyStat('Waiting to transfer', fmt(history.balance / 100), history.balance < 0 ? 'var(--negative)' : 'var(--positive)'),
+    historyStat('Current rate', `${currentPct}%`),
+    historyStat('Counted from', `${friendlyDate(FUN_INCOME_START)} ${FUN_INCOME_START.slice(0, 4)}`),
+  ));
+
+  modal.appendChild($('div', { class: 'card-title-sm', style: 'margin-bottom:var(--space-3);' }, 'Entries behind this figure'));
+  if (!history.rows.length) {
+    modal.appendChild($('p', { class: 'muted fun-income-empty' }, 'No fun income entries yet.'));
+    queueMicrotask(() => modal.focus());
+    return;
+  }
+
+  const signed = (kind, cents) => kind === 'income' ? `+${fmt(cents / 100)}` : (cents > 0 ? `−${fmt(cents / 100)}` : fmt(0));
+  const list = $('div', { class: 'fun-income-history-list' });
+  for (const row of history.rows) {
+    const isIncomeRow = row.kind === 'income';
+    const detail = row.details || (row.kind === 'moved' ? 'Moved to Revolut Savings' : row.kind === 'spent' ? 'Spent from Fun income' : 'Income');
+    const meta = isIncomeRow ? `${fmt(row.base / 100)} × ${row.rate}%`
+      : row.kind === 'moved' ? 'Already moved to Revolut Savings' : 'Paid from Fun income';
+    list.appendChild($('div', { class: 'fun-income-history-row', 'data-kind': row.kind },
+      $('div', { class: 'fun-income-history-main' },
+        $('div', { class: 'muted fun-income-history-date' }, `${friendlyDate(row.date)} ${row.date.slice(0, 4)}`),
+        $('div', { class: 'fun-income-history-detail' }, detail),
+        $('div', { class: 'muted fun-income-history-meta' }, meta),
+      ),
+      $('div', { class: 'display-num fun-income-history-amount', style: `color:${isIncomeRow ? 'var(--positive)' : 'var(--negative)'};` }, signed(row.kind, row.amount)),
+    ));
+  }
+  modal.appendChild(list);
+
+  const addLine = (label, value, total = false) => $('div', { class: `fun-income-add-up-line${total ? ' is-total' : ''}` },
+    $('span', null, label),
+    $('span', { class: 'display-num' }, value),
+  );
+  const minus = (cents) => cents > 0 ? `−${fmt(cents / 100)}` : fmt(0);
+  modal.appendChild($('div', { class: 'fun-income-add-up' },
+    addLine('Income set aside', fmt(history.accrued / 100)),
+    addLine('Spent from Fun income', minus(history.spent)),
+    addLine('Already moved to Revolut Savings', minus(history.moved)),
+    addLine('Waiting to transfer', fmt(history.balance / 100), true),
+  ));
+  queueMicrotask(() => modal.focus());
 }
 
 /** The dashboard reminder, from the 1st until the pot is moved. Can be snoozed until the next 1st. */

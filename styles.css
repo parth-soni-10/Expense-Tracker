@@ -301,6 +301,46 @@ button { font-family: inherit; cursor: pointer; }
 /* The fun-income banner sits on an 8% accent wash, where the default muted ink
    falls just under 4.5:1. Mixing in the ink keeps the copy readable on the wash. */
 .fun-income-banner .muted { color: color-mix(in srgb, var(--ink) 30%, var(--muted)); }
+/* The Fun income row is one button (name, summary, figure) beside the separate
+   Transfer button, so a tap or Enter/Space opens its history panel. */
+.fun-income-open {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-3); flex: 1 1 220px; min-width: 0;
+  padding: 0; border: 0; border-radius: var(--radius-card);
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.fun-income-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.fun-income-history-summary { font-size: var(--text-xs); margin-top: var(--space-1); line-height: 1.45; overflow-wrap: anywhere; }
+.fun-income-history-stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: var(--space-3); padding: var(--space-4);
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  margin-bottom: var(--space-5);
+}
+.fun-income-stat { min-width: 0; text-align: center; }
+.fun-income-stat-value { font-size: var(--text-base); margin-top: var(--space-1); overflow-wrap: anywhere; }
+.fun-income-history-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.fun-income-history-row {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: var(--space-3); padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line); font-size: var(--text-sm); min-width: 0;
+}
+.fun-income-history-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fun-income-history-date { font-size: var(--text-xs); }
+.fun-income-history-detail { font-size: var(--text-sm); overflow-wrap: anywhere; }
+.fun-income-history-meta { font-size: var(--text-xs); margin-top: 2px; }
+.fun-income-history-amount { flex-shrink: 0; font-size: var(--text-sm); text-align: right; white-space: nowrap; }
+.fun-income-empty { font-size: var(--text-sm); text-align: center; padding: var(--space-6) 0; margin: 0; }
+.fun-income-add-up {
+  display: flex; flex-direction: column; gap: var(--space-1);
+  margin-top: var(--space-4); padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line); border-radius: var(--radius); font-size: var(--text-xs);
+}
+.fun-income-add-up-line { display: flex; justify-content: space-between; gap: var(--space-3); }
+.fun-income-add-up-line.is-total {
+  font-weight: 600; font-size: var(--text-sm);
+  padding-top: var(--space-2); margin-top: var(--space-1); border-top: 1px solid var(--line);
+}
 
 /* Display font - Space Grotesk - the cents. brand voice */
 .serif {
