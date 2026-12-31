@@ -1,0 +1,12 @@
+{
+  "name": "cents-tools",
+  "private": true,
+  "description": "Dev-only helpers for the cents. repo. The app itself has no build step and no runtime dependencies.",
+  "scripts": {
+    "perf:lighthouse": "node tools/lighthouse-medians.mjs",
+    "test:first-modal": "node --test tests/first-modal.test.mjs"
+  },
+  "devDependencies": {
+    "lighthouse": "13.9.1"
+  }
+}
