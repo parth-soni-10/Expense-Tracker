@@ -105,6 +105,12 @@ async function swalConfirm({ title, text, confirmButtonText = 'Yes', cancelButto
     confirmButtonText,
     cancelButtonText,
     buttonsStyling: false,
+    // The vendored build ships without its stylesheet, so its `animation: true`
+    // path only sets inline opacity: 0 and clears it in a 10 ms timer. That
+    // timer ran behind the post-unlock dashboard render and held the confirm
+    // invisible for ~100 ms. Without the vendor CSS there is no animation to
+    // keep, so open the card at once.
+    animation: false,
     customClass: {
       popup: 'swal-popup',
       title: 'swal-title',
