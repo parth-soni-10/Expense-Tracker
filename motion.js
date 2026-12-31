@@ -157,7 +157,7 @@ function runCountUp(el, key, duration) {
 }
 
 /** Count up every `.countup` figure once, when it first enters the view. */
-export function initCountUps(root, { duration = 520 } = {}) {
+function initCountUps(root, { duration = 520 } = {}) {
   if (!root || typeof root.querySelectorAll !== 'function') return;
   const els = [...root.querySelectorAll('.countup')];
   for (const el of els) {

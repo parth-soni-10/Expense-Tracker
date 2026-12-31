@@ -3085,23 +3085,6 @@ function renderAccountBalanceRows({ editable = false, secondaryFor = () => '', s
   return rows;
 }
 
-/** What the Balances screen's account card says it lists: the same names, in
- *  the same order, that renderAccountBalanceRows() will actually draw - so the
- *  line can never name an account the user has hidden. */
-function visibleAccountSummary() {
-  const inGroup = (id) => ACCOUNT_GROUPS.some(group => group.members.includes(id));
-  const parts = ACCOUNT_METHOD_IDS
-    .filter(id => !inGroup(id) && !methodIsHidden(id))
-    .map(id => methodLabel(id));
-  for (const group of ACCOUNT_GROUPS) {
-    const members = group.members
-      .filter(id => !methodIsHidden(id))
-      .map(id => methodLabel(id).replace(`${group.label} `, ''));
-    if (members.length) parts.push(`${group.label} (${members.join(' + ')})`);
-  }
-  return parts.join(' · ');
-}
-
 const fmt = (n) => {
   if (!Number.isFinite(n)) return '€0.00';
   const sign = n < 0 ? '−' : '';
@@ -10251,7 +10234,7 @@ export {
   wireFlatpickr, isBudgetSpendingEntry,
   isBudgetIncomeEntry, render,
   // screen-balances.js (the #balances screen moved out of this file)
-  GIFT_CARD_IDS, visibleAccountSummary, isNarrow, renderAccountBalanceRows,
+  GIFT_CARD_IDS, isNarrow, renderAccountBalanceRows,
   accountProjectionText, methodIsHidden, funIncomeRow, methodById,
   computeGiftCardBalance, renderBalanceEditorRow, voucherAmount, openVoucherEditor,
   // screen-add.js (the #add screen moved out of this file)
