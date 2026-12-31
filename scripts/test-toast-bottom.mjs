@@ -107,6 +107,15 @@ okTrue('tablet widths (640-1023px) anchor the toast to the bottom above the safe
 okTrue('the corner undo dock lifts by the toast height so they do not overlap at the bottom',
   /\.corner-dock \{[\s\S]*?bottom: calc\(var\(--space-4\) \+ var\(--toast-dock-lift, 0px\)\);/.test(css)
   && /\.corner-dock \{ right: 10px; bottom: calc\(85px \+ env\(safe-area-inset-bottom, 0px\) \+ var\(--toast-dock-lift, 0px\)\); \}/.test(css));
+okTrue('the Undo control is a real <button> and the coarse-pointer rule gives it the 44px minimum touch target',
+  /--tap-min:\s*44px;/.test(css)
+  && /@media \(pointer: coarse\) \{[\s\S]{0,300}?\bbutton,/.test(css)
+  && /min-height:\s*var\(--tap-min\) !important;/.test(css)
+  && /\$\('button', \{ type: 'button', class: 'toast-undo'/.test(appSrc));
+okTrue('the toast host layers above the bottom tab bar (65 > 40) and clears it geometrically',
+  /z-index:\s*65;/.test(hostBody)
+  && /\.bottom-tab-bar \{\s*display: flex;\s*position: fixed;\s*bottom: 12px; left: 12px; right: 12px; z-index: 40;/.test(css)
+  && /bottom: calc\(85px \+ env\(safe-area-inset-bottom, 0px\)\);/.test(hostBody));
 okTrue('print still hides the toast host', /\.toast-host,[\s\S]{0,200}display: none !important;/.test(css)
   || /\.toast-host[^}]*display: none !important;/.test(css));
 

@@ -127,12 +127,22 @@ const measure = page => page.evaluate(() => {
     const r = el.getBoundingClientRect();
     return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height };
   };
+  const hits = el => {
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!hit && (hit === el || el.contains(hit));
+  };
+  const undoEl = document.querySelector('.toast-undo');
+  const tabs = [...document.querySelectorAll('.bottom-tab')];
   return {
     innerWidth, innerHeight,
     host: rect(document.querySelector('.toast-host')),
     toasts: [...document.querySelectorAll('.toast')].map(rect),
-    undo: rect(document.querySelector('.toast-undo')),
+    undo: rect(undoEl),
+    undoHit: hits(undoEl),
     tabbar: rect(document.querySelector('.bottom-tab-bar')),
+    tabsHit: tabs.length > 0 && tabs.every(hits),
   };
 });
 
@@ -151,6 +161,8 @@ for (const [width, height, phone] of [[390, 844, true], [1280, 900, false]]) {
       if (phone) {
         assert.ok(one.tabbar.width > 0 && one.tabbar.height > 0, 'the bottom tab bar is visible on the phone');
         assert.ok(one.host.bottom <= one.tabbar.top, `toast clears the bottom tab bar (toast bottom ${one.host.bottom}, tab bar top ${one.tabbar.top})`);
+        assert.equal(one.tabsHit, true, 'every bottom nav tab is still hit-testable while the toast is up');
+        assert.ok(one.undo.width >= 44 && one.undo.height >= 44, `Undo has a 44px touch target on the phone (${one.undo.width}x${one.undo.height})`);
       } else {
         assert.ok(!one.tabbar || one.tabbar.width === 0, 'no bottom tab bar on desktop');
         const centre = one.host.left + one.host.width / 2;
@@ -161,6 +173,7 @@ for (const [width, height, phone] of [[390, 844, true], [1280, 900, false]]) {
       assert.ok(one.undo.top >= one.toasts[0].top && one.undo.bottom <= one.toasts[0].bottom + 0.5
         && one.undo.left >= one.toasts[0].left && one.undo.right <= one.toasts[0].right + 0.5, 'Undo button sits inside the toast');
       assert.ok(one.undo.top >= 0 && one.undo.bottom <= one.innerHeight, 'Undo button is inside the viewport');
+      assert.equal(one.undoHit, true, 'Undo button is hit-testable at its centre');
 
       await page.locator('.toast-undo').click();
       await page.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 2000 });
@@ -180,6 +193,8 @@ for (const [width, height, phone] of [[390, 844, true], [1280, 900, false]]) {
       assert.ok(first.top >= 0 && second.bottom <= two.innerHeight, 'both toasts stay inside the viewport');
       assert.ok(two.host.bottom <= (phone ? two.tabbar.top : two.innerHeight), 'the stack still clears the bottom edge');
       assert.ok(two.toasts.every(t => t.left >= 0 && t.right <= two.innerWidth + 0.5), 'no toast overflows sideways');
+      if (phone) assert.equal(two.tabsHit, true, 'the bottom nav stays hit-testable with two toasts up');
+      assert.equal(two.undoHit, true, 'Undo on the second toast is hit-testable');
     } finally {
       await context.close();
     }
