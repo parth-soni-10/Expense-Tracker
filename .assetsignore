@@ -16,6 +16,8 @@
 
 # Repo plumbing and local tooling.
 .git/
+# Repeated Lighthouse reports and their runner are local evidence, not site assets.
+perf/
 # UI check evidence (before/after screenshots): repo artefacts, not site assets.
 ui-check-shots/
 .github/
