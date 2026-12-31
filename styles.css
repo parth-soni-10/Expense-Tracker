@@ -3312,6 +3312,7 @@ p, li, .muted { text-wrap: pretty; }
 }
 .tesco-chip-good { border-color: var(--accent); color: var(--accent); }
 .tesco-chip-warn { border-color: var(--negative); color: var(--negative); }
+.tesco-chip-neutral { border-color: var(--line); color: var(--muted); }
 .tesco-week {
   border-top: 1px solid var(--line); padding: var(--space-3) 0 var(--space-1);
 }

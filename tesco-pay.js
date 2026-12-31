@@ -813,6 +813,21 @@ export function weekVsEstimate(w, rates) {
   return paid == null ? null : { against: 'tax', delta: r2(paid - (sim.tax + sim.pension)) };
 }
 
+// The "vs est" chip's look follows the SIGN of the gap: actual above the
+// estimate (delta > 0) is good, actual below it (delta < 0) is warn, and a gap
+// under €1 either way is neutral. One rule here so the render path and the
+// tests read the same answer. The amount carries the sign too, so colour is
+// not the only signal. Callers pass a non-null delta from weekVsEstimate.
+export function vsEstimateChip(delta) {
+  const tone = Math.abs(delta) < 1 ? 'neutral' : delta > 0 ? 'good' : 'warn';
+  const sign = delta >= 0 ? '+' : '−';
+  return {
+    tone,
+    className: `tesco-chip tesco-chip-${tone}`,
+    amount: `${sign}€${Math.abs(delta).toFixed(2)}`,
+  };
+}
+
 // ---------- a week's final bank pay: one figure, one home ----------
 /**
  * Where a week's final bank pay is written.

@@ -44,7 +44,7 @@ import {
   isOvernight, statedHours, statedRate, shiftPay, simulateTax,
   weekStartOf, payDateOf, weekNumberOf, payslipWeekNumberOf,
   nextWeekStart, buildPayWeeks, weekBankWrite, monthSummary, lifetimeTotals, payslipTotal,
-  weekVsEstimate, rawHours, repeatDates, repeatShifts,
+  weekVsEstimate, vsEstimateChip, rawHours, repeatDates, repeatShifts,
   HOLIDAY_ACCRUAL_PCT, HOLIDAY_DEFAULT, holidayBalance, holidayIncome,
 } from './tesco-pay.js';
 
@@ -2452,7 +2452,10 @@ export function screenTesco(ctx) {
   // estimate above it. weekVsEstimate owns that comparison - including WHICH of the
   // estimate's figures it is against (the net for a bank figure, the withholding
   // for a payslip-only week) - so the chip and the harness cannot disagree about
-  // what "vs est" means, and the chip names the base it used.
+  // what "vs est" means, and the chip names the base it used. The chip's
+  // colour and signed amount come from vsEstimateChip(vs.delta), one rule
+  // shared with the tests: above the estimate is good, below is warn, and a
+  // gap under €1 is neutral.
   // Named, not just totalled: "Payslip total €72.11" beside "Received €478.42" left
   // the reader to guess what the first figure was - and a week whose payslips were
   // all removed in the meantime returns no figures at all, so the line hides.
@@ -2464,12 +2467,12 @@ export function screenTesco(ctx) {
     const received = w.bankPaid;
     if (actual == null && received == null) return [];
     const vs = weekVsEstimate(w, rates);
+    const chip = vs == null ? null : vsEstimateChip(vs.delta);
     return [
       actual == null ? null : $('span', { style: 'font-weight:600;font-size:var(--text-xs);' }, `Tax + pension paid ${fmt(actual)}`),
       received == null ? null : $('span', { class: 'tesco-derived' }, `Received ${fmt(received)}`),
-      vs == null ? null
-        : $('span', { class: `tesco-chip ${Math.abs(vs.delta) < 1 ? 'tesco-chip-good' : 'tesco-chip-warn'}` },
-            `${vs.delta >= 0 ? '+' : '−'}${fmt(Math.abs(vs.delta)).slice(1)} vs est ${vs.against}`),
+      chip == null ? null
+        : $('span', { class: chip.className }, `${chip.amount} vs est ${vs.against}`),
     ];
   }
 
