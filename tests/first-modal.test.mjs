@@ -124,7 +124,9 @@ function installProbe() {
       const el = kind === 'auto'
         ? document.querySelector('.swal2-popup')
         : document.querySelector('.modal-bg .modal:not(.pin-lock)');
-      const start = kind === 'auto' ? m.unlockAt : m.tapAt;
+      // Both modes are timed from the user's tap: the Unlock button for the
+      // sync confirm, the History row for the entry editor.
+      const start = m.tapAt;
       if (start !== null && m.insertAt === null && el) m.insertAt = performance.now();
       if (start !== null && m.visAt === null && el && hitok(el)) {
         m.visAt = performance.now();
@@ -212,7 +214,7 @@ for (const vp of VIEWPORTS) {
         const br = btn.getBoundingClientRect();
         const hit = document.elementFromPoint(br.left + br.width / 2, br.top + br.height / 2);
         return {
-          unlockToVisibleMs: +(fm.visAt - fm.unlockAt).toFixed(1),
+          unlockToVisibleMs: fm.unlockAt === null ? null : +(fm.visAt - fm.unlockAt).toFixed(1),
           tapToVisibleMs: +(fm.visAt - fm.tapAt).toFixed(1),
           unlockToInsertMs: +(fm.insertAt - fm.unlockAt).toFixed(1),
           modal: fm.modal, err: fm.err || null,
@@ -229,7 +231,7 @@ for (const vp of VIEWPORTS) {
       assert.equal(m.containerPosition, 'fixed', 'the SweetAlert container must be a fixed overlay');
       assert.ok(m.inViewport, `the modal card must be in the viewport: ${JSON.stringify(m.popupBox)} in ${m.viewportHeight}px`);
       assert.ok(m.hitConfirm, 'the confirm button must be the hit-test target');
-      assert.ok(m.unlockToVisibleMs <= BUDGET_MS, `unlock to visible/interactive took ${m.unlockToVisibleMs} ms (budget ${BUDGET_MS} ms); tap-to-visible ${m.tapToVisibleMs} ms, insert ${m.unlockToInsertMs} ms`);
+      assert.ok(m.tapToVisibleMs <= BUDGET_MS, `unlock tap to visible/interactive took ${m.tapToVisibleMs} ms (budget ${BUDGET_MS} ms); unlock-complete to visible ${m.unlockToVisibleMs} ms, insert ${m.unlockToInsertMs} ms`);
       // Prove it is interactive: a real pointer click on Enable closes the dialog.
       await page.locator('.swal2-confirm').click({ timeout: 3000 });
       await page.waitForFunction(() => !document.querySelector('.swal2-container'), null, { timeout: 5000 });
