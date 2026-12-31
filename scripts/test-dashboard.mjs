@@ -114,7 +114,8 @@ const sample = [
   const data = readFileSync(new URL('../dashboard-data.js', import.meta.url), 'utf8');
 
   okTrue('the sidebar has grouped sections', /class: 'dash-sidebar'/.test(screen) && /dash-side-group/.test(screen)
-    && ['Overview', 'Money', 'Plan', 'Work', 'Settings'].every((g) => screen.includes(`group('${g}'`)));
+    && ['Money', 'Plan', 'Work', 'Settings'].every((g) => screen.includes(`group('${g}'`))
+    && !/group\('Overview'/.test(screen));
   okTrue('row 1 is the Fenris balance hero plus Income and Expense, from real data only',
     /class: 'dash-summary-grid'/.test(screen)
     && /class: 'card dash-hero-card'/.test(screen)
@@ -416,10 +417,13 @@ const sample = [
     && /\.dash-skeleton \{/.test(css));
   okTrue('no modal opens a second modal on top of itself', (() => {
     const shift = tesco.slice(tesco.indexOf('function openShiftEditor'), tesco.indexOf('// ================= pay weeks'));
+    const manager = app.slice(app.indexOf('function openRecurringManager()'), app.indexOf('// ---------- modal: new recurring ----------'));
     return !/swalConfirm/.test(shift) && /let deleteArmed = false/.test(shift)
       && /deleteBtn\.textContent = 'Confirm delete'/.test(shift)
       && !/swalConfirm/.test(bank) && !/Import this statement\?/.test(bank)
-      && /function confirmImport\(result\)/.test(bank);
+      && /function confirmImport\(result\)/.test(bank)
+      && !/openNewRecurring\([^)]*,/.test(app) && !/openNewRecurring/.test(manager)
+      && /modal\.replaceChildren\(form\.node\)/.test(manager);
   })());
   okTrue('whole rows are the tap target',
     /class: 'balance-editor-row', style: rowStyle, role: 'button', tabindex: '0',/.test(app)

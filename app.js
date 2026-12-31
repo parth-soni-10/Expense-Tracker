@@ -5572,7 +5572,7 @@ function accountStatus(methodId) {
     hint: 'No entries yet for this account. Add one to start tracking its balance.',
   };
   return {
-    label: 'Tracking',
+    label: '',
     hint: 'Balance is the running total of entries dated today or earlier for this account.',
   };
 }
@@ -5735,7 +5735,6 @@ function reviewForMonth(key) {
     lines.push(percent === 0 ? `You spent the same as ${cmp}.` : `You spent ${Math.abs(percent)}% ${percent < 0 ? 'less' : 'more'} than ${cmp}.`);
   }
   if (largestChange && largestChange.id !== top?.[0]) lines.push(`${categoryLabel(largestChange.id)} spending ${largestChange.diff >= 0 ? 'increased' : 'decreased'} by ${fmt(Math.abs(largestChange.diff))}.`);
-  if (!lines.length) lines.push('Keep logging transactions and your monthly review will appear here.');
   return { lines, total, previousTotal };
 }
 
@@ -5875,7 +5874,7 @@ function renderHeader() {
 }
 
 function titleFor(r) {
-  return ({ dashboard: 'Dashboard', add: 'New entry', history: 'History', balances: 'Balances', tesco: 'Tesco Pay', insights: 'Insights' })[r];
+  return ({ dashboard: 'Overview', add: 'New entry', history: 'History', balances: 'Balances', tesco: 'Tesco Pay', insights: 'Insights' })[r];
 }
 
 // ---------- animated drill-down menu ----------
@@ -7232,14 +7231,20 @@ function openMethodManager() {
 function openRecurringManager() {
   const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Manage recurring transactions', tabindex: '-1', style: 'max-width:560px;display:flex;flex-direction:column;max-height:88vh;' });
-  // Re-render the list whenever any nested editor modal closes, so edits/adds
-  // made through the manager are reflected immediately.
-  const refreshManager = () => refresh();
+  // The editor is an inline state of this one dialog, not a second modal.
+  let view = 'list';
+  let returnToList = () => {};
   bg.appendChild(modal);
   document.body.appendChild(bg);
 
   const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); render(); };
-  const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
+  const onEsc = (ev) => {
+    if (ev.key !== 'Escape') return;
+    if (!isTopModal(bg)) return;
+    ev.preventDefault();
+    if (view === 'form') { returnToList(); return; }
+    close();
+  };
   document.addEventListener('keydown', onEsc, true);
 
   const listEl = $('div', { style: 'overflow-y:auto;flex:1;min-height:0;margin:0 -4px;padding:0 var(--space-1);' });
@@ -7265,7 +7270,7 @@ function openRecurringManager() {
       ),
       $('div', { style: `display:flex;align-items:center;gap:var(--space-2);flex-shrink:0;${narrow ? 'padding-left:15px;' : ''}` },
         $('span', { class: 'display-num', style: `font-size:${narrow ? '15px' : '13px'};color:${r.type === 'credit' ? 'var(--positive)' : 'var(--negative)'};${narrow ? 'flex:1 1 auto;text-align:left;' : ''}` }, (r.type === 'credit' ? '+' : '') + fmt(r.amount)),
-        $('button', { type: 'button', 'aria-label': `Edit ${r.details}`, title: 'Edit', style: `width:${narrow ? '34px' : '28px'};height:${narrow ? '34px' : '28px'};border:1px solid var(--line);border-radius:var(--radius-card);background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;`, onClick: (ev) => { ev.stopPropagation(); openNewRecurring(r, refreshManager); } }, iconSpan('pencil', 'sm')),
+        $('button', { type: 'button', 'aria-label': `Edit ${r.details}`, title: 'Edit', style: `width:${narrow ? '34px' : '28px'};height:${narrow ? '34px' : '28px'};border:1px solid var(--line);border-radius:var(--radius-card);background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;`, onClick: (ev) => { ev.stopPropagation(); showForm(r); } }, iconSpan('pencil', 'sm')),
         (() => {
           // The row stays on screen for the window: the action is applied at
           // once, the row's own × becomes Cancel, and only the commit removes
@@ -7312,20 +7317,38 @@ function openRecurringManager() {
 
   const countEl = $('span', { class: 'pill', style: 'border-color:transparent;font-size:var(--text-xs);flex-shrink:0;' });
 
-  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-shrink:0;' },
+  const modalHeader = $('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-shrink:0;' },
     $('div', { style: ROW_10 },
       $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:var(--text-2xl);' }, 'Recurring'),
       countEl,
     ),
     $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
-  ));
-  modal.appendChild(listEl);
-  modal.appendChild($('div', { style: 'display:flex;justify-content:flex-end;gap:var(--space-2);margin-top:14px;padding-top:14px;border-top:1px solid var(--line);flex-shrink:0;' },
-    $('button', { type: 'button', class: 'btn btn-primary', onClick: () => { openNewRecurring(null, refreshManager); } }, '+ New recurring'),
-  ));
+  );
+  const modalFooter = $('div', { style: 'display:flex;justify-content:flex-end;gap:var(--space-2);margin-top:14px;padding-top:14px;border-top:1px solid var(--line);flex-shrink:0;' },
+    $('button', { type: 'button', class: 'btn btn-primary', onClick: () => showForm(null) }, '+ New recurring'),
+  );
 
-  refresh();
-  queueMicrotask(() => modal.focus());
+  function showForm(existing) {
+    view = 'form';
+    modal.setAttribute('aria-label', existing ? 'Edit recurring transaction' : 'New recurring transaction');
+    const form = buildRecurringForm(existing, {
+      closeLabel: 'Back',
+      onCancel: () => returnToList(),
+      onDone: () => { returnToList(); render(); },
+    });
+    modal.replaceChildren(form.node);
+    queueMicrotask(() => form.focus());
+  }
+
+  returnToList = () => {
+    view = 'list';
+    modal.setAttribute('aria-label', 'Manage recurring transactions');
+    modal.replaceChildren(modalHeader, listEl, modalFooter);
+    refresh();
+    queueMicrotask(() => modal.focus());
+  };
+
+  returnToList();
 }
 
 function ordinal(n) {
@@ -7334,19 +7357,28 @@ function ordinal(n) {
 }
 
 // ---------- modal: new recurring ----------
-function openNewRecurring(existing = null, onClosed = null) {
-  const data = existing
-    ? { type: existing.type, details: existing.details, amount: String(existing.amount), method: existing.method, category: existing.category, frequency: existing.frequency, dayOfMonth: existing.dayOfMonth, note: existing.note || '' }
-    : { type: 'expense', details: '', amount: '', method: 'AIB', category: 'gro', frequency: 'monthly', dayOfMonth: 1, note: '' };
-
+function openNewRecurring(existing = null) {
   const bg = modalBackdrop(() => close);
   const modal = $('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': existing ? 'Edit recurring transaction' : 'New recurring transaction', tabindex: '-1', style: 'max-width:480px;' });
   bg.appendChild(modal);
   document.body.appendChild(bg);
 
-  const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); if (onClosed) onClosed(); };
+  const close = () => { document.removeEventListener('keydown', onEsc, true); bg.remove(); };
   const onEsc = (ev) => { if (ev.key === 'Escape') { if (!isTopModal(bg)) return; ev.preventDefault(); close(); } };
   document.addEventListener('keydown', onEsc, true);
+
+  const form = buildRecurringForm(existing, { onCancel: close, onDone: () => { close(); render(); } });
+  modal.appendChild(form.node);
+  queueMicrotask(() => form.focus());
+}
+
+// The form is shared by the standalone modal and the recurring manager's
+// inline editor state, so the manager never opens a second modal on top.
+function buildRecurringForm(existing = null, { closeLabel = 'Close', onCancel = () => {}, onDone = () => {} } = {}) {
+  const data = existing
+    ? { type: existing.type, details: existing.details, amount: String(existing.amount), method: existing.method, category: existing.category, frequency: existing.frequency, dayOfMonth: existing.dayOfMonth, note: existing.note || '' }
+    : { type: 'expense', details: '', amount: '', method: 'AIB', category: 'gro', frequency: 'monthly', dayOfMonth: 1, note: '' };
+  const node = $('div', { class: 'recurring-form', style: 'display:flex;flex-direction:column;min-height:0;flex:1;overflow-y:auto;' });
 
   const typeTabs = $('div', { style: 'display:flex;gap:0;margin-bottom:var(--space-5);border:1px solid var(--line);border-radius:var(--radius-card);overflow:hidden;' });
   let activeTypeBtn;
@@ -7417,11 +7449,11 @@ function openNewRecurring(existing = null, onClosed = null) {
     catRow.style.display = data.type === 'credit' ? 'none' : '';
   }
 
-  modal.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2);' },
+  node.appendChild($('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2);' },
     $('h2', { style: 'font-family:"Space Grotesk","Space Grotesk Fallback","Space Grotesk Fallback Roboto","Space Grotesk Fallback DejaVu",sans-serif;font-weight:400;font-size:var(--text-2xl);' }, existing ? 'Edit recurring' : 'New recurring'),
-    $('button', { type: 'button', class: 'btn-link', onClick: close, 'aria-label': 'Close' }, 'Close'),
+    $('button', { type: 'button', class: 'btn-link', onClick: onCancel, 'aria-label': closeLabel }, closeLabel),
   ));
-  modal.appendChild(typeTabs);
+  node.appendChild(typeTabs);
 
   const fields = [
     ['Amount', amtInput],
@@ -7432,15 +7464,15 @@ function openNewRecurring(existing = null, onClosed = null) {
     ['Note', noteInput],
   ];
   for (const [label, el] of fields) {
-    modal.appendChild($('div', { style: 'margin-bottom:14px;' },
+    node.appendChild($('div', { style: 'margin-bottom:14px;' },
       $('label', { class: 'eyebrow', style: 'display:block;margin-bottom:var(--space-1);' }, label),
       el,
     ));
   }
-  modal.appendChild(catRow);
+  node.appendChild(catRow);
 
-  modal.appendChild($('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:var(--space-5);padding-top:var(--space-4);border-top:1px solid var(--line);' },
-    $('button', { type: 'button', class: 'btn btn-ghost', onClick: close }, 'Cancel'),
+  node.appendChild($('div', { style: 'display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:var(--space-5);padding-top:var(--space-4);border-top:1px solid var(--line);' },
+    $('button', { type: 'button', class: 'btn btn-ghost', onClick: onCancel }, 'Cancel'),
     $('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
       const amt = parseAmount(data.amount);
       if (!Number.isFinite(amt) || amt <= 0) { toast('Enter a valid amount.'); return; }
@@ -7462,7 +7494,7 @@ function openNewRecurring(existing = null, onClosed = null) {
       if (!state.settings.recurring) state.settings.recurring = [];
       if (existing) {
         const idx = state.settings.recurring.findIndex(r => r.id === existing.id);
-        if (idx === -1) { toast('That recurring item no longer exists.'); close(); return; }
+        if (idx === -1) { toast('That recurring item no longer exists.'); onDone(); return; }
         const prev = { ...state.settings.recurring[idx] };
         state.settings.recurring[idx] = rec;
         trackAction(() => {
@@ -7480,12 +7512,11 @@ function openNewRecurring(existing = null, onClosed = null) {
         persist();
         toast(`Recurring "${rec.details}" added - next: ${friendlyDate(rec.nextDate)}`);
       }
-      close();
-      render();
+      onDone();
     } }, 'Save'),
   ));
 
-  queueMicrotask(() => amtInput.focus());
+  return { node, focus: () => amtInput.focus() };
 }
 
 // ---------- modal: cash editor ----------
@@ -8988,7 +9019,7 @@ function dashboardPulse(key, expenseSum, runningBalance) {
     message = forecast.budget
       ? `Projection needs ${projectionNeed || 'more entries'}.`
       : 'Set a monthly budget to see your pace.';
-    tone = 'var(--muted)'; status = 'Tracking';
+    tone = 'var(--muted)'; status = '';
   }
 
   // Work this week, at a glance: the hours a rota has put in and the gross pay
@@ -9019,7 +9050,7 @@ function dashboardPulse(key, expenseSum, runningBalance) {
         ),
         $('div', { class: 'muted', style: 'font-size:var(--text-sm);margin-top:var(--space-1);' }, message),
       ),
-      $('span', { class: 'pulse-status', style: `color:${tone};border-color:${tone};` }, status),
+      status ? $('span', { class: 'pulse-status', style: `color:${tone};border-color:${tone};` }, status) : null,
     ),
     $('div', { class: 'pulse-grid' },
       stat('Runway', runway.dailyAvg > 0 && runway.daysToZero !== null ? `${runway.daysToZero} days` : '-', null, 'Days until today\u2019s balance runs out at your current daily pace. Fixed charges like rent are spent, not repeated.'),
@@ -9834,7 +9865,7 @@ function _render() {
       $('span', { class: 'tab-icon-filled', innerHTML: set.filled }),
     );
   };
-  const tabItems = TABS.map((id, index) => ({ id, label: ['Home', 'Add', 'History', 'Balances', 'Tesco', 'Insights'][index] }));
+  const tabItems = TABS.map((id, index) => ({ id, label: ['Overview', 'New entry', 'History', 'Balances', 'Tesco Pay', 'Insights'][index] }));
   main.appendChild($('nav', { class: 'bottom-tab-bar', 'aria-label': 'Mobile navigation' },
     ...tabItems.map(t => $('a', { href: `#${t.id}`, class: 'bottom-tab', 'aria-current': t.id === route2 ? 'page' : null },
       tabIconSVG(t.id),

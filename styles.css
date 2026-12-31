@@ -1986,12 +1986,12 @@ body[data-dashboard] .dash-recent-table .tl-meta {
    - a label trimmed to "Balanc…" still reads, a tab hanging off the screen edge
    cannot be tapped at all. Measured from 320px up with all six tabs on. */
 @media (max-width: 479px) {
-  .bottom-tab-bar { left: 4px; right: 4px; }
-  .bottom-tab { padding: 6px 2px; font-size: var(--text-xs); }
+  .bottom-tab-bar { left: 4px; right: 4px; padding-left: 0; padding-right: 0; }
+  .bottom-tab { padding: 6px 2px; letter-spacing: -0.04em; }
 }
 @media (max-width: 359px) {
-  .bottom-tab-bar { left: 4px; right: 4px; padding-left: 0; padding-right: 0; }
-  .bottom-tab { padding-left: 0; padding-right: 0; letter-spacing: -0.02em; }
+  .bottom-tab-bar { left: 0; right: 0; }
+  .bottom-tab { padding-left: 0; padding-right: 0; letter-spacing: -0.06em; }
 }
 
 /* ═══════════════════════════════════════════════════════════════

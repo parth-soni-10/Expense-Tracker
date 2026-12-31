@@ -11,7 +11,7 @@
 import {
   $, GIFT_CARD_IDS, MAX_ENTRY_AMOUNT, tescoRatesFor, WEEKDAY_FORMATTER, accountStatus, alertDismissed,
   attachSwipeDismiss, autoFillAll, cashWidget, catBarGradient, categoryLabel, cents,
-  closeAppMenu, closeOddDashboardRows, computeBalance, computeGiftCardBalance,
+  closeOddDashboardRows, computeBalance, computeGiftCardBalance,
   computeMilestones, dashboardPulse, daysUntil, emptyState,
   entriesForMonth, fillThursday, fmt, friendlyDate, funIncomeBanner, getSyncSettings,
   holidayBalance, iconSpan, isBudgetIncomeEntry, isBudgetSpendingEntry, isNarrow,
@@ -164,7 +164,7 @@ export function dashboardSidebar({ budget = 0, spent = 0, route = 'dashboard' } 
     href, 'aria-current': opts.active ? 'page' : null,
   }), opts);
   const group = (title, ...items) => $('div', { class: 'dash-side-group' },
-    $('span', { class: 'dash-side-heading' }, title), ...items);
+    title ? $('span', { class: 'dash-side-heading' }, title) : null, ...items);
 
   const toggle = $('button', {
     type: 'button', class: 'dash-side-toggle', title: 'Collapse sidebar',
@@ -186,7 +186,7 @@ export function dashboardSidebar({ budget = 0, spent = 0, route = 'dashboard' } 
   const searchWrap = $('div', { class: 'dash-side-search' }, iconSpan('search', 'sm'), search);
 
   const groups = [
-    group('Overview',
+    group('',
       link('home', 'Overview', '#dashboard', { active: route === 'dashboard' }),
       jump('activity', 'Cash flow', 'dash-cashflow'),
       jump('target', 'Monthly pace', 'dash-pace'),
@@ -270,7 +270,8 @@ export function dashboardSidebar({ budget = 0, spent = 0, route = 'dashboard' } 
 }
 
 function buildCashFlowCard() {
-  let period = '6m';
+  const periodParams = new URLSearchParams((location.hash.split('?')[1]) || '');
+  let period = CASH_FLOW_PERIODS.some((p) => p.id === periodParams.get('period')) ? periodParams.get('period') : '6m';
   // Segmented control (uispace segmented-control idea): one radio group, a
   // sliding thumb behind the chosen period, roving tab stop, arrow keys walk
   // the options. Rebuilt plainly; no uispace code is copied.
@@ -305,6 +306,11 @@ function buildCashFlowCard() {
       period = next;
       syncSegment();
       withViewTransition(() => paint());
+      const params = new URLSearchParams((location.hash.split('?')[1]) || '');
+      if (next === '6m') params.delete('period');
+      else params.set('period', next);
+      const qs = params.toString();
+      try { history.replaceState(null, '', location.pathname + (qs ? `#dashboard?${qs}` : '#dashboard')); } catch {}
     }
     if (moveFocus) {
       const b = buttons.find((x) => x.dataset.cashflowPeriod === next);
@@ -820,7 +826,7 @@ export function screenDashboard() {
           ).join('; ')
         ),
       ),
-      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:var(--text-xs);flex-shrink:0;', onClick: () => { closeAppMenu(); location.hash = '#settings'; } }, 'View'),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:var(--text-xs);flex-shrink:0;', onClick: () => openRecurringManager() }, 'Manage recurring'),
       $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:var(--text-xs);flex-shrink:0;', onClick: () => {
         setAlertDismissed('upcoming-recurring', true);
         toast('Snoozed for 24 hours', () => { setAlertDismissed('upcoming-recurring', false); render(); }, 'Undo');
@@ -846,7 +852,7 @@ export function screenDashboard() {
         $('div', { style: 'font-weight:600;font-size:var(--text-sm);' }, 'Tesco paper vouchers piling up'),
         $('div', { class: 'dash-notice-detail' }, `You have ${fmt(voucherTally)} of vouchers - that's above the ${fmt(voucherLimit())} limit.`),
       ),
-      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:var(--text-xs);flex-shrink:0;', onClick: () => openVoucherEditor() }, 'Update'),
+      $('button', { type: 'button', class: 'btn btn-ghost', style: 'padding:6px 14px;font-size:var(--text-xs);flex-shrink:0;', onClick: () => openVoucherEditor() }, 'Edit vouchers'),
     );
     notices.push(voucherCard);
     attachSwipeDismiss(voucherCard, () => {
@@ -904,7 +910,7 @@ export function screenDashboard() {
       $('a', { href: '#tesco', style: 'display:flex;align-items:center;gap:var(--space-3);flex:1;min-width:0;text-decoration:none;color:inherit;' },
         iconSpan('briefcase', 'md'),
         $('div', { style: 'flex:1;min-width:0;' },
-          $('div', { class: 'card-title-sm' }, 'Tesco Pay'),
+          $('div', { class: 'card-title-sm' }, 'Tesco Pay this month'),
           $('div', { class: 'muted', style: 'font-size:var(--text-xs);margin-top:var(--space-1);' },
             `${tescoMonth.hours}h this month, ${fmt(tescoMonth.anticipated)} anticipated (est. net), ${fmt(tescoMonth.received)} received`,
             tescoHoliday.configured ? `, ${Number(tescoHoliday.outstanding).toFixed(2)}h holiday` : ''),
