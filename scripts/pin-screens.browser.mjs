@@ -494,12 +494,22 @@ try {
         const r = el.getBoundingClientRect();
         return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height };
       };
+      const hits = el => {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && (hit === el || el.contains(hit));
+      };
+      const undoEl = document.querySelector('.toast-undo');
+      const tabs = [...document.querySelectorAll('.bottom-tab')];
       return {
         innerWidth, innerHeight,
         host: rect(document.querySelector('.toast-host')),
         toasts: [...document.querySelectorAll('.toast')].map(rect),
-        undo: rect(document.querySelector('.toast-undo')),
+        undo: rect(undoEl),
+        undoHit: hits(undoEl),
         tabbar: rect(document.querySelector('.bottom-tab-bar')),
+        tabsHit: tabs.length > 0 && tabs.every(hits),
       };
     });
     const [first, second] = box.toasts;
@@ -516,6 +526,14 @@ try {
       !!box.undo && box.undo.width > 0 && box.undo.height > 0
       && box.undo.top >= first.top && box.undo.bottom <= first.bottom + 0.5
       && box.undo.left >= 0 && box.undo.right <= box.innerWidth, JSON.stringify(box.undo));
+    check(`Undo is hit-testable at its centre at ${width}px`,
+      box.undoHit === true, JSON.stringify(box.undo));
+    if (phone) {
+      check(`Undo has a 44px touch target on the phone (${box.undo.width}x${box.undo.height})`,
+        box.undo.width >= 44 && box.undo.height >= 44, JSON.stringify(box.undo));
+      check('the toast does not cover any bottom nav tab on the phone',
+        box.tabsHit === true, JSON.stringify({ host: box.host, tabbar: box.tabbar }));
+    }
     await toastPage.screenshot({ path: join(root, 'ui-check-shots', `toast-${width}.png`) });
     equal(`no page error while showing the toast stack at ${width}px`, toastErrors.length, 0);
     await toastContext.close();
