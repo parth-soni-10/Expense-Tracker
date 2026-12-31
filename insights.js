@@ -387,13 +387,15 @@ export function screenInsights() {
     c.appendChild(chartCard);
   }
 
-  // Monthly review assistant
+  // Monthly review - only when the month has figures to review.
   const reviewKey = monthKey(today());
   const review = reviewForMonth(reviewKey);
-  c.appendChild($('div', { class: 'card' },
-    $('div', { class: 'card-title', style: 'margin-bottom:14px;' }, `Monthly review, ${monthLabel(reviewKey)}`),
-    $('div', { style: COL_10 }, ...review.lines.map(line => $('div', { class: 'serif', style: 'font-size:var(--text-base);' }, line))),
-  ));
+  if (review.lines.length) {
+    c.appendChild($('div', { class: 'card' },
+      $('div', { class: 'card-title', style: 'margin-bottom:14px;' }, `Monthly review, ${monthLabel(reviewKey)}`),
+      $('div', { style: COL_10 }, ...review.lines.map(line => $('div', { class: 'serif', style: 'font-size:var(--text-base);' }, line))),
+    ));
+  }
 
   // Duplicate cleanup
   const duplicateSets = duplicateGroups();

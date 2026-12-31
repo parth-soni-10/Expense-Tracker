@@ -9,6 +9,8 @@
  *   F. The dashboard has one filled primary action; tracker rows are secondary.
  *   G. Insights shows Data health only when it has an issue to report.
  *   H. Dead CSS, unused imports, sparkle icon and split naming stay gone.
+ *   I. The second strip pass: one name per screen, no default badges, URL-synced
+ *      cash flow period, inline recurring editor, honest empty states.
  *
  * Each measurable check fails on the code before its fix.
  */
@@ -331,6 +333,7 @@ test('H. dead CSS, unused imports, sparkle icon and split naming stay gone', () 
   assert.ok(/#screen:focus, #screen:focus-visible \{ outline: none; \}/.test(styles), 'the route container focus rule beats the generic ring');
   assert.ok(!/function escapeHtml/.test(html), 'unused escapeHtml in index.html is removed');
   assert.ok(!/TESCO_RATE_DEFAULTS/.test(dashboard), 'unused TESCO_RATE_DEFAULTS import is gone from screen-dashboard.js');
+  assert.ok(!/closeAppMenu/.test(dashboard), 'unused closeAppMenu import is gone from screen-dashboard.js');
   assert.ok(!/dashboardBudgetCard/.test(dashboard), 'unused dashboardBudgetCard import is gone');
   assert.ok(!/\bisTiny\b/.test(dashboard), 'unused isTiny import is gone');
   assert.ok(!/parseNaturalLanguage/.test(add), 'unused parseNaturalLanguage import is gone from screen-add.js');
@@ -342,6 +345,15 @@ test('H. dead CSS, unused imports, sparkle icon and split naming stay gone', () 
   assert.ok(!app.includes("'Tesco pay amount'"), 'the old Tesco pay amount heading is gone');
   assert.ok(dashboard.includes("$('span', { class: 'card-title' }, 'Tesco Pay')"), 'the dashboard tracker card is titled Tesco Pay');
   assert.ok(!dashboard.includes("$('span', { class: 'card-title' }, 'Tesco pay')"), 'the old Tesco pay card title is gone');
+  assert.ok(dashboard.includes("$('div', { class: 'card-title-sm' }, 'Tesco Pay this month')"), 'the dashboard summary card names its month instead of repeating Tesco Pay');
+  assert.ok(app.includes("dashboard: 'Overview'"), 'the dashboard keeps one visible name: Overview');
+  assert.ok(app.includes("['Overview', 'New entry', 'History', 'Balances', 'Tesco Pay', 'Insights']"), 'the phone tabs use the same screen names');
+  assert.ok(app.includes("label: ''"), 'active accounts carry no default Tracking status label');
+  assert.ok(!/status = 'Tracking'/.test(app), 'the Pulse card carries no default Tracking badge');
+  assert.ok(!/Keep logging transactions/.test(app), 'the placeholder monthly review line is gone');
+  assert.ok(dashboard.includes("'Manage recurring'") && !/swal|View.*#settings/.test(dashboard), 'the recurring alert button opens the manager');
+  assert.ok(dashboard.includes("'Edit vouchers'"), 'the voucher alert button names its action');
+  assert.ok(!/group\('Overview'/.test(dashboard), 'the sidebar does not repeat the Overview heading over its Overview item');
   assert.ok(tesco.includes("const saveBtn = $('button', { type: 'button', class: 'btn btn-ghost'"), 'Save repeat is a secondary button');
   for (const line of dashboard.split('\n')) {
     if (!/btn-primary/.test(line)) continue;
@@ -349,4 +361,73 @@ test('H. dead CSS, unused imports, sparkle icon and split naming stay gone', () 
   }
   const csp = /^\s+Content-Security-Policy:\s*(.+)$/m.exec(headersSrc)?.[1] || '';
   assert.equal((csp.match(/'sha256-/g) || []).length, 6, 'the CSP still pins six inline script hashes');
+});
+
+test('I. the second strip pass: one name, no default badges, URL period, inline recurring editor', async () => {
+  const dashboard = await openSeeded(1280, '#dashboard');
+  const state = await dashboard.page.evaluate(() => {
+    const visible = el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    const accountRows = [...document.querySelectorAll('#dash-accounts .balance-editor-row')].filter(visible);
+    return {
+      h1: [...document.querySelectorAll('main h1')].map(el => el.textContent.trim()),
+      accountText: accountRows.map(el => el.textContent.replace(/\s+/g, ' ').trim()),
+      pulseBadge: [...document.querySelectorAll('.pulse-status')].filter(visible).map(el => el.textContent.trim()),
+      titles: [...document.querySelectorAll('.dash-main .card-title, .dash-main .card-title-sm')]
+        .filter(visible).map(el => el.textContent.trim()).filter(t => /Tesco Pay/.test(t)),
+      sidebarHeadings: [...document.querySelectorAll('.dash-side-heading')].map(el => el.textContent.trim()),
+    };
+  });
+  assert.deepEqual(state.h1, ['Overview'], 'the dashboard heading is Overview');
+  assert.ok(state.accountText.length >= 3, 'the account rows render');
+  assert.ok(state.accountText.every(t => !/\bTracking\b/.test(t)), 'active account rows carry no default Tracking badge');
+  assert.ok(!state.pulseBadge.includes('Tracking'), 'the Pulse card carries no default Tracking badge');
+  assert.deepEqual(state.titles, ['Tesco Pay', 'Tesco Pay this month'], 'each Tesco Pay card has a distinct title');
+  assert.ok(!state.sidebarHeadings.includes('Overview'), 'the sidebar does not repeat Overview as a heading');
+
+  await dashboard.page.locator('[data-cashflow-period="6w"]').click();
+  await dashboard.page.waitForTimeout(200);
+  assert.equal(await dashboard.page.evaluate(() => location.hash), '#dashboard?period=6w', 'the cash flow period is written to the URL');
+  await dashboard.page.reload({ waitUntil: 'load' });
+  await dashboard.page.waitForFunction(() => !!window.__cents && !document.getElementById('splash'), null, { timeout: 20000 });
+  await dashboard.page.waitForTimeout(300);
+  assert.equal(await dashboard.page.evaluate(() => document.querySelector('[data-cashflow-period="6w"]')?.getAttribute('aria-checked')), 'true',
+    'the cash flow period survives reload');
+  await dashboard.context.close();
+
+  const manager = await openSeeded(390, '#dashboard');
+  await manager.page.evaluate(async () => { const m = await import('/app.js'); m.openRecurringManager(); });
+  await manager.page.waitForSelector('.modal-bg .modal[aria-label="Manage recurring transactions"]');
+  await manager.page.getByRole('button', { name: '+ New recurring' }).click();
+  await manager.page.waitForTimeout(100);
+  const editing = await manager.page.evaluate(() => ({
+    modals: document.querySelectorAll('.modal-bg').length,
+    title: document.querySelector('.modal h2')?.textContent.trim(),
+    label: document.querySelector('.modal')?.getAttribute('aria-label'),
+  }));
+  assert.deepEqual(editing, { modals: 1, title: 'New recurring', label: 'New recurring transaction' },
+    'the recurring editor opens inline inside the manager, not as a second modal');
+  await manager.page.keyboard.press('Escape');
+  await manager.page.waitForTimeout(100);
+  assert.equal(await manager.page.locator('.modal h2').textContent(), 'Recurring', 'Escape returns to the manager list');
+  await manager.page.keyboard.press('Escape');
+  await manager.page.waitForTimeout(100);
+  assert.equal(await manager.page.locator('.modal-bg').count(), 0, 'a second Escape closes the manager');
+  await manager.context.close();
+
+  const history = await openSeeded(1280, '#history');
+  assert.equal(await history.page.locator('.es-title').textContent(), 'Nothing logged this month.',
+    'History with no entries and no filters does not blame a filter');
+  await history.context.close();
+
+  const insights = await openSeeded(1280, '#insights');
+  const insightState = await insights.page.evaluate(() => ({
+    monthlyReview: [...document.querySelectorAll('.card-title')].some(el => el.textContent.trim().startsWith('Monthly review')),
+    yearInReview: [...document.querySelectorAll('button')].some(el => el.textContent.trim() === 'Year in review'),
+  }));
+  assert.equal(insightState.monthlyReview, false, 'the placeholder Monthly review card is hidden');
+  assert.equal(insightState.yearInReview, true, 'Year in review stays');
+  await insights.context.close();
 });

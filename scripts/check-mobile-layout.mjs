@@ -235,7 +235,7 @@ ok('and its label can ellipsize rather than push the tab off-screen',
 ok('the dock is sized for the tabs the app declares',
   /export const TABS = \['dashboard', 'add', 'history', 'balances', 'tesco', 'insights'\];/.test(seed)
     && /const tabItems = TABS\.map\(/.test(app)
-    && /\['Home', 'Add', 'History', 'Balances', 'Tesco', 'Insights'\]\[index\]/.test(app), true);
+    && /\['Overview', 'New entry', 'History', 'Balances', 'Tesco Pay', 'Insights'\]\[index\]/.test(app), true);
 
 // ---- 5. the History row's columns cannot be starved by its buttons -------
 // The phone layout is `auto minmax(0, 1fr) auto`: the middle track is the one

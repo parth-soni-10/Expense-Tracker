@@ -591,8 +591,8 @@ export function screenHistory() {
     const hasFilters = !!(searchQuery || activeDay || rangeFrom || activeType !== 'all' || activeCat !== 'all' || activeMethod !== 'all');
     tableWrap.appendChild($('div', { class: 'es-wrap', role: 'status' }, emptyState({
       icon: 'receipt',
-      title: searchQuery ? 'No results for this search.' : activeDay ? `No entries on ${friendlyDate(activeDay)}.` : 'Nothing here for this filter.',
-      blurb: searchQuery ? 'Try a different word.' : activeDay ? 'Pick another day or clear the calendar filter.' : 'Try another category, type or account.',
+      title: searchQuery ? 'No results for this search.' : activeDay ? `No entries on ${friendlyDate(activeDay)}.` : hasFilters ? 'Nothing here for this filter.' : 'Nothing logged this month.',
+      blurb: searchQuery ? 'Try a different word.' : activeDay ? 'Pick another day or clear the calendar filter.' : hasFilters ? 'Try another category, type or account.' : 'Pick another month, or add an entry.',
       actionLabel: hasFilters ? 'Clear filters' : null,
       onAction: () => { location.hash = 'history'; },
     })));
