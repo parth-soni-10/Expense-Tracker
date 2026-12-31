@@ -1,4 +1,5 @@
 # Deliberate: cents. is a private expense tracker, not a public site.
+# cents. is a personal app: the noindex tag is intentional, and no sitemap is published.
 # Let crawlers fetch the app shell so they can read its noindex directive.
 # robots.txt is not access control; private data is protected by the app itself.
 # There is deliberately no sitemap: this is a single-page, noindex app, and a

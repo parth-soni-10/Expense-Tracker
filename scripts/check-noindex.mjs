@@ -19,7 +19,7 @@
  * Run: node scripts/check-noindex.mjs
  * Also a step in scripts/run-guards.mjs.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -69,7 +69,35 @@ ok('sw.js must not cache a sitemap.', !/sitemap/i.test(sw));
 ok('_routes.json must not list a sitemap.', !/sitemap/i.test(routes));
 ok('index.html must not link a sitemap.', !/<link[^>]+rel=["']sitemap["']/i.test(index));
 
-// 5. Preview deployments carry X-Robots-Tag; the production rules do not.
+// 5. The staged upload (.pages-dist, the directory wrangler deploys) must keep
+//    the policy too. It is gitignored build output, so CI has no copy; when it
+//    is staged locally (tools/deploy-pages.mjs), every built page and the built
+//    robots.txt are checked, and a built sitemap fails the guard.
+const dist = join(root, '.pages-dist');
+if (existsSync(dist)) {
+  const distHtml = readdirSync(dist).filter(name => /\.html$/i.test(name));
+  ok('.pages-dist must contain index.html and 404.html once staged.',
+    distHtml.includes('index.html') && distHtml.includes('404.html'));
+  for (const name of distHtml) {
+    const page = readFileSync(join(dist, name), 'utf8');
+    const metas = [...page.matchAll(/<meta\s+name="robots"\s+content="([^"]*)"\s*\/?>/gi)].map(m => m[1]);
+    ok(`built .pages-dist/${name} must carry exactly one robots meta with noindex - found ${JSON.stringify(metas)}.`,
+      metas.length === 1 && /\bnoindex\b/i.test(metas[0]));
+  }
+  ok('built .pages-dist must not contain a sitemap.xml.',
+    !existsSync(join(dist, 'sitemap.xml')));
+  const distRobotsPath = join(dist, 'robots.txt');
+  if (existsSync(distRobotsPath)) {
+    const distRobots = readFileSync(distRobotsPath, 'utf8');
+    const distDirectives = distRobots.split(/\r?\n/).map(line => line.replace(/#.*$/, '').trim()).filter(Boolean);
+    ok('built .pages-dist/robots.txt must not carry a Sitemap: line.',
+      !distDirectives.some(line => /^Sitemap\s*:/i.test(line)));
+  }
+} else {
+  console.log('check-noindex: .pages-dist is not staged; skipped the built-page checks (stage it with tools/deploy-pages.mjs).');
+}
+
+// 6. Preview deployments carry X-Robots-Tag; the production rules do not.
 const headerLines = headers.split(/\r?\n/).filter(line => !/^\s*#/.test(line));
 const xRobots = headerLines.filter(line => /^\s*X-Robots-Tag\s*:/i.test(line));
 ok('_headers must send X-Robots-Tag: noindex to preview deployments only.',
