@@ -272,3 +272,60 @@ export function paceState({ spent = 0, budget = 0, day = 1, totalDays = 1 } = {}
     daysLeft: total > 0 ? Math.max(1, total - dayN + 1) : 0,
   };
 }
+
+// ---------- Fun income ----------
+// A share of every income entry from FUN_INCOME_START is set aside for Revolut
+// Savings. The pot is never stored: it is what was set aside, less every
+// expense paid from the Fun income method and less every transfer already
+// moved. These rules live here so the card, its history panel and the tests
+// all read one ledger.
+export const FUN_INCOME_START = '2026-11-25';
+export const FUN_INCOME_DEFAULT_PCT = 1;
+export const FUN_INCOME_METHOD = 'FunIncome';
+
+/** The percentage in force on a date: the latest rate step on or before it. */
+export function funIncomeRateAt(steps, date) {
+  let pct = FUN_INCOME_DEFAULT_PCT;
+  for (const step of steps || []) {
+    if (step.from <= date) pct = step.pct;
+  }
+  return pct;
+}
+
+/** Every entry that moves the fun income balance, newest first, with the same
+ *  totals the card prints. Each income row's share is rounded to the cent once
+ *  on that row; income dated before FUN_INCOME_START or after today never
+ *  accrues; a Fun income expense is spending and a funIncome expense leg is a
+ *  move already made. */
+export function funIncomeLedger(entries, { todayIso, isIncome = () => false, isSpending = () => false, rates = [] } = {}) {
+  let accrued = 0, moved = 0, spent = 0;
+  const rows = [];
+  for (const e of entries || []) {
+    if (!e || typeof e !== 'object') continue;
+    if (e.funIncome && e.type === 'expense') {
+      const amount = Math.round(e.amount * 100);
+      moved += amount;
+      rows.push({ kind: 'moved', id: e.id, date: e.date, details: e.details || '', amount, createdAt: e.createdAt || '' });
+      continue;
+    }
+    if (e.method === FUN_INCOME_METHOD && isSpending(e) && e.date <= todayIso) {
+      const amount = Math.round(e.amount * 100);
+      spent += amount;
+      rows.push({ kind: 'spent', id: e.id, date: e.date, details: e.details || '', amount, createdAt: e.createdAt || '' });
+      continue;
+    }
+    if (!isIncome(e) || e.method === FUN_INCOME_METHOD || e.date < FUN_INCOME_START || e.date > todayIso) continue;
+    const base = Math.round(e.amount * 100);
+    const rate = funIncomeRateAt(rates, e.date);
+    const amount = Math.round(base * rate / 100);
+    accrued += amount;
+    rows.push({ kind: 'income', id: e.id, date: e.date, details: e.details || '', base, rate, amount, createdAt: e.createdAt || '' });
+  }
+  const balance = accrued - moved - spent;
+  // Newest first for display: date, then creation time, then id so two rows
+  // saved at once keep one stable order.
+  rows.sort((a, b) => b.date.localeCompare(a.date)
+    || String(b.createdAt).localeCompare(String(a.createdAt))
+    || String(b.id).localeCompare(String(a.id)));
+  return { rows, accrued, moved, spent, balance, pot: balance };
+}

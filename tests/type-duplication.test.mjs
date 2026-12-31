@@ -221,7 +221,7 @@ test('3. slide-commit.css uses the shared fadeIn keyframe sheet', async () => {
   await context.close();
 });
 
-test('4. all 27 modal backdrops use one helper and backdrop clicks close', async () => {
+test('4. all 28 modal backdrops use one helper and backdrop clicks close', async () => {
   const files = ['app.js', 'screen-history.js', 'insights.js', 'tesco.js', 'bank-import.js', 'receipt-ocr.js'];
   let calls = 0;
   for (const file of files) {
@@ -229,7 +229,7 @@ test('4. all 27 modal backdrops use one helper and backdrop clicks close', async
     assert.ok(!src.includes("class: 'modal-bg', onClick"), `${file} has no inline backdrop literal`);
     calls += (src.match(/modalBackdrop\(\(\) => close\)/g) || []).length;
   }
-  assert.equal(calls, 27, 'all 27 dialogs call the helper');
+  assert.equal(calls, 28, 'all 28 dialogs call the helper');
   const app = read('app.js');
   assert.match(app, /function modalBackdrop\(lateClose\)/);
   assert.match(app, /modalBackdrop, methodLabel/);
