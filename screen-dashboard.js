@@ -23,7 +23,7 @@ import {
   skipRecurring, state, tescoReceivedByDate, tescoThursdayIncome, thursdaysInMonth, toast,
   today, upcomingOccurrences, voucherAmount, voucherLimit, voucherWidget,
 } from './app.js';
-import { CASH_FLOW_PERIODS, cashFlowAverages, cashFlowBuckets, cashFlowMax, cashFlowTotals, dashPillTabsVisible, hasCashFlow, paceState, segmentStep } from './dashboard-data.js';
+import { CASH_FLOW_PERIODS, DEFAULT_CASH_FLOW_PERIOD, cashFlowAverages, cashFlowBuckets, cashFlowChange, cashFlowPreviousBuckets, cashFlowScrubIndex, cashFlowTotals, dashPillTabsVisible, hasCashFlow, paceState, segmentStep } from './dashboard-data.js';
 import { CENTS_MARK_SVG } from './icons.js';
 import { CARD_PADDING, ROW_10, ROW_10_GROW, ROW_10_FIXED, ROW_10_BETWEEN, alertCardStyle } from './ui-styles.js';
 
@@ -81,15 +81,32 @@ function dotSparkline(pts, { label = 'Balance trend', width = 190, height = 52 }
   );
 }
 
-/** Tiny bar chart for the income card: real income per bucket, newest last. */
+/**
+ * Small SVG bar chart for the income card: real income per bucket (newest last)
+ * with a quiet comparison line at the average per bucket. One accent colour:
+ * the current bar is the accent, earlier bars are the hairline, the line is ink.
+ */
 function miniBars(values, cls) {
-  const max = Math.max(...values, 0) || 1;
-  return $('div', { class: `dash-mini-bars ${cls}`, 'aria-hidden': 'true' },
-    ...values.map((v, i) => $('span', {
-      class: 'dash-mini-bar' + (i === values.length - 1 ? ' is-now' : ''),
-      style: `height:${Math.max(8, Math.round((v / max) * 100))}%`,
+  const vals = (Array.isArray(values) ? values : []).map((v) => Math.max(0, Number(v) || 0));
+  const n = vals.length || 1;
+  const W = 118, H = 44, pad = 2, gap = 3;
+  const max = Math.max(...vals, 0) || 1;
+  const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+  const bw = Math.max(3, (W - pad * 2 - gap * (n - 1)) / n);
+  const y = (v) => H - pad - (v / max) * (H - pad * 2);
+  const avgY = y(avg);
+  const svg = $('svg', {
+    class: `dash-mini-bars ${cls}`, viewBox: `0 0 ${W} ${H}`, role: 'img',
+    'aria-label': `Income per month, last ${vals.length}: ${vals.map((v, i) => fmt(v)).join(', ')}. Average ${fmt(avg)} per month.`,
+  },
+    vals.map((v, i) => $('rect', {
+      class: 'dash-mini-bar' + (i === n - 1 ? ' is-now' : ''),
+      x: (pad + i * (bw + gap)).toFixed(1), y: Math.min(H - pad - 2, y(v)).toFixed(1),
+      width: bw.toFixed(1), height: Math.max(2, H - pad - y(v)).toFixed(1), rx: '2',
     })),
+    avg > 0 ? $('line', { class: 'dash-mini-avg', x1: pad, x2: W - pad, y1: avgY.toFixed(1), y2: avgY.toFixed(1) }) : null,
   );
+  return svg;
 }
 
 /** Cumulative budget spending for each day of the current month, up to today. */
@@ -271,7 +288,18 @@ export function dashboardSidebar({ budget = 0, spent = 0, route = 'dashboard' } 
 
 function buildCashFlowCard() {
   const periodParams = new URLSearchParams((location.hash.split('?')[1]) || '');
-  let period = CASH_FLOW_PERIODS.some((p) => p.id === periodParams.get('period')) ? periodParams.get('period') : '6m';
+  const requestedPeriod = periodParams.get('period');
+  // Daily view by default, but a ledger with nothing in the last 30 days opens
+  // on the 6-month view instead of an empty card; an explicit URL period wins.
+  let period = CASH_FLOW_PERIODS.some((p) => p.id === requestedPeriod) ? requestedPeriod : DEFAULT_CASH_FLOW_PERIOD;
+  if (!CASH_FLOW_PERIODS.some((p) => p.id === requestedPeriod)
+    && !hasCashFlow(cashFlowBuckets(state.entries, period, today(), { isIncome: isBudgetIncomeEntry, isSpending: isBudgetSpendingEntry }))) {
+    period = '6m';
+  }
+  let series = 'income';
+  let scrubSel = null;
+  let animateNext = true;
+  const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Segmented control (uispace segmented-control idea): one radio group, a
   // sliding thumb behind the chosen period, roving tab stop, arrow keys walk
   // the options. Rebuilt plainly; no uispace code is copied.
@@ -279,7 +307,7 @@ function buildCashFlowCard() {
   const segThumb = $('span', { class: 'dash-segmented-thumb', 'aria-hidden': 'true' });
   const buttons = CASH_FLOW_PERIODS.map((p) => $('button', {
     type: 'button', class: 'dash-segmented-item', role: 'radio',
-    'data-cashflow-period': p.id,
+    'data-cashflow-period': p.id, title: p.title,
     'aria-checked': p.id === period ? 'true' : 'false',
     tabindex: p.id === period ? '0' : '-1',
     onClick: () => selectPeriod(p.id, false),
@@ -307,7 +335,7 @@ function buildCashFlowCard() {
       syncSegment();
       withViewTransition(() => paint());
       const params = new URLSearchParams((location.hash.split('?')[1]) || '');
-      if (next === '6m') params.delete('period');
+      if (next === DEFAULT_CASH_FLOW_PERIOD) params.delete('period');
       else params.set('period', next);
       const qs = params.toString();
       try { history.replaceState(null, '', location.pathname + (qs ? `#dashboard?${qs}` : '#dashboard')); } catch {}
@@ -332,36 +360,62 @@ function buildCashFlowCard() {
 
   const chartHost = $('div', { class: 'dash-cf-chart' });
   // Chart tooltip (uispace tooltip idea): one real-value popup per bucket,
-  // shown on hover or focus. The SVG keeps its screen-reader table; the
-  // popup is a pointer/keyboard aid and stays out of the accessibility tree.
+  // shown on hover, focus or the day scrubber. The SVG keeps its
+  // screen-reader table; the popup is a pointer/keyboard aid and stays out of
+  // the accessibility tree.
   const cfTip = $('div', { class: 'cf-tip', role: 'tooltip', 'aria-hidden': 'true' });
+  const scrubHost = $('div', { class: 'cf-scrub-host' });
   const summaryEl = $('div', { class: 'muted dash-cf-summary', style: 'font-size:var(--text-xs);margin-top:var(--space-3);line-height:1.5;' });
-  const legend = (label, cls) => $('span', { class: 'dash-cf-legend-item' },
-    $('span', { class: 'dash-cf-dot ' + cls }), label);
-  // Dashed average legend, repainted with the selected period's figures.
+  // Small toggle chips switch which series the chart plots: Income or
+  // Spending. One accent colour, so the chart never needs a second hue.
+  const seriesButtons = [
+    { id: 'income', label: 'Income' },
+    { id: 'spending', label: 'Spending' },
+  ].map((s) => $('button', {
+    type: 'button', class: `dash-cf-legend-item cf-chip is-${s.id}`, 'data-cashflow-series': s.id,
+    'aria-pressed': s.id === series ? 'true' : 'false',
+    onClick: () => selectSeries(s.id),
+  }, $('span', { class: 'dash-cf-dot is-' + s.id }), s.label));
+  const seriesRow = $('div', { class: 'dash-cf-legend cf-series', role: 'group', 'aria-label': 'Cash flow series' }, ...seriesButtons);
+  function syncSeries() {
+    for (const b of seriesButtons) {
+      const on = b.dataset.cashflowSeries === series;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.classList.toggle('is-active', on);
+    }
+  }
+  function selectSeries(next) {
+    if (next === series) return;
+    series = next;
+    syncSeries();
+    paint();
+  }
+  // Dashed average legend, repainted with the selected period and series.
   const avgLabelEl = $('span', { class: 'dash-cf-avg-label' });
-  const avgIncomeVal = $('span', { class: 'dash-cf-avg-val' });
-  const avgSpendVal = $('span', { class: 'dash-cf-avg-val' });
+  const avgSeriesName = $('span', { class: 'cf-avg-series' });
+  const avgValue = $('span', { class: 'dash-cf-avg-val' });
   const avgLegend = $('div', { class: 'dash-cf-avg' },
     avgLabelEl,
-    $('span', { class: 'dash-cf-avg-item' }, $('span', { class: 'dash-cf-dash is-income' }), 'Income ', avgIncomeVal),
-    $('span', { class: 'dash-cf-avg-item' }, $('span', { class: 'dash-cf-dash is-spending' }), 'Spending ', avgSpendVal),
+    $('span', { class: 'dash-cf-avg-item' }, $('span', { class: 'dash-cf-dash' }), avgSeriesName, ' ', avgValue),
   );
 
   function paint() {
-    const buckets = cashFlowBuckets(state.entries, period, today(), {
-      isIncome: isBudgetIncomeEntry, isSpending: isBudgetSpendingEntry,
-    });
+    const opts = { isIncome: isBudgetIncomeEntry, isSpending: isBudgetSpendingEntry };
+    const buckets = cashFlowBuckets(state.entries, period, today(), opts);
+    const previous = cashFlowPreviousBuckets(state.entries, period, today(), opts);
     const totals = cashFlowTotals(buckets);
     const hasData = hasCashFlow(buckets);
     const avg = cashFlowAverages(buckets);
-    const unit = period === '6w' ? 'week' : 'month';
+    const unit = CASH_FLOW_PERIODS.find((p) => p.id === period)?.unit || 'month';
+    const activeLabel = series === 'income' ? 'Income' : 'Spending';
+    const rangeText = (b) => b.start === b.end ? friendlyDate(b.start) : `${friendlyDate(b.start)} – ${friendlyDate(b.end)}`;
     summaryEl.textContent = hasData ? `Income ${fmt(totals.income)}, spending ${fmt(totals.spending)}` : '';
     avgLabelEl.textContent = `Dashed = average per ${unit}`;
-    avgIncomeVal.textContent = fmt(avg.income);
-    avgSpendVal.textContent = fmt(avg.spending);
+    avgSeriesName.textContent = activeLabel;
+    avgValue.textContent = fmt(avg[series]);
     avgLegend.hidden = !hasData;
     if (!hasData) {
+      scrubHost.replaceChildren();
       chartHost.replaceChildren(emptyState({
         icon: 'chart', compact: true,
         title: 'No income or spending',
@@ -369,11 +423,13 @@ function buildCashFlowCard() {
       }));
       return;
     }
-    const max = cashFlowMax(buckets) || 1;
-    // Fenris cash-flow chart: two smooth real curves (income and spending), a
-    // dashed average per bucket, and real points. The hatched yesterday/future
-    // bands are dropped: cents has no yesterday or future cash-flow series,
-    // and inventing one would be fake data.
+    // This period against the previous one, on one scale. The line is drawn in
+    // the single accent colour; the previous period is a muted dashed line.
+    const curVals = buckets.map((b) => Number(b[series]) || 0);
+    const prevVals = buckets.map((b, i) => Number((previous[i] || {})[series]) || 0);
+    const max = Math.max(...curVals, ...prevVals, avg[series] || 0, 0) || 1;
+    const shouldDraw = animateNext && !reduceMotion();
+    animateNext = false;
     // Phone widths get a narrow viewBox so the SVG's axis text stays readable
     // (a 720-wide viewBox scaled into a 322px column drew ~5px labels).
     const narrowChart = isNarrow();
@@ -384,8 +440,8 @@ function buildCashFlowCard() {
     const plotW = W - padL - padR, plotH = H - padT - padB;
     const xAt = (i) => padL + (buckets.length === 1 ? plotW / 2 : (i / (buckets.length - 1)) * plotW);
     const yAt = (v) => padT + plotH * (1 - v / max);
-    const incPts = buckets.map((b, i) => ({ x: xAt(i), y: yAt(b.income), v: b.income, label: b.label }));
-    const spdPts = buckets.map((b, i) => ({ x: xAt(i), y: yAt(b.spending), v: b.spending, label: b.label }));
+    const curPts = curVals.map((v, i) => ({ x: xAt(i), y: yAt(v), v, label: buckets[i].label }));
+    const prevPts = prevVals.map((v, i) => ({ x: xAt(i), y: yAt(v), v, label: buckets[i].label }));
     const grid = [];
     for (let g = 0; g <= 3; g++) {
       const v = (max * (3 - g)) / 3;
@@ -398,41 +454,53 @@ function buildCashFlowCard() {
     const avgLine = (value, cls) => value > 0
       ? $('line', { class: `cf-avg-line ${cls}`, x1: padL, x2: W - padR, y1: yAt(value), y2: yAt(value) })
       : null;
-    // 12 months would crowd the axis: label every other month and the last one.
-    const every = buckets.length > 8 ? 2 : 1;
-    const xLabels = buckets.map((b, i) => (i % every === 0 || i === buckets.length - 1)
+    // 30 days and 12 months would crowd the axis: label a subset, and only add
+    // the last bucket when it has room from the previous label.
+    const every = buckets.length > 20 ? 10 : buckets.length > 8 ? 3 : 1;
+    const lastIdx = buckets.length - 1;
+    const lastHasRoom = lastIdx % every === 0 || (lastIdx % every) * (plotW / Math.max(1, lastIdx)) >= 44;
+    const xLabels = buckets.map((b, i) => (i % every === 0 || (i === lastIdx && lastHasRoom && i % every !== 0))
       ? $('text', { class: 'cf-axis cf-x-label', x: xAt(i), y: H - 8, 'text-anchor': 'middle' }, b.label)
       : null);
-    const point = (p, b, tone) => $('g', { class: `cf-point is-${tone}` },
-      $('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: '3.6' }),
-    );
+    const cursor = $('line', { class: 'cf-cursor', x1: padL, x2: padL, y1: padT - 2, y2: padT + plotH, visibility: 'hidden' });
 
     const hideTip = () => {
       cfTip.classList.remove('is-visible');
       cfTip.setAttribute('aria-hidden', 'true');
+      cursor.setAttribute('visibility', 'hidden');
       for (const h of chartHost.querySelectorAll('.cf-hit.is-active')) h.classList.remove('is-active');
     };
     const showTip = (idx, hit) => {
       const b = buckets[idx];
       if (!b) return;
+      const p = previous[idx] || {};
+      const change = cashFlowChange(b[series], p[series]);
       cfTip.replaceChildren(
         $('span', { class: 'cf-tip-label' }, b.label),
+        $('span', { class: 'cf-tip-date' }, rangeText(b)),
         $('span', { class: 'cf-tip-row is-income' },
           $('span', { class: 'cf-tip-key' }, 'Income'),
           $('span', { class: 'cf-tip-val' }, fmt(b.income))),
         $('span', { class: 'cf-tip-row is-spending' },
           $('span', { class: 'cf-tip-key' }, 'Spending'),
           $('span', { class: 'cf-tip-val' }, fmt(b.spending))),
+        $('span', { class: 'cf-tip-row is-prev' },
+          $('span', { class: 'cf-tip-key' }, `${activeLabel} previous`),
+          $('span', { class: 'cf-tip-val' }, fmt(change.previous))),
       );
       cfTip.style.left = `clamp(85px, ${((xAt(idx) / W) * 100).toFixed(2)}%, calc(100% - 85px))`;
       cfTip.classList.add('is-visible');
       cfTip.setAttribute('aria-hidden', 'false');
+      cursor.setAttribute('x1', xAt(idx).toFixed(1));
+      cursor.setAttribute('x2', xAt(idx).toFixed(1));
+      cursor.setAttribute('visibility', 'visible');
       for (const h of chartHost.querySelectorAll('.cf-hit.is-active')) h.classList.remove('is-active');
       if (hit) hit.classList.add('is-active');
     };
     // One focusable hit column per bucket, over the plot, carries both real
     // figures for that period. A roving tab stop keeps the chart to one Tab
-    // stop; arrow keys walk the columns, Escape closes.
+    // stop; arrow keys walk the columns, Escape closes. Pointer hover is read
+    // from the SVG's x position so a 30-day chart never picks the wrong day.
     const markHitTab = (idx) => {
       for (const [k, h] of [...chartHost.querySelectorAll('.cf-hit')].entries()) {
         h.setAttribute('tabindex', k === idx ? '0' : '-1');
@@ -447,7 +515,7 @@ function buildCashFlowCard() {
       const hx0 = Math.max(0, Math.min(W - hitW, centre - hitW / 2));
       const hit = $('g', {
         class: 'cf-hit', tabindex: i === 0 ? '0' : '-1', role: 'img',
-        'aria-label': `${b.label}: income ${fmt(b.income)}, spending ${fmt(b.spending)}`,
+        'aria-label': `${b.label} (${b.start === b.end ? b.start : `${b.start} to ${b.end}`}): income ${fmt(b.income)}, spending ${fmt(b.spending)}`,
       }, $('rect', { x: hx0.toFixed(1), y: (padT - 6).toFixed(1), width: hitW.toFixed(1), height: (plotH + 12).toFixed(1), rx: '8' }));
       hit.addEventListener('pointerenter', () => showTip(i, hit));
       hit.addEventListener('pointerleave', () => { if (document.activeElement !== hit) hideTip(); });
@@ -465,27 +533,74 @@ function buildCashFlowCard() {
       return hit;
     });
 
+    const currentPath = smoothPath(curPts, padT, padT + plotH);
+    const prevPath = smoothPath(prevPts, padT, padT + plotH);
     const svg = $('svg', {
       class: 'cf-curves', viewBox: `0 0 ${W} ${H}`, role: 'img',
-      'aria-label': `Cash flow by ${unit} from ${buckets[0].label} to ${buckets[buckets.length - 1].label}. Income ${fmt(totals.income)}, spending ${fmt(totals.spending)}. Average income ${fmt(avg.income)}, average spending ${fmt(avg.spending)} per ${unit}.`,
+      'aria-label': `Cash flow by ${unit} from ${buckets[0].label} to ${buckets[buckets.length - 1].label}. ${activeLabel} this period ${fmt(curVals.reduce((a, b) => a + b, 0))}, previous period ${fmt(prevVals.reduce((a, b) => a + b, 0))}. Income ${fmt(totals.income)}, spending ${fmt(totals.spending)}.`,
     },
       ...grid,
-      avgLine(avg.income, 'is-income'),
-      avgLine(avg.spending, 'is-spending'),
-      $('path', { class: 'cf-line is-income', d: smoothPath(incPts, padT, padT + plotH) }),
-      $('path', { class: 'cf-line is-spending', d: smoothPath(spdPts, padT, padT + plotH) }),
-      ...buckets.map((b, i) => point(incPts[i], b, 'income')),
-      ...buckets.map((b, i) => point(spdPts[i], b, 'spending')),
+      avgLine(avg[series], 'is-' + series),
+      $('path', { class: 'cf-line is-' + series + (shouldDraw ? ' is-draw' : ''), d: currentPath, pathLength: '1' }),
+      $('path', { class: 'cf-prev-line', d: prevPath }),
+      ...curPts.map((p, i) => (p.v > 0 || i === curPts.length - 1) ? $('g', { class: `cf-point is-${series}` },
+        $('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: '3.6' })) : null),
       ...xLabels,
+      cursor,
       ...hits,
     );
+    // Pointer hover reads the nearest day from the x position (so the 30-day
+    // view never resolves to a neighbouring hit column); touch/click too.
+    const pick = (clientX) => {
+      const r = svg.getBoundingClientRect();
+      if (!r.width) return -1;
+      const x = ((clientX - r.left) / r.width) * W;
+      let best = 0, bestD = Infinity;
+      for (let i = 0; i < buckets.length; i++) {
+        const d = Math.abs(xAt(i) - x);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      return best;
+    };
+    svg.addEventListener('pointermove', (ev) => { const i = pick(ev.clientX); if (i >= 0) showTip(i, hits[i]); });
+    svg.addEventListener('pointerleave', () => { if (!chartHost.contains(document.activeElement)) hideTip(); });
+    svg.addEventListener('click', (ev) => { const i = pick(ev.clientX); if (i >= 0) showTip(i, hits[i]); });
     const table = $('table', { class: 'sr-only' },
-      $('caption', null, 'Cash flow by period'),
+      $('caption', null, `Cash flow by ${unit}`),
       $('tr', null, $('th', null, 'Period'), $('th', null, 'Income'), $('th', null, 'Spending')),
       ...buckets.map((b) => $('tr', null, $('th', null, b.label), $('td', null, fmt(b.income)), $('td', null, fmt(b.spending)))),
     );
     chartHost.replaceChildren(svg, table, cfTip);
+
+    // Day scrubber: native range input so keyboard arrows, Home/End and touch
+    // all work, plus a readout with the real date and amounts for that point.
+    scrubSel = cashFlowScrubIndex(scrubSel == null ? buckets.length - 1 : scrubSel, buckets.length);
+    const readout = $('div', { class: 'cf-scrub-readout', 'aria-live': 'polite' });
+    const describe = (idx) => {
+      const b = buckets[idx], p = previous[idx] || {};
+      const change = cashFlowChange(b[series], p[series]);
+      const pct = change.pct == null ? '' : ` (${change.pct >= 0 ? '+' : ''}${change.pct}%)`;
+      return `${rangeText(b)}: ${activeLabel} ${fmt(change.current)} vs ${fmt(change.previous)} previous, ${change.delta >= 0 ? '+' : '−'}${fmt(Math.abs(change.delta))}${pct}`;
+    };
+    const range = $('input', {
+      type: 'range', class: 'cf-scrub', min: '0', max: String(buckets.length - 1), step: '1',
+      value: String(scrubSel), 'aria-label': `Scrub through the ${unit}s`,
+      'aria-valuetext': describe(scrubSel),
+      onInput: (ev) => {
+        const idx = cashFlowScrubIndex(ev.target.value, buckets.length);
+        if (idx < 0) return;
+        scrubSel = idx;
+        ev.target.setAttribute('aria-valuetext', describe(idx));
+        readout.textContent = describe(idx);
+        showTip(idx, hits[idx]);
+      },
+      onBlur: () => { if (!chartHost.contains(document.activeElement)) hideTip(); },
+    });
+    readout.textContent = describe(scrubSel);
+    scrubHost.replaceChildren($('label', { class: 'cf-scrub-label', for: 'cf-scrub' }, unit === 'day' ? 'Day' : unit === 'week' ? 'Week' : 'Month', range, readout));
+    range.id = 'cf-scrub';
   }
+  syncSeries();
   syncSegment();
   paint();
   return $('div', { class: 'card dash-cashflow', id: 'dash-cashflow' },
@@ -493,9 +608,10 @@ function buildCashFlowCard() {
       $('div', { class: 'card-title' }, 'Cash flow'),
       periodGroup,
     ),
-    $('div', { class: 'dash-cf-legend' }, legend('Income', 'is-income'), legend('Spending', 'is-spending')),
+    seriesRow,
     avgLegend,
     chartHost,
+    scrubHost,
     summaryEl,
   );
 }
