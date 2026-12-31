@@ -6459,8 +6459,16 @@ function formView({ initial = null, onSubmit, onCancel }) {
         // Generate a short slug id
         let id = raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom';
         if (allCategories().some(c => c.id === id)) id = id + '-' + Date.now().toString(36).slice(-3);
-        // Check duplicate label
-        if (allCategories().some(c => c.label.toLowerCase() === raw.toLowerCase())) { toast('That category already exists.'); el.focus(); return; }
+        // A label that already exists selects that category instead of trapping
+        // the reader in the inline input with no chip to choose.
+        const existing = allCategories().find(c => c.label.toLowerCase() === raw.toLowerCase());
+        if (existing) {
+          data.category = existing.id;
+          _catAdding = false;
+          rebuildCatChips();
+          toast('Using existing category: ' + existing.label);
+          return;
+        }
         if (!state.settings.customCategories) state.settings.customCategories = [];
         state.settings.customCategories.push({ id, label: raw });
         updateAllowedCategories(allCategories().map(c => c.id));

@@ -153,18 +153,6 @@ export function cashFlowBuckets(entries, periodId = '6m', todayIso, opts = {}) {
   return fillBuckets(bucketWindows(periodId, todayMs, 0), entries, todayIso, opts);
 }
 
-/**
- * The same buckets for the period right before the current one: the 30 days
- * before the last 30, the 6 weeks before the last 6, the 6 or 12 months before
- * the last 6 or 12. Same length and same order, so index i compares with index
- * i of `cashFlowBuckets` for the same period and day. Real entries only.
- */
-export function cashFlowPreviousBuckets(entries, periodId = '6m', todayIso, opts = {}) {
-  const todayMs = isoMs(todayIso);
-  if (todayMs == null) return [];
-  return fillBuckets(bucketWindows(periodId, todayMs, 1), entries, todayIso, opts);
-}
-
 export function cashFlowTotals(buckets) {
   let incomeC = 0;
   let spendingC = 0;
@@ -191,6 +179,23 @@ export function cashFlowMax(buckets) {
   return max;
 }
 
+/**
+ * Round y-axis for the cash flow chart: three equal steps with a 1/2/2.5/5 x 10^n
+ * step, so ticks read like €0, €200, €400, €600 instead of €726.71. Zero or an
+ * invalid figure gives a clean 0/1/2/3 axis so the chart never divides by zero.
+ */
+export function cashFlowAxis(value) {
+  const top = Number(value);
+  if (!Number.isFinite(top) || top <= 0) return { max: 3, step: 1, ticks: [3, 2, 1, 0] };
+  const raw = top / 3;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const norm = raw / mag;
+  const factor = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
+  const step = factor * mag;
+  const max = roundMoney(step * 3);
+  return { max, step: roundMoney(step), ticks: [3, 2, 1, 0].map((n) => roundMoney(step * n)) };
+}
+
 /** The dashed average lines: income and spending per bucket (per week for the
  *  6-week view, per month for 6 or 12 months), from the same totals the chart
  *  already sums. Zero buckets give zero averages; a non-array gives zeroes. */
@@ -202,16 +207,6 @@ export function cashFlowAverages(buckets) {
     income: roundMoney(totals.income / list.length),
     spending: roundMoney(totals.spending / list.length),
   };
-}
-
-/** How one bucket changed against its previous-period bucket. `pct` is null
- *  when the previous figure is zero (no percentage from nothing). */
-export function cashFlowChange(current, previous) {
-  const cur = roundMoney(Number(current) || 0);
-  const prev = roundMoney(Number(previous) || 0);
-  const delta = roundMoney(cur - prev);
-  const pct = prev === 0 ? null : Math.round((delta / Math.abs(prev)) * 1000) / 10;
-  return { current: cur, previous: prev, delta, pct };
 }
 
 /** Clamp a scrubber value to a real bucket index; -1 when there are no buckets. */
